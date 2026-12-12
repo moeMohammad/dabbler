@@ -17,7 +17,10 @@
 
 ### Strict Version Pinning Rule
 `uniffi-bindgen-cs` uses composite Git tags `vX.Y.Z+vA.B.C` where `A.B.C` is the exact compatible `uniffi` crate version.
-- Both `crates/downloader-ffi/Cargo.toml` (`uniffi = "=A.B.C"`) and `scripts/gen-csharp-bindings.ps1` (`--tag vX.Y.Z+vA.B.C`) MUST be pinned to a verified matching pair.
+- **Current Pinned Pair**:
+  - `uniffi` crate (root `Cargo.toml` `[workspace.dependencies]`): **`=0.32.2`**
+  - `NordSecurity/uniffi-bindgen-cs` Git tag (`scripts/gen-csharp-bindings.ps1`): **`v0.12.1+v0.32.2`**
+- Both `Cargo.toml` (`uniffi = "=0.32.2"`) and `scripts/gen-csharp-bindings.ps1` (`--tag v0.12.1+v0.32.2`) MUST stay aligned to a verified matching pair.
 - **Never** bump `uniffi` independently without verifying and updating `uniffi-bindgen-cs` and updating this spec.
 
 ---

@@ -1,0 +1,58 @@
+# Rust / Cargo
+/target/
+**/*.rs.bk
+*.pdb
+
+# Sidecar binaries (populated by scripts/fetch-sidecars.py)
+apps/macos/Sources/Resources/bin/
+apps/windows/src/UniversalDownloader/bin-sidecars/
+apps/linux/bin/
+sidecars-manifest.json
+
+# UniFFI generated native binaries & XCFramework build artifacts
+apps/macos/Packages/DownloaderCore/Binaries/DownloaderCoreFFI.xcframework/
+apps/macos/Packages/DownloaderCore/.build/
+apps/macos/Packages/DownloaderCore/.swiftpm/
+apps/windows/src/UniversalDownloader/Native/downloader_ffi.dll
+apps/windows/src/UniversalDownloader/Native/downloader_ffi.pdb
+
+# macOS & Xcode
+.DS_Store
+*.xcuserstate
+xcuserdata/
+DerivedData/
+*.ipa
+*.dSYM.zip
+*.dSYM
+*.dmg
+build/
+
+# Windows / .NET / WinUI 3
+apps/windows/**/bin/
+apps/windows/**/obj/
+apps/windows/.vs/
+*.user
+*.suo
+*.nupkg
+*.msix
+*.appx
+apps/windows/installer/Output/
+
+# Linux packaging outputs
+*.AppImage
+*.flatpak
+.flatpak-builder/
+repo/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Editors & local env
+.vscode/
+.idea/
+*.swp
+*.swo
+.env
+.env.local

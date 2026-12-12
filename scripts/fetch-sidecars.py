@@ -1,0 +1,568 @@
+#!/usr/bin/env python3
+"""Download and SHA-256 verify managed sidecar binaries for Universal Downloader.
+
+Fetches official standalone releases of:
+  - yt-dlp   (https://github.com/yt-dlp/yt-dlp/releases)
+  - ffmpeg + ffprobe (BtbN/FFmpeg-Builds for Windows/Linux; ffmpeg-static b6.1.1 for macOS)
+  - deno     (https://github.com/denoland/deno/releases)
+
+All downloads are verified against SHA-256 checksums before being atomically placed into
+the output directory. Uses only the Python 3 standard library.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import platform
+import re
+import shutil
+import stat
+import sys
+import tarfile
+import tempfile
+import urllib.error
+import urllib.request
+import zipfile
+from dataclasses import dataclass
+from pathlib import Path, PureWindowsPath
+from typing import Iterable
+
+USER_AGENT = "universal-downloader-sidecar-fetcher/0.1"
+DEFAULT_DENO_VERSION = "v2.9.9"
+MACOS_FFMPEG_STATIC_TAG = "b6.1.1"
+
+# Verified SHA-256 digests for eugeneware/ffmpeg-static b6.1.1 macOS binaries
+MACOS_FFMPEG_PINNED_SHA256: dict[str, str] = {
+    "ffmpeg-darwin-arm64": "a90e3db6a3fd35f6074b013f948b1aa45b31c6375489d39e572bea3f18336584",
+    "ffprobe-darwin-arm64": "bb2db6f5d8cef919da12fbf592119a987202a8c060a886f3cab091f9cab90b64",
+    "ffmpeg-darwin-x64": "ebdddc936f61e14049a2d4b549a412b8a40deeff6540e58a9f2a2da9e6b18894",
+    "ffprobe-darwin-x64": "fa3add0ce901f7241abe0dfc0155d958fc834aca3f8ce61f87cc712ae669c1e0",
+}
+
+DEFAULT_OUT_DIRS: dict[str, Path] = {
+    "macos": Path("apps/macos/Sources/Resources/bin"),
+    "windows": Path("apps/windows/src/UniversalDownloader/bin-sidecars"),
+    "linux": Path("apps/linux/bin"),
+}
+
+HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
+
+
+@dataclass(frozen=True)
+class PlannedDownload:
+    tool: str
+    version: str
+    asset_name: str
+    url: str
+    checksum_url: str | None
+    pinned_sha256: str | None
+    output_binaries: tuple[str, ...]
+    archive_kind: str | None  # None | "zip" | "tar.xz"
+
+
+def detect_platform() -> str:
+    sys_name = platform.system().lower()
+    if sys_name == "darwin":
+        return "macos"
+    if sys_name == "windows":
+        return "windows"
+    if sys_name == "linux":
+        return "linux"
+    raise RuntimeError(f"Unsupported host platform: {sys_name}")
+
+
+def detect_arch() -> str:
+    machine = platform.machine().lower()
+    if machine in ("arm64", "aarch64"):
+        return "arm64"
+    if machine in ("x86_64", "amd64", "x64"):
+        return "x86_64"
+    raise RuntimeError(f"Unsupported host architecture: {machine}")
+
+
+def http_get_bytes(url: str, timeout: int = 30) -> bytes:
+    headers = {"User-Agent": USER_AGENT}
+    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    if token and ("github.com" in url or "api.github.com" in url):
+        headers["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(url, headers=headers)
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return resp.read()
+
+
+def http_download_file(url: str, dest: Path, timeout: int = 180) -> str:
+    """Stream-download URL to dest and return lowercase hex SHA-256 digest."""
+    headers = {"User-Agent": USER_AGENT}
+    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    if token and ("github.com" in url or "api.github.com" in url):
+        headers["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(url, headers=headers)
+    hasher = hashlib.sha256()
+    with urllib.request.urlopen(req, timeout=timeout) as resp, dest.open("wb") as fh:
+        while True:
+            chunk = resp.read(1024 * 256)
+            if not chunk:
+                break
+            fh.write(chunk)
+            hasher.update(chunk)
+    return hasher.hexdigest()
+
+
+def resolve_latest_tag(repo: str) -> str:
+    url = f"https://api.github.com/repos/{repo}/releases/latest"
+    payload = json.loads(http_get_bytes(url, timeout=20).decode("utf-8"))
+    tag = payload.get("tag_name")
+    if not tag:
+        raise RuntimeError(f"Failed to determine latest release tag for {repo}")
+    return str(tag)
+
+
+def _path_basename(raw_path: str) -> str:
+    cleaned = raw_path.strip().lstrip("*")
+    if "\\" in cleaned or (len(cleaned) >= 2 and cleaned[1] == ":"):
+        return PureWindowsPath(cleaned).name
+    return Path(cleaned).name
+
+
+def parse_sha256sums(text: str, asset_name: str) -> str:
+    """Parse `<hex>  <filename>`, single-line `<hex>`, or PowerShell Get-FileHash files."""
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    if len(lines) == 1 and len(lines[0].split()) == 1:
+        digest = lines[0].lower()
+        if HEX64_RE.fullmatch(digest):
+            return digest
+
+    # PowerShell `Get-FileHash | Format-List` output (used by Windows Deno releases):
+    #   Algorithm : SHA256
+    #   Hash      : <64-HEX>
+    #   Path      : C:\...\deno-x86_64-pc-windows-msvc.zip
+    ps_records: list[dict[str, str]] = []
+    current: dict[str, str] = {}
+    for line in lines:
+        if ":" in line:
+            key, val = line.split(":", 1)
+            key_norm = key.strip().lower()
+            if key_norm in ("algorithm", "hash", "path"):
+                if key_norm in current:
+                    ps_records.append(current)
+                    current = {}
+                current[key_norm] = val.strip()
+    if current:
+        ps_records.append(current)
+
+    for rec in ps_records:
+        if "hash" not in rec:
+            continue
+        algo = rec.get("algorithm", "SHA256").upper()
+        if algo != "SHA256":
+            continue
+        rec_path = rec.get("path", "")
+        if rec_path and _path_basename(rec_path) != asset_name:
+            continue
+        digest = rec["hash"].lower()
+        if not HEX64_RE.fullmatch(digest):
+            raise ValueError(f"Malformed SHA-256 digest for {asset_name}: {digest}")
+        return digest
+
+    # Standard GNU/BSD sha256sum format: `<64-hex>  [*]<filename>`
+    for line in lines:
+        parts = line.split(None, 1)
+        if len(parts) < 2:
+            continue
+        digest = parts[0].lower()
+        filename = parts[1].strip().lstrip("*")
+        if filename == asset_name or _path_basename(filename) == asset_name:
+            if not HEX64_RE.fullmatch(digest):
+                raise ValueError(f"Malformed SHA-256 digest for {asset_name}: {digest}")
+            return digest
+
+    raise ValueError(f"Asset '{asset_name}' not found in checksum manifest")
+
+
+def plan_downloads(
+    target_platform: str,
+    arch: str,
+    tools: Iterable[str],
+    yt_dlp_version: str,
+    deno_version: str,
+    ffmpeg_license: str,
+) -> list[PlannedDownload]:
+    exe = ".exe" if target_platform == "windows" else ""
+    plans: list[PlannedDownload] = []
+    tool_set = set(tools)
+
+    if "yt-dlp" in tool_set:
+        if target_platform == "macos":
+            asset = "yt-dlp_macos"
+        elif target_platform == "windows":
+            asset = "yt-dlp_arm64.exe" if arch == "arm64" else "yt-dlp.exe"
+        elif target_platform == "linux":
+            asset = "yt-dlp_linux_aarch64" if arch == "arm64" else "yt-dlp_linux"
+        else:
+            raise ValueError(f"Unsupported platform: {target_platform}")
+
+        if yt_dlp_version == "latest":
+            base = "https://github.com/yt-dlp/yt-dlp/releases/latest/download"
+        else:
+            base = f"https://github.com/yt-dlp/yt-dlp/releases/download/{yt_dlp_version}"
+
+        plans.append(
+            PlannedDownload(
+                tool="yt-dlp",
+                version=yt_dlp_version,
+                asset_name=asset,
+                url=f"{base}/{asset}",
+                checksum_url=f"{base}/SHA2-256SUMS",
+                pinned_sha256=None,
+                output_binaries=(f"yt-dlp{exe}",),
+                archive_kind=None,
+            )
+        )
+
+    if "deno" in tool_set:
+        deno_target_map = {
+            ("macos", "arm64"): "aarch64-apple-darwin",
+            ("macos", "x86_64"): "x86_64-apple-darwin",
+            ("windows", "x86_64"): "x86_64-pc-windows-msvc",
+            ("windows", "arm64"): "aarch64-pc-windows-msvc",
+            ("linux", "x86_64"): "x86_64-unknown-linux-gnu",
+            ("linux", "arm64"): "aarch64-unknown-linux-gnu",
+        }
+        triple = deno_target_map[(target_platform, arch)]
+        asset = f"deno-{triple}.zip"
+        if deno_version == "latest":
+            base = "https://github.com/denoland/deno/releases/latest/download"
+        else:
+            base = f"https://github.com/denoland/deno/releases/download/{deno_version}"
+
+        plans.append(
+            PlannedDownload(
+                tool="deno",
+                version=deno_version,
+                asset_name=asset,
+                url=f"{base}/{asset}",
+                checksum_url=f"{base}/{asset}.sha256sum",
+                pinned_sha256=None,
+                output_binaries=(f"deno{exe}",),
+                archive_kind="zip",
+            )
+        )
+
+    if "ffmpeg" in tool_set:
+        if target_platform == "macos":
+            arch_suffix = "arm64" if arch == "arm64" else "x64"
+            base = (
+                f"https://github.com/eugeneware/ffmpeg-static/releases/download/"
+                f"{MACOS_FFMPEG_STATIC_TAG}"
+            )
+            for bin_name in ("ffmpeg", "ffprobe"):
+                asset = f"{bin_name}-darwin-{arch_suffix}"
+                plans.append(
+                    PlannedDownload(
+                        tool=bin_name,
+                        version=MACOS_FFMPEG_STATIC_TAG,
+                        asset_name=asset,
+                        url=f"{base}/{asset}",
+                        checksum_url=None,
+                        pinned_sha256=MACOS_FFMPEG_PINNED_SHA256[asset],
+                        output_binaries=(bin_name,),
+                        archive_kind=None,
+                    )
+                )
+        else:
+            btbn_platform = {
+                ("windows", "x86_64"): ("win64", "zip"),
+                ("windows", "arm64"): ("winarm64", "zip"),
+                ("linux", "x86_64"): ("linux64", "tar.xz"),
+                ("linux", "arm64"): ("linuxarm64", "tar.xz"),
+            }[(target_platform, arch)]
+            plat_key, ext = btbn_platform
+            asset = f"ffmpeg-master-latest-{plat_key}-{ffmpeg_license}.{ext}"
+            base = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest"
+            plans.append(
+                PlannedDownload(
+                    tool="ffmpeg",
+                    version=f"btbn-latest-{ffmpeg_license}",
+                    asset_name=asset,
+                    url=f"{base}/{asset}",
+                    checksum_url=f"{base}/checksums.sha256",
+                    pinned_sha256=None,
+                    output_binaries=(f"ffmpeg{exe}", f"ffprobe{exe}"),
+                    archive_kind=ext,
+                )
+            )
+
+    return plans
+
+
+def make_executable(path: Path, target_platform: str) -> None:
+    if target_platform != "windows":
+        mode = path.stat().st_mode
+        path.chmod(mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+
+
+def atomic_install(src: Path, dest: Path, target_platform: str) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp_dest = dest.parent / f".{dest.name}.tmp.{os.getpid()}"
+    shutil.copy2(src, tmp_dest)
+    make_executable(tmp_dest, target_platform)
+    os.replace(tmp_dest, dest)
+
+
+def extract_binaries_from_zip(
+    archive_path: Path, wanted_names: set[str], extract_dir: Path
+) -> dict[str, Path]:
+    found: dict[str, Path] = {}
+    with zipfile.ZipFile(archive_path, "r") as zf:
+        for info in zf.infolist():
+            if info.is_dir():
+                continue
+            base = Path(info.filename).name
+            if base in wanted_names and base not in found:
+                out_path = extract_dir / base
+                with zf.open(info, "r") as src, out_path.open("wb") as dst:
+                    shutil.copyfileobj(src, dst)
+                found[base] = out_path
+    return found
+
+
+def extract_binaries_from_tar(
+    archive_path: Path, wanted_names: set[str], extract_dir: Path
+) -> dict[str, Path]:
+    found: dict[str, Path] = {}
+    with tarfile.open(archive_path, "r:*") as tf:
+        for member in tf.getmembers():
+            if not member.isfile():
+                continue
+            base = Path(member.name).name
+            if base in wanted_names and base not in found:
+                extracted = tf.extractfile(member)
+                if extracted is None:
+                    continue
+                out_path = extract_dir / base
+                with extracted, out_path.open("wb") as dst:
+                    shutil.copyfileobj(extracted, dst)
+                found[base] = out_path
+    return found
+
+
+def execute_plan(
+    plans: list[PlannedDownload],
+    out_dir: Path,
+    target_platform: str,
+    arch: str,
+    dry_run: bool,
+    force: bool,
+) -> int:
+    if dry_run:
+        print(
+            f"[dry-run] platform={target_platform} arch={arch} out_dir={out_dir}"
+        )
+        for plan in plans:
+            checksum_src = plan.checksum_url or f"pinned:{plan.pinned_sha256}"
+            print(
+                f"  - {plan.tool} ({plan.version}): {plan.url}\n"
+                f"      checksum: {checksum_src}\n"
+                f"      outputs:  {', '.join(plan.output_binaries)}"
+            )
+        return 0
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    manifest_entries: list[dict[str, object]] = []
+    checksum_cache: dict[str, str] = {}
+
+    for plan in plans:
+        dest_paths = [out_dir / name for name in plan.output_binaries]
+        if not force and all(p.exists() for p in dest_paths):
+            print(
+                f"[skip] {plan.tool}: already present in {out_dir} "
+                f"({', '.join(plan.output_binaries)}); pass --force to re-download"
+            )
+            continue
+
+        if plan.pinned_sha256 is not None:
+            expected_sha256 = plan.pinned_sha256.lower()
+        elif plan.checksum_url is not None:
+            if plan.checksum_url not in checksum_cache:
+                print(f"[checksum] fetching {plan.checksum_url}")
+                checksum_cache[plan.checksum_url] = http_get_bytes(
+                    plan.checksum_url, timeout=30
+                ).decode("utf-8")
+            expected_sha256 = parse_sha256sums(
+                checksum_cache[plan.checksum_url], plan.asset_name
+            )
+        else:
+            raise RuntimeError(f"No SHA-256 verification source configured for {plan.tool}")
+
+        with tempfile.TemporaryDirectory(prefix=f"ud-sidecar-{plan.tool}-") as tmp:
+            tmp_dir = Path(tmp)
+            download_path = tmp_dir / plan.asset_name
+            print(f"[download] {plan.tool}: {plan.url}")
+            actual_sha256 = http_download_file(plan.url, download_path)
+
+            if actual_sha256 != expected_sha256:
+                raise RuntimeError(
+                    f"SHA-256 mismatch for {plan.asset_name}!\n"
+                    f"  expected: {expected_sha256}\n"
+                    f"  actual:   {actual_sha256}"
+                )
+            print(f"[verified] {plan.asset_name} sha256={actual_sha256}")
+
+            if plan.archive_kind is None:
+                dest_name = plan.output_binaries[0]
+                atomic_install(download_path, out_dir / dest_name, target_platform)
+            else:
+                wanted = set(plan.output_binaries)
+                extract_dir = tmp_dir / "extracted"
+                extract_dir.mkdir()
+                if plan.archive_kind == "zip":
+                    extracted = extract_binaries_from_zip(
+                        download_path, wanted, extract_dir
+                    )
+                elif plan.archive_kind == "tar.xz":
+                    extracted = extract_binaries_from_tar(
+                        download_path, wanted, extract_dir
+                    )
+                else:
+                    raise ValueError(f"Unsupported archive format: {plan.archive_kind}")
+
+                missing = wanted - set(extracted.keys())
+                if missing:
+                    raise RuntimeError(
+                        f"Archive {plan.asset_name} missing expected binaries: {sorted(missing)}"
+                    )
+                for name, src_path in extracted.items():
+                    atomic_install(src_path, out_dir / name, target_platform)
+
+            manifest_entries.append(
+                {
+                    "tool": plan.tool,
+                    "version": plan.version,
+                    "asset": plan.asset_name,
+                    "url": plan.url,
+                    "sha256": actual_sha256,
+                    "outputs": list(plan.output_binaries),
+                }
+            )
+
+    if manifest_entries:
+        manifest_path = out_dir / "sidecars-manifest.json"
+        manifest_data = {
+            "platform": target_platform,
+            "arch": arch,
+            "entries": manifest_entries,
+        }
+        manifest_path.write_text(
+            json.dumps(manifest_data, indent=2) + "\n", encoding="utf-8"
+        )
+        print(f"[manifest] wrote {manifest_path}")
+
+    return 0
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description=(
+            "Download and SHA-256 verify yt-dlp, ffmpeg/ffprobe, and deno sidecar "
+            "binaries for Universal Downloader."
+        )
+    )
+    parser.add_argument(
+        "--platform",
+        choices=("macos", "windows", "linux"),
+        default=None,
+        help="Target OS platform (default: auto-detect host OS).",
+    )
+    parser.add_argument(
+        "--arch",
+        choices=("arm64", "x86_64"),
+        default=None,
+        help="Target CPU architecture (default: auto-detect host arch).",
+    )
+    parser.add_argument(
+        "--out-dir",
+        type=Path,
+        default=None,
+        help="Destination directory for binaries (default: platform bundle dir).",
+    )
+    parser.add_argument(
+        "--tools",
+        default="yt-dlp,ffmpeg,deno",
+        help="Comma-separated list of tools to fetch: yt-dlp,ffmpeg,deno (default: all).",
+    )
+    parser.add_argument(
+        "--yt-dlp-version",
+        default="latest",
+        help="yt-dlp release tag or 'latest' (default: latest).",
+    )
+    parser.add_argument(
+        "--deno-version",
+        default=DEFAULT_DENO_VERSION,
+        help=f"Deno release tag or 'latest' (default: {DEFAULT_DENO_VERSION}).",
+    )
+    parser.add_argument(
+        "--ffmpeg-license",
+        choices=("lgpl", "gpl"),
+        default="lgpl",
+        help="BtbN FFmpeg build license variant for Windows/Linux (default: lgpl).",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Print planned download URLs and checksum sources without downloading.",
+    )
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Re-download and overwrite binaries even if already present.",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
+    target_platform = args.platform or detect_platform()
+    arch = args.arch or detect_arch()
+
+    repo_root = Path(__file__).resolve().parent.parent
+    out_dir = (
+        args.out_dir.resolve()
+        if args.out_dir is not None
+        else (repo_root / DEFAULT_OUT_DIRS[target_platform]).resolve()
+    )
+
+    valid_tools = {"yt-dlp", "ffmpeg", "deno"}
+    tools = [t.strip().lower() for t in args.tools.split(",") if t.strip()]
+    unknown = set(tools) - valid_tools
+    if unknown:
+        print(f"error: unknown tool(s): {', '.join(sorted(unknown))}", file=sys.stderr)
+        return 2
+
+    plans = plan_downloads(
+        target_platform=target_platform,
+        arch=arch,
+        tools=tools,
+        yt_dlp_version=args.yt_dlp_version,
+        deno_version=args.deno_version,
+        ffmpeg_license=args.ffmpeg_license,
+    )
+
+    try:
+        return execute_plan(
+            plans=plans,
+            out_dir=out_dir,
+            target_platform=target_platform,
+            arch=arch,
+            dry_run=args.dry_run,
+            force=args.force,
+        )
+    except (RuntimeError, ValueError, urllib.error.URLError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

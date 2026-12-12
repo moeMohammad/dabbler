@@ -1,0 +1,61 @@
+name: Core CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  docs-and-fmt:
+    name: Docs Links & Rust Format
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate Markdown links
+        run: python3 scripts/check-doc-links.py
+
+      - name: Validate sidecar fetcher CLI
+        run: python3 scripts/fetch-sidecars.py --dry-run --platform linux --arch x86_64
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+  rust-core:
+    name: Rust Core (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Clippy (downloader-core & downloader-ffi)
+        run: cargo clippy -p downloader-core -p downloader-ffi --all-targets -- -D warnings
+
+      - name: Run unit & integration tests
+        run: cargo test -p downloader-core -p downloader-ffi
+
+      - name: Validate doc links on host OS
+        shell: bash
+        run: python3 scripts/check-doc-links.py

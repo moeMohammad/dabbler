@@ -1,0 +1,18 @@
+[package]
+name = "downloader-ffi"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "UniFFI cross-language bridge exposing downloader-core to Swift (macOS) and C# (Windows)"
+
+[lib]
+name = "downloader_ffi"
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+downloader-core = { workspace = true }
+thiserror = { workspace = true }
+uniffi = { workspace = true }

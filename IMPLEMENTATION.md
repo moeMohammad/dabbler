@@ -1,6 +1,6 @@
 # Implementation Plan
 
-- **Status**: Active Roadmap (Phase 0 Ready)
+- **Status**: Active Roadmap (Phase 0 Complete; Phase 1 In Review)
 - **Last Updated**: 2026-12-12
 - **Scope**: End-to-end delivery of `downloader-core`, `downloader-ffi`, macOS (SwiftUI), Windows (WinUI 3), and Linux (GTK4/Libadwaita)
 - **Related Docs**: [AGENTS.md](AGENTS.md), [ARCHITECTURE.md](docs/ARCHITECTURE.md), [FFI_CONTRACT.md](docs/specs/FFI_CONTRACT.md)
@@ -37,11 +37,11 @@ This table tracks how every feature and hard-won fix from the legacy Python/Fast
 ### Phase 0 — Workspace Bootstrap & Tooling Foundation
 **Goal**: Initialize the Cargo workspace, pinned toolchain, CI skeletons, and sidecar fetch/doc-link utilities.
 
-- [ ] Initialize root `Cargo.toml` workspace (`crates/downloader-core`, `crates/downloader-ffi`, `apps/linux`), `rust-toolchain.toml`, `.gitignore`, and `.editorconfig`.
-- [ ] Pin `uniffi` in `crates/downloader-ffi/Cargo.toml` to a version with a verified matching `NordSecurity/uniffi-bindgen-cs` tag (`vX.Y.Z+vA.B.C`) and record the exact pinned versions in [FFI_CONTRACT.md](docs/specs/FFI_CONTRACT.md).
-- [ ] Implement `scripts/fetch-sidecars.py` with SHA-256 verification for `yt-dlp`, `ffmpeg`/`ffprobe`, and `deno` across macOS, Windows, and Linux.
-- [ ] Implement `scripts/check-doc-links.py` to verify Markdown cross-links in CI.
-- [ ] Create `.github/workflows/core-ci.yml` running `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test -p downloader-core`, and doc-link verification on `macos-latest`, `windows-latest`, and `ubuntu-latest`.
+- [x] Initialize root `Cargo.toml` workspace (`members` & `default-members = ["crates/downloader-core", "crates/downloader-ffi"]`; `apps/linux` added to `members` in Phase 4 so macOS/Windows builds work without GTK4), `rust-toolchain.toml`, `.gitignore`, and `.editorconfig`.
+- [x] Pin `uniffi` (`=0.32.2` in workspace deps / `crates/downloader-ffi/Cargo.toml`) to match verified `NordSecurity/uniffi-bindgen-cs` tag `v0.12.1+v0.32.2` and record the exact pinned versions in [FFI_CONTRACT.md](docs/specs/FFI_CONTRACT.md).
+- [x] Implement `scripts/fetch-sidecars.py` with SHA-256 verification for `yt-dlp`, `ffmpeg`/`ffprobe`, and `deno` across macOS, Windows, and Linux (supporting GNU `sha256sum`, pinned macOS digests, and Windows Deno PowerShell `Get-FileHash` format).
+- [x] Implement `scripts/check-doc-links.py` to verify Markdown cross-links in CI.
+- [x] Create `.github/workflows/core-ci.yml` running `cargo fmt --check`, `cargo clippy -p downloader-core -p downloader-ffi --all-targets -- -D warnings`, `cargo test -p downloader-core -p downloader-ffi`, and doc-link verification on `macos-latest`, `windows-latest`, and `ubuntu-latest`.
 
 **Verification Gate**: Empty workspace compiles cleanly on all three OSes; `fetch-sidecars.py` downloads & verifies sidecars locally; CI green.
 
