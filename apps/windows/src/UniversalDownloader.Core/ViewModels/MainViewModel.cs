@@ -1,0 +1,1127 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using UniversalDownloader.Core.Abstractions;
+using UniversalDownloader.Core.Models;
+
+namespace UniversalDownloader.Core.ViewModels;
+
+/// <summary>
+/// Primary window ViewModel implementing the shared UI/UX specification
+/// (<c>docs/specs/UI_UX_SPEC.md</c>) while delegating 100% of domain logic to
+/// <see cref="IDownloaderClient"/>.
+/// </summary>
+public sealed partial class MainViewModel : ObservableObject, IDisposable
+{
+    private const int MaxRetainedLogLines = 2000;
+    private const uint DefaultHistoryLimit = 50;
+
+    private readonly IDownloaderClient _client;
+    private readonly IFilePickerService _filePicker;
+    private readonly IExplorerService _explorer;
+    private readonly ITaskbarProgressService _taskbar;
+    private readonly INotificationService _notifications;
+    private readonly IClipboardService _clipboard;
+    private readonly IThemeService _themeService;
+
+    private readonly Dictionary<string, JobSnapshot> _jobsById = new(StringComparer.Ordinal);
+    private readonly List<string> _jobOrder = [];
+    private readonly List<HistoryEntryDto> _historyEntries = [];
+
+    private AppSettingsDto _settings;
+    private bool _suppressCookieSync;
+    private bool _isDisposed;
+
+    public SettingsViewModel Settings { get; }
+
+    public ObservableCollection<BrowserInfo> SupportedBrowsers { get; } = [];
+
+    public ObservableCollection<QueueItemViewModel> QueueAndHistoryItems { get; } = [];
+
+    public IReadOnlyList<VideoResolution> ResolutionOptions { get; } =
+    [
+        VideoResolution.P1080,
+        VideoResolution.P720,
+        VideoResolution.P480,
+    ];
+
+    // -------------------------------------------------------------------------
+    // Hero Download Card State
+    // -------------------------------------------------------------------------
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsYouTubeSelected))]
+    [NotifyPropertyChangedFor(nameof(IsInstagramSelected))]
+    [NotifyPropertyChangedFor(nameof(ShowYouTubeOptions))]
+    [NotifyPropertyChangedFor(nameof(ShowResolutionPicker))]
+    [NotifyPropertyChangedFor(nameof(UrlInputLabel))]
+    [NotifyPropertyChangedFor(nameof(UrlInputPlaceholder))]
+    [NotifyPropertyChangedFor(nameof(PrimaryActionLabel))]
+    private DownloadTarget _selectedTarget = DownloadTarget.YouTube;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasUrlText))]
+    private string _url = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAutoSwitchHint))]
+    private string? _autoSwitchHint;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsYouTubeVideoMode))]
+    [NotifyPropertyChangedFor(nameof(IsYouTubeAudioMode))]
+    [NotifyPropertyChangedFor(nameof(ShowResolutionPicker))]
+    [NotifyPropertyChangedFor(nameof(PrimaryActionLabel))]
+    private YouTubeMode _youTubeMode = YouTubeMode.Video;
+
+    [ObservableProperty]
+    private VideoResolution _resolution = VideoResolution.P1080;
+
+    [ObservableProperty]
+    private bool _useFirefoxCookies;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAdvancedNone))]
+    [NotifyPropertyChangedFor(nameof(IsAdvancedBrowser))]
+    [NotifyPropertyChangedFor(nameof(IsAdvancedCookieFile))]
+    private AdvancedCookieSource _advancedCookieSource = AdvancedCookieSource.None;
+
+    [ObservableProperty]
+    private BrowserInfo? _selectedBrowser;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CookieFileDisplayText))]
+    private string _cookieFilePath = string.Empty;
+
+    [ObservableProperty]
+    private bool _isAdvancedCookiesExpanded;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MetaLineText))]
+    private string _outputDir = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasFormError))]
+    private string? _formError;
+
+    // -------------------------------------------------------------------------
+    // Header / Tool Readiness / Theme State
+    // -------------------------------------------------------------------------
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SidecarChipLabel))]
+    [NotifyPropertyChangedFor(nameof(HasSidecarIssue))]
+    [NotifyPropertyChangedFor(nameof(IsSidecarUpdating))]
+    [NotifyPropertyChangedFor(nameof(IsSidecarReady))]
+    private SidecarStatusDto _sidecarStatus;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ThemeLabel))]
+    private ThemePreference _currentTheme = ThemePreference.System;
+
+    // -------------------------------------------------------------------------
+    // Active Status & Progress Panel State
+    // -------------------------------------------------------------------------
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DisplayedJobState))]
+    [NotifyPropertyChangedFor(nameof(StatusPhaseLabel))]
+    [NotifyPropertyChangedFor(nameof(StatusPillLabel))]
+    [NotifyPropertyChangedFor(nameof(HeroPercentText))]
+    [NotifyPropertyChangedFor(nameof(IsIndeterminateProgress))]
+    [NotifyPropertyChangedFor(nameof(ProgressBarValue))]
+    [NotifyPropertyChangedFor(nameof(MetaLineText))]
+    [NotifyPropertyChangedFor(nameof(ShowErrorCallout))]
+    [NotifyPropertyChangedFor(nameof(ErrorCalloutTitle))]
+    [NotifyPropertyChangedFor(nameof(ErrorCalloutHint))]
+    [NotifyPropertyChangedFor(nameof(ShowSwitchToFirefoxAction))]
+    [NotifyPropertyChangedFor(nameof(CanCancelDisplayedJob))]
+    [NotifyPropertyChangedFor(nameof(CanRevealDisplayedJob))]
+    [NotifyPropertyChangedFor(nameof(CanRetryDisplayedJob))]
+    [NotifyPropertyChangedFor(nameof(IsDisplayedJobActive))]
+    private JobSnapshot? _displayedJob;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PrimaryActionLabel))]
+    private bool _hasActiveJob;
+
+    // -------------------------------------------------------------------------
+    // Queue & Activity Log State
+    // -------------------------------------------------------------------------
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LogToggleLabel))]
+    private bool _isLogExpanded;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasLogs))]
+    private string _activityLogText = string.Empty;
+
+    [ObservableProperty]
+    private bool _hasQueueOrHistoryItems;
+
+    [ObservableProperty]
+    private bool _canClearFinished;
+
+    [ObservableProperty]
+    private string _queueHeaderTitle = "Queue & Recent";
+
+    public MainViewModel(
+        IDownloaderClient client,
+        IFilePickerService filePicker,
+        IExplorerService explorer,
+        ITaskbarProgressService taskbar,
+        INotificationService notifications,
+        IClipboardService clipboard,
+        IThemeService themeService)
+    {
+        _client = client;
+        _filePicker = filePicker;
+        _explorer = explorer;
+        _taskbar = taskbar;
+        _notifications = notifications;
+        _clipboard = clipboard;
+        _themeService = themeService;
+
+        Settings = new SettingsViewModel(client, filePicker, themeService);
+
+        _settings = new AppSettingsDto(
+            OutputDir: string.Empty,
+            Theme: ThemePreference.System,
+            DefaultYouTubeMode: YouTubeMode.Video,
+            DefaultYouTubeResolution: VideoResolution.P1080,
+            DefaultUseFirefoxCookies: false,
+            MaxConcurrentDownloads: 1,
+            AutoCheckYtDlpUpdates: true,
+            AutoDetectUrlTarget: true,
+            AllowSystemBinaries: false);
+
+        _sidecarStatus = new SidecarStatusDto(
+            Health: SidecarHealth.Checking,
+            YtDlp: new ToolVersionInfo("yt-dlp", false, null, null, false),
+            Ffmpeg: new ToolVersionInfo("ffmpeg", false, null, null, false),
+            Deno: new ToolVersionInfo("deno", false, null, null, false),
+            SummaryMessage: "Checking bundled tools...");
+
+        _client.EventReceived += HandleEvent;
+    }
+
+    // -------------------------------------------------------------------------
+    // Computed Presentation Properties
+    // -------------------------------------------------------------------------
+
+    public bool IsYouTubeSelected => SelectedTarget == DownloadTarget.YouTube;
+    public bool IsInstagramSelected => SelectedTarget == DownloadTarget.Instagram;
+    public bool ShowYouTubeOptions => SelectedTarget == DownloadTarget.YouTube;
+    public bool IsYouTubeVideoMode => YouTubeMode == YouTubeMode.Video;
+    public bool IsYouTubeAudioMode => YouTubeMode == YouTubeMode.AudioMp3;
+    public bool ShowResolutionPicker => SelectedTarget == DownloadTarget.YouTube && YouTubeMode == YouTubeMode.Video;
+
+    public string UrlInputLabel =>
+        SelectedTarget == DownloadTarget.YouTube
+            ? "Paste a YouTube link"
+            : "Paste an Instagram link";
+
+    public string UrlInputPlaceholder =>
+        SelectedTarget == DownloadTarget.YouTube
+            ? "https://youtube.com/watch?v=..."
+            : "https://instagram.com/reel/...";
+
+    public bool HasUrlText => !string.IsNullOrWhiteSpace(Url);
+    public bool HasAutoSwitchHint => !string.IsNullOrWhiteSpace(AutoSwitchHint);
+    public bool HasFormError => !string.IsNullOrWhiteSpace(FormError);
+
+    public bool IsAdvancedNone => AdvancedCookieSource == AdvancedCookieSource.None;
+    public bool IsAdvancedBrowser => AdvancedCookieSource == AdvancedCookieSource.OtherBrowser;
+    public bool IsAdvancedCookieFile => AdvancedCookieSource == AdvancedCookieSource.CookieFile;
+
+    public string CookieFileDisplayText =>
+        string.IsNullOrWhiteSpace(CookieFilePath) ? "No cookies.txt file selected" : CookieFilePath;
+
+    public string PrimaryActionLabel
+    {
+        get
+        {
+            if (HasActiveJob)
+            {
+                return "Add to Queue";
+            }
+
+            if (SelectedTarget == DownloadTarget.YouTube && YouTubeMode == YouTubeMode.AudioMp3)
+            {
+                return "Download MP3";
+            }
+
+            return "Download";
+        }
+    }
+
+    public string SidecarChipLabel => DisplayFormatters.FormatSidecarChipLabel(SidecarStatus.Health);
+    public bool IsSidecarReady => SidecarStatus.Health == SidecarHealth.Ready;
+    public bool IsSidecarUpdating => SidecarStatus.Health == SidecarHealth.Updating;
+    public bool HasSidecarIssue => SidecarStatus.Health is SidecarHealth.Degraded or SidecarHealth.Missing;
+
+    public string ThemeLabel => DisplayFormatters.FormatThemeLabel(CurrentTheme);
+
+    public JobState? DisplayedJobState => DisplayedJob?.State;
+
+    public string StatusPhaseLabel => DisplayFormatters.FormatPhaseLabel(DisplayedJob);
+    public string StatusPillLabel => DisplayFormatters.FormatStatePill(DisplayedJob?.State);
+    public string HeroPercentText => DisplayFormatters.FormatHeroPercent(DisplayedJob);
+
+    public bool IsDisplayedJobActive =>
+        DisplayedJob is { } job && DisplayFormatters.IsActiveState(job.State);
+
+    public bool IsIndeterminateProgress =>
+        DisplayedJob is { } job && job.State is JobState.Preparing or JobState.Processing;
+
+    public double ProgressBarValue
+    {
+        get
+        {
+            if (DisplayedJob is null)
+            {
+                return 0d;
+            }
+
+            return DisplayedJob.State switch
+            {
+                JobState.Completed => 100d,
+                JobState.Downloading when DisplayedJob.Percent is { } p => Math.Clamp(p, 0f, 100f),
+                JobState.Failed or JobState.Cancelled when DisplayedJob.Percent is { } p => Math.Clamp(p, 0f, 100f),
+                _ => 0d,
+            };
+        }
+    }
+
+    public string MetaLineText => DisplayFormatters.FormatMetaLine(DisplayedJob, OutputDir);
+
+    public bool ShowErrorCallout =>
+        DisplayedJob is { State: JobState.Failed } job &&
+        (!string.IsNullOrWhiteSpace(job.Error) || !string.IsNullOrWhiteSpace(job.ErrorHint));
+
+    public string ErrorCalloutTitle =>
+        string.IsNullOrWhiteSpace(DisplayedJob?.Error)
+            ? "Download failed"
+            : DisplayedJob!.Error!;
+
+    public string ErrorCalloutHint =>
+        DisplayedJob?.ErrorHint ?? string.Empty;
+
+    public bool ShowSwitchToFirefoxAction =>
+        ShowErrorCallout &&
+        !UseFirefoxCookies &&
+        DisplayedJob?.ErrorHint is { } hint &&
+        hint.Contains("Firefox", StringComparison.OrdinalIgnoreCase);
+
+    public bool CanCancelDisplayedJob =>
+        DisplayedJob is { } job &&
+        (job.State == JobState.Queued || DisplayFormatters.IsActiveState(job.State));
+
+    public bool CanRevealDisplayedJob =>
+        DisplayedJob is { State: JobState.Completed };
+
+    public bool CanRetryDisplayedJob =>
+        DisplayedJob is { State: JobState.Failed or JobState.Cancelled };
+
+    public string LogToggleLabel => IsLogExpanded ? "Hide output" : "Show output";
+    public bool HasLogs => !string.IsNullOrWhiteSpace(ActivityLogText);
+
+    // -------------------------------------------------------------------------
+    // Lifecycle & Initialization
+    // -------------------------------------------------------------------------
+
+    /// <summary>
+    /// Hydrates initial settings, supported browsers, sidecar status, jobs, and history from core.
+    /// </summary>
+    public void Initialize()
+    {
+        var settings = _client.GetSettings();
+        ApplySettings(settings, applyDefaultsToForm: true);
+
+        SupportedBrowsers.Clear();
+        foreach (var browser in _client.SupportedBrowsers())
+        {
+            SupportedBrowsers.Add(browser);
+        }
+
+        SidecarStatus = _client.GetSidecarStatus();
+        Settings.ApplySettings(settings);
+        Settings.ApplySidecarStatus(SidecarStatus);
+
+        SyncJobs(_client.ListJobs());
+        ReloadHistory();
+    }
+
+    public void Shutdown()
+    {
+        Dispose();
+    }
+
+    public void Dispose()
+    {
+        if (_isDisposed)
+        {
+            return;
+        }
+
+        _isDisposed = true;
+        _client.EventReceived -= HandleEvent;
+        _client.Shutdown();
+    }
+
+    // -------------------------------------------------------------------------
+    // Property Change Hooks (Auto-Detect & Cookie Mutual Exclusivity)
+    // -------------------------------------------------------------------------
+
+    partial void OnUrlChanged(string value)
+    {
+        FormError = null;
+        AutoSwitchHint = null;
+
+        if (!_settings.AutoDetectUrlTarget || string.IsNullOrWhiteSpace(value))
+        {
+            return;
+        }
+
+        var detected = _client.DetectTarget(value);
+        if (detected is { } target && target != SelectedTarget)
+        {
+            SelectedTarget = target;
+            AutoSwitchHint = target == DownloadTarget.Instagram
+                ? "Switched to Instagram"
+                : "Switched to YouTube";
+        }
+    }
+
+    partial void OnSelectedTargetChanged(DownloadTarget value)
+    {
+        FormError = null;
+    }
+
+    partial void OnUseFirefoxCookiesChanged(bool value)
+    {
+        if (_suppressCookieSync)
+        {
+            return;
+        }
+
+        if (value)
+        {
+            _suppressCookieSync = true;
+            try
+            {
+                AdvancedCookieSource = AdvancedCookieSource.None;
+                SelectedBrowser = null;
+                CookieFilePath = string.Empty;
+            }
+            finally
+            {
+                _suppressCookieSync = false;
+            }
+        }
+
+        FormError = null;
+    }
+
+    partial void OnAdvancedCookieSourceChanged(AdvancedCookieSource value)
+    {
+        if (_suppressCookieSync)
+        {
+            return;
+        }
+
+        if (value != AdvancedCookieSource.None)
+        {
+            _suppressCookieSync = true;
+            try
+            {
+                UseFirefoxCookies = false;
+                if (value == AdvancedCookieSource.OtherBrowser && SelectedBrowser is null)
+                {
+                    SelectedBrowser = SupportedBrowsers.FirstOrDefault(b => b.Detected && b.Kind != BrowserKind.Firefox)
+                        ?? SupportedBrowsers.FirstOrDefault(b => b.Kind != BrowserKind.Firefox)
+                        ?? SupportedBrowsers.FirstOrDefault();
+                }
+            }
+            finally
+            {
+                _suppressCookieSync = false;
+            }
+        }
+
+        FormError = null;
+    }
+
+    partial void OnSelectedBrowserChanged(BrowserInfo? value)
+    {
+        if (_suppressCookieSync || value is null)
+        {
+            return;
+        }
+
+        _suppressCookieSync = true;
+        try
+        {
+            UseFirefoxCookies = false;
+            AdvancedCookieSource = AdvancedCookieSource.OtherBrowser;
+        }
+        finally
+        {
+            _suppressCookieSync = false;
+        }
+
+        FormError = null;
+    }
+
+    partial void OnCookieFilePathChanged(string value)
+    {
+        if (_suppressCookieSync || string.IsNullOrWhiteSpace(value))
+        {
+            return;
+        }
+
+        _suppressCookieSync = true;
+        try
+        {
+            UseFirefoxCookies = false;
+            AdvancedCookieSource = AdvancedCookieSource.CookieFile;
+        }
+        finally
+        {
+            _suppressCookieSync = false;
+        }
+
+        FormError = null;
+    }
+
+    // -------------------------------------------------------------------------
+    // Cookie Config Builder (Pure Mapping to FFI DTO)
+    // -------------------------------------------------------------------------
+
+    public CookieConfig BuildCookieConfig()
+    {
+        if (UseFirefoxCookies)
+        {
+            return new CookieConfig.FirefoxDefault();
+        }
+
+        return AdvancedCookieSource switch
+        {
+            AdvancedCookieSource.OtherBrowser when SelectedBrowser is not null =>
+                new CookieConfig.Browser(SelectedBrowser.Kind),
+            AdvancedCookieSource.CookieFile when !string.IsNullOrWhiteSpace(CookieFilePath) =>
+                new CookieConfig.CookieFile(CookieFilePath.Trim()),
+            _ => new CookieConfig.None(),
+        };
+    }
+
+    // -------------------------------------------------------------------------
+    // User Commands
+    // -------------------------------------------------------------------------
+
+    [RelayCommand]
+    public void SelectTarget(DownloadTarget target)
+    {
+        AutoSwitchHint = null;
+        SelectedTarget = target;
+    }
+
+    [RelayCommand]
+    public void SelectYouTubeMode(YouTubeMode mode)
+    {
+        YouTubeMode = mode;
+    }
+
+    [RelayCommand]
+    private async Task PasteUrlAsync()
+    {
+        var text = await _clipboard.GetTextAsync();
+        if (!string.IsNullOrWhiteSpace(text))
+        {
+            Url = text.Trim();
+        }
+    }
+
+    [RelayCommand]
+    private void ClearUrl()
+    {
+        Url = string.Empty;
+        FormError = null;
+        AutoSwitchHint = null;
+    }
+
+    [RelayCommand]
+    private async Task BrowseOutputDirAsync()
+    {
+        var picked = await _filePicker.PickFolderAsync(OutputDir);
+        if (string.IsNullOrWhiteSpace(picked))
+        {
+            return;
+        }
+
+        CommitOutputDir(picked);
+    }
+
+    [RelayCommand]
+    public void CommitOutputDir(string? path = null)
+    {
+        var targetDir = (path ?? OutputDir).Trim();
+        if (string.IsNullOrWhiteSpace(targetDir))
+        {
+            return;
+        }
+
+        try
+        {
+            var resolved = _client.SetOutputDir(targetDir);
+            OutputDir = resolved;
+            _settings = _settings with { OutputDir = resolved };
+            FormError = null;
+        }
+        catch (DownloaderException ex)
+        {
+            FormError = ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    private async Task BrowseCookieFileAsync()
+    {
+        var picked = await _filePicker.PickCookieFileAsync();
+        if (!string.IsNullOrWhiteSpace(picked))
+        {
+            CookieFilePath = picked;
+        }
+    }
+
+    [RelayCommand]
+    private void ClearCookieFile()
+    {
+        _suppressCookieSync = true;
+        try
+        {
+            CookieFilePath = string.Empty;
+            if (AdvancedCookieSource == AdvancedCookieSource.CookieFile)
+            {
+                AdvancedCookieSource = AdvancedCookieSource.None;
+            }
+        }
+        finally
+        {
+            _suppressCookieSync = false;
+        }
+    }
+
+    [RelayCommand]
+    public void StartDownload()
+    {
+        FormError = null;
+        var trimmedDir = OutputDir.Trim();
+        var request = new DownloadRequestDto(
+            Target: SelectedTarget,
+            Url: Url.Trim(),
+            OutputDir: string.IsNullOrWhiteSpace(trimmedDir) ? null : trimmedDir,
+            YouTubeMode: YouTubeMode,
+            Resolution: Resolution,
+            Cookies: BuildCookieConfig());
+
+        try
+        {
+            var snapshot = _client.EnqueueDownload(request);
+            UpsertJobSnapshot(snapshot, notifyCompletion: false);
+            Url = string.Empty;
+            AutoSwitchHint = null;
+        }
+        catch (DownloaderException ex)
+        {
+            FormError = ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    public void CancelDisplayedJob()
+    {
+        if (DisplayedJob is null)
+        {
+            return;
+        }
+
+        CancelJobById(DisplayedJob.Id);
+    }
+
+    [RelayCommand]
+    public void RevealDisplayedJob()
+    {
+        if (DisplayedJob is null)
+        {
+            return;
+        }
+
+        var primaryFile = DisplayedJob.OutputFiles.Count > 0 ? DisplayedJob.OutputFiles[0] : null;
+        _explorer.RevealFileOrFolder(primaryFile, DisplayedJob.OutputDir);
+    }
+
+    [RelayCommand]
+    public void RetryDisplayedJob()
+    {
+        if (DisplayedJob is null)
+        {
+            return;
+        }
+
+        RetryJobById(DisplayedJob.Id);
+    }
+
+    [RelayCommand]
+    public void SwitchToFirefoxCookiesAndRetry()
+    {
+        UseFirefoxCookies = true;
+        if (DisplayedJob is { } failedJob)
+        {
+            var request = new DownloadRequestDto(
+                Target: failedJob.Target,
+                Url: failedJob.Url,
+                OutputDir: string.IsNullOrWhiteSpace(failedJob.OutputDir) ? null : failedJob.OutputDir,
+                YouTubeMode: YouTubeMode,
+                Resolution: Resolution,
+                Cookies: new CookieConfig.FirefoxDefault());
+            try
+            {
+                var snapshot = _client.EnqueueDownload(request);
+                UpsertJobSnapshot(snapshot, notifyCompletion: false);
+                FormError = null;
+            }
+            catch (DownloaderException ex)
+            {
+                FormError = ex.Message;
+            }
+        }
+    }
+
+    [RelayCommand]
+    public void CancelItem(QueueItemViewModel? item)
+    {
+        if (item is null || item.IsHistoryEntry)
+        {
+            return;
+        }
+
+        CancelJobById(item.Id);
+    }
+
+    [RelayCommand]
+    public void RevealItem(QueueItemViewModel? item)
+    {
+        if (item is null)
+        {
+            return;
+        }
+
+        _explorer.RevealFileOrFolder(item.PrimaryOutputFile, item.OutputDir);
+    }
+
+    [RelayCommand]
+    public void CopyItemUrl(QueueItemViewModel? item)
+    {
+        if (item is null || string.IsNullOrWhiteSpace(item.Url))
+        {
+            return;
+        }
+
+        _clipboard.SetText(item.Url);
+    }
+
+    [RelayCommand]
+    public void RetryItem(QueueItemViewModel? item)
+    {
+        if (item is null || item.IsHistoryEntry)
+        {
+            return;
+        }
+
+        RetryJobById(item.Id);
+    }
+
+    [RelayCommand]
+    public void RemoveItem(QueueItemViewModel? item)
+    {
+        if (item is null)
+        {
+            return;
+        }
+
+        try
+        {
+            if (item.IsHistoryEntry)
+            {
+                _client.DeleteHistoryEntry(item.Id);
+                ReloadHistory();
+            }
+            else
+            {
+                _client.RemoveJob(item.Id);
+                _jobsById.Remove(item.Id);
+                _jobOrder.Remove(item.Id);
+                RefreshDerivedQueueState();
+            }
+        }
+        catch (DownloaderException ex)
+        {
+            FormError = ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    public void ClearFinished()
+    {
+        _client.ClearFinishedJobs();
+        try
+        {
+            _client.ClearHistory();
+        }
+        catch (DownloaderException)
+        {
+            // Keep UI responsive even if history store is unavailable.
+        }
+
+        SyncJobs(_client.ListJobs());
+        ReloadHistory();
+    }
+
+    [RelayCommand]
+    public void ToggleLog()
+    {
+        IsLogExpanded = !IsLogExpanded;
+    }
+
+    [RelayCommand]
+    public void CopyLog()
+    {
+        if (!string.IsNullOrWhiteSpace(ActivityLogText))
+        {
+            _clipboard.SetText(ActivityLogText);
+        }
+    }
+
+    [RelayCommand]
+    public void CycleTheme()
+    {
+        var next = CurrentTheme switch
+        {
+            ThemePreference.System => ThemePreference.Light,
+            ThemePreference.Light => ThemePreference.Dark,
+            ThemePreference.Dark => ThemePreference.System,
+            _ => ThemePreference.System,
+        };
+
+        var updatedSettings = _settings with { Theme = next };
+        try
+        {
+            var saved = _client.UpdateSettings(updatedSettings);
+            ApplySettings(saved, applyDefaultsToForm: false);
+        }
+        catch (DownloaderException ex)
+        {
+            FormError = ex.Message;
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Core Event Processing (Always Invoked on UI Thread via CoreEventBridge)
+    // -------------------------------------------------------------------------
+
+    public void HandleEvent(DownloaderEvent @event)
+    {
+        switch (@event)
+        {
+            case DownloaderEvent.JobUpdated updated:
+                UpsertJobSnapshot(updated.Job, notifyCompletion: true);
+                break;
+
+            case DownloaderEvent.JobLogAppended logEvent:
+                AppendJobLog(logEvent.JobId, logEvent.Line);
+                break;
+
+            case DownloaderEvent.FileCommitted committed:
+                AppendCommittedFile(committed.JobId, committed.FinalPath);
+                break;
+
+            case DownloaderEvent.QueueChanged queueChanged:
+                SyncJobs(queueChanged.Jobs);
+                break;
+
+            case DownloaderEvent.SidecarStatusChanged sidecarChanged:
+                SidecarStatus = sidecarChanged.Status;
+                Settings.ApplySidecarStatus(sidecarChanged.Status);
+                break;
+
+            case DownloaderEvent.SettingsChanged settingsChanged:
+                ApplySettings(settingsChanged.Settings, applyDefaultsToForm: false);
+                Settings.ApplySettings(settingsChanged.Settings);
+                break;
+
+            case DownloaderEvent.HistoryChanged:
+                ReloadHistory();
+                break;
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Internal Helpers
+    // -------------------------------------------------------------------------
+
+    private void CancelJobById(string jobId)
+    {
+        try
+        {
+            _client.CancelJob(jobId);
+        }
+        catch (DownloaderException ex)
+        {
+            FormError = ex.Message;
+        }
+    }
+
+    private void RetryJobById(string jobId)
+    {
+        try
+        {
+            var retried = _client.RetryJob(jobId);
+            UpsertJobSnapshot(retried, notifyCompletion: false);
+            FormError = null;
+        }
+        catch (DownloaderException ex)
+        {
+            FormError = ex.Message;
+        }
+    }
+
+    private void ApplySettings(AppSettingsDto settings, bool applyDefaultsToForm)
+    {
+        _settings = settings;
+        OutputDir = settings.OutputDir;
+        CurrentTheme = settings.Theme;
+        _themeService.ApplyTheme(settings.Theme);
+
+        if (applyDefaultsToForm)
+        {
+            YouTubeMode = settings.DefaultYouTubeMode;
+            Resolution = settings.DefaultYouTubeResolution;
+            UseFirefoxCookies = settings.DefaultUseFirefoxCookies;
+        }
+    }
+
+    private void UpsertJobSnapshot(JobSnapshot snapshot, bool notifyCompletion)
+    {
+        var previousState = _jobsById.TryGetValue(snapshot.Id, out var existing)
+            ? existing.State
+            : (JobState?)null;
+
+        _jobsById[snapshot.Id] = snapshot;
+        if (!_jobOrder.Contains(snapshot.Id))
+        {
+            _jobOrder.Add(snapshot.Id);
+        }
+
+        RefreshDerivedQueueState();
+
+        if (notifyCompletion && previousState != snapshot.State)
+        {
+            var displayTitle = !string.IsNullOrWhiteSpace(snapshot.Title)
+                ? snapshot.Title!
+                : snapshot.Url;
+
+            if (snapshot.State == JobState.Completed)
+            {
+                var primaryFile = snapshot.OutputFiles.Count > 0 ? snapshot.OutputFiles[0] : null;
+                _notifications.NotifyDownloadCompleted(displayTitle, primaryFile, snapshot.OutputDir);
+            }
+            else if (snapshot.State == JobState.Failed)
+            {
+                var summary = !string.IsNullOrWhiteSpace(snapshot.Error)
+                    ? snapshot.Error!
+                    : "Download failed.";
+                _notifications.NotifyDownloadFailed(displayTitle, summary);
+            }
+        }
+    }
+
+    private void AppendJobLog(string jobId, string line)
+    {
+        if (!_jobsById.TryGetValue(jobId, out var snapshot))
+        {
+            return;
+        }
+
+        var updatedLogs = new List<string>(Math.Min(snapshot.Logs.Count + 1, MaxRetainedLogLines));
+        var startIndex = snapshot.Logs.Count >= MaxRetainedLogLines
+            ? snapshot.Logs.Count - MaxRetainedLogLines + 1
+            : 0;
+        for (var i = startIndex; i < snapshot.Logs.Count; i++)
+        {
+            updatedLogs.Add(snapshot.Logs[i]);
+        }
+
+        updatedLogs.Add(line);
+        var updatedSnapshot = snapshot with { Logs = updatedLogs };
+        _jobsById[jobId] = updatedSnapshot;
+
+        if (DisplayedJob?.Id == jobId)
+        {
+            DisplayedJob = updatedSnapshot;
+            ActivityLogText = string.Join(Environment.NewLine, updatedLogs);
+        }
+    }
+
+    private void AppendCommittedFile(string jobId, string finalPath)
+    {
+        if (!_jobsById.TryGetValue(jobId, out var snapshot))
+        {
+            return;
+        }
+
+        if (snapshot.OutputFiles.Contains(finalPath, StringComparer.Ordinal))
+        {
+            return;
+        }
+
+        var updatedFiles = new List<string>(snapshot.OutputFiles.Count + 1);
+        updatedFiles.AddRange(snapshot.OutputFiles);
+        updatedFiles.Add(finalPath);
+
+        _jobsById[jobId] = snapshot with { OutputFiles = updatedFiles };
+        RefreshDerivedQueueState();
+    }
+
+    private void SyncJobs(IReadOnlyList<JobSnapshot> jobs)
+    {
+        _jobsById.Clear();
+        _jobOrder.Clear();
+
+        foreach (var job in jobs)
+        {
+            _jobsById[job.Id] = job;
+            _jobOrder.Add(job.Id);
+        }
+
+        RefreshDerivedQueueState();
+    }
+
+    private void ReloadHistory()
+    {
+        _historyEntries.Clear();
+        try
+        {
+            var entries = _client.ListHistory(DefaultHistoryLimit);
+            _historyEntries.AddRange(entries);
+        }
+        catch (DownloaderException)
+        {
+            // History retrieval error shouldn't block active downloads.
+        }
+
+        RefreshDerivedQueueState();
+    }
+
+    private void RefreshDerivedQueueState()
+    {
+        var orderedJobs = _jobOrder
+            .Where(_jobsById.ContainsKey)
+            .Select(id => _jobsById[id])
+            .ToList();
+
+        HasActiveJob = orderedJobs.Any(j => DisplayFormatters.IsActiveState(j.State));
+
+        // DisplayedJob priority: active job -> queued job -> most recently created/updated job
+        JobSnapshot? nextDisplayed =
+            orderedJobs.FirstOrDefault(j => DisplayFormatters.IsActiveState(j.State))
+            ?? orderedJobs.FirstOrDefault(j => j.State == JobState.Queued)
+            ?? orderedJobs.OrderByDescending(j => j.CreatedAtMs).FirstOrDefault();
+
+        DisplayedJob = nextDisplayed;
+        ActivityLogText = nextDisplayed is { Logs.Count: > 0 }
+            ? string.Join(Environment.NewLine, nextDisplayed.Logs)
+            : string.Empty;
+
+        UpdateTaskbarProgress(nextDisplayed);
+        RebuildQueueAndHistoryCollection(orderedJobs);
+    }
+
+    private void UpdateTaskbarProgress(JobSnapshot? displayed)
+    {
+        if (displayed is null)
+        {
+            _taskbar.SetProgressState(TaskbarProgressState.NoProgress);
+            return;
+        }
+
+        switch (displayed.State)
+        {
+            case JobState.Preparing:
+            case JobState.Processing:
+                _taskbar.SetProgressState(TaskbarProgressState.Indeterminate);
+                break;
+
+            case JobState.Downloading:
+                _taskbar.SetProgressState(TaskbarProgressState.Normal);
+                var percent = (ulong)Math.Round(Math.Clamp(displayed.Percent ?? 0f, 0f, 100f) * 10d);
+                _taskbar.SetProgressValue(percent, 1000UL);
+                break;
+
+            case JobState.Failed:
+                _taskbar.SetProgressState(TaskbarProgressState.Error);
+                _taskbar.SetProgressValue(100UL, 100UL);
+                break;
+
+            default:
+                _taskbar.SetProgressState(TaskbarProgressState.NoProgress);
+                break;
+        }
+    }
+
+    private void RebuildQueueAndHistoryCollection(List<JobSnapshot> orderedJobs)
+    {
+        var activeIds = new HashSet<string>(orderedJobs.Select(j => j.Id), StringComparer.Ordinal);
+
+        // Build desired sequence: active/queued jobs (newest first for terminal, FIFO for queued/active) + non-duplicate history.
+        var desiredItems = new List<QueueItemViewModel>(orderedJobs.Count + _historyEntries.Count);
+
+        var existingById = QueueAndHistoryItems.ToDictionary(i => i.Id, StringComparer.Ordinal);
+
+        foreach (var job in orderedJobs)
+        {
+            if (existingById.TryGetValue(job.Id, out var existing) && !existing.IsHistoryEntry)
+            {
+                existing.UpdateFromSnapshot(job);
+                desiredItems.Add(existing);
+            }
+            else
+            {
+                desiredItems.Add(new QueueItemViewModel(job));
+            }
+        }
+
+        foreach (var history in _historyEntries)
+        {
+            if (activeIds.Contains(history.Id))
+            {
+                continue;
+            }
+
+            desiredItems.Add(new QueueItemViewModel(history));
+        }
+
+        QueueAndHistoryItems.Clear();
+        foreach (var item in desiredItems)
+        {
+            QueueAndHistoryItems.Add(item);
+        }
+
+        HasQueueOrHistoryItems = QueueAndHistoryItems.Count > 0;
+        CanClearFinished = QueueAndHistoryItems.Any(i => i.CanRemove);
+        QueueHeaderTitle = QueueAndHistoryItems.Count > 0
+            ? $"Queue & Recent ({QueueAndHistoryItems.Count})"
+            : "Queue & Recent";
+    }
+}

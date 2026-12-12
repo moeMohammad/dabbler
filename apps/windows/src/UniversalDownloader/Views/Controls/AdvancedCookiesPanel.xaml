@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="UniversalDownloader.Views.Controls.AdvancedCookiesPanel"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:models="using:UniversalDownloader.Core.Models">
+
+    <Expander
+        HorizontalAlignment="Stretch"
+        HorizontalContentAlignment="Stretch"
+        IsExpanded="{x:Bind ViewModel.IsAdvancedCookiesExpanded, Mode=TwoWay}"
+        Header="Advanced Cookies (Browser / cookies.txt)">
+        <StackPanel Spacing="12" Padding="0,4,0,4">
+            <TextBlock
+                Text="Firefox cookies are recommended on Windows. Chrome and Edge may lock or encrypt their cookie database while running."
+                Style="{StaticResource CaptionTextBlockStyle}"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                TextWrapping="Wrap" />
+
+            <RadioButtons
+                x:Name="CookieModeRadioButtons"
+                MaxColumns="3"
+                SelectionChanged="OnCookieModeSelectionChanged">
+                <RadioButton x:Name="NoneRadio" Content="None" Tag="None" />
+                <RadioButton x:Name="BrowserRadio" Content="Other Browser" Tag="OtherBrowser" />
+                <RadioButton x:Name="FileRadio" Content="Netscape cookies.txt" Tag="CookieFile" />
+            </RadioButtons>
+
+            <!-- Other Browser Selector -->
+            <StackPanel
+                Spacing="6"
+                Visibility="{x:Bind ViewModel.IsAdvancedBrowser, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                <TextBlock
+                    Text="Browser profile source"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <ComboBox
+                    HorizontalAlignment="Stretch"
+                    PlaceholderText="Select an installed browser"
+                    ItemsSource="{x:Bind ViewModel.SupportedBrowsers, Mode=OneWay}"
+                    SelectedItem="{x:Bind ViewModel.SelectedBrowser, Mode=TwoWay}">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="models:BrowserInfo">
+                            <TextBlock Text="{x:Bind SelectionLabel}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+            </StackPanel>
+
+            <!-- Netscape cookies.txt File Picker -->
+            <Grid
+                ColumnSpacing="8"
+                Visibility="{x:Bind ViewModel.IsAdvancedCookieFile, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBox
+                    Grid.Column="0"
+                    IsReadOnly="True"
+                    PlaceholderText="No cookies.txt file selected"
+                    Text="{x:Bind ViewModel.CookieFilePath, Mode=OneWay}" />
+                <Button
+                    Grid.Column="1"
+                    Content="Browse..."
+                    Command="{x:Bind ViewModel.BrowseCookieFileCommand}" />
+                <Button
+                    Grid.Column="2"
+                    Content="Clear"
+                    Command="{x:Bind ViewModel.ClearCookieFileCommand}" />
+            </Grid>
+        </StackPanel>
+    </Expander>
+</UserControl>

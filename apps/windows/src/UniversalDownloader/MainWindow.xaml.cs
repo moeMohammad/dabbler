@@ -1,0 +1,133 @@
+using Microsoft.UI;
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
+using UniversalDownloader.Core.Abstractions;
+using UniversalDownloader.Core.Models;
+using UniversalDownloader.Core.ViewModels;
+using UniversalDownloader.Native;
+using UniversalDownloader.Services;
+using Windows.Graphics;
+using WinRT.Interop;
+
+namespace UniversalDownloader;
+
+/// <summary>
+/// Main application window configuring MicaBackdrop, custom titlebar,
+/// minimum/default dimensions per UI_UX_SPEC, HWND-bound Windows services,
+/// and guaranteed Rust core shutdown on <see cref="Window.Closed"/>.
+/// </summary>
+public sealed partial class MainWindow : Window, IThemeService
+{
+    private const int DefaultWidthDip = 760;
+    private const int DefaultHeightDip = 720;
+    private const int MinWidthDip = 540;
+    private const int MinHeightDip = 560;
+
+    private readonly IntPtr _hwnd;
+    private readonly AppWindow _appWindow;
+    private readonly MainViewModel _viewModel;
+    private bool _coreShutdownDone;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+
+        _hwnd = WindowNative.GetWindowHandle(this);
+        var windowId = Win32Interop.GetWindowIdFromWindow(_hwnd);
+        _appWindow = AppWindow.GetFromWindowId(windowId);
+
+        ConfigureWindowChrome();
+
+        var bundledBinDir = Path.Combine(AppContext.BaseDirectory, "bin");
+        var eventBridge = new CoreEventBridge(DispatcherQueue);
+        IDownloaderClient client = new UniFfiClientAdapter(bundledBinDir, eventBridge);
+
+        var filePicker = new FolderPickerService(_hwnd);
+        var explorer = new ExplorerService();
+        var taskbar = new TaskbarProgressService(_hwnd);
+        var notifications = new ToastNotificationService();
+        var clipboard = new ClipboardService();
+
+        _viewModel = new MainViewModel(
+            client,
+            filePicker,
+            explorer,
+            taskbar,
+            notifications,
+            clipboard,
+            themeService: this);
+
+        MainContentPage.Initialize(_viewModel);
+        _viewModel.Initialize();
+
+        Closed += OnWindowClosed;
+    }
+
+    public void ApplyTheme(ThemePreference preference)
+    {
+        var elementTheme = preference switch
+        {
+            ThemePreference.Light => ElementTheme.Light,
+            ThemePreference.Dark => ElementTheme.Dark,
+            _ => ElementTheme.Default,
+        };
+
+        RootGrid.RequestedTheme = elementTheme;
+        UpdateTitleBarCaptionColors(elementTheme);
+    }
+
+    public void ShutdownCore()
+    {
+        if (_coreShutdownDone)
+        {
+            return;
+        }
+
+        _coreShutdownDone = true;
+        _viewModel.Shutdown();
+    }
+
+    private void OnWindowClosed(object sender, WindowEventArgs args)
+    {
+        ShutdownCore();
+    }
+
+    private void ConfigureWindowChrome()
+    {
+        ExtendsContentIntoTitleBar = true;
+        SetTitleBar(AppTitleBar);
+
+        _appWindow.Title = "Universal Downloader";
+        _appWindow.Resize(new SizeInt32(DefaultWidthDip, DefaultHeightDip));
+
+        if (_appWindow.Presenter is OverlappedPresenter presenter)
+        {
+            presenter.PreferredMinimumWidth = MinWidthDip;
+            presenter.PreferredMinimumHeight = MinHeightDip;
+        }
+
+        UpdateTitleBarCaptionColors(RootGrid.RequestedTheme);
+    }
+
+    private void UpdateTitleBarCaptionColors(ElementTheme theme)
+    {
+        if (!AppWindowTitleBar.IsCustomizationSupported())
+        {
+            return;
+        }
+
+        var titleBar = _appWindow.TitleBar;
+        titleBar.ButtonBackgroundColor = Colors.Transparent;
+        titleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
+
+        var isDark = theme == ElementTheme.Dark ||
+            (theme == ElementTheme.Default && Application.Current.RequestedTheme == ApplicationTheme.Dark);
+
+        titleBar.ButtonForegroundColor = isDark ? Colors.White : Colors.Black;
+        titleBar.ButtonHoverForegroundColor = isDark ? Colors.White : Colors.Black;
+        titleBar.ButtonPressedForegroundColor = isDark ? Colors.White : Colors.Black;
+        titleBar.ButtonInactiveForegroundColor = isDark
+            ? Windows.UI.Color.FromArgb(0x99, 0xFF, 0xFF, 0xFF)
+            : Windows.UI.Color.FromArgb(0x99, 0x00, 0x00, 0x00);
+    }
+}

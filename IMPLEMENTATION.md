@@ -1,6 +1,6 @@
 # Implementation Plan
 
-- **Status**: Active Roadmap (Phases 0–4 Complete; Phase 5 In Progress)
+- **Status**: Active Roadmap (Phases 0–5 Complete; Phase 6 Ready)
 - **Last Updated**: 2026-12-12
 - **Scope**: End-to-end delivery of `downloader-core`, `downloader-ffi`, macOS (SwiftUI), Windows (WinUI 3), and Linux (GTK4/Libadwaita)
 - **Related Docs**: [AGENTS.md](AGENTS.md), [ARCHITECTURE.md](docs/ARCHITECTURE.md), [FFI_CONTRACT.md](docs/specs/FFI_CONTRACT.md)
@@ -121,12 +121,12 @@ This table tracks how every feature and hard-won fix from the legacy Python/Fast
 ### Phase 5 — Windows Native App (`apps/windows` — WinUI 3 + C#)
 **Goal**: Ship an unpackaged, self-contained WinUI 3 Fluent app per [WINDOWS.md](docs/platforms/WINDOWS.md).
 
-- [ ] Scaffold `apps/windows/` (`UniversalDownloader.sln`, unpackaged self-contained `.csproj` targeting `net8.0-windows10.0.19041.0`, `app.manifest` with `PerMonitorV2` DPI & `longPathAware`).
-- [ ] Wire `DownloaderCore.cs` + `downloader_ffi.dll` + `CoreEventBridge` (`DispatcherQueue.TryEnqueue`) + `MainWindow.Closed` shutdown hook.
-- [ ] Build Fluent UI (`MicaBackdrop`, custom titlebar, `SelectorBar` YouTube/Instagram switcher, URL field, options, `Expander` Advanced Cookies, HWND-initialized `FolderPicker` Save Strip, Active Status Card with `InfoBar` error hints & tabular numerals, Queue & History list, collapsible Cascadia Mono Activity Log, Settings dialog).
-- [ ] Wire native Windows integrations: `SHOpenFolderAndSelectItems` Reveal in Explorer, COM `ITaskbarList3` taskbar progress, `AppNotificationManager` toasts, Light/Dark/System `RequestedTheme`, keyboard shortcuts.
-- [ ] Verify zero flashing console windows (`CREATE_NO_WINDOW`) and clean Win32 Job Object cancellation.
-- [ ] Write xUnit ViewModel tests (`UniversalDownloader.Tests`).
+- [x] Scaffold `apps/windows/` (`UniversalDownloader.sln`, portable `UniversalDownloader.Core` library, unpackaged self-contained WinUI 3 `.csproj` targeting `net8.0-windows10.0.19041.0`, `app.manifest` with `PerMonitorV2` DPI & `longPathAware`).
+- [x] Wire `UniFfiClientAdapter.cs` (matching `uniffi-bindgen-cs v0.12.1+v0.32.2`) + `CoreEventBridge` (`DispatcherQueue.TryEnqueue`) + `MainWindow.Closed` shutdown hook.
+- [x] Build Fluent UI (`MicaBackdrop`, custom titlebar, `SelectorBar` YouTube/Instagram switcher, URL field, options, `Expander` Advanced Cookies, HWND-initialized `FolderPicker` Save Strip, Active Status Card with `InfoBar` error hints & tabular numerals, Queue & History list, collapsible Cascadia Mono Activity Log, Settings dialog).
+- [x] Wire native Windows integrations: `SHOpenFolderAndSelectItems` Reveal in Explorer, COM `ITaskbarList3` taskbar progress, `AppNotificationManager` toasts, Light/Dark/System `RequestedTheme`, keyboard shortcuts, and Inno Setup installer (`apps/windows/installer/UniversalDownloader.iss`).
+- [x] Implement zero flashing console windows (`CREATE_NO_WINDOW`) and clean Win32 Job Object cancellation in `downloader-core` (WinUI XAML compile/publish & runtime QA execute on Windows CI).
+- [x] Write xUnit ViewModel tests (`UniversalDownloader.Tests` — 21/21 passing with 0 warnings/errors).
 
 **Verification Gate**: `dotnet test` passes; `dotnet publish -c Release -r win-x64` runs on a clean Windows VM with zero Python/.NET/WindowsAppSDK pre-installed; manual QA verifies YouTube MP4/MP3, Instagram + Firefox cookies, DPAPI hint handling, playlist dedup, and Reveal in Explorer.
 

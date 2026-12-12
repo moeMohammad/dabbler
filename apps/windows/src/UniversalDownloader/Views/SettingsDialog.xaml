@@ -1,0 +1,239 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ContentDialog
+    x:Class="UniversalDownloader.Views.SettingsDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:models="using:UniversalDownloader.Core.Models"
+    Title="Settings"
+    PrimaryButtonText="Save"
+    CloseButtonText="Close"
+    DefaultButton="Primary"
+    PrimaryButtonClick="OnPrimaryButtonClick">
+
+    <StackPanel MinWidth="460" Spacing="16">
+        <!-- Section Switcher: General | Tools -->
+        <SelectorBar
+            x:Name="SectionSelectorBar"
+            SelectionChanged="OnSectionSelectionChanged">
+            <SelectorBarItem x:Name="GeneralSectionItem" Text="General" IsSelected="True">
+                <SelectorBarItem.Icon>
+                    <FontIcon Glyph="&#xE713;" />
+                </SelectorBarItem.Icon>
+            </SelectorBarItem>
+            <SelectorBarItem x:Name="ToolsSectionItem" Text="Tools (Sidecars)">
+                <SelectorBarItem.Icon>
+                    <FontIcon Glyph="&#xE90F;" />
+                </SelectorBarItem.Icon>
+            </SelectorBarItem>
+        </SelectorBar>
+
+        <!-- General Settings Section -->
+        <StackPanel x:Name="GeneralPanel" Spacing="14">
+            <StackPanel Spacing="6">
+                <TextBlock
+                    Text="Default output folder"
+                    Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox
+                        Grid.Column="0"
+                        Text="{x:Bind ViewModel.OutputDir, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    <Button
+                        Grid.Column="1"
+                        Content="Browse..."
+                        Command="{x:Bind ViewModel.BrowseOutputDirCommand}" />
+                </Grid>
+            </StackPanel>
+
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Spacing="6">
+                    <TextBlock Text="Appearance" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <ComboBox
+                        HorizontalAlignment="Stretch"
+                        ItemsSource="{x:Bind ViewModel.ThemeOptions, Mode=OneWay}"
+                        SelectedItem="{x:Bind ViewModel.Theme, Mode=TwoWay}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="models:ThemePreference">
+                                <TextBlock Text="{x:Bind Converter={StaticResource ThemeLabelConverter}}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Spacing="6">
+                    <TextBlock Text="Max concurrent downloads" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <NumberBox
+                        Minimum="1"
+                        Maximum="3"
+                        SpinButtonPlacementMode="Inline"
+                        Value="{x:Bind ViewModel.MaxConcurrentDownloadsValue, Mode=TwoWay}" />
+                </StackPanel>
+            </Grid>
+
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Spacing="6">
+                    <TextBlock Text="Default YouTube format" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <ComboBox
+                        HorizontalAlignment="Stretch"
+                        ItemsSource="{x:Bind ViewModel.YouTubeModeOptions, Mode=OneWay}"
+                        SelectedItem="{x:Bind ViewModel.DefaultYouTubeMode, Mode=TwoWay}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="models:YouTubeMode">
+                                <TextBlock Text="{x:Bind Converter={StaticResource YouTubeModeLabelConverter}}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Spacing="6">
+                    <TextBlock Text="Default YouTube resolution" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <ComboBox
+                        HorizontalAlignment="Stretch"
+                        ItemsSource="{x:Bind ViewModel.ResolutionOptions, Mode=OneWay}"
+                        SelectedItem="{x:Bind ViewModel.DefaultYouTubeResolution, Mode=TwoWay}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="models:VideoResolution">
+                                <TextBlock Text="{x:Bind Converter={StaticResource ResolutionLabelConverter}}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </StackPanel>
+            </Grid>
+
+            <ToggleSwitch
+                Header="Enable Firefox cookies by default"
+                IsOn="{x:Bind ViewModel.DefaultUseFirefoxCookies, Mode=TwoWay}" />
+
+            <ToggleSwitch
+                Header="Auto-switch tab when pasting YouTube or Instagram URLs"
+                IsOn="{x:Bind ViewModel.AutoDetectUrlTarget, Mode=TwoWay}" />
+
+            <ToggleSwitch
+                Header="Allow system PATH binaries as fallback"
+                IsOn="{x:Bind ViewModel.AllowSystemBinaries, Mode=TwoWay}" />
+        </StackPanel>
+
+        <!-- Tools (Sidecars) Section -->
+        <StackPanel x:Name="ToolsPanel" Spacing="12" Visibility="Collapsed">
+            <TextBlock
+                Text="{x:Bind ViewModel.SidecarStatus.SummaryMessage, Mode=OneWay}"
+                Style="{StaticResource BodyTextBlockStyle}"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                TextWrapping="Wrap" />
+
+            <!-- yt-dlp Status Row -->
+            <Border
+                Padding="12"
+                CornerRadius="8"
+                Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1">
+                <StackPanel Spacing="4">
+                    <Grid>
+                        <TextBlock Text="yt-dlp" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock
+                            HorizontalAlignment="Right"
+                            Text="{x:Bind ViewModel.YtDlpVersionText, Mode=OneWay}"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            FontWeight="SemiBold" />
+                    </Grid>
+                    <TextBlock
+                        Text="{x:Bind ViewModel.YtDlpPathText, Mode=OneWay}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Border>
+
+            <!-- ffmpeg Status Row -->
+            <Border
+                Padding="12"
+                CornerRadius="8"
+                Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1">
+                <StackPanel Spacing="4">
+                    <Grid>
+                        <TextBlock Text="ffmpeg / ffprobe" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock
+                            HorizontalAlignment="Right"
+                            Text="{x:Bind ViewModel.FfmpegVersionText, Mode=OneWay}"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            FontWeight="SemiBold" />
+                    </Grid>
+                    <TextBlock
+                        Text="{x:Bind ViewModel.FfmpegPathText, Mode=OneWay}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Border>
+
+            <!-- deno Status Row -->
+            <Border
+                Padding="12"
+                CornerRadius="8"
+                Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1">
+                <StackPanel Spacing="4">
+                    <Grid>
+                        <TextBlock Text="deno (YouTube EJS runtime)" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock
+                            HorizontalAlignment="Right"
+                            Text="{x:Bind ViewModel.DenoVersionText, Mode=OneWay}"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            FontWeight="SemiBold" />
+                    </Grid>
+                    <TextBlock
+                        Text="{x:Bind ViewModel.DenoPathText, Mode=OneWay}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Border>
+
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button
+                    Style="{StaticResource AccentButtonStyle}"
+                    Command="{x:Bind ViewModel.UpdateYtDlpCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <ProgressRing
+                            Width="14"
+                            Height="14"
+                            IsActive="{x:Bind ViewModel.IsUpdatingYtDlp, Mode=OneWay}"
+                            Visibility="{x:Bind ViewModel.IsUpdatingYtDlp, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                        <TextBlock Text="Check for yt-dlp Updates" />
+                    </StackPanel>
+                </Button>
+                <Button
+                    Content="Re-check Tools"
+                    Command="{x:Bind ViewModel.RefreshSidecarsCommand}" />
+            </StackPanel>
+
+            <ToggleSwitch
+                Header="Check for yt-dlp updates automatically"
+                IsOn="{x:Bind ViewModel.AutoCheckYtDlpUpdates, Mode=TwoWay}" />
+        </StackPanel>
+
+        <!-- Inline Save / Update Feedback -->
+        <InfoBar
+            IsClosable="False"
+            IsOpen="{x:Bind ViewModel.HasFeedback, Mode=OneWay}"
+            Message="{x:Bind ViewModel.FeedbackMessage, Mode=OneWay}"
+            Severity="Informational" />
+    </StackPanel>
+</ContentDialog>

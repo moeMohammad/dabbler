@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="UniversalDownloader.Views.MainPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:UniversalDownloader.Views.Controls">
+
+    <Page.KeyboardAccelerators>
+        <KeyboardAccelerator Key="L" Modifiers="Control" Invoked="OnFocusUrlAccelerator" />
+        <KeyboardAccelerator Key="V" Modifiers="Control,Shift" Invoked="OnPasteAndFocusAccelerator" />
+        <KeyboardAccelerator Key="Number1" Modifiers="Control" Invoked="OnSwitchYouTubeAccelerator" />
+        <KeyboardAccelerator Key="Number2" Modifiers="Control" Invoked="OnSwitchInstagramAccelerator" />
+        <KeyboardAccelerator Key="O" Modifiers="Control" Invoked="OnBrowseFolderAccelerator" />
+        <KeyboardAccelerator Key="L" Modifiers="Control,Shift" Invoked="OnToggleLogAccelerator" />
+    </Page.KeyboardAccelerators>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel
+            MaxWidth="820"
+            HorizontalAlignment="Stretch"
+            Padding="24,8,24,28"
+            Spacing="16">
+
+            <!-- Toolbar Strip: Tool Readiness Chip, Theme Toggle, Settings -->
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel
+                    Grid.Column="1"
+                    Orientation="Horizontal"
+                    Spacing="8"
+                    VerticalAlignment="Center">
+
+                    <!-- Tool Readiness Chip (clickable to open Settings > Tools) -->
+                    <Button
+                        Click="OnToolsChipClick"
+                        Padding="10,5"
+                        CornerRadius="16"
+                        ToolTipService.ToolTip="{x:Bind ViewModel.SidecarStatus.SummaryMessage, Mode=OneWay}"
+                        AutomationProperties.Name="Sidecar tools status">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <ProgressRing
+                                Width="12"
+                                Height="12"
+                                IsActive="{x:Bind ViewModel.IsSidecarUpdating, Mode=OneWay}"
+                                Visibility="{x:Bind ViewModel.IsSidecarUpdating, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                            <Ellipse
+                                Width="8"
+                                Height="8"
+                                Fill="{x:Bind ViewModel.SidecarStatus.Health, Mode=OneWay, Converter={StaticResource SidecarHealthToBrushConverter}}"
+                                Visibility="{x:Bind ViewModel.IsSidecarUpdating, Mode=OneWay, Converter={StaticResource InverseBoolToVisibilityConverter}}" />
+                            <TextBlock
+                                Text="{x:Bind ViewModel.SidecarChipLabel, Mode=OneWay}"
+                                Style="{StaticResource CaptionTextBlockStyle}" />
+                        </StackPanel>
+                    </Button>
+
+                    <!-- Theme Switcher Button -->
+                    <Button
+                        Command="{x:Bind ViewModel.CycleThemeCommand}"
+                        ToolTipService.ToolTip="Switch Light / Dark / System theme"
+                        AutomationProperties.Name="Switch appearance theme">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xE793;" FontSize="14" />
+                            <TextBlock
+                                Text="{x:Bind ViewModel.ThemeLabel, Mode=OneWay}"
+                                Style="{StaticResource CaptionTextBlockStyle}" />
+                        </StackPanel>
+                    </Button>
+
+                    <!-- Settings Button -->
+                    <Button
+                        Click="OnSettingsClick"
+                        ToolTipService.ToolTip="Settings (Ctrl+,)"
+                        AutomationProperties.Name="Open Settings">
+                        <FontIcon Glyph="&#xE713;" FontSize="14" />
+                    </Button>
+                </StackPanel>
+            </Grid>
+
+            <!-- Hero Download Card -->
+            <controls:HeroDownloadCard
+                x:Name="HeroCard"
+                ViewModel="{x:Bind ViewModel, Mode=OneWay}" />
+
+            <!-- Active Status & Progress Panel -->
+            <controls:ActiveStatusCard
+                ViewModel="{x:Bind ViewModel, Mode=OneWay}" />
+
+            <!-- Queue & Recent Downloads Panel -->
+            <controls:QueueHistoryList
+                ViewModel="{x:Bind ViewModel, Mode=OneWay}" />
+
+            <!-- Collapsible Activity Log -->
+            <controls:ActivityLogExpander
+                ViewModel="{x:Bind ViewModel, Mode=OneWay}" />
+        </StackPanel>
+    </ScrollViewer>
+</Page>

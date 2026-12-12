@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="UniversalDownloader.Views.Controls.ActivityLogExpander"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Expander
+        HorizontalAlignment="Stretch"
+        HorizontalContentAlignment="Stretch"
+        IsExpanded="{x:Bind ViewModel.IsLogExpanded, Mode=TwoWay}">
+        <Expander.Header>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock
+                    Grid.Column="0"
+                    Text="Activity Log"
+                    Style="{StaticResource BodyStrongTextBlockStyle}"
+                    VerticalAlignment="Center" />
+
+                <TextBlock
+                    Grid.Column="1"
+                    Text="{x:Bind ViewModel.LogToggleLabel, Mode=OneWay}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    VerticalAlignment="Center" />
+            </Grid>
+        </Expander.Header>
+
+        <StackPanel Spacing="8">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock
+                    Grid.Column="0"
+                    Text="ANSI-cleaned output from yt-dlp and staging committer"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    VerticalAlignment="Center" />
+
+                <Button
+                    Grid.Column="1"
+                    Content="Copy Log"
+                    Command="{x:Bind ViewModel.CopyLogCommand}"
+                    IsEnabled="{x:Bind ViewModel.HasLogs, Mode=OneWay}" />
+            </Grid>
+
+            <Border
+                CornerRadius="8"
+                Padding="12"
+                Background="{ThemeResource LogSurfaceBrush}"
+                MaxHeight="280">
+                <ScrollViewer
+                    x:Name="LogScrollViewer"
+                    VerticalScrollBarVisibility="Auto"
+                    HorizontalScrollBarVisibility="Auto">
+                    <TextBlock
+                        Text="{x:Bind ViewModel.ActivityLogText, Mode=OneWay}"
+                        FontFamily="Cascadia Mono, Consolas, Courier New"
+                        FontSize="12"
+                        Foreground="{ThemeResource LogForegroundBrush}"
+                        IsTextSelectionEnabled="True"
+                        TextWrapping="NoWrap" />
+                </ScrollViewer>
+            </Border>
+        </StackPanel>
+    </Expander>
+</UserControl>

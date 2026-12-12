@@ -1,0 +1,424 @@
+using UniversalDownloader.Core.Models;
+using UniversalDownloader.Core.ViewModels;
+using Xunit;
+
+namespace UniversalDownloader.Tests;
+
+public sealed class MainViewModelTests : IDisposable
+{
+    private readonly FakeDownloaderClient _client = new();
+    private readonly FakeFilePickerService _filePicker = new();
+    private readonly FakeExplorerService _explorer = new();
+    private readonly FakeTaskbarProgressService _taskbar = new();
+    private readonly FakeNotificationService _notifications = new();
+    private readonly FakeClipboardService _clipboard = new();
+    private readonly FakeThemeService _theme = new();
+
+    public void Dispose() => _client.Dispose();
+
+    private MainViewModel CreateInitializedViewModel()
+    {
+        var vm = new MainViewModel(
+            _client,
+            _filePicker,
+            _explorer,
+            _taskbar,
+            _notifications,
+            _clipboard,
+            _theme);
+        vm.Initialize();
+        return vm;
+    }
+
+    [Fact]
+    public void Initialize_LoadsSettingsBrowsersAndSidecarStatus()
+    {
+        _client.Settings = _client.Settings with
+        {
+            OutputDir = @"D:\Media",
+            Theme = ThemePreference.Dark,
+            DefaultYouTubeMode = YouTubeMode.AudioMp3,
+            DefaultYouTubeResolution = VideoResolution.P720,
+            DefaultUseFirefoxCookies = true,
+        };
+
+        using var vm = CreateInitializedViewModel();
+
+        Assert.Equal(@"D:\Media", vm.OutputDir);
+        Assert.Equal(ThemePreference.Dark, vm.CurrentTheme);
+        Assert.Equal(YouTubeMode.AudioMp3, vm.YouTubeMode);
+        Assert.Equal(VideoResolution.P720, vm.Resolution);
+        Assert.True(vm.UseFirefoxCookies);
+        Assert.Equal(4, vm.SupportedBrowsers.Count);
+        Assert.Equal("Tools: Ready", vm.SidecarChipLabel);
+        Assert.Null(vm.DisplayedJobState);
+        Assert.Contains(ThemePreference.Dark, _theme.AppliedThemes);
+    }
+
+    [Fact]
+    public void UrlAutoDetect_SwitchesTabsAndSetsHint_WhenEnabled()
+    {
+        using var vm = CreateInitializedViewModel();
+        Assert.Equal(DownloadTarget.YouTube, vm.SelectedTarget);
+
+        vm.Url = "https://www.instagram.com/reel/Cx12345/";
+
+        Assert.Equal(DownloadTarget.Instagram, vm.SelectedTarget);
+        Assert.Equal("Switched to Instagram", vm.AutoSwitchHint);
+        Assert.True(vm.HasAutoSwitchHint);
+
+        vm.Url = "https://youtu.be/dQw4w9WgXcQ";
+
+        Assert.Equal(DownloadTarget.YouTube, vm.SelectedTarget);
+        Assert.Equal("Switched to YouTube", vm.AutoSwitchHint);
+    }
+
+    [Fact]
+    public void UrlAutoDetect_DoesNotSwitchTabs_WhenDisabledInSettings()
+    {
+        _client.Settings = _client.Settings with { AutoDetectUrlTarget = false };
+        using var vm = CreateInitializedViewModel();
+
+        vm.Url = "https://www.instagram.com/reel/Cx12345/";
+
+        Assert.Equal(DownloadTarget.YouTube, vm.SelectedTarget);
+        Assert.Null(vm.AutoSwitchHint);
+    }
+
+    [Fact]
+    public void YouTubeModeAndResolution_HidesResolutionForMp3AndUpdatesCtaLabel()
+    {
+        using var vm = CreateInitializedViewModel();
+
+        Assert.True(vm.ShowYouTubeOptions);
+        Assert.True(vm.ShowResolutionPicker);
+        Assert.Equal("Download", vm.PrimaryActionLabel);
+
+        vm.SelectYouTubeMode(YouTubeMode.AudioMp3);
+
+        Assert.True(vm.ShowYouTubeOptions);
+        Assert.False(vm.ShowResolutionPicker);
+        Assert.Equal("Download MP3", vm.PrimaryActionLabel);
+
+        vm.SelectTarget(DownloadTarget.Instagram);
+
+        Assert.False(vm.ShowYouTubeOptions);
+        Assert.False(vm.ShowResolutionPicker);
+        Assert.Equal("Download", vm.PrimaryActionLabel);
+    }
+
+    [Fact]
+    public void PrimaryActionLabel_BecomesAddToQueue_WhileAnotherJobIsActive()
+    {
+        using var vm = CreateInitializedViewModel();
+
+        var activeJob = CreateSnapshot("job-1", JobState.Downloading, percent: 45.5f);
+        _client.Emit(new DownloaderEvent.JobUpdated(activeJob));
+
+        Assert.True(vm.HasActiveJob);
+        Assert.Equal("Add to Queue", vm.PrimaryActionLabel);
+
+        var completedJob = activeJob with { State = JobState.Completed, Percent = 100f };
+        _client.Emit(new DownloaderEvent.JobUpdated(completedJob));
+
+        Assert.False(vm.HasActiveJob);
+        Assert.Equal("Download", vm.PrimaryActionLabel);
+    }
+
+    [Fact]
+    public void CookieMutualExclusivity_EnforcesSingleActiveSource()
+    {
+        using var vm = CreateInitializedViewModel();
+
+        // Default: None
+        Assert.IsType<CookieConfig.None>(vm.BuildCookieConfig());
+
+        // Top-level Firefox checkbox
+        vm.UseFirefoxCookies = true;
+        Assert.IsType<CookieConfig.FirefoxDefault>(vm.BuildCookieConfig());
+
+        // Switching to Other Browser unchecks Firefox cookies
+        var chrome = vm.SupportedBrowsers.First(b => b.Kind == BrowserKind.Chrome);
+        vm.SelectedBrowser = chrome;
+        Assert.False(vm.UseFirefoxCookies);
+        Assert.Equal(AdvancedCookieSource.OtherBrowser, vm.AdvancedCookieSource);
+        var browserConfig = Assert.IsType<CookieConfig.Browser>(vm.BuildCookieConfig());
+        Assert.Equal(BrowserKind.Chrome, browserConfig.BrowserKind);
+
+        // Selecting a cookies.txt file switches source to CookieFile and keeps Firefox unchecked
+        vm.CookieFilePath = @"C:\temp\cookies.txt";
+        Assert.False(vm.UseFirefoxCookies);
+        Assert.Equal(AdvancedCookieSource.CookieFile, vm.AdvancedCookieSource);
+        var fileConfig = Assert.IsType<CookieConfig.CookieFile>(vm.BuildCookieConfig());
+        Assert.Equal(@"C:\temp\cookies.txt", fileConfig.Path);
+
+        // Re-checking Firefox cookies clears Advanced selection back to None
+        vm.UseFirefoxCookies = true;
+        Assert.Equal(AdvancedCookieSource.None, vm.AdvancedCookieSource);
+        Assert.Null(vm.SelectedBrowser);
+        Assert.Equal(string.Empty, vm.CookieFilePath);
+        Assert.IsType<CookieConfig.FirefoxDefault>(vm.BuildCookieConfig());
+    }
+
+    [Fact]
+    public void StartDownload_EnqueuesRequestAndClearsUrlOnSuccess()
+    {
+        using var vm = CreateInitializedViewModel();
+        vm.Url = "https://www.youtube.com/watch?v=abc123";
+        vm.YouTubeMode = YouTubeMode.Video;
+        vm.Resolution = VideoResolution.P720;
+        vm.UseFirefoxCookies = true;
+
+        vm.StartDownload();
+
+        Assert.Single(_client.EnqueuedRequests);
+        var req = _client.EnqueuedRequests[0];
+        Assert.Equal(DownloadTarget.YouTube, req.Target);
+        Assert.Equal("https://www.youtube.com/watch?v=abc123", req.Url);
+        Assert.Equal(VideoResolution.P720, req.Resolution);
+        Assert.IsType<CookieConfig.FirefoxDefault>(req.Cookies);
+        Assert.Equal(string.Empty, vm.Url);
+        Assert.Null(vm.FormError);
+    }
+
+    [Fact]
+    public void StartDownload_SurfacesInlineFormError_OnDownloaderException()
+    {
+        _client.EnqueueException = new DownloaderException(
+            DownloaderErrorKind.InvalidUrl,
+            "Enter a valid YouTube link.");
+
+        using var vm = CreateInitializedViewModel();
+        vm.Url = "https://example.com/not-youtube";
+
+        vm.StartDownload();
+
+        Assert.True(vm.HasFormError);
+        Assert.Equal("Enter a valid YouTube link.", vm.FormError);
+        Assert.Equal("https://example.com/not-youtube", vm.Url);
+    }
+
+    [Fact]
+    public void JobEvents_UpdateProgressTaskbarLogsAndNotifications()
+    {
+        using var vm = CreateInitializedViewModel();
+
+        // Preparing -> Indeterminate taskbar
+        var preparing = CreateSnapshot("j1", JobState.Preparing, statusMessage: "Preparing...");
+        _client.Emit(new DownloaderEvent.JobUpdated(preparing));
+        Assert.True(vm.IsIndeterminateProgress);
+        Assert.Equal("…", vm.HeroPercentText);
+        Assert.Equal(TaskbarProgressState.Indeterminate, _taskbar.LastState);
+
+        // Downloading -> Determinate taskbar + tabular percent + meta line
+        var downloading = preparing with
+        {
+            State = JobState.Downloading,
+            StatusMessage = "Downloading video",
+            Percent = 64.2f,
+            TotalSize = "42.8MiB",
+            Speed = "3.4MiB/s",
+            Eta = "00:12",
+            PlaylistIndex = 2,
+            PlaylistCount = 5,
+        };
+        _client.Emit(new DownloaderEvent.JobUpdated(downloading));
+
+        Assert.False(vm.IsIndeterminateProgress);
+        Assert.Equal("64.2%", vm.HeroPercentText);
+        Assert.Equal("42.8MiB · 3.4MiB/s · ETA 00:12 · Item 2 of 5", vm.MetaLineText);
+        Assert.Equal(TaskbarProgressState.Normal, _taskbar.LastState);
+        Assert.Equal(642UL, _taskbar.LastCompleted);
+        Assert.Equal(1000UL, _taskbar.LastTotal);
+
+        // Appended logs + committed file
+        _client.Emit(new DownloaderEvent.JobLogAppended("j1", "[download] 64.2% of 42.8MiB"));
+        _client.Emit(new DownloaderEvent.FileCommitted("j1", @"C:\Users\Tester\Downloads\clip.mp4"));
+        Assert.Contains("[download] 64.2%", vm.ActivityLogText);
+        Assert.True(vm.HasLogs);
+
+        // Completion -> Toast fired once + Reveal enabled + NoProgress taskbar
+        var completed = downloading with
+        {
+            State = JobState.Completed,
+            Percent = 100f,
+            StatusMessage = "Completed",
+            OutputFiles = [@"C:\Users\Tester\Downloads\clip.mp4"],
+        };
+        _client.Emit(new DownloaderEvent.JobUpdated(completed));
+
+        Assert.Equal("100%", vm.HeroPercentText);
+        Assert.Equal("Done", vm.StatusPillLabel);
+        Assert.True(vm.CanRevealDisplayedJob);
+        Assert.Equal(TaskbarProgressState.NoProgress, _taskbar.LastState);
+        Assert.Single(_notifications.Completed);
+
+        vm.RevealDisplayedJob();
+        Assert.Single(_explorer.Calls);
+        Assert.Equal(@"C:\Users\Tester\Downloads\clip.mp4", _explorer.Calls[0].FilePath);
+    }
+
+    [Fact]
+    public void FailedJobWithDpapiHint_ShowsErrorCalloutAndSwitchToFirefoxAction()
+    {
+        using var vm = CreateInitializedViewModel();
+
+        var failed = CreateSnapshot(
+            "j-fail",
+            JobState.Failed,
+            error: "Could not copy Chrome cookie database",
+            errorHint: "Chrome encrypts/locks cookies on Windows. Switch to Firefox cookies or export cookies.txt.");
+
+        _client.Emit(new DownloaderEvent.JobUpdated(failed));
+
+        Assert.True(vm.ShowErrorCallout);
+        Assert.Equal("Could not copy Chrome cookie database", vm.ErrorCalloutTitle);
+        Assert.Contains("Firefox", vm.ErrorCalloutHint);
+        Assert.True(vm.ShowSwitchToFirefoxAction);
+        Assert.Equal(TaskbarProgressState.Error, _taskbar.LastState);
+        Assert.Single(_notifications.Failed);
+
+        vm.SwitchToFirefoxCookiesAndRetry();
+
+        Assert.True(vm.UseFirefoxCookies);
+        Assert.Single(_client.EnqueuedRequests);
+        Assert.IsType<CookieConfig.FirefoxDefault>(_client.EnqueuedRequests[0].Cookies);
+    }
+
+    [Fact]
+    public void QueueAndHistory_DeduplicatesByIdAndTracksRowCapabilities()
+    {
+        _client.History.Add(new HistoryEntryDto(
+            Id: "j-active",
+            Target: DownloadTarget.YouTube,
+            Url: "https://youtube.com/watch?v=1",
+            Title: "Active Duplicate",
+            FormatSummary: "MP4 1080p",
+            OutputDir: @"C:\Downloads",
+            OutputFiles: [@"C:\Downloads\a.mp4"],
+            State: JobState.Completed,
+            ErrorMessage: null,
+            UsedCookies: false,
+            CreatedAtMs: 100,
+            FinishedAtMs: 200));
+        _client.History.Add(new HistoryEntryDto(
+            Id: "h-old",
+            Target: DownloadTarget.Instagram,
+            Url: "https://instagram.com/reel/abc/",
+            Title: null,
+            FormatSummary: "Instagram Media",
+            OutputDir: @"C:\Downloads",
+            OutputFiles: [@"C:\Downloads\creator_abc.mp4"],
+            State: JobState.Completed,
+            ErrorMessage: null,
+            UsedCookies: true,
+            CreatedAtMs: 50,
+            FinishedAtMs: 80));
+
+        using var vm = CreateInitializedViewModel();
+        _client.Emit(new DownloaderEvent.QueueChanged([CreateSnapshot("j-active", JobState.Queued)]));
+
+        Assert.Equal(2, vm.QueueAndHistoryItems.Count);
+        Assert.Equal("Queue & Recent (2)", vm.QueueHeaderTitle);
+
+        var queuedRow = vm.QueueAndHistoryItems[0];
+        Assert.Equal("j-active", queuedRow.Id);
+        Assert.True(queuedRow.CanCancel);
+        Assert.False(queuedRow.CanReveal);
+
+        var historyRow = vm.QueueAndHistoryItems[1];
+        Assert.Equal("h-old", historyRow.Id);
+        Assert.Equal("creator_abc.mp4", historyRow.DisplayTitle);
+        Assert.True(historyRow.CanReveal);
+        Assert.True(historyRow.CanRemove);
+        Assert.False(historyRow.CanCancel);
+    }
+
+    [Fact]
+    public void CycleTheme_PersistsThroughClientAndAppliesToThemeService()
+    {
+        using var vm = CreateInitializedViewModel();
+        Assert.Equal(ThemePreference.System, vm.CurrentTheme);
+
+        vm.CycleTheme();
+        Assert.Equal(ThemePreference.Light, vm.CurrentTheme);
+        Assert.Equal(ThemePreference.Light, _client.Settings.Theme);
+
+        vm.CycleTheme();
+        Assert.Equal(ThemePreference.Dark, vm.CurrentTheme);
+
+        vm.CycleTheme();
+        Assert.Equal(ThemePreference.System, vm.CurrentTheme);
+    }
+
+    [Fact]
+    public void Shutdown_InvokesClientShutdownOnceAndStopsProcessingEvents()
+    {
+        var vm = CreateInitializedViewModel();
+        vm.Shutdown();
+        vm.Shutdown();
+
+        Assert.Equal(1, _client.ShutdownCalls);
+
+        _client.Emit(new DownloaderEvent.JobUpdated(CreateSnapshot("after-close", JobState.Downloading)));
+        Assert.Null(vm.DisplayedJob);
+    }
+
+    [Fact]
+    public void JobLogAppended_EnforcesRingBufferCapOf2000Lines()
+    {
+        using var vm = CreateInitializedViewModel();
+        var initialLogs = Enumerable.Range(1, 2000).Select(i => $"line {i}").ToList();
+        var job = CreateSnapshot("j-logs", JobState.Downloading) with { Logs = initialLogs };
+        _client.Emit(new DownloaderEvent.JobUpdated(job));
+
+        _client.Emit(new DownloaderEvent.JobLogAppended("j-logs", "line 2001"));
+
+        Assert.NotNull(vm.DisplayedJob);
+        Assert.Equal(2000, vm.DisplayedJob!.Logs.Count);
+        Assert.Equal("line 2", vm.DisplayedJob.Logs[0]);
+        Assert.Equal("line 2001", vm.DisplayedJob.Logs[^1]);
+    }
+
+    [Fact]
+    public void DisplayFormatters_FormatsStatesPercentsAndLabelsConsistently()
+    {
+        Assert.Equal("—", DisplayFormatters.FormatHeroPercent(null));
+        Assert.Equal("Idle", DisplayFormatters.FormatStatePill(null));
+        Assert.Equal("Ready when you are.", DisplayFormatters.FormatPhaseLabel(null));
+        Assert.Equal("Saving to C:\\Downloads", DisplayFormatters.FormatMetaLine(null, @"C:\Downloads"));
+        Assert.Equal("1080p", DisplayFormatters.FormatResolutionLabel(VideoResolution.P1080));
+        Assert.Equal("720p", DisplayFormatters.FormatResolutionLabel(VideoResolution.P720));
+        Assert.Equal("480p", DisplayFormatters.FormatResolutionLabel(VideoResolution.P480));
+        Assert.Equal("Tools: Updating", DisplayFormatters.FormatSidecarChipLabel(SidecarHealth.Updating));
+        Assert.Equal("Tools Issue", DisplayFormatters.FormatSidecarChipLabel(SidecarHealth.Missing));
+    }
+
+    private static JobSnapshot CreateSnapshot(
+        string id,
+        JobState state,
+        float? percent = null,
+        string statusMessage = "",
+        string? error = null,
+        string? errorHint = null) =>
+        new(
+            Id: id,
+            Target: DownloadTarget.YouTube,
+            Url: "https://www.youtube.com/watch?v=test123",
+            Title: "Sample Video",
+            FormatSummary: "MP4 1080p",
+            OutputDir: @"C:\Users\Tester\Downloads",
+            OutputFiles: [],
+            State: state,
+            StatusMessage: statusMessage,
+            Percent: percent,
+            TotalSize: null,
+            Speed: null,
+            Eta: null,
+            PlaylistIndex: null,
+            PlaylistCount: null,
+            Error: error,
+            ErrorHint: errorHint,
+            Logs: [],
+            CreatedAtMs: 1700000000000L);
+}
