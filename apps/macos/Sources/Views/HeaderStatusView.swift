@@ -1,3 +1,4 @@
+import AppKit
 import DownloaderCore
 import SwiftUI
 
@@ -18,28 +19,38 @@ struct HeaderStatusView: View {
 
     private var brandBlock: some View {
         HStack(spacing: 10) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                Color(red: 0.145, green: 0.388, blue: 0.922),
-                                Color(red: 0.114, green: 0.306, blue: 0.847),
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
-                    .frame(width: 34, height: 34)
+            Group {
+                if let appIcon = NSApp?.applicationIconImage {
+                    Image(nsImage: appIcon)
+                        .resizable()
+                        .interpolation(.high)
+                        .aspectRatio(contentMode: .fit)
+                        .frame(width: 38, height: 38)
+                } else {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(
+                                LinearGradient(
+                                    colors: [
+                                        Color(red: 0.145, green: 0.388, blue: 0.922),
+                                        Color(red: 0.114, green: 0.306, blue: 0.847),
+                                    ],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            )
+                            .frame(width: 34, height: 34)
 
-                Image(systemName: "arrow.down.to.line.compact")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(.white)
+                        Image(systemName: "arrow.down.to.line.compact")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(.white)
+                    }
+                }
             }
             .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 1) {
-                Text("Universal Downloader")
+                Text("Snatch")
                     .font(.headline)
                 Text("YouTube & Instagram")
                     .font(.caption)

@@ -141,7 +141,7 @@ Sign inside-out before creating the `.dmg`:
 ## 6. Build, Install & Development Commands
 
 ```bash
-# Quick one-step Release build & local install into /Applications/Universal Downloader.app
+# Quick one-step Release build & local install into /Applications/Snatch.app
 # (fetches sidecars if missing, rebuilds XCFramework + Swift bindings, runs xcodegen + Release build, installs & verifies):
 ./scripts/install-macos.sh
 
@@ -155,5 +155,5 @@ python3 scripts/fetch-sidecars.py --platform macos
 # 3. Generate Xcode project (if using XcodeGen) and build/test
 cd apps/macos
 xcodegen generate
-xcodebuild -scheme UniversalDownloader -configuration Debug test
+xcodebuild -project Snatch.xcodeproj -scheme Snatch -configuration Debug test
 ```

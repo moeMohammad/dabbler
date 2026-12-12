@@ -6,7 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 authors.workspace = true
-description = "Shared Rust download engine, cookie resolver, sidecar manager, and storage core for Universal Downloader"
+description = "Shared Rust download engine, cookie resolver, sidecar manager, and storage core for Snatch"
 
 [dependencies]
 directories.workspace = true

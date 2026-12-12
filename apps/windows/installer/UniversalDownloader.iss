@@ -1,6 +1,6 @@
-; Universal Downloader - Windows Per-User Installer (Inno Setup 6)
+; Snatch - Windows Per-User Installer (Inno Setup 6)
 ; Installs unpackaged self-contained WinUI 3 output + managed sidecars into:
-;   {localappdata}\Programs\Universal Downloader
+;   {localappdata}\Programs\Snatch
 ; No UAC elevation required (PrivilegesRequired=lowest).
 
 #ifndef MyAppVersion
@@ -15,10 +15,10 @@
   #define PublishDir "..\src\UniversalDownloader\bin\Release\net8.0-windows10.0.19041.0\win-x64\publish"
 #endif
 
-#define MyAppName "Universal Downloader"
-#define MyAppPublisher "Universal Downloader Contributors"
-#define MyAppURL "https://github.com/moeMohammad/downloader"
-#define MyAppExeName "UniversalDownloader.exe"
+#define MyAppName "Snatch"
+#define MyAppPublisher "Snatch Contributors"
+#define MyAppURL "https://github.com/moeMohammad/snatch"
+#define MyAppExeName "Snatch.exe"
 
 [Setup]
 AppId={{9B7C5E31-6D0F-4C24-8E7A-2A3581B81D01}
@@ -38,7 +38,7 @@ ArchitecturesAllowed=x64compatible arm64
 ArchitecturesInstallIn64BitMode=x64compatible arm64
 MinVersion=10.0.17763
 OutputDir=Output
-OutputBaseFilename=UniversalDownloader-Setup-{#MyAppArch}-{#MyAppVersion}
+OutputBaseFilename=Snatch-Setup-{#MyAppArch}-{#MyAppVersion}
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
@@ -95,9 +95,9 @@ begin
   begin
     MsgResult := MsgBox(
       'Microsoft Visual C++ 2015-2022 Redistributable was not detected on this system.' + #13#10 + #13#10 +
-      'Universal Downloader requires the Visual C++ Runtime to load its native download engine. ' +
+      'Snatch requires the Visual C++ Runtime to load its native download engine. ' +
       'If the app fails to start after installation, please install the latest Microsoft Visual C++ Redistributable from microsoft.com.' + #13#10 + #13#10 +
-      'Continue installing Universal Downloader?',
+      'Continue installing Snatch?',
       mbConfirmation,
       MB_YESNO);
     Result := (MsgResult = IDYES);

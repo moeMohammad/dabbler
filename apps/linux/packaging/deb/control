@@ -1,13 +1,13 @@
-Package: universal-downloader
+Package: snatch
 Version: 0.1.0
 Section: video
 Priority: optional
 Architecture: amd64
-Maintainer: Universal Downloader Contributors <maintainers@example.com>
-Homepage: https://github.com/moeMohammad/downloader
+Maintainer: Snatch Contributors <maintainers@example.com>
+Homepage: https://github.com/moeMohammad/snatch
 Depends: libc6 (>= 2.38), libgtk-4-1 (>= 4.14), libadwaita-1-0 (>= 1.5), libglib2.0-0 (>= 2.78)
 Recommends: ffmpeg
 Description: Native GTK4 and Libadwaita media downloader for YouTube and Instagram
- Universal Downloader provides a native Linux desktop interface built with GTK4
- and Libadwaita backed by a shared Rust core and managed standalone yt-dlp,
+ Snatch provides a native Linux desktop interface built with GTK4 and
+ Libadwaita backed by a shared Rust core and managed standalone yt-dlp,
  FFmpeg, and Deno sidecars with zero Python runtime dependency.

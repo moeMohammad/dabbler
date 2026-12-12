@@ -1,10 +1,10 @@
-id: io.github.moemohammad.UniversalDownloader
+id: io.github.moemohammad.Snatch
 runtime: org.gnome.Platform
 runtime-version: '47'
 sdk: org.gnome.Sdk
 sdk-extensions:
   - org.freedesktop.Sdk.Extension.rust-stable
-command: universal-downloader-linux
+command: snatch
 
 finish-args:
   - --share=ipc
@@ -23,7 +23,7 @@ finish-args:
 build-options:
   append-path: /usr/lib/sdk/rust-stable/bin
   env:
-    CARGO_HOME: /run/build/universal-downloader/cargo
+    CARGO_HOME: /run/build/snatch/cargo
 
 modules:
   - name: blueprint-compiler
@@ -46,14 +46,16 @@ modules:
       - type: dir
         path: ../../bin
 
-  - name: universal-downloader
+  - name: snatch
     buildsystem: simple
     build-commands:
       - cargo build --release --offline -p universal-downloader-linux
-      - install -Dm755 target/release/universal-downloader-linux /app/bin/universal-downloader-linux
-      - install -Dm644 apps/linux/data/io.github.moemohammad.UniversalDownloader.desktop.in /app/share/applications/io.github.moemohammad.UniversalDownloader.desktop
-      - install -Dm644 apps/linux/data/io.github.moemohammad.UniversalDownloader.metainfo.xml.in /app/share/metainfo/io.github.moemohammad.UniversalDownloader.metainfo.xml
-      - install -Dm644 apps/linux/resources/icons/hicolor/scalable/apps/io.github.moemohammad.UniversalDownloader.svg /app/share/icons/hicolor/scalable/apps/io.github.moemohammad.UniversalDownloader.svg
+      - install -Dm755 target/release/snatch /app/bin/snatch
+      - install -Dm644 apps/linux/data/io.github.moemohammad.Snatch.desktop.in /app/share/applications/io.github.moemohammad.Snatch.desktop
+      - install -Dm644 apps/linux/data/io.github.moemohammad.Snatch.metainfo.xml.in /app/share/metainfo/io.github.moemohammad.Snatch.metainfo.xml
+      - install -Dm644 apps/linux/resources/icons/hicolor/scalable/apps/io.github.moemohammad.Snatch.svg /app/share/icons/hicolor/scalable/apps/io.github.moemohammad.Snatch.svg
+      - install -Dm644 apps/linux/resources/icons/hicolor/256x256/apps/io.github.moemohammad.Snatch.png /app/share/icons/hicolor/256x256/apps/io.github.moemohammad.Snatch.png
+      - install -Dm644 apps/linux/resources/icons/hicolor/512x512/apps/io.github.moemohammad.Snatch.png /app/share/icons/hicolor/512x512/apps/io.github.moemohammad.Snatch.png
     sources:
       - type: dir
         path: ../../../..

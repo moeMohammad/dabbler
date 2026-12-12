@@ -17,6 +17,7 @@ apps/windows/src/UniversalDownloader/Native/downloader_ffi.dll
 apps/windows/src/UniversalDownloader/Native/downloader_ffi.pdb
 
 # macOS & Xcode
+apps/macos/Snatch.xcodeproj/
 apps/macos/UniversalDownloader.xcodeproj/
 .DS_Store
 *.xcuserstate

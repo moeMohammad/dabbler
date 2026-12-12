@@ -1,4 +1,6 @@
-Universal Downloader Windows Assets
+Snatch Windows Assets
+- app-icon.ico: Multi-size Windows app icon (16..256px) generated from assets/snatch-icon-1024.png.
+- app-icon-{44,150,256}.png: High-DPI PNG icon scales for titlebar and shell UI.
 ===================================
 
 - `app-icon.svg`: Vector source for the Windows application icon (256x256 Fluent rounded download badge).

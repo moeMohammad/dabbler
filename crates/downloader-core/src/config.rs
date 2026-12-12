@@ -8,8 +8,9 @@ use uuid::Uuid;
 use crate::error::CoreError;
 use crate::models::AppSettings;
 
-pub const APP_DISPLAY_DIR_NAME: &str = "Universal Downloader";
-pub const LINUX_APP_DIR_NAME: &str = "universal-downloader";
+pub const APP_DISPLAY_DIR_NAME: &str = "Snatch";
+pub const LEGACY_APP_DISPLAY_DIR_NAME: &str = "Universal Downloader";
+pub const LINUX_APP_DIR_NAME: &str = "snatch";
 pub const SETTINGS_FILE_NAME: &str = "settings.json";
 pub const HISTORY_DB_FILE_NAME: &str = "history.db";
 
@@ -36,22 +37,24 @@ impl AppPaths {
         #[cfg(target_os = "macos")]
         let (config_dir, legacy_config_dir, data_dir, cache_dir) = {
             let app_support = base_dirs.config_dir().join(APP_DISPLAY_DIR_NAME);
+            let legacy = Some(base_dirs.config_dir().join(LEGACY_APP_DISPLAY_DIR_NAME));
             let cache = base_dirs.cache_dir().join(APP_DISPLAY_DIR_NAME);
-            (app_support.clone(), None, app_support, cache)
+            (app_support.clone(), legacy, app_support, cache)
         };
 
         #[cfg(target_os = "windows")]
         let (config_dir, legacy_config_dir, data_dir, cache_dir) = {
             let config = base_dirs.config_dir().join(APP_DISPLAY_DIR_NAME);
+            let legacy = Some(base_dirs.config_dir().join(LEGACY_APP_DISPLAY_DIR_NAME));
             let data = base_dirs.data_local_dir().join(APP_DISPLAY_DIR_NAME);
             let cache = data.join("Cache");
-            (config, None, data, cache)
+            (config, legacy, data, cache)
         };
 
         #[cfg(not(any(target_os = "macos", target_os = "windows")))]
         let (config_dir, legacy_config_dir, data_dir, cache_dir) = {
             let config = base_dirs.config_dir().join(LINUX_APP_DIR_NAME);
-            let legacy = Some(base_dirs.config_dir().join(APP_DISPLAY_DIR_NAME));
+            let legacy = Some(base_dirs.config_dir().join(LEGACY_APP_DISPLAY_DIR_NAME));
             let data = base_dirs.data_local_dir().join(LINUX_APP_DIR_NAME);
             let cache = base_dirs.cache_dir().join(LINUX_APP_DIR_NAME);
             (config, legacy, data, cache)

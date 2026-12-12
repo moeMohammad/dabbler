@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Build and install Universal Downloader (Release) into /Applications/Universal Downloader.app.
+# Build and install Snatch (Release) into /Applications/Snatch.app.
 # Usage:
 #   ./scripts/install-macos.sh                   # Build + install (fetches sidecars if missing)
 #   ./scripts/install-macos.sh --refresh-sidecars # Force re-download of sidecars
@@ -11,7 +11,8 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MACOS_DIR="${ROOT_DIR}/apps/macos"
 SIDECAR_DIR="${MACOS_DIR}/Sources/Resources/bin"
 DERIVED_DATA="${MACOS_DIR}/build/DerivedData"
-APP_DISPLAY_NAME="Universal Downloader.app"
+APP_DISPLAY_NAME="Snatch.app"
+LEGACY_APP_NAME="Universal Downloader.app"
 
 if [ -w "/Applications" ]; then
   INSTALL_DIR="/Applications"
@@ -20,6 +21,7 @@ else
   mkdir -p "${INSTALL_DIR}"
 fi
 INSTALL_PATH="${INSTALL_DIR}/${APP_DISPLAY_NAME}"
+LEGACY_INSTALL_PATH="${INSTALL_DIR}/${LEGACY_APP_NAME}"
 
 REFRESH_SIDECARS=0
 OPEN_AFTER=0
@@ -56,7 +58,7 @@ echo "==> Generating Xcode project via xcodegen..."
 (cd "${MACOS_DIR}" && xcodegen generate)
 
 # 4. Build Release .app bundle (match architectures present in DownloaderCoreFFI.xcframework)
-echo "==> Building UniversalDownloader (Release)..."
+echo "==> Building Snatch (Release)..."
 XCFW_LIB="$(find "${MACOS_DIR}/Packages/DownloaderCore/Binaries/DownloaderCoreFFI.xcframework" -name 'libdownloader_ffi.a' | head -n 1)"
 XCODE_ARCH_FLAGS=()
 if [ -n "${XCFW_LIB}" ]; then
@@ -71,14 +73,14 @@ if [ -n "${XCFW_LIB}" ]; then
 fi
 
 xcodebuild \
-  -project "${MACOS_DIR}/UniversalDownloader.xcodeproj" \
-  -scheme UniversalDownloader \
+  -project "${MACOS_DIR}/Snatch.xcodeproj" \
+  -scheme Snatch \
   -configuration Release \
   -derivedDataPath "${DERIVED_DATA}" \
   "${XCODE_ARCH_FLAGS[@]}" \
   build
 
-BUILT_APP="${DERIVED_DATA}/Build/Products/Release/UniversalDownloader.app"
+BUILT_APP="${DERIVED_DATA}/Build/Products/Release/Snatch.app"
 if [ ! -d "${BUILT_APP}" ]; then
   echo "ERROR: Built app bundle not found at ${BUILT_APP}" >&2
   exit 1
@@ -103,15 +105,22 @@ for tool in yt-dlp ffmpeg ffprobe deno; do
 done
 codesign --force --sign - --options runtime --entitlements "${MACOS_DIR}/Sources/Resources/Entitlements.plist" "${BUILT_APP}"
 
-# 6. Gracefully quit any running instance before replacing the installed bundle
-if pgrep -x "UniversalDownloader" >/dev/null 2>&1; then
-  echo "==> Quitting running UniversalDownloader instance..."
-  osascript -e 'tell application "Universal Downloader" to quit' >/dev/null 2>&1 || true
-  sleep 1
-  pkill -x "UniversalDownloader" >/dev/null 2>&1 || true
-fi
+# 6. Gracefully quit any running instance (new or legacy name) before replacing the installed bundle
+for proc_name in Snatch UniversalDownloader; do
+  if pgrep -x "${proc_name}" >/dev/null 2>&1; then
+    echo "==> Quitting running ${proc_name} instance..."
+    osascript -e 'tell application "Snatch" to quit' >/dev/null 2>&1 || true
+    osascript -e 'tell application "Universal Downloader" to quit' >/dev/null 2>&1 || true
+    sleep 1
+    pkill -x "${proc_name}" >/dev/null 2>&1 || true
+  fi
+done
 
-# 7. Install to /Applications/Universal Downloader.app (or ~/Applications)
+# 7. Install to /Applications/Snatch.app (and remove legacy Universal Downloader.app if present)
+if [ -d "${LEGACY_INSTALL_PATH}" ]; then
+  echo "==> Removing legacy ${LEGACY_INSTALL_PATH}..."
+  rm -rf "${LEGACY_INSTALL_PATH}"
+fi
 echo "==> Installing to ${INSTALL_PATH}..."
 rm -rf "${INSTALL_PATH}"
 ditto "${BUILT_APP}" "${INSTALL_PATH}"

@@ -1,6 +1,6 @@
-name: UniversalDownloader
+name: Snatch
 options:
-  bundleIdPrefix: com.universaldownloader
+  bundleIdPrefix: com.snatch
   deploymentTarget:
     macOS: "14.0"
   xcodeVersion: "16.0"
@@ -20,7 +20,7 @@ settings:
     CURRENT_PROJECT_VERSION: "1"
 
 targets:
-  UniversalDownloader:
+  Snatch:
     type: application
     platform: macOS
     deploymentTarget: "14.0"
@@ -36,8 +36,8 @@ targets:
         product: DownloaderCore
     settings:
       base:
-        PRODUCT_NAME: UniversalDownloader
-        PRODUCT_BUNDLE_IDENTIFIER: com.universaldownloader.app
+        PRODUCT_NAME: Snatch
+        PRODUCT_BUNDLE_IDENTIFIER: com.snatch.app
         INFOPLIST_FILE: Sources/Resources/Info.plist
         CODE_SIGN_ENTITLEMENTS: Sources/Resources/Entitlements.plist
         CODE_SIGN_STYLE: Manual
@@ -62,40 +62,40 @@ targets:
             cp -R "${SRC_BIN}/." "${DST_BIN}/"
           fi
 
-  UniversalDownloaderTests:
+  SnatchTests:
     type: bundle.unit-test
     platform: macOS
     deploymentTarget: "14.0"
     sources:
       - path: Tests/UniversalDownloaderTests
     dependencies:
-      - target: UniversalDownloader
+      - target: Snatch
       - package: DownloaderCore
         product: DownloaderCore
     settings:
       base:
-        PRODUCT_NAME: UniversalDownloaderTests
-        PRODUCT_BUNDLE_IDENTIFIER: com.universaldownloader.tests
+        PRODUCT_NAME: SnatchTests
+        PRODUCT_BUNDLE_IDENTIFIER: com.snatch.tests
         GENERATE_INFOPLIST_FILE: YES
         CODE_SIGN_STYLE: Manual
         CODE_SIGN_IDENTITY: "-"
         DEVELOPMENT_TEAM: ""
         AD_HOC_CODE_SIGNING_ALLOWED: YES
-        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/UniversalDownloader.app/Contents/MacOS/UniversalDownloader"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Snatch.app/Contents/MacOS/Snatch"
         BUNDLE_LOADER: "$(TEST_HOST)"
 
 schemes:
-  UniversalDownloader:
+  Snatch:
     build:
       targets:
-        UniversalDownloader: all
-        UniversalDownloaderTests: [test]
+        Snatch: all
+        SnatchTests: [test]
     run:
       config: Debug
     test:
       config: Debug
       targets:
-        - UniversalDownloaderTests
+        - SnatchTests
     profile:
       config: Release
     analyze:

@@ -97,7 +97,12 @@ public sealed partial class MainWindow : Window, IThemeService
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
 
-        _appWindow.Title = "Universal Downloader";
+        _appWindow.Title = "Snatch";
+        var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "app-icon.ico");
+        if (File.Exists(iconPath))
+        {
+            _appWindow.SetIcon(iconPath);
+        }
         _appWindow.Resize(new SizeInt32(DefaultWidthDip, DefaultHeightDip));
 
         if (_appWindow.Presenter is OverlappedPresenter presenter)

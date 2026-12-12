@@ -112,7 +112,7 @@ struct AdvancedCookiesSection: View {
                 HStack(spacing: 8) {
                     Image(systemName: "lock.shield")
                         .foregroundStyle(.orange)
-                    Text("Safari cookies require Full Disk Access for Universal Downloader.")
+                    Text("Safari cookies require Full Disk Access for Snatch.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Button("Open Privacy Settings") {

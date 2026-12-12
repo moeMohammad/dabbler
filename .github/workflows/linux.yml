@@ -79,13 +79,13 @@ jobs:
 
       - name: Validate desktop entry, AppStream metainfo & Flatpak manifest
         run: |
-          cp apps/linux/data/io.github.moemohammad.UniversalDownloader.desktop.in \
-            "${RUNNER_TEMP}/io.github.moemohammad.UniversalDownloader.desktop"
-          cp apps/linux/data/io.github.moemohammad.UniversalDownloader.metainfo.xml.in \
-            "${RUNNER_TEMP}/io.github.moemohammad.UniversalDownloader.metainfo.xml"
-          desktop-file-validate "${RUNNER_TEMP}/io.github.moemohammad.UniversalDownloader.desktop"
-          appstreamcli validate --no-net "${RUNNER_TEMP}/io.github.moemohammad.UniversalDownloader.metainfo.xml"
-          python3 -c "import pathlib; text = pathlib.Path('apps/linux/packaging/flatpak/io.github.moemohammad.UniversalDownloader.yml').read_text(); assert 'io.github.moemohammad.UniversalDownloader' in text"
+          cp apps/linux/data/io.github.moemohammad.Snatch.desktop.in \
+            "${RUNNER_TEMP}/io.github.moemohammad.Snatch.desktop"
+          cp apps/linux/data/io.github.moemohammad.Snatch.metainfo.xml.in \
+            "${RUNNER_TEMP}/io.github.moemohammad.Snatch.metainfo.xml"
+          desktop-file-validate "${RUNNER_TEMP}/io.github.moemohammad.Snatch.desktop"
+          appstreamcli validate --no-net "${RUNNER_TEMP}/io.github.moemohammad.Snatch.metainfo.xml"
+          python3 -c "import pathlib; text = pathlib.Path('apps/linux/packaging/flatpak/io.github.moemohammad.Snatch.yml').read_text(); assert 'io.github.moemohammad.Snatch' in text"
 
       - name: Fetch Linux sidecars (yt-dlp, ffmpeg, ffprobe, deno)
         run: python3 scripts/fetch-sidecars.py --platform linux --arch x86_64
@@ -103,8 +103,8 @@ jobs:
         run: |
           ./apps/linux/packaging/appimage/build-appimage.sh
           mkdir -p dist
-          cp apps/linux/target-appimage/UniversalDownloader-x86_64.AppImage \
-            "dist/UniversalDownloader-linux-x86_64-${{ steps.meta.outputs.version }}.AppImage"
+          cp apps/linux/target-appimage/Snatch-x86_64.AppImage \
+            "dist/Snatch-linux-x86_64-${{ steps.meta.outputs.version }}.AppImage"
           sha256sum dist/*.AppImage
 
       - name: Upload Linux AppImage artifact

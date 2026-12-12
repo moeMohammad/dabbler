@@ -14,8 +14,8 @@ use downloader_core::{
     ToolVersionInfo, VideoResolution, YouTubeMode,
 };
 
-pub const APP_ID: &str = "io.github.moemohammad.UniversalDownloader";
-pub const RESOURCE_PREFIX: &str = "/io/github/moemohammad/UniversalDownloader";
+pub const APP_ID: &str = "io.github.moemohammad.Snatch";
+pub const RESOURCE_PREFIX: &str = "/io/github/moemohammad/Snatch";
 
 /// Selection inside the collapsible Advanced Cookies section.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -856,7 +856,7 @@ fn display_title(title: Option<&str>, primary_file: Option<&str>, url: &str) -> 
 /// 2. AppImage (`APPDIR` env var set) -> `$APPDIR/usr/bin`
 /// 3. Adjacent to executable -> `<exe_dir>/bin`
 /// 4. Dev source tree fallback -> `<exe_dir>/../../apps/linux/bin` or `./apps/linux/bin`
-/// 5. Distro install -> `/usr/lib/universal-downloader/bin`
+/// 5. Distro install -> `/usr/lib/snatch/bin` (fallback `/usr/lib/universal-downloader/bin`)
 pub fn resolve_linux_bundled_bin_dir(
     flatpak_info_exists: bool,
     appdir_env: Option<&str>,
@@ -884,9 +884,13 @@ pub fn resolve_linux_bundled_bin_dir(
         }
     }
 
-    let distro_bin = PathBuf::from("/usr/lib/universal-downloader/bin");
+    let distro_bin = PathBuf::from("/usr/lib/snatch/bin");
     if dir_exists(&distro_bin) {
         return Some(distro_bin);
+    }
+    let legacy_distro_bin = PathBuf::from("/usr/lib/universal-downloader/bin");
+    if dir_exists(&legacy_distro_bin) {
+        return Some(legacy_distro_bin);
     }
 
     let dev_bin = PathBuf::from("apps/linux/bin");

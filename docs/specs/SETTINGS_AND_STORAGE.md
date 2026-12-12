@@ -1,7 +1,7 @@
 # Settings & Storage Specification
 
 - **Status**: Active
-- **Last Updated**: 2026-12-12
+- **Last Updated**: 2026-12-13
 - **Scope**: `crates/downloader-core/src/config.rs`, `crates/downloader-core/src/history.rs`
 - **Related Docs**: [ARCHITECTURE.md](../ARCHITECTURE.md), [SIDECAR_BINARIES.md](SIDECAR_BINARIES.md), [FFI_CONTRACT.md](FFI_CONTRACT.md)
 
@@ -9,16 +9,16 @@
 
 ## 1. Platform Directory Layout
 
-`downloader-core` resolves all standard OS directories using the `directories` crate (`ProjectDirs`) so no platform UI ever computes config/data/cache paths on its own.
+`downloader-core` resolves all standard OS directories using the `directories` crate (`BaseDirs` / `UserDirs`) so no platform UI ever computes config/data/cache paths on its own.
 
 | Purpose | macOS | Windows | Linux |
 |---|---|---|---|
-| **Config (`settings.json`)** | `~/Library/Application Support/Universal Downloader/` | `%APPDATA%\Universal Downloader\` | `$XDG_CONFIG_HOME/universal-downloader/` (default `~/.config/universal-downloader/`) |
-| **Data (`history.db`, `bin/`)** | `~/Library/Application Support/Universal Downloader/` | `%LOCALAPPDATA%\Universal Downloader\` | `$XDG_DATA_HOME/universal-downloader/` (default `~/.local/share/universal-downloader/`) |
-| **Cache (fallback staging, update temps)** | `~/Library/Caches/Universal Downloader/` | `%LOCALAPPDATA%\Universal Downloader\Cache\` | `$XDG_CACHE_HOME/universal-downloader/` (default `~/.cache/universal-downloader/`) |
+| **Config (`settings.json`)** | `~/Library/Application Support/Snatch/` | `%APPDATA%\Snatch\` | `$XDG_CONFIG_HOME/snatch/` (default `~/.config/snatch/`) |
+| **Data (`history.db`, `bin/`)** | `~/Library/Application Support/Snatch/` | `%LOCALAPPDATA%\Snatch\` | `$XDG_DATA_HOME/snatch/` (default `~/.local/share/snatch/`) |
+| **Cache (fallback staging, update temps)** | `~/Library/Caches/Snatch/` | `%LOCALAPPDATA%\Snatch\Cache\` | `$XDG_CACHE_HOME/snatch/` (default `~/.cache/snatch/`) |
 | **Default Output Folder** | `~/Downloads` (fallback `~`) | `%USERPROFILE%\Downloads` (fallback `%USERPROFILE%`) | `XDG_DOWNLOAD_DIR` / `~/Downloads` (fallback `~`) |
 
-> **Compatibility Note**: On macOS and Windows, `settings.json` lives in the exact same `Universal Downloader` directory used by `/Users/mohammad/coding/tools/universal_downloader/config.py`, making migration of an existing user's saved `output_dir` seamless! (On Linux, `config.rs` also checks legacy `~/.config/Universal Downloader/settings.json` on first launch and imports `output_dir` if found.)
+> **Compatibility Note**: On first launch across macOS, Windows, and Linux, if `Snatch`'s `settings.json` does not exist yet, `config.rs` automatically checks the legacy `Universal Downloader/settings.json` path (used by earlier builds and `/Users/mohammad/coding/tools`) and imports the user's saved `output_dir` seamlessly.
 
 ---
 

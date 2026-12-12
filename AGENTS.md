@@ -4,7 +4,7 @@ This file is the authoritative operating manual for all AI coding agents and hum
 
 ## 1. Project Mission & Non-Negotiable Architecture
 
-**Universal Downloader** is a cross-platform native desktop media downloader for **YouTube** (MP4 video at 1080p/720p/480p and MP3 audio at 192 kbps) and **Instagram** (Reels, Posts, Carousels, and cookie-authenticated media), evolved from the local web-UI prototype in `/Users/mohammad/coding/tools`.
+**Snatch** (formerly Universal Downloader) is a cross-platform native desktop media downloader for **YouTube** (MP4 video at 1080p/720p/480p and MP3 audio at 192 kbps) and **Instagram** (Reels, Posts, Carousels, and cookie-authenticated media), evolved from the local web-UI prototype in `/Users/mohammad/coding/tools`.
 
 Every agent must preserve these core architectural invariants:
 
@@ -125,9 +125,9 @@ After creating a new `.md` file, immediately register it in:
 
 Whenever you make **any** code change, add a feature, fix a bug, update UI/assets, or modify core/FFI behavior, you **MUST rebuild and reinstall the native app on the current host platform** before declaring the task complete so the user's installed app immediately reflects the latest build:
 
-- **macOS**: Run `./scripts/install-macos.sh` (fetches any missing bundled sidecars, rebuilds the Rust UniFFI XCFramework & Swift bindings, regenerates the Xcode project, compiles the Release `.app`, signs bundled sidecars, quits any running copy, and reinstalls to `/Applications/Universal Downloader.app` — or `~/Applications/Universal Downloader.app` if `/Applications` is not writable).
-- **Windows**: Run `pwsh scripts/gen-csharp-bindings.ps1`, publish the unpackaged self-contained WinUI 3 build (`dotnet publish apps/windows/src/UniversalDownloader/UniversalDownloader.csproj -c Release -r win-x64 --self-contained true`), and update the user's installed copy in `%LOCALAPPDATA%\Programs\Universal Downloader` (or re-run the Inno Setup installer).
-- **Linux**: Run `cargo build --release -p universal-downloader-linux` and reinstall the updated binary / desktop assets into the user's local install target (e.g., `~/.local/bin` or AppImage/Flatpak).
+- **macOS**: Run `./scripts/install-macos.sh` (fetches any missing bundled sidecars, rebuilds the Rust UniFFI XCFramework & Swift bindings, regenerates `Snatch.xcodeproj`, compiles the Release `Snatch.app`, signs bundled sidecars, quits any running copy, removes any legacy `Universal Downloader.app`, and reinstalls to `/Applications/Snatch.app` — or `~/Applications/Snatch.app` if `/Applications` is not writable).
+- **Windows**: Run `pwsh scripts/gen-csharp-bindings.ps1`, publish the unpackaged self-contained WinUI 3 build (`dotnet publish apps/windows/src/UniversalDownloader/UniversalDownloader.csproj -c Release -r win-x64 --self-contained true`), and update the user's installed copy in `%LOCALAPPDATA%\Programs\Snatch` (or re-run the Inno Setup installer).
+- **Linux**: Run `cargo build --release -p universal-downloader-linux` and reinstall the updated `snatch` binary / desktop assets into the user's local install target (e.g., `~/.local/bin` or AppImage/Flatpak).
 
 *(Pure documentation-only edits that do not change any source code, assets, build configs, or sidecars do not require a rebuild/reinstall.)*
 

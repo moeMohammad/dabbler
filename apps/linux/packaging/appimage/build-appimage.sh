@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Build a self-contained Universal Downloader AppImage with bundled yt-dlp, ffmpeg, ffprobe, and deno.
+# Build a self-contained Snatch AppImage with bundled yt-dlp, ffmpeg, ffprobe, and deno.
 # Requirements on Linux build host:
 #   - Rust toolchain + GTK4/Libadwaita dev headers + blueprint-compiler
 #   - python3 (for scripts/fetch-sidecars.py if apps/linux/bin/ is not pre-populated)
@@ -27,24 +27,25 @@ case "${HOST_ARCH}" in
     ;;
 esac
 
-APP_ID="io.github.moemohammad.UniversalDownloader"
+APP_ID="io.github.moemohammad.Snatch"
 BUILD_ROOT="${LINUX_DIR}/target-appimage"
-APPDIR="${BUILD_ROOT}/UniversalDownloader.AppDir"
-OUT_APPIMAGE="${BUILD_ROOT}/UniversalDownloader-${APPIMAGE_ARCH}.AppImage"
+APPDIR="${BUILD_ROOT}/Snatch.AppDir"
+OUT_APPIMAGE="${BUILD_ROOT}/Snatch-${APPIMAGE_ARCH}.AppImage"
 
 rm -rf "${APPDIR}"
 mkdir -p \
   "${APPDIR}/usr/bin" \
   "${APPDIR}/usr/share/applications" \
   "${APPDIR}/usr/share/metainfo" \
-  "${APPDIR}/usr/share/icons/hicolor/scalable/apps"
+  "${APPDIR}/usr/share/icons/hicolor/scalable/apps" \
+  "${APPDIR}/usr/share/icons/hicolor/256x256/apps"
 
-echo "[1/4] Building universal-downloader-linux (release)..."
+echo "[1/4] Building snatch (release)..."
 (cd "${REPO_ROOT}" && cargo build --release -p universal-downloader-linux)
 
 install -Dm755 \
-  "${REPO_ROOT}/target/release/universal-downloader-linux" \
-  "${APPDIR}/usr/bin/universal-downloader-linux"
+  "${REPO_ROOT}/target/release/snatch" \
+  "${APPDIR}/usr/bin/snatch"
 
 echo "[2/4] Bundling SHA-256 verified sidecar binaries into AppDir/usr/bin..."
 SIDECAR_DIR="${LINUX_DIR}/bin"
@@ -79,8 +80,11 @@ install -Dm644 \
   "${LINUX_DIR}/resources/icons/hicolor/scalable/apps/${APP_ID}.svg" \
   "${APPDIR}/usr/share/icons/hicolor/scalable/apps/${APP_ID}.svg"
 install -Dm644 \
-  "${LINUX_DIR}/resources/icons/hicolor/scalable/apps/${APP_ID}.svg" \
-  "${APPDIR}/${APP_ID}.svg"
+  "${LINUX_DIR}/resources/icons/hicolor/256x256/apps/${APP_ID}.png" \
+  "${APPDIR}/usr/share/icons/hicolor/256x256/apps/${APP_ID}.png"
+install -Dm644 \
+  "${LINUX_DIR}/resources/icons/hicolor/256x256/apps/${APP_ID}.png" \
+  "${APPDIR}/${APP_ID}.png"
 
 cat > "${APPDIR}/AppRun" <<'EOF'
 #!/usr/bin/env bash
@@ -89,7 +93,7 @@ HERE="$(dirname "$(readlink -f "${0}")")"
 export APPDIR="${HERE}"
 export PATH="${HERE}/usr/bin:${PATH}"
 export XDG_DATA_DIRS="${HERE}/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
-exec "${HERE}/usr/bin/universal-downloader-linux" "$@"
+exec "${HERE}/usr/bin/snatch" "$@"
 EOF
 chmod 0755 "${APPDIR}/AppRun"
 

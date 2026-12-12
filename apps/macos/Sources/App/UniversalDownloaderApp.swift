@@ -15,7 +15,7 @@ struct UniversalDownloaderApp: App {
     }
 
     var body: some Scene {
-        WindowGroup("Universal Downloader") {
+        WindowGroup("Snatch") {
             ContentView(store: store)
                 .frame(minWidth: 540, minHeight: 620)
                 .preferredColorScheme(store.preferredColorScheme)

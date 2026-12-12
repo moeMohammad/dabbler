@@ -98,7 +98,7 @@ jobs:
           $ver = "${{ steps.meta.outputs.version }}"
           $pubDir = "dist/publish-win-x64"
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          $zipPath = "dist/UniversalDownloader-win-x64-$ver.zip"
+          $zipPath = "dist/Snatch-win-x64-$ver.zip"
           Compress-Archive -Path "$pubDir/*" -DestinationPath $zipPath -Force
           Get-FileHash -Algorithm SHA256 $zipPath
 
@@ -126,8 +126,8 @@ jobs:
             "/DPublishDir=$pubDir" `
             "apps/windows/installer/UniversalDownloader.iss"
 
-          Copy-Item "apps/windows/installer/Output/UniversalDownloader-Setup-x64-*.exe" -Destination "dist/"
-          Get-FileHash -Algorithm SHA256 dist/UniversalDownloader-Setup-x64-*.exe
+          Copy-Item "apps/windows/installer/Output/Snatch-Setup-x64-*.exe" -Destination "dist/"
+          Get-FileHash -Algorithm SHA256 dist/Snatch-Setup-x64-*.exe
 
       - name: Upload Windows artifacts (Installer & Portable ZIP)
         uses: actions/upload-artifact@v4

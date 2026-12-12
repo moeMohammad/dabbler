@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <gresources>
-  <gresource prefix="/io/github/moemohammad/UniversalDownloader">
+  <gresource prefix="/io/github/moemohammad/Snatch">
     <file preprocess="xml-stripblanks">ui/window.ui</file>
     <file preprocess="xml-stripblanks">ui/preferences_dialog.ui</file>
     <file preprocess="xml-stripblanks">ui/queue_row.ui</file>
     <file>style.css</file>
-    <file preprocess="xml-stripblanks">icons/hicolor/scalable/apps/io.github.moemohammad.UniversalDownloader.svg</file>
+    <file preprocess="xml-stripblanks">icons/hicolor/scalable/apps/io.github.moemohammad.Snatch.svg</file>
+    <file>icons/hicolor/128x128/apps/io.github.moemohammad.Snatch.png</file>
+    <file>icons/hicolor/256x256/apps/io.github.moemohammad.Snatch.png</file>
+    <file>icons/hicolor/512x512/apps/io.github.moemohammad.Snatch.png</file>
     <file preprocess="xml-stripblanks">icons/hicolor/scalable/actions/ud-youtube-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/hicolor/scalable/actions/ud-instagram-symbolic.svg</file>
   </gresource>

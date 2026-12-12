@@ -15,7 +15,7 @@ This project maintains a living documentation architecture. **You are required t
    - Making or reversing a non-trivial architectural or library choice? Create a new ADR in `docs/decisions/NNNN-short-title.md` and register it in `docs/decisions/README.md`.
    - Whenever you create, rename, or delete any `.md` file, update the Documentation Index in **all four** places: `AGENTS.md`, `CLAUDE.md`, `README.md`, and `docs/ARCHITECTURE.md`.
 4. **Keep `IMPLEMENTATION.md` Live**: Check off completed tasks only after tests/builds pass, and document any scope adjustments or discovered OS quirks inline.
-5. **Rebuild & Reinstall After Every Change**: Whenever you modify code, add a feature, fix a bug, or update assets/build configs, rebuild and reinstall the native app on the current host OS before finishing (on macOS: `./scripts/install-macos.sh` -> `/Applications/Universal Downloader.app`; see [AGENTS.md §5](AGENTS.md#5-mandatory-build--reinstall-after-code-changes)).
+5. **Rebuild & Reinstall After Every Change**: Whenever you modify code, add a feature, fix a bug, or update assets/build configs, rebuild and reinstall the native app on the current host OS before finishing (on macOS: `./scripts/install-macos.sh` -> `/Applications/Snatch.app`; see [AGENTS.md §5](AGENTS.md#5-mandatory-build--reinstall-after-code-changes)).
 
 ### Quick Change-to-Doc Sync Checklist
 
