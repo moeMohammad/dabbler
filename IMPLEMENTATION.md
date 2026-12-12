@@ -1,6 +1,6 @@
 # Implementation Plan
 
-- **Status**: Active Roadmap (Phase 0 Complete; Phase 1 In Review)
+- **Status**: Active Roadmap (Phases 0–1 Complete; Phase 2 Ready)
 - **Last Updated**: 2026-12-12
 - **Scope**: End-to-end delivery of `downloader-core`, `downloader-ffi`, macOS (SwiftUI), Windows (WinUI 3), and Linux (GTK4/Libadwaita)
 - **Related Docs**: [AGENTS.md](AGENTS.md), [ARCHITECTURE.md](docs/ARCHITECTURE.md), [FFI_CONTRACT.md](docs/specs/FFI_CONTRACT.md)
@@ -50,29 +50,29 @@ This table tracks how every feature and hard-won fix from the legacy Python/Fast
 ### Phase 1 — Shared Rust Core (`crates/downloader-core`)
 **Goal**: Deliver 100% of domain logic, thoroughly unit- and integration-tested before any UI code is written.
 
-- [ ] **Models & Errors** (`models.rs`, `error.rs`): Implement `DownloadTarget`, `YouTubeMode`, `VideoResolution`, `CookieConfig`, `JobSnapshot`, `JobState`, `AppSettings`, `SidecarStatus`, `HistoryEntry`, and `CoreError`.
-- [ ] **Settings & History** (`config.rs`, `history.rs`):
+- [x] **Models & Errors** (`models.rs`, `error.rs`): Implement `DownloadTarget`, `YouTubeMode`, `VideoResolution`, `CookieConfig`, `JobSnapshot`, `JobState`, `AppSettings`, `SidecarStatus`, `HistoryEntry`, and `CoreError`.
+- [x] **Settings & History** (`config.rs`, `history.rs`):
   - OS paths via `directories` crate; legacy `/Users/mohammad/coding/tools` `settings.json` auto-import.
   - Atomic `settings.json` save/load with corrupt-file fallback.
   - Bundled SQLite (`rusqlite`) `history.db` with `PRAGMA user_version` migrations and 500-entry retention pruning.
-- [ ] **Cross-Platform Cookie Resolver** (`cookies/`):
+- [x] **Cross-Platform Cookie Resolver** (`cookies/`):
   - Port complete browser spec registry & discovery logic (`firefox`, `chrome`, `chromium`, `brave`, `edge`, `opera`, `vivaldi`, `safari` on macOS).
   - Implement Linux native/Snap/Flatpak discovery, Windows roaming Opera vs local Chromium discovery, and newest-`mtime` Chromium profile selection (`Cookies` & `Network/Cookies`).
   - Implement `detected: bool` installation probing & mutual-exclusivity validation.
-- [ ] **Sidecar Manager & Atomic Updater** (`sidecars/`):
+- [x] **Sidecar Manager & Atomic Updater** (`sidecars/`):
   - Implement resolution precedence (user-managed -> bundled -> optional system `PATH`).
   - Implement async startup readiness probe (`yt-dlp --version`, `ffmpeg -version`, `deno --version`).
   - Implement atomic, SHA-256-verified `yt-dlp` self-update with rollback and active-job guard.
-- [ ] **Download Engine** (`engine/`):
+- [x] **Download Engine** (`engine/`):
   - `args.rs`: Exact `yt-dlp` argv builder for YouTube MP4 (1080/720/480), YouTube MP3 (192K), Instagram, cookies, `deno`, and `ffmpeg`.
   - `progress.rs`: ANSI stripping + `__UD_PROG__`, `__UD_POST__`, `__UD_FILE__` sentinel parser + 10 Hz progress throttling.
   - `staging.rs`: Same-FS staging directory, `after_move` atomic commit with exact collision-free `_unique_stem` (OS case-sensitivity aware, glob-safe), RAII cleanup, and 24h startup orphan sweep.
   - `process.rs`: Clean process-tree termination (Unix `setpgid` + `SIGTERM`/`SIGKILL`; Windows Job Object + `CREATE_NO_WINDOW`).
   - `hints.rs`: Actionable error enrichment for locked Chrome DB, Windows DPAPI, macOS Safari FDA, Instagram login, YouTube bot/EJS checks, missing FFmpeg.
-- [ ] **Queue & Service Facade** (`queue/`, `service.rs`):
+- [x] **Queue & Service Facade** (`queue/`, `service.rs`):
   - `QueueManager` with FIFO scheduling, configurable concurrency (`1..=3`, default `1`), cancel, retry, remove, clear, and 2,000-line log ring buffer.
   - `DownloaderService` owning the Tokio runtime, broadcast event bus, and bounded `shutdown()`.
-- [ ] **Fake-Sidecar Integration Tests**: End-to-end tests using mock executable scripts verifying streaming progress, playlist duplicate renaming (`same.mp4`, `same1.mp4`, `same2.mp4`), cancellation process cleanup, and history persistence across macOS, Windows, and Linux.
+- [x] **Fake-Sidecar Integration Tests**: End-to-end tests using mock executable scripts verifying streaming progress, playlist duplicate renaming (`same.mp4`, `same1.mp4`, `same2.mp4`), cancellation process cleanup, and history persistence across macOS, Windows, and Linux.
 
 **Verification Gate**: `cargo test -p downloader-core` passes 100% on macOS, Windows, and Linux CI runners with zero warnings.
 

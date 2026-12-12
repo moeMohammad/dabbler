@@ -1,0 +1,657 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use downloader_core::{
+    AppPaths, BrowserKind, CookieConfig, CoreError, DownloadRequest, DownloadTarget,
+    DownloaderEvent, DownloaderService, EventListener, JobSnapshot, JobState, SidecarHealth,
+    VideoResolution, YouTubeMode,
+};
+use tempfile::TempDir;
+
+struct RecordingListener {
+    events: Mutex<Vec<DownloaderEvent>>,
+}
+
+impl RecordingListener {
+    fn new() -> Arc<Self> {
+        Arc::new(Self {
+            events: Mutex::new(Vec::new()),
+        })
+    }
+
+    fn snapshot(&self) -> Vec<DownloaderEvent> {
+        self.events.lock().unwrap().clone()
+    }
+}
+
+impl EventListener for RecordingListener {
+    fn on_event(&self, event: DownloaderEvent) {
+        self.events.lock().unwrap().push(event);
+    }
+}
+
+fn wait_until(timeout: Duration, mut pred: impl FnMut() -> bool) -> bool {
+    let start = Instant::now();
+    while start.elapsed() < timeout {
+        if pred() {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    pred()
+}
+
+/// Build mock sidecar executables (`yt-dlp`, `ffmpeg`, `deno`) in `bin_dir`.
+/// `yt_dlp_mode` selects behavior via environment/file markers:
+/// - Unix: fast POSIX shell scripts
+/// - Windows: tiny native `.exe` compiled once with `rustc`
+#[cfg(unix)]
+fn install_mock_sidecars(bin_dir: &Path, yt_dlp_script: &str) {
+    use std::os::unix::fs::PermissionsExt;
+
+    fs::create_dir_all(bin_dir).unwrap();
+
+    let write_exec = |name: &str, body: &str| {
+        let path = bin_dir.join(name);
+        fs::write(&path, body).unwrap();
+        let mut perms = fs::metadata(&path).unwrap().permissions();
+        perms.set_mode(0o755);
+        fs::set_permissions(&path, perms).unwrap();
+    };
+
+    write_exec("yt-dlp", yt_dlp_script);
+    write_exec("ffmpeg", "#!/bin/sh\necho \"ffmpeg version 7.1-mock\"\n");
+    write_exec("deno", "#!/bin/sh\necho \"deno 2.3.1-mock\"\n");
+}
+
+#[cfg(windows)]
+fn compile_rust_exe(src: &str, dest_exe: &Path) {
+    let src_path = dest_exe.with_extension("rs");
+    fs::write(&src_path, src).unwrap();
+    let status = std::process::Command::new("rustc")
+        .arg(&src_path)
+        .arg("-o")
+        .arg(dest_exe)
+        .status()
+        .expect("rustc must be available during cargo test");
+    assert!(
+        status.success(),
+        "failed to compile mock windows executable"
+    );
+    let _ = fs::remove_file(&src_path);
+}
+
+#[cfg(windows)]
+fn install_mock_windows_sidecars(bin_dir: &Path, yt_dlp_rs: &str) {
+    fs::create_dir_all(bin_dir).unwrap();
+    compile_rust_exe(yt_dlp_rs, &bin_dir.join("yt-dlp.exe"));
+    compile_rust_exe(
+        r#"fn main() { println!("ffmpeg version 7.1-mock"); }"#,
+        &bin_dir.join("ffmpeg.exe"),
+    );
+    compile_rust_exe(
+        r#"fn main() { println!("deno 2.3.1-mock"); }"#,
+        &bin_dir.join("deno.exe"),
+    );
+}
+
+fn wait_for_sidecars_ready(service: &DownloaderService) {
+    let ready = wait_until(Duration::from_secs(5), || {
+        service.get_sidecar_status().health == SidecarHealth::Ready
+    });
+    assert!(
+        ready,
+        "expected sidecars Ready, got {:?}",
+        service.get_sidecar_status()
+    );
+}
+
+fn wait_for_job_terminal(service: &DownloaderService, job_id: &str) -> JobSnapshot {
+    let done = wait_until(Duration::from_secs(10), || {
+        service
+            .get_job(job_id)
+            .map(|j| j.state.is_terminal())
+            .unwrap_or(false)
+    });
+    assert!(done, "timed out waiting for job {job_id} to finish");
+    service.get_job(job_id).unwrap()
+}
+
+#[test]
+fn end_to_end_streaming_progress_playlist_dedup_and_history() {
+    let temp = TempDir::new().unwrap();
+    let paths = AppPaths::from_test_root(temp.path());
+    let bin_dir = temp.path().join("bundled-bin");
+    let output_dir = temp.path().join("downloads");
+    let args_dump = temp.path().join("captured_args.txt");
+    fs::create_dir_all(&output_dir).unwrap();
+
+    // Pre-existing file with bracket characters to verify glob-safe dedup & preservation.
+    fs::write(output_dir.join("same [v2].mp4"), b"preexisting-v2").unwrap();
+
+    #[cfg(unix)]
+    {
+        let script = format!(
+            r#"#!/bin/sh
+if [ "$1" = "--version" ]; then
+    echo "2026.12.10"
+    exit 0
+fi
+
+: > "{args_dump}"
+for arg in "$@"; do
+    printf '%s\n' "$arg" >> "{args_dump}"
+done
+
+printf '\033[0;33mWARNING:\033[0m synthetic warning message\n' >&2
+printf '__UD_PROG__downloading\t25.0%%\t10.0MiB\tNA\t2.5MiB/s\t00:03\t1\t4\n'
+sleep 0.12
+printf '__UD_PROG__downloading\t75.0%%\t10.0MiB\tNA\t3.0MiB/s\t00:01\t2\t4\n'
+printf '__UD_PROG__finished\t100%%\t10.0MiB\tNA\t3.0MiB/s\t00:00\t2\t4\n'
+printf '__UD_POST__started\tMerger\n'
+
+for f in "0001__a__same.mp4" "0002__b__same.mp4" "0003__c__same.mp4" "0004__d__same [v2].mp4"; do
+    printf 'payload-%s' "$f" > "$PWD/$f"
+    printf '__UD_FILE__%s/%s\n' "$PWD" "$f"
+done
+exit 0
+"#,
+            args_dump = args_dump.display()
+        );
+        install_mock_sidecars(&bin_dir, &script);
+    }
+
+    #[cfg(windows)]
+    {
+        let rs_src = format!(
+            r#"
+use std::env;
+use std::fs;
+use std::thread;
+use std::time::Duration;
+
+fn main() {{
+    let args: Vec<String> = env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("--version") {{
+        println!("2026.12.10");
+        return;
+    }}
+    let dump = r"{args_dump}";
+    fs::write(dump, args.join("\n")).unwrap();
+    eprintln!("\x1b[0;33mWARNING:\x1b[0m synthetic warning message");
+    println!("__UD_PROG__downloading\t25.0%\t10.0MiB\tNA\t2.5MiB/s\t00:03\t1\t4");
+    thread::sleep(Duration::from_millis(120));
+    println!("__UD_PROG__downloading\t75.0%\t10.0MiB\tNA\t3.0MiB/s\t00:01\t2\t4");
+    println!("__UD_PROG__finished\t100%\t10.0MiB\tNA\t3.0MiB/s\t00:00\t2\t4");
+    println!("__UD_POST__started\tMerger");
+    let cwd = env::current_dir().unwrap();
+    for f in ["0001__a__same.mp4", "0002__b__same.mp4", "0003__c__same.mp4", "0004__d__same [v2].mp4"] {{
+        let p = cwd.join(f);
+        fs::write(&p, format!("payload-{{f}}")).unwrap();
+        println!("__UD_FILE__{{}}", p.display());
+    }}
+}}
+"#,
+            args_dump = args_dump.display()
+        );
+        install_mock_windows_sidecars(&bin_dir, &rs_src);
+    }
+
+    let listener = RecordingListener::new();
+    let service =
+        DownloaderService::new_with_paths(paths, Some(bin_dir), Some(listener.clone())).unwrap();
+    wait_for_sidecars_ready(&service);
+
+    let job = service
+        .enqueue_download(DownloadRequest {
+            target: DownloadTarget::YouTube,
+            url: "https://www.youtube.com/playlist?list=PL123".to_string(),
+            output_dir: Some(output_dir.to_string_lossy().into_owned()),
+            youtube_mode: YouTubeMode::Video,
+            resolution: VideoResolution::P1080,
+            cookies: CookieConfig::None,
+        })
+        .unwrap();
+
+    let final_job = wait_for_job_terminal(&service, &job.id);
+    assert_eq!(final_job.state, JobState::Completed);
+    assert_eq!(final_job.percent, Some(100.0));
+    assert_eq!(final_job.output_files.len(), 4);
+
+    // Verify collision-free filenames and preservation of preexisting file.
+    let mut file_names: Vec<String> = fs::read_dir(&output_dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    file_names.sort();
+    assert_eq!(
+        file_names,
+        vec![
+            "same [v2].mp4",
+            "same [v2]1.mp4",
+            "same.mp4",
+            "same1.mp4",
+            "same2.mp4",
+        ]
+    );
+    assert_eq!(
+        fs::read(output_dir.join("same [v2].mp4")).unwrap(),
+        b"preexisting-v2"
+    );
+
+    // Verify staging directory was completely removed.
+    assert!(!output_dir.join(".downloader-tmp").exists());
+
+    // Verify ANSI-stripped warning & rename log lines.
+    assert!(final_job
+        .logs
+        .iter()
+        .any(|l| l == "yt-dlp warning: synthetic warning message"));
+    assert!(final_job
+        .logs
+        .iter()
+        .any(|l| l.contains(r#"A file named "same" already exists; saving as "same1" instead."#)));
+    assert!(!final_job.logs.iter().any(|l| l.contains('\x1b')));
+
+    // Verify exact argv passed to yt-dlp.
+    let captured_args = fs::read_to_string(&args_dump).unwrap();
+    let arg_lines: Vec<&str> = captured_args.lines().collect();
+    assert!(arg_lines.contains(&"--no-config"));
+    assert!(arg_lines.contains(&"--no-color"));
+    assert!(arg_lines.contains(&"--remote-components"));
+    assert!(arg_lines.contains(&"ejs:github"));
+    assert!(arg_lines.contains(&"--merge-output-format"));
+    assert!(arg_lines.contains(&"mp4"));
+    assert_eq!(arg_lines[arg_lines.len() - 2], "--");
+    assert_eq!(
+        arg_lines[arg_lines.len() - 1],
+        "https://www.youtube.com/playlist?list=PL123"
+    );
+
+    // Verify history persistence.
+    let history = service.list_history(20).unwrap();
+    assert_eq!(history.len(), 1);
+    assert_eq!(history[0].id, job.id);
+    assert_eq!(history[0].state, JobState::Completed);
+    assert_eq!(history[0].format_summary, "MP4 1080p");
+    assert_eq!(history[0].title.as_deref(), Some("same"));
+    assert_eq!(history[0].output_files.len(), 4);
+    assert!(!history[0].used_cookies);
+
+    // Verify settings persisted output_dir automatically.
+    assert_eq!(PathBuf::from(service.get_settings().output_dir), output_dir);
+
+    // Verify push events included Downloading, Processing, FileCommitted, Completed.
+    let events_seen = wait_until(Duration::from_secs(2), || {
+        listener.snapshot().iter().any(|e| {
+            matches!(
+                e,
+                DownloaderEvent::JobUpdated { job } if job.state == JobState::Completed
+            )
+        })
+    });
+    assert!(events_seen);
+    let events = listener.snapshot();
+    assert!(events.iter().any(|e| matches!(
+        e,
+        DownloaderEvent::JobUpdated { job } if job.state == JobState::Downloading && job.percent == Some(25.0)
+    )));
+    assert!(events.iter().any(|e| matches!(
+        e,
+        DownloaderEvent::JobUpdated { job } if job.state == JobState::Processing
+    )));
+    assert_eq!(
+        events
+            .iter()
+            .filter(|e| matches!(e, DownloaderEvent::FileCommitted { .. }))
+            .count(),
+        4
+    );
+
+    service.shutdown();
+}
+
+#[test]
+fn queue_cancellation_cleans_staging_and_blocks_update_while_active() {
+    let temp = TempDir::new().unwrap();
+    let paths = AppPaths::from_test_root(temp.path());
+    let bin_dir = temp.path().join("bundled-bin");
+    let output_dir = temp.path().join("downloads");
+    fs::create_dir_all(&output_dir).unwrap();
+
+    let child_pid_file = temp.path().join("child.pid");
+
+    #[cfg(unix)]
+    {
+        let script = format!(
+            r#"#!/bin/sh
+if [ "$1" = "--version" ]; then
+    echo "2026.12.10"
+    exit 0
+fi
+printf '__UD_PROG__downloading\t10.0%%\t100MiB\tNA\t1MiB/s\t01:30\tNA\tNA\n'
+# Spawn a child sleeper to verify process-group tree termination.
+sleep 30 &
+echo $! > "{pid_file}"
+wait
+"#,
+            pid_file = child_pid_file.display()
+        );
+        install_mock_sidecars(&bin_dir, &script);
+    }
+
+    #[cfg(windows)]
+    {
+        let rs_src = r#"
+use std::env;
+use std::thread;
+use std::time::Duration;
+
+fn main() {
+    let args: Vec<String> = env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("--version") {
+        println!("2026.12.10");
+        return;
+    }
+    println!("__UD_PROG__downloading\t10.0%\t100MiB\tNA\t1MiB/s\t01:30\tNA\tNA");
+    thread::sleep(Duration::from_secs(30));
+}
+"#;
+        install_mock_windows_sidecars(&bin_dir, rs_src);
+    }
+
+    let service = DownloaderService::new_with_paths(paths, Some(bin_dir), None).unwrap();
+    wait_for_sidecars_ready(&service);
+
+    let req = |vid: &str| DownloadRequest {
+        target: DownloadTarget::YouTube,
+        url: format!("https://youtube.com/watch?v={vid}"),
+        output_dir: Some(output_dir.to_string_lossy().into_owned()),
+        youtube_mode: YouTubeMode::Video,
+        resolution: VideoResolution::P720,
+        cookies: CookieConfig::None,
+    };
+
+    let job1 = service.enqueue_download(req("first")).unwrap();
+    let job2 = service.enqueue_download(req("second")).unwrap();
+
+    // Wait for job1 to enter Downloading while job2 remains Queued (concurrency=1).
+    assert!(wait_until(Duration::from_secs(5), || {
+        service
+            .get_job(&job1.id)
+            .map(|j| j.state == JobState::Downloading)
+            .unwrap_or(false)
+    }));
+    assert_eq!(service.get_job(&job2.id).unwrap().state, JobState::Queued);
+
+    // Triggering yt-dlp update while downloads are active must be refused.
+    let update_err = service.trigger_yt_dlp_update().unwrap_err();
+    assert!(matches!(update_err, CoreError::SidecarUpdateBlocked(_)));
+
+    // Cancel queued job2 immediately.
+    service.cancel_job(&job2.id).unwrap();
+    assert_eq!(
+        service.get_job(&job2.id).unwrap().state,
+        JobState::Cancelled
+    );
+
+    // Cancel active job1 -> must terminate promptly, kill child process tree, and clean staging dir.
+    #[cfg(unix)]
+    let child_pid: Option<i32> = {
+        wait_until(Duration::from_secs(2), || child_pid_file.exists());
+        fs::read_to_string(&child_pid_file)
+            .ok()
+            .and_then(|s| s.trim().parse::<i32>().ok())
+    };
+    #[cfg(not(unix))]
+    let _ = &child_pid_file;
+
+    let cancel_start = Instant::now();
+    service.cancel_job(&job1.id).unwrap();
+    let final1 = wait_for_job_terminal(&service, &job1.id);
+    assert_eq!(final1.state, JobState::Cancelled);
+    assert!(
+        cancel_start.elapsed() < Duration::from_secs(5),
+        "cancellation took too long: {:?}",
+        cancel_start.elapsed()
+    );
+    assert!(!output_dir.join(".downloader-tmp").exists());
+
+    #[cfg(unix)]
+    if let Some(pid) = child_pid {
+        // Verify grandchild `sleep 30` was terminated along with the process group.
+        let dead = wait_until(Duration::from_secs(2), || unsafe {
+            libc::kill(pid, 0) != 0
+        });
+        assert!(
+            dead,
+            "child process {pid} survived process-group cancellation"
+        );
+    }
+
+    // Removing terminal job and clearing finished jobs.
+    service.remove_job(&job2.id).unwrap();
+    assert!(service.get_job(&job2.id).is_none());
+    service.clear_finished_jobs();
+    assert!(service.list_jobs().is_empty());
+
+    service.shutdown();
+}
+
+#[test]
+fn failed_job_attaches_error_hint_and_retries_cleanly() {
+    let temp = TempDir::new().unwrap();
+    let paths = AppPaths::from_test_root(temp.path());
+    let bin_dir = temp.path().join("bundled-bin");
+    let output_dir = temp.path().join("downloads");
+    let fail_marker = temp.path().join("should_fail");
+    fs::create_dir_all(&output_dir).unwrap();
+    fs::write(&fail_marker, b"1").unwrap();
+
+    #[cfg(unix)]
+    {
+        let script = format!(
+            r#"#!/bin/sh
+if [ "$1" = "--version" ]; then
+    echo "2026.12.10"
+    exit 0
+fi
+if [ -f "{marker}" ]; then
+    printf '\033[0;31mERROR:\033[0m Could not copy Chrome cookie database.\n' >&2
+    exit 1
+fi
+printf 'ok' > "$PWD/0001__ig1__creator_ig1.mp4"
+printf '__UD_FILE__%s/0001__ig1__creator_ig1.mp4\n' "$PWD"
+exit 0
+"#,
+            marker = fail_marker.display()
+        );
+        install_mock_sidecars(&bin_dir, &script);
+    }
+
+    #[cfg(windows)]
+    {
+        let rs_src = format!(
+            r#"
+use std::env;
+use std::fs;
+use std::path::Path;
+
+fn main() {{
+    let args: Vec<String> = env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("--version") {{
+        println!("2026.12.10");
+        return;
+    }}
+    if Path::new(r"{marker}").exists() {{
+        eprintln!("\x1b[0;31mERROR:\x1b[0m Could not copy Chrome cookie database.");
+        std::process::exit(1);
+    }}
+    let cwd = env::current_dir().unwrap();
+    let p = cwd.join("0001__ig1__creator_ig1.mp4");
+    fs::write(&p, b"ok").unwrap();
+    println!("__UD_FILE__{{}}", p.display());
+}}
+"#,
+            marker = fail_marker.display()
+        );
+        install_mock_windows_sidecars(&bin_dir, &rs_src);
+    }
+
+    let service = DownloaderService::new_with_paths(paths, Some(bin_dir), None).unwrap();
+    wait_for_sidecars_ready(&service);
+
+    // Invalid URL rejected synchronously without entering queue.
+    let invalid = service.enqueue_download(DownloadRequest {
+        target: DownloadTarget::Instagram,
+        url: "https://youtube.com/watch?v=wrong".to_string(),
+        output_dir: Some(output_dir.to_string_lossy().into_owned()),
+        youtube_mode: YouTubeMode::Video,
+        resolution: VideoResolution::P1080,
+        cookies: CookieConfig::None,
+    });
+    assert!(matches!(invalid, Err(CoreError::InvalidUrl(_))));
+    assert!(service.list_jobs().is_empty());
+
+    // First attempt fails with Chrome locked-DB error & hint.
+    let job = service
+        .enqueue_download(DownloadRequest {
+            target: DownloadTarget::Instagram,
+            url: "https://www.instagram.com/reel/ig1/".to_string(),
+            output_dir: Some(output_dir.to_string_lossy().into_owned()),
+            youtube_mode: YouTubeMode::Video,
+            resolution: VideoResolution::P1080,
+            cookies: CookieConfig::Browser {
+                browser: BrowserKind::Chrome,
+            },
+        })
+        .unwrap();
+
+    let failed = wait_for_job_terminal(&service, &job.id);
+    assert_eq!(failed.state, JobState::Failed);
+    assert_eq!(
+        failed.error.as_deref(),
+        Some("ERROR: Could not copy Chrome cookie database.")
+    );
+    assert!(failed
+        .error_hint
+        .as_deref()
+        .unwrap_or_default()
+        .contains("Close chrome completely"));
+
+    // Clear fail marker and retry -> succeeds!
+    fs::remove_file(&fail_marker).unwrap();
+    let retried = service.retry_job(&job.id).unwrap();
+    assert_eq!(retried.id, job.id);
+
+    let completed = wait_for_job_terminal(&service, &job.id);
+    assert_eq!(completed.state, JobState::Completed);
+    assert_eq!(completed.output_files.len(), 1);
+    assert!(output_dir.join("creator_ig1.mp4").is_file());
+
+    // History reflects updated completed entry with used_cookies = true.
+    let history = service.list_history(10).unwrap();
+    assert_eq!(history.len(), 1);
+    assert_eq!(history[0].state, JobState::Completed);
+    assert!(history[0].used_cookies);
+
+    // Exercise delete_history_entry, clear_history, set_output_dir, update_settings, supported_browsers.
+    let browsers = service.supported_browsers();
+    assert!(browsers.iter().any(|b| b.kind == BrowserKind::Firefox));
+    #[cfg(target_os = "macos")]
+    assert!(browsers.iter().any(|b| b.kind == BrowserKind::Safari));
+    #[cfg(not(target_os = "macos"))]
+    assert!(!browsers.iter().any(|b| b.kind == BrowserKind::Safari));
+
+    let new_out = temp.path().join("custom-out");
+    let saved_out = service
+        .set_output_dir(new_out.to_string_lossy().into_owned())
+        .unwrap();
+    assert_eq!(PathBuf::from(saved_out), new_out);
+    assert!(new_out.is_dir());
+
+    let mut settings = service.get_settings();
+    settings.max_concurrent_downloads = 2;
+    let updated = service.update_settings(settings).unwrap();
+    assert_eq!(updated.max_concurrent_downloads, 2);
+
+    service.delete_history_entry(&history[0].id).unwrap();
+    assert!(service.list_history(10).unwrap().is_empty());
+    service.clear_history().unwrap();
+
+    service.shutdown();
+}
+
+#[test]
+fn shutdown_cancels_active_download_and_cleans_staging_within_budget() {
+    let temp = TempDir::new().unwrap();
+    let paths = AppPaths::from_test_root(temp.path());
+    let bin_dir = temp.path().join("bundled-bin");
+    let output_dir = temp.path().join("downloads");
+    fs::create_dir_all(&output_dir).unwrap();
+
+    #[cfg(unix)]
+    {
+        let script = r#"#!/bin/sh
+if [ "$1" = "--version" ]; then
+    echo "2026.12.10"
+    exit 0
+fi
+printf '__UD_PROG__downloading\t15.0%%\t50MiB\tNA\t1MiB/s\t00:40\tNA\tNA\n'
+sleep 30
+"#;
+        install_mock_sidecars(&bin_dir, script);
+    }
+
+    #[cfg(windows)]
+    {
+        let rs_src = r#"
+use std::env;
+use std::thread;
+use std::time::Duration;
+
+fn main() {
+    let args: Vec<String> = env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("--version") {
+        println!("2026.12.10");
+        return;
+    }
+    println!("__UD_PROG__downloading\t15.0%\t50MiB\tNA\t1MiB/s\t00:40\tNA\tNA");
+    thread::sleep(Duration::from_secs(30));
+}
+"#;
+        install_mock_windows_sidecars(&bin_dir, rs_src);
+    }
+
+    let service = DownloaderService::new_with_paths(paths, Some(bin_dir), None).unwrap();
+    wait_for_sidecars_ready(&service);
+
+    let job = service
+        .enqueue_download(DownloadRequest {
+            target: DownloadTarget::YouTube,
+            url: "https://youtube.com/watch?v=shutdown_test".to_string(),
+            output_dir: Some(output_dir.to_string_lossy().into_owned()),
+            youtube_mode: YouTubeMode::AudioMp3,
+            resolution: VideoResolution::P1080,
+            cookies: CookieConfig::None,
+        })
+        .unwrap();
+
+    assert!(wait_until(Duration::from_secs(5), || {
+        service
+            .get_job(&job.id)
+            .map(|j| j.state == JobState::Downloading)
+            .unwrap_or(false)
+    }));
+
+    let start = Instant::now();
+    service.shutdown();
+    assert!(
+        start.elapsed() < Duration::from_secs(3),
+        "shutdown exceeded grace period: {:?}",
+        start.elapsed()
+    );
+    assert!(!output_dir.join(".downloader-tmp").exists());
+}
