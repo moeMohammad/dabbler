@@ -2,7 +2,7 @@
 
 A fast, privacy-respecting, **truly native desktop downloader** for **YouTube** and **Instagram** on **macOS**, **Windows**, and **Linux** — powered by a shared **Rust core** and managed `yt-dlp`, `ffmpeg`, and `deno` sidecar binaries (zero Python installation required for end users).
 
-> **Status**: Architecture & Specification Phase (documentation blueprint ready for implementation).
+> **Status**: Active Implementation (Rust Core, UniFFI Bridge, macOS, Linux, Windows apps & CI/CD pipelines built).
 > Originated from the local FastAPI + browser UI prototype in `/Users/mohammad/coding/tools`.
 
 ## Key Features (v1)
@@ -69,6 +69,7 @@ downloader/
 - [AGENTS.md](AGENTS.md) — Engineering guardrails and mandatory living-documentation workflow.
 - [CLAUDE.md](CLAUDE.md) — Claude Code entrypoint enforcing documentation synchronization.
 - [IMPLEMENTATION.md](IMPLEMENTATION.md) — Complete phased implementation plan and migration checklist from `/Users/mohammad/coding/tools`.
+- [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) — Attribution and license compliance notices for `yt-dlp`, `ffmpeg`/`ffprobe`, `deno`, and Rust/UI dependencies.
 
 ### Architecture & Decisions
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — System topology, workspace layout, data flow, concurrency, and error taxonomy.

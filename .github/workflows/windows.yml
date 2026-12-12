@@ -1,0 +1,139 @@
+name: Windows Build & Package
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "crates/**"
+      - "apps/windows/**"
+      - "scripts/gen-csharp-bindings.ps1"
+      - "scripts/fetch-sidecars.py"
+      - ".github/workflows/windows.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "crates/**"
+      - "apps/windows/**"
+      - "scripts/gen-csharp-bindings.ps1"
+      - "scripts/fetch-sidecars.py"
+      - ".github/workflows/windows.yml"
+  workflow_call:
+    inputs:
+      version:
+        required: false
+        type: string
+        default: "0.1.0"
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-windows:
+    name: Windows WinUI 3 Build, Test & Package (x64)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Determine version
+        id: meta
+        shell: pwsh
+        run: |
+          $inputVer = "${{ inputs.version }}"
+          if (-not [string]::IsNullOrWhiteSpace($inputVer)) {
+            $ver = $inputVer
+          } elseif ("${{ github.ref_type }}" -eq "tag") {
+            $ver = "${{ github.ref_name }}".TrimStart("v")
+          } else {
+            $ver = "0.1.0"
+          }
+          "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Install Rust toolchain (x86_64-pc-windows-msvc)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Setup .NET 8 & 9 SDKs
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            9.0.x
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch Windows sidecars (yt-dlp, ffmpeg, ffprobe, deno)
+        shell: pwsh
+        run: python scripts/fetch-sidecars.py --platform windows --arch x86_64
+
+      - name: Build downloader_ffi.dll & generate C# UniFFI bindings
+        shell: pwsh
+        run: pwsh -File scripts/gen-csharp-bindings.ps1 -Target x86_64-pc-windows-msvc
+
+      - name: Run C# ViewModel xUnit test suite
+        shell: pwsh
+        run: dotnet test apps/windows/tests/UniversalDownloader.Tests/UniversalDownloader.Tests.csproj -c Release
+
+      - name: Publish unpackaged self-contained WinUI 3 app (win-x64)
+        shell: pwsh
+        run: |
+          dotnet publish apps/windows/src/UniversalDownloader/UniversalDownloader.csproj `
+            -c Release `
+            -r win-x64 `
+            -p:Platform=x64 `
+            --self-contained true `
+            -o dist/publish-win-x64
+
+      - name: Package portable ZIP
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.meta.outputs.version }}"
+          $pubDir = "dist/publish-win-x64"
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $zipPath = "dist/UniversalDownloader-win-x64-$ver.zip"
+          Compress-Archive -Path "$pubDir/*" -DestinationPath $zipPath -Force
+          Get-FileHash -Algorithm SHA256 $zipPath
+
+      - name: Build Inno Setup installer
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.meta.outputs.version }}"
+          $iscc = Get-Command iscc -ErrorAction SilentlyContinue
+          if (-not $iscc) {
+            $candidate = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+            if (Test-Path $candidate) {
+              $isccPath = $candidate
+            } else {
+              choco install innosetup --no-progress -y
+              $isccPath = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+            }
+          } else {
+            $isccPath = $iscc.Source
+          }
+
+          $pubDir = (Resolve-Path "dist/publish-win-x64").Path
+          & $isccPath `
+            "/DMyAppVersion=$ver" `
+            "/DMyAppArch=x64" `
+            "/DPublishDir=$pubDir" `
+            "apps/windows/installer/UniversalDownloader.iss"
+
+          Copy-Item "apps/windows/installer/Output/UniversalDownloader-Setup-x64-*.exe" -Destination "dist/"
+          Get-FileHash -Algorithm SHA256 dist/UniversalDownloader-Setup-x64-*.exe
+
+      - name: Upload Windows artifacts (Installer & Portable ZIP)
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64-packages
+          path: |
+            dist/*.exe
+            dist/*.zip
+          if-no-files-found: error

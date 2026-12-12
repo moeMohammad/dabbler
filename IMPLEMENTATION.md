@@ -1,6 +1,6 @@
 # Implementation Plan
 
-- **Status**: Active Roadmap (Phases 0–5 Complete; Phase 6 Ready)
+- **Status**: Active Roadmap (Phases 0–6 Complete; v1 Ready for Tagged Release)
 - **Last Updated**: 2026-12-12
 - **Scope**: End-to-end delivery of `downloader-core`, `downloader-ffi`, macOS (SwiftUI), Windows (WinUI 3), and Linux (GTK4/Libadwaita)
 - **Related Docs**: [AGENTS.md](AGENTS.md), [ARCHITECTURE.md](docs/ARCHITECTURE.md), [FFI_CONTRACT.md](docs/specs/FFI_CONTRACT.md)
@@ -135,11 +135,11 @@ This table tracks how every feature and hard-won fix from the legacy Python/Fast
 ### Phase 6 — Packaging, Signing & Automated Releases
 **Goal**: Automate reproducible, signed, user-friendly installers for all three operating systems.
 
-- [ ] **macOS** (`.github/workflows/macos.yml`): Universal `.app` build, inside-out Developer ID signing of sidecars & app, notarized `.dmg`, Sparkle `appcast.xml`, Homebrew Cask formula.
-- [ ] **Windows** (`.github/workflows/windows.yml`): Self-contained `win-x64` (& `win-arm64`) publish, Authenticode signing, Inno Setup per-user installer (`UniversalDownloader.iss`), portable ZIP, winget manifest.
-- [ ] **Linux** (`.github/workflows/linux.yml`): Universal AppImage (`x86_64` / `aarch64`) + Flatpak bundle & Flathub-ready manifest (`packaging/flatpak/`).
-- [ ] Add `THIRD_PARTY_LICENSES.md` covering `yt-dlp` (Unlicense), `ffmpeg` (LGPL/GPL compliance notice), `deno` (MIT), and Rust/UI dependencies.
-- [ ] Create unified `.github/workflows/release.yml` triggered on `v*` Git tags publishing all artifacts + checksums.
+- [x] **macOS** (`.github/workflows/macos.yml`): Universal `.app` build with `lipo`-merged universal sidecars, XCTest + SwiftPM smoke tests, optional inside-out Developer ID signing & notarization/stapling, and `.dmg` packaging (Sparkle `appcast.xml` & Homebrew Cask follow first public tag).
+- [x] **Windows** (`.github/workflows/windows.yml`): Self-contained `win-x64` publish, C# UniFFI binding generation + xUnit tests, Inno Setup per-user installer (`UniversalDownloader.iss`), and portable ZIP packaging (Authenticode signing & winget manifest follow first public tag).
+- [x] **Linux** (`.github/workflows/linux.yml`): Headless GTK4/Libadwaita `xvfb-run` tests, `.desktop`/AppStream/Flatpak validation, and `x86_64` AppImage packaging alongside Flathub-ready Flatpak manifest (`apps/linux/packaging/flatpak/`).
+- [x] Add `THIRD_PARTY_LICENSES.md` covering `yt-dlp` (Unlicense), `ffmpeg`/`ffprobe` (LGPL-2.1+ BtbN + GPL-3.0 macOS `ffmpeg-static` compliance notice), `deno` (MIT), and Rust/UI dependencies, registered across all doc indices.
+- [x] Create unified `.github/workflows/release.yml` triggered on `v*` Git tags publishing all platform artifacts + `SHA256SUMS.txt`.
 
 **Verification Gate**: Tagged pre-release (`v0.1.0-rc.1`) installs cleanly from scratch on fresh macOS, Windows 11, and Ubuntu/Fedora machines with zero prerequisites.
 

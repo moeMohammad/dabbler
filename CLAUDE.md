@@ -57,3 +57,4 @@ This project maintains a living documentation architecture. **You are required t
 - [docs/platforms/LINUX.md](docs/platforms/LINUX.md) — Linux (GTK4/Libadwaita) architecture & structure
 - [docs/decisions/README.md](docs/decisions/README.md) — ADR index and template
 - [docs/decisions/0001-native-uis-and-rust-core.md](docs/decisions/0001-native-uis-and-rust-core.md) — ADR-0001: Native UIs + Rust core
+- [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) — Sidecar & open-source dependency license compliance notices

@@ -260,3 +260,4 @@ stateDiagram-v2
 - UniFFI API contract: [docs/specs/FFI_CONTRACT.md](specs/FFI_CONTRACT.md)
 - Shared UI/UX design system: [docs/specs/UI_UX_SPEC.md](specs/UI_UX_SPEC.md)
 - Platform architectures: [MACOS.md](platforms/MACOS.md) · [WINDOWS.md](platforms/WINDOWS.md) · [LINUX.md](platforms/LINUX.md)
+- Third-party licenses & sidecar compliance: [THIRD_PARTY_LICENSES.md](../THIRD_PARTY_LICENSES.md)

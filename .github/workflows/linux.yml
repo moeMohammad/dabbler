@@ -1,0 +1,115 @@
+name: Linux Build, Test & Package
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "crates/**"
+      - "apps/linux/**"
+      - "scripts/fetch-sidecars.py"
+      - ".github/workflows/linux.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "crates/**"
+      - "apps/linux/**"
+      - "scripts/fetch-sidecars.py"
+      - ".github/workflows/linux.yml"
+  workflow_call:
+    inputs:
+      version:
+        required: false
+        type: string
+        default: "0.1.0"
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-linux:
+    name: Linux GTK4/Libadwaita Build, Headless Test & AppImage (x86_64)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Determine version
+        id: meta
+        run: |
+          if [[ -n "${{ inputs.version }}" ]]; then
+            VER="${{ inputs.version }}"
+          elif [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            VER="${GITHUB_REF_NAME#v}"
+          else
+            VER="0.1.0-dev.${GITHUB_RUN_NUMBER}"
+          fi
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+
+      - name: Install GTK4, Libadwaita, Blueprint compiler & Xvfb
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libgtk-4-dev \
+            libadwaita-1-dev \
+            blueprint-compiler \
+            pkg-config \
+            xvfb \
+            desktop-file-utils \
+            appstream \
+            libglib2.0-dev-bin \
+            file
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt,clippy
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Clippy (universal-downloader-linux)
+        run: cargo clippy -p universal-downloader-linux --all-targets -- -D warnings
+
+      - name: Run headless GTK4/Libadwaita tests under Xvfb
+        run: xvfb-run -a cargo test -p universal-downloader-linux
+
+      - name: Validate desktop entry, AppStream metainfo & Flatpak manifest
+        run: |
+          cp apps/linux/data/io.github.moemohammad.UniversalDownloader.desktop.in \
+            "${RUNNER_TEMP}/io.github.moemohammad.UniversalDownloader.desktop"
+          cp apps/linux/data/io.github.moemohammad.UniversalDownloader.metainfo.xml.in \
+            "${RUNNER_TEMP}/io.github.moemohammad.UniversalDownloader.metainfo.xml"
+          desktop-file-validate "${RUNNER_TEMP}/io.github.moemohammad.UniversalDownloader.desktop"
+          appstreamcli validate --no-net "${RUNNER_TEMP}/io.github.moemohammad.UniversalDownloader.metainfo.xml"
+          python3 -c "import pathlib; text = pathlib.Path('apps/linux/packaging/flatpak/io.github.moemohammad.UniversalDownloader.yml').read_text(); assert 'io.github.moemohammad.UniversalDownloader' in text"
+
+      - name: Fetch Linux sidecars (yt-dlp, ffmpeg, ffprobe, deno)
+        run: python3 scripts/fetch-sidecars.py --platform linux --arch x86_64
+
+      - name: Install appimagetool
+        run: |
+          curl -fsSL -o "${RUNNER_TEMP}/appimagetool" \
+            "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
+          chmod +x "${RUNNER_TEMP}/appimagetool"
+          echo "${RUNNER_TEMP}" >> "$GITHUB_PATH"
+
+      - name: Build AppImage
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: |
+          ./apps/linux/packaging/appimage/build-appimage.sh
+          mkdir -p dist
+          cp apps/linux/target-appimage/UniversalDownloader-x86_64.AppImage \
+            "dist/UniversalDownloader-linux-x86_64-${{ steps.meta.outputs.version }}.AppImage"
+          sha256sum dist/*.AppImage
+
+      - name: Upload Linux AppImage artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-x86_64-appimage
+          path: dist/*.AppImage
+          if-no-files-found: error

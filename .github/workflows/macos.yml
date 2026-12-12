@@ -1,0 +1,194 @@
+name: macOS Build & Package
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "crates/**"
+      - "apps/macos/**"
+      - "scripts/gen-swift-bindings.sh"
+      - "scripts/fetch-sidecars.py"
+      - ".github/workflows/macos.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "crates/**"
+      - "apps/macos/**"
+      - "scripts/gen-swift-bindings.sh"
+      - "scripts/fetch-sidecars.py"
+      - ".github/workflows/macos.yml"
+  workflow_call:
+    inputs:
+      version:
+        required: false
+        type: string
+        default: "0.1.0"
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-macos:
+    name: macOS Universal Build & Test
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Determine version
+        id: meta
+        run: |
+          if [[ -n "${{ inputs.version }}" ]]; then
+            VER="${{ inputs.version }}"
+          elif [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            VER="${GITHUB_REF_NAME#v}"
+          else
+            VER="0.1.0-dev.${GITHUB_RUN_NUMBER}"
+          fi
+          SHORT_VER="${VER%%-*}"
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+          echo "short_version=${SHORT_VER}" >> "$GITHUB_OUTPUT"
+
+      - name: Install Rust toolchain (arm64 + x86_64)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Build universal XCFramework & Swift UniFFI bindings
+        run: ./scripts/gen-swift-bindings.sh
+
+      - name: Run SwiftPM UniFFI round-trip smoke test
+        run: swift test --package-path apps/macos/Packages/DownloaderCore
+
+      - name: Fetch & assemble universal macOS sidecars (yt-dlp, ffmpeg, ffprobe, deno)
+        run: |
+          set -euo pipefail
+          TMP_ARM="$(mktemp -d)"
+          TMP_X64="$(mktemp -d)"
+          OUT_BIN="apps/macos/Sources/Resources/bin"
+          mkdir -p "${OUT_BIN}"
+
+          # yt-dlp_macos is already a universal2 binary
+          python3 scripts/fetch-sidecars.py --platform macos --arch arm64 --tools yt-dlp --out-dir "${OUT_BIN}"
+
+          # Fetch arm64 and x86_64 builds of ffmpeg, ffprobe, and deno, then lipo into universal2
+          python3 scripts/fetch-sidecars.py --platform macos --arch arm64 --tools ffmpeg,deno --out-dir "${TMP_ARM}"
+          python3 scripts/fetch-sidecars.py --platform macos --arch x86_64 --tools ffmpeg,deno --out-dir "${TMP_X64}"
+
+          for tool in ffmpeg ffprobe deno; do
+            lipo -create "${TMP_ARM}/${tool}" "${TMP_X64}/${tool}" -output "${OUT_BIN}/${tool}"
+            chmod 0755 "${OUT_BIN}/${tool}"
+          done
+
+          rm -rf "${TMP_ARM}" "${TMP_X64}"
+          file "${OUT_BIN}/yt-dlp" "${OUT_BIN}/ffmpeg" "${OUT_BIN}/ffprobe" "${OUT_BIN}/deno"
+
+      - name: Generate Xcode project
+        working-directory: apps/macos
+        run: xcodegen generate
+
+      - name: Run macOS XCTest suite
+        working-directory: apps/macos
+        run: |
+          xcodebuild \
+            -project UniversalDownloader.xcodeproj \
+            -scheme UniversalDownloader \
+            -configuration Debug \
+            test
+
+      - name: Build Release Universal .app
+        working-directory: apps/macos
+        run: |
+          xcodebuild \
+            -project UniversalDownloader.xcodeproj \
+            -scheme UniversalDownloader \
+            -configuration Release \
+            ARCHS="arm64 x86_64" \
+            ONLY_ACTIVE_ARCH=NO \
+            MARKETING_VERSION="${{ steps.meta.outputs.short_version }}" \
+            SYMROOT="${PWD}/build" \
+            build
+
+      - name: Optional Developer ID signing & notarization
+        env:
+          SIGNING_CERT_P12: ${{ secrets.MACOS_SIGNING_CERT_P12 }}
+          SIGNING_CERT_PASSWORD: ${{ secrets.MACOS_SIGNING_CERT_PASSWORD }}
+          SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${SIGNING_CERT_P12}" || -z "${SIGNING_IDENTITY}" ]]; then
+            echo "Skipping Developer ID signing (MACOS_SIGNING_CERT_P12 / MACOS_SIGNING_IDENTITY secrets not configured)."
+            exit 0
+          fi
+          KEYCHAIN_PATH="${RUNNER_TEMP}/build.keychain-db"
+          KEYCHAIN_PASS="$(uuidgen)"
+          CERT_PATH="${RUNNER_TEMP}/cert.p12"
+
+          echo "${SIGNING_CERT_P12}" | base64 --decode > "${CERT_PATH}"
+          security create-keychain -p "${KEYCHAIN_PASS}" "${KEYCHAIN_PATH}"
+          security set-keychain-settings -lut 21600 "${KEYCHAIN_PATH}"
+          security unlock-keychain -p "${KEYCHAIN_PASS}" "${KEYCHAIN_PATH}"
+          security import "${CERT_PATH}" -P "${SIGNING_CERT_PASSWORD}" -A -t cert -f pkcs12 -k "${KEYCHAIN_PATH}"
+          security list-keychain -d user -s "${KEYCHAIN_PATH}"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "${KEYCHAIN_PASS}" "${KEYCHAIN_PATH}"
+
+          APP_PATH="apps/macos/build/Release/UniversalDownloader.app"
+          # Inside-out signing: sidecars -> app bundle
+          for bin in "${APP_PATH}/Contents/Resources/bin/"*; do
+            if [[ -f "${bin}" && -x "${bin}" ]]; then
+              codesign --force --options runtime --timestamp --sign "${SIGNING_IDENTITY}" "${bin}"
+            fi
+          done
+          codesign --force --options runtime --timestamp \
+            --entitlements apps/macos/Sources/Resources/Entitlements.plist \
+            --sign "${SIGNING_IDENTITY}" \
+            "${APP_PATH}"
+          codesign --verify --deep --strict --verbose=2 "${APP_PATH}"
+
+      - name: Package .dmg
+        env:
+          SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          APP_PATH="apps/macos/build/Release/UniversalDownloader.app"
+          DMG_STAGING="${RUNNER_TEMP}/dmg-staging"
+          DMG_OUT="dist/UniversalDownloader-macos-universal-${{ steps.meta.outputs.version }}.dmg"
+          mkdir -p "${DMG_STAGING}" dist
+          cp -R "${APP_PATH}" "${DMG_STAGING}/Universal Downloader.app"
+          ln -s /Applications "${DMG_STAGING}/Applications"
+
+          hdiutil create \
+            -volname "Universal Downloader" \
+            -srcfolder "${DMG_STAGING}" \
+            -ov -format UDZO \
+            "${DMG_OUT}"
+
+          if [[ -n "${SIGNING_IDENTITY}" ]]; then
+            codesign --force --timestamp --sign "${SIGNING_IDENTITY}" "${DMG_OUT}"
+            if [[ -n "${APPLE_ID}" && -n "${APPLE_APP_SPECIFIC_PASSWORD}" && -n "${APPLE_TEAM_ID}" ]]; then
+              xcrun notarytool submit "${DMG_OUT}" \
+                --apple-id "${APPLE_ID}" \
+                --password "${APPLE_APP_SPECIFIC_PASSWORD}" \
+                --team-id "${APPLE_TEAM_ID}" \
+                --wait
+              xcrun stapler staple "${DMG_OUT}"
+            fi
+          fi
+          shasum -a 256 "${DMG_OUT}"
+
+      - name: Upload macOS DMG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-universal-dmg
+          path: dist/*.dmg
+          if-no-files-found: error

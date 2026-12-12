@@ -101,6 +101,7 @@ After creating a new `.md` file, immediately register it in:
 | [docs/platforms/LINUX.md](docs/platforms/LINUX.md) | Linux GTK4 + Libadwaita + Blueprint Rust project structure, direct core linking, XDG portals, Flatpak/AppImage/distro packaging |
 | [docs/decisions/README.md](docs/decisions/README.md) | Architecture Decision Records (ADR) index and template |
 | [docs/decisions/0001-native-uis-and-rust-core.md](docs/decisions/0001-native-uis-and-rust-core.md) | ADR-0001: Truly native per-OS UIs with shared Rust core and managed sidecars |
+| [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) | Licensing & compliance notices for bundled sidecars (`yt-dlp`, `ffmpeg`, `deno`) and Rust/UI dependencies |
 
 ---
 
