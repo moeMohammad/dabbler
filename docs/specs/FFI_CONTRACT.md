@@ -1,0 +1,298 @@
+# FFI & Core API Contract Specification
+
+- **Status**: Active
+- **Last Updated**: 2026-12-12
+- **Scope**: `crates/downloader-ffi/`, `apps/macos/` (Swift bindings), `apps/windows/` (C# bindings), `apps/linux/` (direct Rust usage)
+- **Related Docs**: [ARCHITECTURE.md](../ARCHITECTURE.md), [DOWNLOAD_ENGINE.md](DOWNLOAD_ENGINE.md), [COOKIES_AND_AUTH.md](COOKIES_AND_AUTH.md), [SETTINGS_AND_STORAGE.md](SETTINGS_AND_STORAGE.md)
+
+---
+
+## 1. Strategy & Tooling Pin
+
+`crates/downloader-ffi` wraps `crates/downloader-core` using **Mozilla UniFFI** (`uniffi` proc-macros, no duplicated `.udl` files needed):
+
+- **macOS (Swift)**: Official `uniffi-bindgen generate --language swift` -> compiled into universal (`arm64` + `x86_64`) `DownloaderCoreFFI.xcframework` + local Swift Package `DownloaderCore`.
+- **Windows (C#)**: **`uniffi-bindgen-cs`** (`NordSecurity/uniffi-bindgen-cs`) -> generates idiomatic C# bindings (`DownloaderCore.cs`) paired with `downloader_ffi.dll` (`win-x64` / `win-arm64`).
+- **Linux (Rust)**: `apps/linux` imports `crates/downloader-core` directly as a Cargo workspace dependency — **no UniFFI layer is compiled or invoked on Linux**, though Linux uses the exact same domain DTOs and `DownloaderService` methods.
+
+### Strict Version Pinning Rule
+`uniffi-bindgen-cs` uses composite Git tags `vX.Y.Z+vA.B.C` where `A.B.C` is the exact compatible `uniffi` crate version.
+- Both `crates/downloader-ffi/Cargo.toml` (`uniffi = "=A.B.C"`) and `scripts/gen-csharp-bindings.ps1` (`--tag vX.Y.Z+vA.B.C`) MUST be pinned to a verified matching pair.
+- **Never** bump `uniffi` independently without verifying and updating `uniffi-bindgen-cs` and updating this spec.
+
+---
+
+## 2. Exported Data Types (`crates/downloader-ffi/src/types.rs`)
+
+### 2.1 Enums
+```rust
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum DownloadTarget {
+    YouTube,
+    Instagram,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum YouTubeMode {
+    Video,
+    AudioMp3,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum VideoResolution {
+    P1080,
+    P720,
+    P480,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum BrowserKind {
+    Firefox,
+    Chrome,
+    Chromium,
+    Brave,
+    Edge,
+    Opera,
+    Vivaldi,
+    Safari, // macOS only; rejected on Windows/Linux
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum CookieConfig {
+    None,
+    FirefoxDefault,
+    Browser { browser: BrowserKind },
+    CookieFile { path: String },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum ThemePreference {
+    System,
+    Light,
+    Dark,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum JobState {
+    Queued,
+    Preparing,
+    Downloading,
+    Processing,
+    Completed,
+    Failed,
+    Cancelled,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum SidecarHealth {
+    Checking,
+    Ready,
+    Degraded,
+    Missing,
+    Updating,
+}
+```
+
+### 2.2 Records (DTOs)
+```rust
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct DownloadRequestDto {
+    pub target: DownloadTarget,
+    pub url: String,
+    pub output_dir: Option<String>,     // Falls back to saved settings.output_dir
+    pub youtube_mode: YouTubeMode,      // Ignored for Instagram
+    pub resolution: VideoResolution,    // Ignored for AudioMp3 & Instagram
+    pub cookies: CookieConfig,
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct JobSnapshot {
+    pub id: String,
+    pub target: DownloadTarget,
+    pub url: String,
+    pub title: Option<String>,
+    pub format_summary: String,
+    pub output_dir: String,
+    pub output_files: Vec<String>,
+    pub state: JobState,
+    pub status_message: String,
+    pub percent: Option<f32>,           // 0.0..=100.0 when known
+    pub total_size: Option<String>,     // e.g., "42.8MiB"
+    pub speed: Option<String>,          // e.g., "3.4MiB/s"
+    pub eta: Option<String>,            // e.g., "00:12"
+    pub playlist_index: Option<u32>,
+    pub playlist_count: Option<u32>,
+    pub error: Option<String>,
+    pub error_hint: Option<String>,
+    pub logs: Vec<String>,              // Capped ring buffer (<= 2,000 ANSI-stripped lines)
+    pub created_at_ms: i64,
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct AppSettingsDto {
+    pub output_dir: String,
+    pub theme: ThemePreference,
+    pub default_youtube_mode: YouTubeMode,
+    pub default_youtube_resolution: VideoResolution,
+    pub default_use_firefox_cookies: bool,
+    pub max_concurrent_downloads: u8,
+    pub auto_check_yt_dlp_updates: bool,
+    pub auto_detect_url_target: bool,
+    pub allow_system_binaries: bool,
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct BrowserInfo {
+    pub kind: BrowserKind,
+    pub display_name: String,
+    pub detected: bool,
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct ToolVersionInfo {
+    pub name: String,                   // "yt-dlp" | "ffmpeg" | "deno"
+    pub available: bool,
+    pub version: Option<String>,
+    pub resolved_path: Option<String>,
+    pub is_user_updated: bool,
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct SidecarStatusDto {
+    pub health: SidecarHealth,
+    pub yt_dlp: ToolVersionInfo,
+    pub ffmpeg: ToolVersionInfo,
+    pub deno: ToolVersionInfo,
+    pub summary_message: String,
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct HistoryEntryDto {
+    pub id: String,
+    pub target: DownloadTarget,
+    pub url: String,
+    pub title: Option<String>,
+    pub format_summary: String,
+    pub output_dir: String,
+    pub output_files: Vec<String>,
+    pub state: JobState,
+    pub error_message: Option<String>,
+    pub used_cookies: bool,
+    pub created_at_ms: i64,
+    pub finished_at_ms: i64,
+}
+```
+
+### 2.3 Errors
+```rust
+#[derive(Debug, thiserror::Error, uniffi::Error)]
+pub enum FfiError {
+    #[error("{message}")]
+    InvalidUrl { message: String },
+    #[error("{message}")]
+    InvalidOptions { message: String },
+    #[error("{message}")]
+    OutputDirectoryUnavailable { message: String },
+    #[error("{message}")]
+    SidecarUnavailable { message: String },
+    #[error("{message}")]
+    JobNotFound { message: String },
+    #[error("{message}")]
+    UpdateBlocked { message: String },
+    #[error("{message}")]
+    Internal { message: String },
+}
+```
+
+---
+
+## 3. Event Callback Interface (`crates/downloader-ffi/src/callback.rs`)
+
+Events are pushed from Rust background threads to the platform UI:
+
+```rust
+#[derive(Clone, Debug, uniffi::Enum)]
+pub enum DownloaderEvent {
+    JobUpdated { job: JobSnapshot },
+    JobLogAppended { job_id: String, line: String },
+    FileCommitted { job_id: String, final_path: String },
+    QueueChanged { jobs: Vec<JobSnapshot> },
+    SidecarStatusChanged { status: SidecarStatusDto },
+    SettingsChanged { settings: AppSettingsDto },
+    HistoryChanged,
+}
+
+#[uniffi::export(callback_interface)]
+pub trait DownloaderEventListener: Send + Sync {
+    fn on_event(&self, event: DownloaderEvent);
+}
+```
+
+### Threading Guarantee
+- `on_event` is ALWAYS invoked on a background Tokio worker thread, **never** holding internal mutexes in `downloader-core` (so re-entrant reads from the UI callback cannot deadlock).
+- Platform UIs MUST dispatch `on_event` handling onto their UI main thread asynchronously and return promptly from `on_event`.
+
+---
+
+## 4. Client Facade (`DownloaderClient`)
+
+```rust
+#[derive(uniffi::Object)]
+pub struct DownloaderClient { /* wraps Arc<DownloaderService> */ }
+
+#[uniffi::export]
+impl DownloaderClient {
+    #[uniffi::constructor]
+    pub fn new(
+        bundled_bin_dir: Option<String>,
+        listener: Box<dyn DownloaderEventListener>,
+    ) -> Result<Arc<Self>, FfiError>;
+
+    // Validation & Discovery
+    pub fn detect_target(&self, url: String) -> Option<DownloadTarget>;
+    pub fn supported_browsers(&self) -> Vec<BrowserInfo>;
+
+    // Settings
+    pub fn get_settings(&self) -> AppSettingsDto;
+    pub fn update_settings(&self, settings: AppSettingsDto) -> Result<AppSettingsDto, FfiError>;
+    pub fn set_output_dir(&self, output_dir: String) -> Result<String, FfiError>;
+
+    // Downloads & Queue
+    pub fn enqueue_download(&self, request: DownloadRequestDto) -> Result<JobSnapshot, FfiError>;
+    pub fn list_jobs(&self) -> Vec<JobSnapshot>;
+    pub fn get_job(&self, job_id: String) -> Option<JobSnapshot>;
+    pub fn cancel_job(&self, job_id: String) -> Result<(), FfiError>;
+    pub fn retry_job(&self, job_id: String) -> Result<JobSnapshot, FfiError>;
+    pub fn remove_job(&self, job_id: String) -> Result<(), FfiError>;
+    pub fn clear_finished_jobs(&self);
+
+    // History
+    pub fn list_history(&self, limit: u32) -> Result<Vec<HistoryEntryDto>, FfiError>;
+    pub fn delete_history_entry(&self, id: String) -> Result<(), FfiError>;
+    pub fn clear_history(&self) -> Result<(), FfiError>;
+
+    // Sidecars / Tools
+    pub fn get_sidecar_status(&self) -> SidecarStatusDto;
+    pub fn refresh_sidecars(&self);
+    pub fn trigger_yt_dlp_update(&self) -> Result<(), FfiError>;
+
+    // Lifecycle
+    pub fn shutdown(&self);
+}
+```
+
+### Shutdown Semantics
+Each native app calls `client.shutdown()` on application termination. `shutdown()` cancels any active downloads (killing child `yt-dlp`/`ffmpeg`/`deno` process trees cleanly), removes active staging directories, flushes SQLite WAL, and shuts down the Tokio runtime within a bounded grace period (`<= 2s`).
+
+---
+
+## 5. Binding Generation Commands
+
+- **macOS**: `./scripts/gen-swift-bindings.sh`
+  - Builds `aarch64-apple-darwin` and `x86_64-apple-darwin` staticlibs (`libdownloader_ffi.a`).
+  - Runs `cargo run -p downloader-ffi --bin uniffi-bindgen -- generate --library ... --language swift --out-dir apps/macos/Packages/DownloaderCore/Sources/DownloaderCore`.
+  - Wraps universal binary + generated C header/modulemap into `apps/macos/Packages/DownloaderCore/Binaries/DownloaderCoreFFI.xcframework`.
+- **Windows**: `pwsh ./scripts/gen-csharp-bindings.ps1`
+  - Builds `x86_64-pc-windows-msvc` (and `aarch64-pc-windows-msvc`) cdylib (`downloader_ffi.dll`).
+  - Runs `uniffi-bindgen-cs --library target/release/downloader_ffi.dll --out-dir apps/windows/src/UniversalDownloader/Native`.
+  - Copies `downloader_ffi.dll` into the WinUI 3 output directory via `.csproj` `<Content CopyToOutputDirectory="PreserveNewest" />`.

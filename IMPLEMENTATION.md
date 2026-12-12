@@ -1,0 +1,164 @@
+# Implementation Plan
+
+- **Status**: Active Roadmap (Phase 0 Ready)
+- **Last Updated**: 2026-12-12
+- **Scope**: End-to-end delivery of `downloader-core`, `downloader-ffi`, macOS (SwiftUI), Windows (WinUI 3), and Linux (GTK4/Libadwaita)
+- **Related Docs**: [AGENTS.md](AGENTS.md), [ARCHITECTURE.md](docs/ARCHITECTURE.md), [FFI_CONTRACT.md](docs/specs/FFI_CONTRACT.md)
+
+> **Living-Document Rule**: Mark a checkbox `[x]` ONLY after the code is implemented, verified by its phase gate, and any affected specs under `docs/` have been updated to match reality (see [AGENTS.md](AGENTS.md)).
+
+---
+
+## 1. Feature Migration Matrix from `/Users/mohammad/coding/tools`
+
+This table tracks how every feature and hard-won fix from the legacy Python/FastAPI prototype maps into the new native architecture:
+
+| Legacy Feature in `/Users/mohammad/coding/tools` | New Native Implementation | Spec Reference |
+|---|---|---|
+| YouTube MP4 (`1080p`/`720p`/`480p`) + audio merge | `DownloadTarget::YouTube` + `YouTubeMode::Video` in `downloader-core` | [DOWNLOAD_ENGINE.md](docs/specs/DOWNLOAD_ENGINE.md) |
+| YouTube MP3 (`192K`, `FFmpegExtractAudio`) | `DownloadTarget::YouTube` + `YouTubeMode::AudioMp3` in `downloader-core` | [DOWNLOAD_ENGINE.md](docs/specs/DOWNLOAD_ENGINE.md) |
+| YouTube EJS JS runtimes + `remote_components = ["ejs:github"]` | Managed `deno` sidecar + `--js-runtimes deno:<path>` + `--remote-components ejs:github` | [DOWNLOAD_ENGINE.md](docs/specs/DOWNLOAD_ENGINE.md), [SIDECAR_BINARIES.md](docs/specs/SIDECAR_BINARIES.md) |
+| Instagram media (`%(uploader)s_%(id)s.%(ext)s`, anonymous & cookies) | `DownloadTarget::Instagram` in `downloader-core` | [DOWNLOAD_ENGINE.md](docs/specs/DOWNLOAD_ENGINE.md) |
+| Vimeo ("Other" tab) | **Intentionally dropped from v1** (internal target enum remains extensible) | [ADR-0001](docs/decisions/0001-native-uis-and-rust-core.md) |
+| Collision-free duplicate/playlist filenames (`CollisionFreeYoutubeDL`) | Per-job same-FS staging dir + `after_move` sentinel + exact stem dedup (`same`, `same1`, `same2`) | [DOWNLOAD_ENGINE.md](docs/specs/DOWNLOAD_ENGINE.md) |
+| Cross-platform browser cookie resolution (Firefox, Chromium, Safari, Snap, Flatpak, Windows Opera roaming) | `crates/downloader-core/src/cookies/` + simple `Firefox cookies` checkbox + Advanced Cookies disclosure | [COOKIES_AND_AUTH.md](docs/specs/COOKIES_AND_AUTH.md) |
+| Locked Chrome DB & Windows DPAPI error hints | `crates/downloader-core/src/engine/hints.rs` (expanded with macOS Safari FDA, Instagram login, YouTube bot hints) | [DOWNLOAD_ENGINE.md](docs/specs/DOWNLOAD_ENGINE.md) |
+| ANSI stripping on logs & errors | `engine/progress.rs` strips ANSI before parsing/emitting | [DOWNLOAD_ENGINE.md](docs/specs/DOWNLOAD_ENGINE.md) |
+| `settings.json` in OS config dir (`output_dir`) | Atomic `settings.json` with schema versioning & legacy `tools` import + SQLite `history.db` | [SETTINGS_AND_STORAGE.md](docs/specs/SETTINGS_AND_STORAGE.md) |
+| Single active job (`409 Conflict`) + 750ms HTTP polling | Multi-item FIFO `QueueManager` + instant Cancellation + push `DownloaderEventListener` | [ARCHITECTURE.md](docs/ARCHITECTURE.md), [FFI_CONTRACT.md](docs/specs/FFI_CONTRACT.md) |
+| Manual output path entry | Native OS folder picker (`NSOpenPanel` / `FolderPicker` / `GtkFileDialog`) + manual edit | [UI_UX_SPEC.md](docs/specs/UI_UX_SPEC.md) |
+| Manual Python + `yt-dlp` + `ffmpeg` setup | Bundled `yt-dlp`, `ffmpeg`/`ffprobe`, `deno` + atomic SHA-256-verified `yt-dlp` self-updater | [SIDECAR_BINARIES.md](docs/specs/SIDECAR_BINARIES.md) |
+| Light/Dark web theme toggle | Native System/Light/Dark appearance across SwiftUI, WinUI 3, and Libadwaita | [UI_UX_SPEC.md](docs/specs/UI_UX_SPEC.md) |
+
+---
+
+## 2. Phased Implementation Roadmap
+
+### Phase 0 — Workspace Bootstrap & Tooling Foundation
+**Goal**: Initialize the Cargo workspace, pinned toolchain, CI skeletons, and sidecar fetch/doc-link utilities.
+
+- [ ] Initialize root `Cargo.toml` workspace (`crates/downloader-core`, `crates/downloader-ffi`, `apps/linux`), `rust-toolchain.toml`, `.gitignore`, and `.editorconfig`.
+- [ ] Pin `uniffi` in `crates/downloader-ffi/Cargo.toml` to a version with a verified matching `NordSecurity/uniffi-bindgen-cs` tag (`vX.Y.Z+vA.B.C`) and record the exact pinned versions in [FFI_CONTRACT.md](docs/specs/FFI_CONTRACT.md).
+- [ ] Implement `scripts/fetch-sidecars.py` with SHA-256 verification for `yt-dlp`, `ffmpeg`/`ffprobe`, and `deno` across macOS, Windows, and Linux.
+- [ ] Implement `scripts/check-doc-links.py` to verify Markdown cross-links in CI.
+- [ ] Create `.github/workflows/core-ci.yml` running `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test -p downloader-core`, and doc-link verification on `macos-latest`, `windows-latest`, and `ubuntu-latest`.
+
+**Verification Gate**: Empty workspace compiles cleanly on all three OSes; `fetch-sidecars.py` downloads & verifies sidecars locally; CI green.
+
+---
+
+### Phase 1 — Shared Rust Core (`crates/downloader-core`)
+**Goal**: Deliver 100% of domain logic, thoroughly unit- and integration-tested before any UI code is written.
+
+- [ ] **Models & Errors** (`models.rs`, `error.rs`): Implement `DownloadTarget`, `YouTubeMode`, `VideoResolution`, `CookieConfig`, `JobSnapshot`, `JobState`, `AppSettings`, `SidecarStatus`, `HistoryEntry`, and `CoreError`.
+- [ ] **Settings & History** (`config.rs`, `history.rs`):
+  - OS paths via `directories` crate; legacy `/Users/mohammad/coding/tools` `settings.json` auto-import.
+  - Atomic `settings.json` save/load with corrupt-file fallback.
+  - Bundled SQLite (`rusqlite`) `history.db` with `PRAGMA user_version` migrations and 500-entry retention pruning.
+- [ ] **Cross-Platform Cookie Resolver** (`cookies/`):
+  - Port complete browser spec registry & discovery logic (`firefox`, `chrome`, `chromium`, `brave`, `edge`, `opera`, `vivaldi`, `safari` on macOS).
+  - Implement Linux native/Snap/Flatpak discovery, Windows roaming Opera vs local Chromium discovery, and newest-`mtime` Chromium profile selection (`Cookies` & `Network/Cookies`).
+  - Implement `detected: bool` installation probing & mutual-exclusivity validation.
+- [ ] **Sidecar Manager & Atomic Updater** (`sidecars/`):
+  - Implement resolution precedence (user-managed -> bundled -> optional system `PATH`).
+  - Implement async startup readiness probe (`yt-dlp --version`, `ffmpeg -version`, `deno --version`).
+  - Implement atomic, SHA-256-verified `yt-dlp` self-update with rollback and active-job guard.
+- [ ] **Download Engine** (`engine/`):
+  - `args.rs`: Exact `yt-dlp` argv builder for YouTube MP4 (1080/720/480), YouTube MP3 (192K), Instagram, cookies, `deno`, and `ffmpeg`.
+  - `progress.rs`: ANSI stripping + `__UD_PROG__`, `__UD_POST__`, `__UD_FILE__` sentinel parser + 10 Hz progress throttling.
+  - `staging.rs`: Same-FS staging directory, `after_move` atomic commit with exact collision-free `_unique_stem` (OS case-sensitivity aware, glob-safe), RAII cleanup, and 24h startup orphan sweep.
+  - `process.rs`: Clean process-tree termination (Unix `setpgid` + `SIGTERM`/`SIGKILL`; Windows Job Object + `CREATE_NO_WINDOW`).
+  - `hints.rs`: Actionable error enrichment for locked Chrome DB, Windows DPAPI, macOS Safari FDA, Instagram login, YouTube bot/EJS checks, missing FFmpeg.
+- [ ] **Queue & Service Facade** (`queue/`, `service.rs`):
+  - `QueueManager` with FIFO scheduling, configurable concurrency (`1..=3`, default `1`), cancel, retry, remove, clear, and 2,000-line log ring buffer.
+  - `DownloaderService` owning the Tokio runtime, broadcast event bus, and bounded `shutdown()`.
+- [ ] **Fake-Sidecar Integration Tests**: End-to-end tests using mock executable scripts verifying streaming progress, playlist duplicate renaming (`same.mp4`, `same1.mp4`, `same2.mp4`), cancellation process cleanup, and history persistence across macOS, Windows, and Linux.
+
+**Verification Gate**: `cargo test -p downloader-core` passes 100% on macOS, Windows, and Linux CI runners with zero warnings.
+
+---
+
+### Phase 2 — UniFFI Bridge (`crates/downloader-ffi`)
+**Goal**: Expose the verified Rust core cleanly to Swift and C#.
+
+- [ ] Implement `crates/downloader-ffi` matching [FFI_CONTRACT.md](docs/specs/FFI_CONTRACT.md) verbatim (`DownloaderClient`, `DownloaderEventListener`, all DTOs and `FfiError`).
+- [ ] Write `scripts/gen-swift-bindings.sh` to build universal `DownloaderCoreFFI.xcframework` + Swift bindings into `apps/macos/Packages/DownloaderCore/`.
+- [ ] Write `scripts/gen-csharp-bindings.ps1` using pinned `uniffi-bindgen-cs` to build `downloader_ffi.dll` + `DownloaderCore.cs` into `apps/windows/src/UniversalDownloader/Native/`.
+- [ ] Add FFI smoke tests verifying object creation, event listener callback delivery from background thread, error marshaling, and clean `shutdown()` from both Swift and C#.
+
+**Verification Gate**: Generated Swift package and C# bindings compile cleanly and pass round-trip smoke tests on macOS and Windows CI.
+
+---
+
+### Phase 3 — macOS Native App (`apps/macos` — SwiftUI + AppKit)
+**Goal**: Ship a polished, native macOS 14+ application per [MACOS.md](docs/platforms/MACOS.md) and [UI_UX_SPEC.md](docs/specs/UI_UX_SPEC.md).
+
+- [ ] Scaffold `apps/macos/` (`project.yml`, `DownloaderCore` local SwiftPM package, `Sources/App`, `State`, `Views`, `Platform`, `Resources`).
+- [ ] Implement `DownloaderStore` (`@MainActor @Observable`) and `CoreEventBridge` with `AppDelegate.applicationWillTerminate` shutdown hook.
+- [ ] Build main UI: Header & Tool Status chip, YouTube/Instagram Hero Card (with URL auto-detect & Paste button), Advanced Cookies disclosure, native `NSOpenPanel` Save Strip, Active Status Card (tabular-nums progress, Cancel, actionable error callout + macOS Safari FDA deep link), Queue & History list (Reveal in Finder via `NSWorkspace.activateFileViewerSelecting`), and collapsible Activity Log.
+- [ ] Build native macOS `Settings` window (`General` + `Tools` tabs with `Update yt-dlp`).
+- [ ] Wire native integrations: keyboard shortcuts (`Cmd+L`, `Cmd+1/2`, `Cmd+O`, `Cmd+,`, `Cmd+.`), `NSDockTile` progress bar, `UNUserNotificationCenter` alerts, drag-and-drop URL handling, Light/Dark/System theme.
+- [ ] Write Swift unit tests (`DownloaderStoreTests`, `AdvancedCookiesStateTests`).
+
+**Verification Gate**: `xcodebuild test` passes; manual QA verifies YouTube MP4 (1080p/720p/480p), YouTube MP3, duplicate-title playlist, Instagram anonymous + Firefox cookies, cancellation, Reveal in Finder, and `yt-dlp` self-update on macOS.
+
+---
+
+### Phase 4 — Linux Native App (`apps/linux` — GTK4 + Libadwaita + Rust)
+**Goal**: Ship a native GNOME/Freedesktop GTK4 + Libadwaita app linking `downloader-core` directly per [LINUX.md](docs/platforms/LINUX.md).
+
+- [ ] Scaffold `apps/linux/` inside Cargo workspace with `gtk4`, `libadwaita`, `build.rs` Blueprint compiler + GResource bundler, `.desktop`, `.metainfo.xml`, and hicolor SVG icons.
+- [ ] Implement `state/bridge.rs` (`async-channel` -> `glib::MainContext::spawn_local`) and clean `Application::shutdown` integration.
+- [ ] Build Blueprint (`.blp`) templates & Rust widgets: `AdwApplicationWindow`, `AdwHeaderBar` with Tool Status & Theme controls, Hero Card (`YouTube`/`Instagram` switcher, URL entry, options, `GtkFileDialog` folder picker), Advanced Cookies `AdwExpanderRow`, Active Status Card (tabular-nums progress, Cancel, error banner), Queue & History list, and collapsible dark monospace Activity Log.
+- [ ] Build `AdwPreferencesDialog` (`General` + `Tools` pages with `Update yt-dlp`).
+- [ ] Wire native portals: `GtkFileDialog` (XDG FileChooser Portal), D-Bus `org.freedesktop.FileManager1.ShowItems` (Reveal in Files), `gio::Notification`, `adw::StyleManager` theme sync, keyboard shortcuts.
+- [ ] Add headless GTK tests executed under `xvfb-run` in `.github/workflows/linux.yml`.
+
+**Verification Gate**: `xvfb-run -a cargo test -p universal-downloader-linux` passes; manual QA verifies Wayland & X11 rendering, XDG folder picker, Snap/Flatpak browser cookie discovery, Reveal in Files, playlist dedup, and cancellation.
+
+---
+
+### Phase 5 — Windows Native App (`apps/windows` — WinUI 3 + C#)
+**Goal**: Ship an unpackaged, self-contained WinUI 3 Fluent app per [WINDOWS.md](docs/platforms/WINDOWS.md).
+
+- [ ] Scaffold `apps/windows/` (`UniversalDownloader.sln`, unpackaged self-contained `.csproj` targeting `net8.0-windows10.0.19041.0`, `app.manifest` with `PerMonitorV2` DPI & `longPathAware`).
+- [ ] Wire `DownloaderCore.cs` + `downloader_ffi.dll` + `CoreEventBridge` (`DispatcherQueue.TryEnqueue`) + `MainWindow.Closed` shutdown hook.
+- [ ] Build Fluent UI (`MicaBackdrop`, custom titlebar, `SelectorBar` YouTube/Instagram switcher, URL field, options, `Expander` Advanced Cookies, HWND-initialized `FolderPicker` Save Strip, Active Status Card with `InfoBar` error hints & tabular numerals, Queue & History list, collapsible Cascadia Mono Activity Log, Settings dialog).
+- [ ] Wire native Windows integrations: `SHOpenFolderAndSelectItems` Reveal in Explorer, COM `ITaskbarList3` taskbar progress, `AppNotificationManager` toasts, Light/Dark/System `RequestedTheme`, keyboard shortcuts.
+- [ ] Verify zero flashing console windows (`CREATE_NO_WINDOW`) and clean Win32 Job Object cancellation.
+- [ ] Write xUnit ViewModel tests (`UniversalDownloader.Tests`).
+
+**Verification Gate**: `dotnet test` passes; `dotnet publish -c Release -r win-x64` runs on a clean Windows VM with zero Python/.NET/WindowsAppSDK pre-installed; manual QA verifies YouTube MP4/MP3, Instagram + Firefox cookies, DPAPI hint handling, playlist dedup, and Reveal in Explorer.
+
+---
+
+### Phase 6 — Packaging, Signing & Automated Releases
+**Goal**: Automate reproducible, signed, user-friendly installers for all three operating systems.
+
+- [ ] **macOS** (`.github/workflows/macos.yml`): Universal `.app` build, inside-out Developer ID signing of sidecars & app, notarized `.dmg`, Sparkle `appcast.xml`, Homebrew Cask formula.
+- [ ] **Windows** (`.github/workflows/windows.yml`): Self-contained `win-x64` (& `win-arm64`) publish, Authenticode signing, Inno Setup per-user installer (`UniversalDownloader.iss`), portable ZIP, winget manifest.
+- [ ] **Linux** (`.github/workflows/linux.yml`): Universal AppImage (`x86_64` / `aarch64`) + Flatpak bundle & Flathub-ready manifest (`packaging/flatpak/`).
+- [ ] Add `THIRD_PARTY_LICENSES.md` covering `yt-dlp` (Unlicense), `ffmpeg` (LGPL/GPL compliance notice), `deno` (MIT), and Rust/UI dependencies.
+- [ ] Create unified `.github/workflows/release.yml` triggered on `v*` Git tags publishing all artifacts + checksums.
+
+**Verification Gate**: Tagged pre-release (`v0.1.0-rc.1`) installs cleanly from scratch on fresh macOS, Windows 11, and Ubuntu/Fedora machines with zero prerequisites.
+
+---
+
+### Phase 7 — Post-v1 Polish & Optional Enhancements (Backlog)
+*(Create a dedicated spec under `docs/specs/` before implementing any backlog item!)*
+
+- [ ] Optional playlist preview / selective item picker (`docs/specs/PLAYLIST_PICKER.md`).
+- [ ] Optional clipboard monitor / browser quick-send integration (`docs/specs/CLIPBOARD_WATCHER.md`).
+- [ ] Optional subtitle & thumbnail embedding toggles (`docs/specs/SUBTITLES_AND_METADATA.md`).
+- [ ] Optional system tray / menu bar mini-popover mode (`docs/specs/TRAY_AND_MENUBAR.md`).
+- [ ] Additional download targets beyond YouTube & Instagram only if explicitly requested and specified.
+
+---
+
+## 3. Per-Phase Documentation Sync Reminder
+
+Before closing **any** phase or PR:
+1. Update every spec affected by implementation discoveries (see Change-to-Doc Sync Matrix in [AGENTS.md](AGENTS.md)).
+2. Check off completed boxes above and update the `Last Updated` dates on modified docs.
+3. Add a new ADR in [docs/decisions/](docs/decisions/README.md) if any library, FFI, packaging, or architecture choice changed from plan.

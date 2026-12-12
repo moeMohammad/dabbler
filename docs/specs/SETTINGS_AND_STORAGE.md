@@ -1,0 +1,99 @@
+# Settings & Storage Specification
+
+- **Status**: Active
+- **Last Updated**: 2026-12-12
+- **Scope**: `crates/downloader-core/src/config.rs`, `crates/downloader-core/src/history.rs`
+- **Related Docs**: [ARCHITECTURE.md](../ARCHITECTURE.md), [SIDECAR_BINARIES.md](SIDECAR_BINARIES.md), [FFI_CONTRACT.md](FFI_CONTRACT.md)
+
+---
+
+## 1. Platform Directory Layout
+
+`downloader-core` resolves all standard OS directories using the `directories` crate (`ProjectDirs`) so no platform UI ever computes config/data/cache paths on its own.
+
+| Purpose | macOS | Windows | Linux |
+|---|---|---|---|
+| **Config (`settings.json`)** | `~/Library/Application Support/Universal Downloader/` | `%APPDATA%\Universal Downloader\` | `$XDG_CONFIG_HOME/universal-downloader/` (default `~/.config/universal-downloader/`) |
+| **Data (`history.db`, `bin/`)** | `~/Library/Application Support/Universal Downloader/` | `%LOCALAPPDATA%\Universal Downloader\` | `$XDG_DATA_HOME/universal-downloader/` (default `~/.local/share/universal-downloader/`) |
+| **Cache (fallback staging, update temps)** | `~/Library/Caches/Universal Downloader/` | `%LOCALAPPDATA%\Universal Downloader\Cache\` | `$XDG_CACHE_HOME/universal-downloader/` (default `~/.cache/universal-downloader/`) |
+| **Default Output Folder** | `~/Downloads` (fallback `~`) | `%USERPROFILE%\Downloads` (fallback `%USERPROFILE%`) | `XDG_DOWNLOAD_DIR` / `~/Downloads` (fallback `~`) |
+
+> **Compatibility Note**: On macOS and Windows, `settings.json` lives in the exact same `Universal Downloader` directory used by `/Users/mohammad/coding/tools/universal_downloader/config.py`, making migration of an existing user's saved `output_dir` seamless! (On Linux, `config.rs` also checks legacy `~/.config/Universal Downloader/settings.json` on first launch and imports `output_dir` if found.)
+
+---
+
+## 2. Settings File (`settings.json`)
+
+### 2.1 Schema (`schema_version = 1`)
+```json
+{
+  "schema_version": 1,
+  "output_dir": "/Users/mohammad/Downloads",
+  "theme": "system",
+  "default_youtube_mode": "video",
+  "default_youtube_resolution": "1080",
+  "default_use_firefox_cookies": false,
+  "max_concurrent_downloads": 1,
+  "auto_check_yt_dlp_updates": true,
+  "auto_detect_url_target": true,
+  "allow_system_binaries": false
+}
+```
+
+### 2.2 Field Rules & Defaults
+- `schema_version`: Integer (`1`). Unknown future fields are preserved or ignored safely without crashing.
+- `output_dir`: Non-empty path string. Supports `~` expansion (`shellexpand` / home prefix expansion). Resolved via `resolve_output_dir(override, &settings)`:
+  - If missing, blank, or corrupt JSON -> falls back gracefully to OS default Downloads directory (never crashes on startup, matching `/Users/mohammad/coding/tools`).
+  - Does **not** eagerly create nonexistent directories on read; creates the directory (`create_dir_all`) when saving settings or starting a download, returning `CoreError::OutputDirectoryUnavailable` if unwritable.
+- `theme`: `"system"` | `"light"` | `"dark"` (default `"system"`).
+- `default_youtube_mode`: `"video"` | `"audio"` (default `"video"`).
+- `default_youtube_resolution`: `"1080"` | `"720"` | `"480"` (default `"1080"`).
+- `default_use_firefox_cookies`: Boolean (default `false`).
+- `max_concurrent_downloads`: Clamped to `1..=3` (default `1`).
+- `auto_check_yt_dlp_updates`: Boolean (default `true`; throttled to at most once every 24 hours).
+- `auto_detect_url_target`: Boolean (default `true`; when pasting an Instagram URL on the YouTube tab or vice versa, UI switches tab automatically).
+- `allow_system_binaries`: Boolean (`false` by default in release bundles; `true` in dev/Linux distro builds).
+
+### 2.3 Atomic Writes
+`save_settings()` writes pretty-printed JSON (`indent = 2`, trailing newline) to `settings.json.tmp.<pid>`, calls `sync_all()`, and atomically renames over `settings.json` so a crash or power failure can never leave a truncated/half-written settings file.
+
+---
+
+## 3. Download History Store (`history.db`)
+
+Stored in SQLite (`rusqlite` with `bundled` feature so zero system SQLite version mismatch occurs across macOS/Windows/Linux), configured with `WAL` mode and `PRAGMA user_version` schema migrations.
+
+### 3.1 Schema (`user_version = 1`)
+```sql
+CREATE TABLE IF NOT EXISTS download_history (
+    id              TEXT PRIMARY KEY,          -- UUID v4 (matches JobId)
+    target          TEXT NOT NULL,             -- 'youtube' | 'instagram'
+    url             TEXT NOT NULL,
+    title           TEXT,                      -- Primary media/playlist title if known
+    format_summary  TEXT NOT NULL,             -- e.g., 'MP4 1080p', 'MP3 192k', 'Instagram Media'
+    output_dir      TEXT NOT NULL,
+    output_files    TEXT NOT NULL DEFAULT '[]',-- JSON array of committed absolute file paths
+    status          TEXT NOT NULL,             -- 'completed' | 'failed' | 'cancelled'
+    error_message   TEXT,                      -- Sanitized error if failed
+    used_cookies    INTEGER NOT NULL DEFAULT 0,-- 0 or 1 (never stores cookie data!)
+    created_at_ms   INTEGER NOT NULL,          -- Unix epoch ms
+    finished_at_ms  INTEGER NOT NULL           -- Unix epoch ms
+);
+
+CREATE INDEX IF NOT EXISTS idx_history_finished_at
+    ON download_history (finished_at_ms DESC);
+```
+
+### 3.2 Retention & Privacy
+- History stores at most the **500 most recent** entries (older rows pruned automatically on insert).
+- Users can delete individual history rows or click **Clear History** in the UI.
+- **Privacy invariant**: Cookie values, browser profile paths, and raw activity logs are **never** written to `history.db` (only a boolean `used_cookies` indicator).
+- Each native UI uses `output_files[0]` to power **"Reveal in Finder / Show in Explorer / Open Containing Folder"** (checking file existence on disk first and gracefully falling back to opening `output_dir` if the user moved/deleted the file).
+
+---
+
+## 4. Test Requirements
+
+- `default_output_dir` prefers existing `Downloads` directory and falls back cleanly to `home`.
+- `settings.json` round-trip persistence, atomic write recovery, corrupt-JSON fallback, and legacy `tools` `settings.json` (`{"output_dir": "..."}` without `schema_version`) automatic migration!
+- `history.db` migration from empty DB, CRUD (insert, list newest-first with limit, delete item, clear all), and automatic 500-row cap pruning.

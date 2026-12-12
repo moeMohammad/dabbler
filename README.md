@@ -1,0 +1,89 @@
+# Universal Downloader
+
+A fast, privacy-respecting, **truly native desktop downloader** for **YouTube** and **Instagram** on **macOS**, **Windows**, and **Linux** — powered by a shared **Rust core** and managed `yt-dlp`, `ffmpeg`, and `deno` sidecar binaries (zero Python installation required for end users).
+
+> **Status**: Architecture & Specification Phase (documentation blueprint ready for implementation).
+> Originated from the local FastAPI + browser UI prototype in `/Users/mohammad/coding/tools`.
+
+## Key Features (v1)
+
+- **YouTube Downloads**:
+  - Video (MP4) with selectable target resolution (`1080p`, `720p`, `480p`) and best-audio merging.
+  - Audio extraction (`MP3` at `192 kbps`).
+  - Full YouTube JS challenge support via managed `deno` runtime + `yt-dlp` EJS components.
+- **Instagram Downloads**:
+  - Reels, Posts, Carousels, and cookie-authenticated media saved as `<uploader>_<id>.<ext>`.
+- **Collision-Free Playlists & Duplicate Filenames**:
+  - Preserves every item in playlists with repeated titles and never overwrites existing files on disk (`same.mp4`, `same1.mp4`, `same2.mp4`), isolating in-progress temporary files in an ephemeral staging folder.
+- **Cross-Platform Browser Cookies**:
+  - One-click **Firefox cookies** checkbox in the primary UI (most reliable cross-OS path).
+  - Full cross-platform browser discovery engine (Chrome, Chromium, Brave, Edge, Opera, Vivaldi, Firefox, Safari on macOS, plus Linux Snap/Flatpak profile detection) and legacy Netscape `cookies.txt` fallback in Advanced options.
+  - Actionable, OS-aware error hints for locked Chromium cookie databases and Windows DPAPI failures.
+- **Truly Native Desktop Experience**:
+  - **macOS**: Native SwiftUI + AppKit (`apps/macos`), macOS HIG, native folder picker, Dock progress, Reveal in Finder, Developer ID signed & notarized.
+  - **Windows**: Native WinUI 3 + C# (.NET 8/9) (`apps/windows`), Fluent Design / Mica, native folder picker, Taskbar progress, Reveal in Explorer, unpackaged self-contained build.
+  - **Linux**: Native GTK4 + Libadwaita + Blueprint in Rust (`apps/linux`), XDG Desktop Portals, native GNOME theming, Reveal in Files, Flatpak / AppImage / `.deb` / `.rpm`.
+  - Multi-item download queue, instant job cancellation with clean temp cleanup, collapsible ANSI-cleaned activity log, light/dark/system theme, and self-updating `yt-dlp` sidecar.
+
+## Planned Repository Structure
+
+```text
+downloader/
+├── AGENTS.md                           # Agent engineering handbook & living-docs mandate
+├── CLAUDE.md                           # Claude Code instructions
+├── README.md                           # Project overview (this file)
+├── IMPLEMENTATION.md                   # Phased implementation roadmap (Phases 0–7)
+├── Cargo.toml                          # Rust workspace root (downloader-core, downloader-ffi, linux app)
+├── rust-toolchain.toml                 # Pinned stable Rust toolchain
+├── docs/
+│   ├── ARCHITECTURE.md                 # Master system architecture & invariants
+│   ├── decisions/                      # Architecture Decision Records (ADRs)
+│   │   ├── README.md
+│   │   └── 0001-native-uis-and-rust-core.md
+│   ├── specs/                          # Core technical specifications
+│   │   ├── DOWNLOAD_ENGINE.md
+│   │   ├── COOKIES_AND_AUTH.md
+│   │   ├── SIDECAR_BINARIES.md
+│   │   ├── SETTINGS_AND_STORAGE.md
+│   │   ├── FFI_CONTRACT.md
+│   │   └── UI_UX_SPEC.md
+│   └── platforms/                      # Per-platform architecture & project structure
+│       ├── MACOS.md
+│       ├── WINDOWS.md
+│       └── LINUX.md
+├── crates/
+│   ├── downloader-core/                # Shared Rust domain & orchestration engine
+│   └── downloader-ffi/                 # UniFFI wrapper crate for Swift (macOS) & C# (Windows)
+├── apps/
+│   ├── macos/                          # SwiftUI + AppKit app (SwiftPM / Xcode)
+│   ├── windows/                        # WinUI 3 + C# (.NET 8/9) app
+│   └── linux/                          # GTK4 + Libadwaita + Blueprint Rust app
+├── scripts/                            # Sidecar fetch, UniFFI binding gen, and packaging scripts
+└── .github/
+    └── workflows/                      # CI/CD pipelines for core and all 3 platforms
+```
+
+## Documentation Map
+
+### Governance & Roadmap
+- [AGENTS.md](AGENTS.md) — Engineering guardrails and mandatory living-documentation workflow.
+- [CLAUDE.md](CLAUDE.md) — Claude Code entrypoint enforcing documentation synchronization.
+- [IMPLEMENTATION.md](IMPLEMENTATION.md) — Complete phased implementation plan and migration checklist from `/Users/mohammad/coding/tools`.
+
+### Architecture & Decisions
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — System topology, workspace layout, data flow, concurrency, and error taxonomy.
+- [docs/decisions/README.md](docs/decisions/README.md) — ADR index and template.
+- [docs/decisions/0001-native-uis-and-rust-core.md](docs/decisions/0001-native-uis-and-rust-core.md) — Why truly native UIs + shared Rust core + managed sidecars.
+
+### Technical Specifications
+- [docs/specs/DOWNLOAD_ENGINE.md](docs/specs/DOWNLOAD_ENGINE.md) — Download orchestration, `yt-dlp` command assembly, collision-free staging, queue, cancellation, progress parsing, and error hints.
+- [docs/specs/COOKIES_AND_AUTH.md](docs/specs/COOKIES_AND_AUTH.md) — Browser cookie resolution across macOS, Windows, and Linux (including Snap/Flatpak) and OS permission handling.
+- [docs/specs/SIDECAR_BINARIES.md](docs/specs/SIDECAR_BINARIES.md) — Managed `yt-dlp`, `ffmpeg`/`ffprobe`, and `deno` lifecycle, checksums, and self-updates.
+- [docs/specs/SETTINGS_AND_STORAGE.md](docs/specs/SETTINGS_AND_STORAGE.md) — Platform config/data/cache directories, `settings.json`, and download history persistence.
+- [docs/specs/FFI_CONTRACT.md](docs/specs/FFI_CONTRACT.md) — Exact UniFFI API contract between Rust and Swift/C#.
+- [docs/specs/UI_UX_SPEC.md](docs/specs/UI_UX_SPEC.md) — Shared UX flows, visual hierarchy, states, accessibility, and light/dark tokens.
+
+### Platform Guides
+- [docs/platforms/MACOS.md](docs/platforms/MACOS.md) — macOS SwiftUI + AppKit structure, XCFramework build, signing/notarization, and distribution.
+- [docs/platforms/WINDOWS.md](docs/platforms/WINDOWS.md) — Windows WinUI 3 + C# structure, UniFFI C# bindings, and unpackaged self-contained installer.
+- [docs/platforms/LINUX.md](docs/platforms/LINUX.md) — Linux GTK4 + Libadwaita structure, Blueprint UI, XDG portals, and Flatpak/AppImage packaging.

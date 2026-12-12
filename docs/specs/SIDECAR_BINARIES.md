@@ -1,0 +1,95 @@
+# Sidecar Binaries Specification
+
+- **Status**: Active
+- **Last Updated**: 2026-12-12
+- **Scope**: `crates/downloader-core/src/sidecars/`, `scripts/fetch-sidecars.py`
+- **Related Docs**: [ARCHITECTURE.md](../ARCHITECTURE.md), [DOWNLOAD_ENGINE.md](DOWNLOAD_ENGINE.md), [MACOS.md](../platforms/MACOS.md), [WINDOWS.md](../platforms/WINDOWS.md), [LINUX.md](../platforms/LINUX.md)
+
+---
+
+## 1. Purpose
+
+End users should install **Universal Downloader** and immediately download YouTube (1080p MP4 / MP3) and Instagram media with **zero Python, Homebrew, Chocolatey, or terminal setup**.
+
+To achieve this, `downloader-core` manages three standalone native sidecar tools:
+
+| Tool | Role | Update Cadence |
+|---|---|---|
+| **`yt-dlp`** | Media metadata extraction, stream selection, playlist iteration, browser cookie extraction, and downloading. Standalone official release binaries bundle `yt-dlp-ejs` challenge scripts. | **Frequent (weekly/on-demand)** — YouTube & Instagram break extractors regularly; app supports one-click/auto self-update of `yt-dlp` without full app reinstall. |
+| **`ffmpeg` + `ffprobe`** | Merging separate `bestvideo + bestaudio` streams into MP4, extracting and encoding `192K` MP3 audio, and remuxing container metadata. | **Pinned per app release** (updated with app releases). |
+| **`deno`** (`>= 2.3.0`) | Official recommended JavaScript runtime for `yt-dlp` External JavaScript (EJS) YouTube signature and `n`-parameter challenge solving. | **Pinned per app release** (updated with app releases). |
+
+---
+
+## 2. Binary Resolution Precedence
+
+When `SidecarManager` resolves a binary (e.g., `yt-dlp`), it checks locations in strict deterministic order:
+
+1. **Managed User Override (`<app_data_dir>/bin/<binary>`)** *(for `yt-dlp` self-updates or user-repaired tools)*:
+   - Used if the file exists, is executable, and matches recorded integrity metadata (or passes `--version` probe).
+   - If the **app-bundled** `yt-dlp` version is **newer** than the user-cached version (e.g., right after the user upgraded the main app), the newer bundled version takes precedence and clears the stale override.
+2. **App-Bundled Sidecar (`<bundled_bin_dir>/<binary>`)**:
+   - macOS: `Universal Downloader.app/Contents/Resources/bin/`
+   - Windows: `<InstallDir>\bin\`
+   - Linux: `/app/bin/` (Flatpak), `$APPDIR/usr/bin/` (AppImage), or `/usr/lib/universal-downloader/bin/` (`.deb`/`.rpm`)
+3. **Optional System `PATH` Fallback** *(development mode & Linux distro builds where system `ffmpeg`/`deno` are preferred)*:
+   - Controlled by `Settings::allow_system_binaries` (default `false` in bundled macOS/Windows releases to avoid broken old system copies; `true` in debug builds and native Linux system packages).
+
+---
+
+## 3. Platform Asset Matrix
+
+`scripts/fetch-sidecars.py` downloads pinned, SHA-256-verified binaries during CI and local developer setup:
+
+| Platform / Arch | `yt-dlp` Official Asset | `ffmpeg` / `ffprobe` Source | `deno` Official Asset |
+|---|---|---|---|
+| **macOS `arm64`** | `yt-dlp_macos` *(universal2)* | Static signed macOS `arm64` build (LGPL/GPL-compliant distribution) | `deno-aarch64-apple-darwin.zip` |
+| **macOS `x86_64`** | `yt-dlp_macos` *(universal2)* | Static signed macOS `x86_64` build | `deno-x86_64-apple-darwin.zip` |
+| **Windows `x86_64`** | `yt-dlp.exe` | BtbN / Gyan essentials `win64` static `ffmpeg.exe` + `ffprobe.exe` | `deno-x86_64-pc-windows-msvc.zip` |
+| **Windows `arm64`** | `yt-dlp_arm64.exe` *(or x64 fallback via emulation if unavailable)* | BtbN `winarm64` static build | `deno-aarch64-pc-windows-msvc.zip` *(or x64 fallback)* |
+| **Linux `x86_64`** | `yt-dlp_linux` | BtbN `linux64` static build (or Flatpak Freedesktop SDK FFmpeg extension) | `deno-x86_64-unknown-linux-gnu.zip` |
+| **Linux `aarch64`** | `yt-dlp_linux_aarch64` | BtbN `linuxarm64` static build | `deno-aarch64-unknown-linux-gnu.zip` |
+
+> **Licensing Note**: Check FFmpeg build licensing (`LGPL` vs `GPL` if linking `libmp3lame` / `libx264`). Since `ffmpeg` is invoked strictly as a separate standalone process (not linked into our binary) and `libmp3lame` is LGPL, shipping LGPL static builds (or including the matching license notice + source offer for GPL builds) keeps distribution cleanly compliant. Document the chosen FFmpeg build license in `THIRD_PARTY_LICENSES.md` when packaging is implemented.
+
+---
+
+## 4. Startup Readiness Probe
+
+On startup (asynchronously on Tokio, never blocking UI paint), `SidecarManager::probe_all()` runs:
+- `yt-dlp --version` (timeout `5s`)
+- `ffmpeg -version` (first line only, timeout `5s`)
+- `deno --version` (first line only, timeout `5s`)
+
+It emits `DownloaderEvent::SidecarStatusChanged(SidecarStatus)` reporting:
+- `state`: `Ready` | `Degraded` (e.g., `deno` missing — Instagram works, YouTube may fail) | `Missing` (missing `yt-dlp` or `ffmpeg`) | `Updating`
+- Installed version string + resolved path for each tool (shown in **Settings > Tools**).
+
+---
+
+## 5. Safe Atomic Self-Update for `yt-dlp` (`sidecars/updater.rs`)
+
+Because YouTube and Instagram frequently change site internals, users must be able to update `yt-dlp` inside the app (and optionally check on launch, throttled to once per 24 hours).
+
+### Update Algorithm
+1. **Guard**: Refuse or defer update while any download job is actively running (`Preparing`, `Downloading`, `Processing`).
+2. **Release Check**: Query GitHub Releases API (`https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest`) over TLS with an explicit `User-Agent` and `15s` timeout. Compare `tag_name` (e.g., `2026.12.10`) with current active `yt-dlp --version`.
+3. **Download & Checksum Verification**:
+   - Download `SHA2-256SUMS` and the platform asset (`yt-dlp_macos`, `yt-dlp.exe`, `yt-dlp_linux`, etc.) into `<app_data_dir>/bin/.staging/<temp_name>`.
+   - Compute SHA-256 of the downloaded file in Rust (`sha2` crate) and verify exact match against `SHA2-256SUMS`. Abort & delete temp file immediately on mismatch.
+4. **Executable Permissions & Smoke Test**:
+   - Unix: set mode `0o755`.
+   - macOS: ensure no quarantine xattr blocks execution; verify it launches cleanly via `<temp_path> --version` (`5s` timeout).
+5. **Atomic Swap with Rollback**:
+   - Move current `<app_data_dir>/bin/<yt-dlp>` (if present) to `<yt-dlp>.prev`.
+   - Atomically rename `<temp_path>` -> `<app_data_dir>/bin/<yt-dlp>`.
+   - Re-run `probe_all()` and emit updated `SidecarStatus`. If verification fails, restore `<yt-dlp>.prev`.
+   - On Windows (where renaming over a locked `.exe` fails), wait for zero active jobs and verify handle release before swap.
+
+---
+
+## 6. Security & Code-Signing Considerations
+
+- **macOS Notarization**: All bundled binaries inside `Contents/Resources/bin/` (`yt-dlp`, `ffmpeg`, `ffprobe`, `deno`) MUST be signed with Developer ID Application + hardened runtime (`codesign --options runtime`) before notarizing the `.app`/`.dmg`. User-updated `yt-dlp` stored in `~/Library/Application Support/Universal Downloader/bin/` runs outside the signed app bundle (which works because the app is non-sandboxed and verifies upstream SHA-256 checksums).
+- **Windows**: Ship sidecars in `<InstallDir>\bin\`, sign executables where certificates are available, and document SmartScreen behavior for unsigned dev builds.
+- **Linux**: Avoid executing binaries from `noexec`-mounted `/tmp`; always place updated sidecars in `$XDG_DATA_HOME/universal-downloader/bin/`.

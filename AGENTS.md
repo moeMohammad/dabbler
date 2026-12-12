@@ -1,0 +1,132 @@
+# AGENTS.md — Engineering & Living Documentation Handbook
+
+This file is the authoritative operating manual for all AI coding agents and human contributors working in this repository.
+
+## 1. Project Mission & Non-Negotiable Architecture
+
+**Universal Downloader** is a cross-platform native desktop media downloader for **YouTube** (MP4 video at 1080p/720p/480p and MP3 audio at 192 kbps) and **Instagram** (Reels, Posts, Carousels, and cookie-authenticated media), evolved from the local web-UI prototype in `/Users/mohammad/coding/tools`.
+
+Every agent must preserve these core architectural invariants:
+
+1. **Shared Rust Core (`crates/downloader-core`)**: All business logic lives in Rust — URL validation, download orchestration, multi-item queue & cancellation, `yt-dlp` invocation, collision-free playlist & filename resolution, cross-platform browser cookie discovery, sidecar binary management (`yt-dlp`, `ffmpeg`, `ffprobe`, `deno`), ANSI log sanitization, error hint enrichment, settings persistence, and history storage.
+2. **Thin Truly Native Platform UIs**:
+   - **macOS (`apps/macos`)**: SwiftUI + AppKit bridges, consuming `crates/downloader-ffi` via UniFFI (`DownloaderCoreFFI.xcframework` + generated Swift package).
+   - **Windows (`apps/windows`)**: WinUI 3 (Windows App SDK, unpackaged self-contained .NET 8/9 C#), consuming `crates/downloader-ffi` via `uniffi-bindgen-cs` (`downloader_ffi.dll` + generated C# bindings).
+   - **Linux (`apps/linux`)**: GTK4 + Libadwaita + Blueprint (`.blp`) written in Rust, linking `crates/downloader-core` directly as a Cargo workspace dependency (zero FFI overhead).
+3. **Zero Python Dependency for End Users**: Never introduce a Python runtime requirement. Media extraction runs through managed standalone `yt-dlp`, `ffmpeg`/`ffprobe`, and `deno` binaries overseen by `downloader-core`.
+4. **No Duplicated Domain Logic in UIs**: Swift, C#, and GTK4 layers must **never** construct `yt-dlp` arguments, discover browser cookie paths, resolve filename collisions, parse `yt-dlp` progress strings, or read/write `settings.json` directly. They call `downloader-core` / `downloader-ffi` exclusively.
+5. **v1 Source Scope**: YouTube and Instagram only. Keep the internal source enum/registry clean and extensible, but do **not** add extra sites (e.g., Vimeo, TikTok, VK) unless explicitly requested and specified first in `docs/specs/DOWNLOAD_ENGINE.md`.
+
+---
+
+## 2. Mandatory Living-Documentation Protocol
+
+**Documentation in this repository is treated as source code, not an afterthought.** Out-of-date specs or architecture files are considered bugs.
+
+### Rule A — Read Specs Before Changing Code
+Before writing or modifying code in any area, read:
+1. `docs/ARCHITECTURE.md` (overall system boundaries and invariants).
+2. The relevant specification(s) in `docs/specs/`.
+3. The relevant platform guide(s) in `docs/platforms/` if touching macOS, Windows, or Linux UI/packaging.
+4. `IMPLEMENTATION.md` to confirm phase dependencies and verification criteria.
+
+### Rule B — Update Existing Markdown Files on Every Change
+Whenever you modify code, schemas, FFI contracts, CLI flags, UI controls, packaging, dependencies, or project layout, you **MUST** update all affected Markdown files **in the same task / commit / PR** before declaring the task complete.
+
+Use the **Change-to-Doc Sync Matrix** below to determine which files must be updated:
+
+| What Changed | Required Markdown Updates |
+|---|---|
+| Monorepo layout, crates, apps, threading, or system boundaries | `docs/ARCHITECTURE.md`, `README.md`, and affected `docs/platforms/*.md` |
+| `yt-dlp` flags, format selectors, staging/collision-free naming, queue rules, cancellation, progress parsing, or error hints | `docs/specs/DOWNLOAD_ENGINE.md` |
+| Browser cookie discovery, Snap/Flatpak/OS paths, DPAPI/Keychain/FDA behavior, or legacy `cookies.txt` handling | `docs/specs/COOKIES_AND_AUTH.md` |
+| Sidecar binary resolution, bundling, SHA-256 verification, auto-updating, or `deno`/`ffmpeg`/`yt-dlp` versions | `docs/specs/SIDECAR_BINARIES.md` |
+| Config file path, `settings.json` schema, history SQLite/JSON schema, or theme/output-dir defaults | `docs/specs/SETTINGS_AND_STORAGE.md` |
+| Any exported Rust type, enum variant, error variant, method signature, callback, or UniFFI version pin | `docs/specs/FFI_CONTRACT.md` (and platform binding sections in `docs/platforms/MACOS.md`, `WINDOWS.md`) |
+| Shared screens, tabs, controls, states, copy, design tokens, keyboard shortcuts, or accessibility requirements | `docs/specs/UI_UX_SPEC.md` and affected `docs/platforms/*.md` |
+| macOS files, SwiftPM/Xcode targets, entitlements, notarization, DMG/Homebrew, or Sparkle updates | `docs/platforms/MACOS.md` |
+| Windows files, `.csproj` config, WinUI 3 controls, C# bindings, MSIX/Inno Setup/winget, or SmartScreen | `docs/platforms/WINDOWS.md` |
+| Linux files, GTK4/Libadwaita widgets, Blueprint templates, XDG portals, Flatpak/AppImage/deb/rpm | `docs/platforms/LINUX.md` |
+| Completing a milestone, adding a phase, changing scope, or deviating from planned sequencing | `IMPLEMENTATION.md` |
+| Adding, renaming, or removing any `.md` document | Update the Documentation Index in `AGENTS.md`, `CLAUDE.md`, `README.md`, and `docs/ARCHITECTURE.md` |
+| Any significant architectural trade-off or technology change | Add a new ADR in `docs/decisions/NNNN-short-title.md` and list it in `docs/decisions/README.md` |
+
+### Rule C — Create New Markdown Specs When Needed
+Create a **new** Markdown file whenever:
+- A new subsystem or cross-cutting feature is introduced that does not cleanly belong inside an existing spec (for example: `docs/specs/CLIPBOARD_WATCHER.md`, `docs/specs/NOTIFICATIONS_AND_TRAY.md`, `docs/specs/TESTING_AND_CI.md`, `docs/specs/SUBTITLES_AND_METADATA.md`).
+- A new target platform or distribution channel requires substantial standalone detail.
+- A major architectural decision is made or reversed (create an ADR in `docs/decisions/`).
+
+#### Required Header for Every New Spec File
+Place new specs in `docs/specs/<UPPER_SNAKE_CASE>.md` and include this metadata block at the top:
+
+```markdown
+# <Spec Title>
+
+- **Status**: Draft | Active | Superseded
+- **Last Updated**: YYYY-MM-DD
+- **Scope**: <crates / apps / platforms covered>
+- **Related Docs**: <relative links to ARCHITECTURE.md and sibling specs>
+```
+
+After creating a new `.md` file, immediately register it in:
+1. Section 3 (**Documentation Index**) of `AGENTS.md`.
+2. The Documentation Index in `CLAUDE.md`.
+3. `README.md`.
+4. `docs/ARCHITECTURE.md` (if architectural).
+
+### Rule D — Keep `IMPLEMENTATION.md` Accurate
+- Mark tasks `[x]` only when implemented **and** verified with automated tests/checks.
+- If implementation reveals a constraint that changes the plan (e.g., an upstream `yt-dlp` or OS API quirk), update both the relevant spec and `IMPLEMENTATION.md` immediately and explain the rationale.
+
+---
+
+## 3. Documentation Index
+
+| Document | Purpose |
+|---|---|
+| [README.md](README.md) | Project overview, quick navigation, repository tree, and developer entrypoints |
+| [AGENTS.md](AGENTS.md) | Canonical agent operating manual, invariants, and living-documentation protocol |
+| [CLAUDE.md](CLAUDE.md) | Claude Code instructions enforcing `AGENTS.md` and documentation sync discipline |
+| [IMPLEMENTATION.md](IMPLEMENTATION.md) | Phased build roadmap (Phases 0–7), migration checklist from `/Users/mohammad/coding/tools`, and verification gates |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Master system architecture, workspace layout, data flow, state machine, concurrency, and error model |
+| [docs/specs/DOWNLOAD_ENGINE.md](docs/specs/DOWNLOAD_ENGINE.md) | `yt-dlp` command assembly (YouTube MP4/MP3, Instagram), collision-free staging/renaming, queue, cancellation, progress parsing, ANSI stripping, error hints |
+| [docs/specs/COOKIES_AND_AUTH.md](docs/specs/COOKIES_AND_AUTH.md) | Cross-platform browser cookie resolution (Firefox default + Chromium/Safari/Snap/Flatpak + Netscape `cookies.txt`) and OS permission constraints |
+| [docs/specs/SIDECAR_BINARIES.md](docs/specs/SIDECAR_BINARIES.md) | Managed `yt-dlp`, `ffmpeg`/`ffprobe`, and `deno` sidecars: discovery, bundling, checksum verification, and safe self-updates |
+| [docs/specs/SETTINGS_AND_STORAGE.md](docs/specs/SETTINGS_AND_STORAGE.md) | OS config/data/cache paths, atomic `settings.json` persistence, download history storage, and schema migrations |
+| [docs/specs/FFI_CONTRACT.md](docs/specs/FFI_CONTRACT.md) | UniFFI surface between `downloader-core` and Swift (macOS) / C# (Windows), version pinning, and threading rules |
+| [docs/specs/UI_UX_SPEC.md](docs/specs/UI_UX_SPEC.md) | Cross-platform UX flows, screens, controls, states, accessibility, keyboard shortcuts, and light/dark design tokens |
+| [docs/platforms/MACOS.md](docs/platforms/MACOS.md) | macOS SwiftUI + AppKit project structure, XCFramework integration, HIG conventions, signing/notarization, DMG/Homebrew/Sparkle |
+| [docs/platforms/WINDOWS.md](docs/platforms/WINDOWS.md) | Windows WinUI 3 + C# (.NET 8/9) project structure, UniFFI C# bindings, Mica/Fluent UX, unpackaged self-contained packaging, Inno Setup/winget |
+| [docs/platforms/LINUX.md](docs/platforms/LINUX.md) | Linux GTK4 + Libadwaita + Blueprint Rust project structure, direct core linking, XDG portals, Flatpak/AppImage/distro packaging |
+| [docs/decisions/README.md](docs/decisions/README.md) | Architecture Decision Records (ADR) index and template |
+| [docs/decisions/0001-native-uis-and-rust-core.md](docs/decisions/0001-native-uis-and-rust-core.md) | ADR-0001: Truly native per-OS UIs with shared Rust core and managed sidecars |
+
+---
+
+## 4. Engineering & Security Guardrails
+
+- **Security & Privacy for Cookies**:
+  - Never copy, log, print, or persist raw cookie contents or decrypted cookie values into activity logs, crash dumps, or history files.
+  - Only log the cookie source label (e.g., `Using browser cookies from: firefox` or resolved profile path) just as `/Users/mohammad/coding/tools` does.
+  - Validate user-supplied `cookie_file` paths exist and are regular readable files before spawning `yt-dlp`.
+- **Safe Subprocess Execution**:
+  - Never pass user URLs, paths, or filenames through a shell (`sh -c`, `cmd /C`, `PowerShell`). Always spawn sidecar binaries directly via `argv` arrays (`tokio::process::Command`).
+  - Always terminate child process trees cleanly on job cancellation or app exit (process groups on Unix, Job Objects on Windows) and delete ephemeral staging directories.
+- **UniFFI Version Pinning**:
+  - `uniffi` in `Cargo.toml` and `uniffi-bindgen-cs` (`vX.Y.Z+vA.B.C`) MUST stay strictly version-aligned. Never bump `uniffi` without verifying a matching `uniffi-bindgen-cs` tag exists and updating `docs/specs/FFI_CONTRACT.md`.
+- **Cross-Platform Path Hygiene**:
+  - Never hardcode `/` or `\` separators or `~/Downloads` assumptions in Rust or platform code. Use `directories` / OS APIs and `std::path::PathBuf`, and respect OS case-sensitivity rules during filename collision checks.
+
+---
+
+## 5. Agent Definition of Done Checklist
+
+Before finishing **any** task in this repository, verify every box:
+
+- [ ] Code changes respect the architectural boundary (domain logic in `downloader-core`, thin native UIs per OS).
+- [ ] Unit/integration tests cover new or modified behavior and pass locally (or platform-specific checks are documented if running on another OS).
+- [ ] All affected spec and architecture `.md` files listed in the **Change-to-Doc Sync Matrix** have been updated to match the exact current behavior.
+- [ ] If a new subsystem, contract, or major decision was added, a new `.md` spec or ADR was created and registered in `AGENTS.md`, `CLAUDE.md`, `README.md`, and `docs/ARCHITECTURE.md`.
+- [ ] `IMPLEMENTATION.md` progress checkboxes and notes accurately reflect what was completed or changed.
+- [ ] All relative Markdown links between docs remain valid.

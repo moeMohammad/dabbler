@@ -1,0 +1,211 @@
+# Download Engine Specification
+
+- **Status**: Active
+- **Last Updated**: 2026-12-12
+- **Scope**: `crates/downloader-core/src/engine/`, `crates/downloader-core/src/queue/`
+- **Related Docs**: [ARCHITECTURE.md](../ARCHITECTURE.md), [COOKIES_AND_AUTH.md](COOKIES_AND_AUTH.md), [SIDECAR_BINARIES.md](SIDECAR_BINARIES.md), [FFI_CONTRACT.md](FFI_CONTRACT.md)
+
+---
+
+## 1. Overview & Parity with Legacy Prototype
+
+This specification defines how `downloader-core` validates requests, schedules queued jobs, invokes `yt-dlp` + `ffmpeg` + `deno`, parses structured progress, prevents filename collisions across playlists and repeat downloads, handles clean process cancellation, and enriches errors with actionable hints.
+
+It preserves and upgrades all core behaviors proven in `/Users/mohammad/coding/tools/universal_downloader/core/downloads.py`, scoped specifically to **YouTube** and **Instagram** for v1.
+
+---
+
+## 2. Supported Targets & Modes (v1)
+
+### 2.1 `DownloadTarget::YouTube`
+- **Accepted URLs**: `youtube.com`, `www.youtube.com`, `m.youtube.com`, `music.youtube.com`, `youtu.be` (single videos, Shorts, playlists, watch URLs with `list=` parameter).
+- **Modes (`YouTubeMode`)**:
+  - `Video { resolution: VideoResolution }`:
+    - Allowed resolutions: `P1080` (`"1080"`), `P720` (`"720"`), `P480` (`"480"`). Default: `P1080`.
+    - Output container: `mp4`.
+    - Target human filename stem: `%(title)s` -> `<title>.mp4` (collision-adjusted if needed).
+  - `AudioMp3`:
+    - Extracts best audio stream and transcodes via `ffmpeg` to MP3 at `192 kbps`.
+    - Target human filename stem: `%(title)s` -> `<title>.mp3` (collision-adjusted if needed).
+- **Playlist Handling**:
+  - Playlists and multi-video URLs are supported natively. Every entry in a playlist is preserved even if multiple entries share the exact same title (see Section 5).
+
+### 2.2 `DownloadTarget::Instagram`
+- **Accepted URLs**: `instagram.com`, `www.instagram.com`, `instagr.am` (Reels `/reel/`, Posts `/p/`, TV `/tv/`, Stories `/stories/` when authenticated with cookies).
+- **Modes**: Best available media stream(s) (video or photo/carousel entries).
+- **Target human filename stem**: `%(uploader)s_%(id)s` -> `<uploader>_<id>.<ext>` (preserving `/Users/mohammad/coding/tools` naming convention).
+- **Authentication**: Anonymous downloads are permitted by default; optional Firefox/browser cookies or `cookies.txt` enable private, age-gated, or login-walled content.
+
+### 2.3 Target Auto-Detection Helper
+`downloader-core` exposes `detect_target(url: &str) -> Option<DownloadTarget>` so native UIs can offer automatic tab switching when a user pastes a YouTube link into the Instagram tab (or vice versa). Submission still validates that the URL host matches the active `DownloadTarget` (rejecting empty, non-HTTP(S), or mismatched-host URLs with `CoreError::InvalidUrl`).
+
+---
+
+## 3. `yt-dlp` Command Assembly (`engine/args.rs`)
+
+Subprocesses are **never** invoked through a system shell. `downloader-core` builds an explicit `Vec<OsString>` passed directly to `tokio::process::Command::new(yt_dlp_path)`.
+
+### 3.1 Common Flags (All Jobs)
+```text
+--newline
+--no-color
+--no-config
+--ffmpeg-location <resolved_ffmpeg_dir>
+--retries 10
+--fragment-retries 10
+--paths home:<staging_dir>
+--paths temp:<staging_dir>
+--progress-template download:__UD_PROG__%(progress.status)s\t%(progress._percent_str)s\t%(progress._total_bytes_str)s\t%(progress._total_bytes_estimate_str)s\t%(progress._speed_str)s\t%(progress._eta_str)s\t%(info.playlist_index)s\t%(info.n_entries)s
+--progress-template postprocess:__UD_POST__%(progress.status)s\t%(progress.postprocessor)s
+--print after_move:__UD_FILE__%(filepath)s
+```
+
+Key design rationales:
+- `--no-config`: Prevents unpredictable user `~/.config/yt-dlp/config` files from overriding app format, output template, or cookie flags.
+- `--no-color`: Avoids ANSI escape clutter at the source (we still run ANSI stripping on all stderr/stdout lines defensively).
+- `--no-warnings` is intentionally **omitted** so extractor warnings (e.g., JS challenge or cookie notices) surface in the Activity Log just as in `/Users/mohammad/coding/tools`.
+- `--progress-template` and `--print after_move:` emit machine-parseable, sentinel-prefixed lines (`__UD_PROG__`, `__UD_POST__`, `__UD_FILE__`) to stdout.
+
+### 3.2 YouTube Video (`YouTubeMode::Video`)
+```text
+--js-runtimes deno:<resolved_deno_path>
+--remote-components ejs:github
+-f bestvideo[height=<RES>]+bestaudio/bestvideo[height<=<RES>]+bestaudio/best[height<=<RES>]/best
+--merge-output-format mp4
+-o %(autonumber)04d__%(id)s__%(title)s.%(ext)s
+```
+
+### 3.3 YouTube Audio (`YouTubeMode::AudioMp3`)
+```text
+--js-runtimes deno:<resolved_deno_path>
+--remote-components ejs:github
+-f bestaudio/best
+-x
+--audio-format mp3
+--audio-quality 192K
+-o %(autonumber)04d__%(id)s__%(title)s.%(ext)s
+```
+
+### 3.4 Instagram (`DownloadTarget::Instagram`)
+```text
+-o %(autonumber)04d__%(id)s__%(uploader)s_%(id)s.%(ext)s
+```
+*(The internal `%(autonumber)04d__%(id)s__` prefix guarantees uniqueness across multi-slide carousels and playlists inside the staging directory before final commit.)*
+
+### 3.5 Cookie Flags (When `cookie_source` Is Present)
+- `CookieSource::Browser { browser, profile: None }` -> `--cookies-from-browser <browser>`
+- `CookieSource::Browser { browser, profile: Some(path) }` -> `--cookies-from-browser <browser>:<path>`
+- `CookieSource::CookieFile { path }` -> `--cookies <path>`
+
+### 3.6 Final Positional Argument
+- `--` followed by `<url>` (the `--` terminator prevents URLs starting with `-` from ever being parsed as CLI flags).
+
+---
+
+## 4. Structured Progress & Log Parsing (`engine/progress.rs`)
+
+`downloader-core` spawns two async tasks reading `stdout` and `stderr` line by line:
+
+1. **ANSI Stripping**: Every line is stripped using regex `\x1b\[[0-?]*[ -/]*[@-~]` before parsing or emitting to logs.
+2. **Sentinel Routing (stdout)**:
+   - Lines starting with `__UD_PROG__`: Parsed into `ProgressUpdate` (`percent: Option<f32>`, `total: Option<String>`, `speed: Option<String>`, `eta: Option<String>`, `playlist_index: Option<u32>`, `playlist_count: Option<u32>`).
+     - Phase transitions to `DownloadPhase::Downloading`.
+     - Formatted human log summary (`Downloading: 50.0% of 10.2MiB at 2.4MiB/s`) is optionally throttled; raw progress callbacks are throttled to `<= 10 Hz` (100ms minimum interval) to keep UI threads idle.
+   - Lines starting with `__UD_POST__`:
+     - Phase transitions immediately (unthrottled) to `DownloadPhase::Processing`.
+     - Message maps cleanly:
+       - YouTube Audio MP3 -> `"Done downloading, now converting audio..."`
+       - YouTube Video -> `"Done downloading, now merging video/audio..."`
+       - Instagram -> `"Done downloading, now processing..."`
+   - Lines starting with `__UD_FILE__`:
+     - Triggers the **Collision-Free Atomic Commit** (Section 5) immediately for that completed file!
+   - All other non-empty stdout lines: Appended to the job's Activity Log ring buffer (`max 2,000 lines`).
+3. **stderr Routing**:
+   - Warnings (`WARNING: ...`) are logged as `yt-dlp warning: <msg>`.
+   - Errors (`ERROR: ...`) are logged as `yt-dlp error: <msg>` and captured as the primary failure reason if the process exits non-zero.
+
+---
+
+## 5. Collision-Free Playlist & Duplicate Filename Strategy (`engine/staging.rs`)
+
+### 5.1 Problem Statement
+In `/Users/mohammad/coding/tools`, a custom Python subclass (`CollisionFreeYoutubeDL`) overrode `YoutubeDL.prepare_filename()` because `yt-dlp` skips any video whose destination filename already exists — causing playlists with repeated titles to drop all but the first video, and preventing re-downloads without overwriting existing files.
+
+When orchestrating the standalone `yt-dlp` binary from Rust, we achieve **identical (and safer) collision-free semantics** via **Same-Filesystem Staging + Atomic Commit**.
+
+### 5.2 Algorithm
+1. **Create Staging Directory**:
+   - Before spawning `yt-dlp`, create `<output_dir>/.downloader-tmp/<job_uuid>/`.
+   - If creating a hidden subfolder inside `output_dir` fails (e.g., restricted root mount), fall back to `<app_cache_dir>/staging/<job_uuid>/` (atomic move falls back to copy+sync+unlink on `EXDEV`).
+2. **Staged Filenames**:
+   - Inside `<staging_dir>`, `yt-dlp` writes files using prefix `%(autonumber)04d__%(id)s__<desired_name>.%(ext)s`.
+   - Because `autonumber` increments per item (`0001`, `0002`, ...), `yt-dlp` **never** sees a filename collision inside the staging directory, even for a 50-video playlist where every title is `"same"`.
+   - Because `yt-dlp` itself generated `<desired_name>`, all OS-illegal characters (`:`, `*`, `?`, `"`, `<`, `>`, `|`, `/`, `\`, reserved Windows names `CON`/`NUL`, path length limits) are already sanitized accurately for the host OS.
+3. **Atomic Commit on `__UD_FILE__<staged_path>`**:
+   - Strip the leading `<4-digit-autonumber>__<id>__` prefix from the staged filename to obtain `(desired_stem, ext)`.
+   - Acquire the `OutputDirCommitLock` (per-directory mutex shared across active workers).
+   - Compute `unique_stem = resolve_unique_stem(output_dir, desired_stem, &mut taken_stems)`:
+     - Start with `candidate = desired_stem`, `suffix = 0`.
+     - Check whether `candidate` is in `taken_stems` **OR** any existing file in `output_dir` has stem equal to `candidate` (using **exact string stem comparison**, NOT glob patterns — completely avoiding `[v2]` bracket bugs!).
+     - Comparison is **case-insensitive** on macOS and Windows (`candidate.to_lowercase()`) and **case-sensitive** on Linux.
+     - While occupied: `suffix += 1`, `candidate = format!("{desired_stem}{suffix}")` (yielding `same.mp4`, `same1.mp4`, `same2.mp4` — exact parity with `/Users/mohammad/coding/tools`).
+   - Record `unique_stem` in `taken_stems`.
+   - If `unique_stem != desired_stem`, emit log line:
+     `A file named "<desired_stem>" already exists; saving as "<unique_stem>" instead.`
+   - Atomically move `staged_path` -> `<output_dir>/<unique_stem>.<ext>` via `std::fs::rename` (with copy-to-temp-then-rename fallback on cross-device error `EXDEV`).
+   - Append the final path to `job.output_files` and emit `DownloaderEvent::FileCommitted`.
+4. **Staging Cleanup**:
+   - In a RAII drop guard (runs on success, failure, and cancellation), remove `<staging_dir>` recursively.
+   - If `<output_dir>/.downloader-tmp/` is empty after removal, remove `.downloader-tmp/` as well so the user's Downloads folder stays spotless.
+   - On app startup, sweep any orphaned `<staging_dir>` older than 24 hours left behind by a hard power loss or SIGKILL.
+
+---
+
+## 6. Queue Management & Cancellation (`queue/mod.rs`, `engine/process.rs`)
+
+### 6.1 Queue Semantics
+- Users can enqueue downloads while another job is running (upgrading from the single-job `409 Conflict` limit of `/Users/mohammad/coding/tools`).
+- Default concurrency is **`1` active job at a time** (configurable `1..=3` in settings).
+- Supported operations:
+  - `enqueue_download(request) -> Result<JobSnapshot, CoreError>`
+  - `cancel_job(job_id) -> Result<(), CoreError>` (cancels immediately if `Queued`; terminates process tree if `Preparing`/`Downloading`/`Processing`)
+  - `retry_job(job_id) -> Result<JobSnapshot, CoreError>` (clones request for a `Failed` or `Cancelled` job and re-queues it)
+  - `remove_job(job_id) -> Result<(), CoreError>` (removes terminal job from active queue list; history remains unless cleared)
+  - `clear_finished_jobs()`
+
+### 6.2 Clean Process-Tree Termination
+Cancelling a job or shutting down the app MUST kill both `yt-dlp` and any child `ffmpeg` or `deno` subprocesses:
+- **macOS & Linux**: Spawn `yt-dlp` in its own process group (`process_group(0)` / `setpgid`). On cancel, send `SIGTERM` to `-pgid`, wait up to `1,500 ms`, then send `SIGKILL` to `-pgid`.
+- **Windows**: Create a Win32 Job Object with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`, assign the spawned `yt-dlp.exe` process to the job object, and close/terminate the job handle on cancel (`TerminateJobObject`).
+
+---
+
+## 7. Actionable Error Enrichment (`engine/hints.rs`)
+
+Before surfacing a `Failed` job to the UI, `hints.rs` inspects the cleaned `yt-dlp` error string and request context to attach actionable guidance:
+
+| Pattern (case-insensitive) | Context | Enriched User Hint |
+|---|---|---|
+| `could not copy chrome cookie database` | Any Chromium browser cookie source | `"Close <browser> completely, wait a few seconds, then retry. Alternatively, switch to Firefox cookies or export a Netscape cookies.txt file in Advanced Cookies."` |
+| `failed to decrypt with dpapi` | Windows + browser cookies | `"Windows could not decrypt <browser> cookies (modern Chromium uses App-Bound Encryption). Enable Firefox cookies instead, or import a Netscape cookies.txt file in Advanced Cookies."` |
+| `operation not permitted` / `cookies.binarycookies` | macOS + Safari cookies | `"macOS blocked access to Safari cookies. Grant Full Disk Access to Universal Downloader in System Settings > Privacy & Security, or use Firefox cookies instead."` |
+| `login required` / `rate-limit reached` / `instagram sent an empty media response` | Instagram without cookies | `"Instagram requires an authenticated session for this link. Enable 'Firefox cookies' (while logged into Instagram in Firefox) and retry."` |
+| `sign in to confirm you're not a bot` / `age-restricted` | YouTube without cookies | `"YouTube requested authentication for this video. Enable 'Firefox cookies' and retry."` |
+| `n challenge solving failed` / `js runtime` | YouTube | `"YouTube challenge solver failed. Open Settings > Tools to verify Deno and update yt-dlp."` |
+| `ffmpeg` not found / merge failed | Any video/MP3 | `"FFmpeg is missing or unreadable. Open Settings > Tools to repair bundled media tools."` |
+
+---
+
+## 8. Unit & Integration Test Requirements
+
+Every implementation of `engine/` and `queue/` must include automated Rust tests covering:
+- Exact `yt-dlp` argv generation for YouTube MP4 (1080/720/480), YouTube MP3 (192K), Instagram anonymous, Instagram with Firefox cookies, browser profile path cookies, and `cookies.txt`.
+- Structured progress parsing (`__UD_PROG__`, `__UD_POST__`, `__UD_FILE__`) and ANSI escape stripping.
+- Collision-free staging & commit:
+  - 3 playlist videos all titled `"same"` -> `same.mp4`, `same1.mp4`, `same2.mp4`.
+  - Pre-existing `"same.mp4"` on disk preserved intact while new download saves as `"same1.mp4"`.
+  - Titles containing glob metacharacters (`"same [v2]"`, `"track *1*"`, `"what?"`) renamed without glob breakage.
+  - Unique titles left completely untouched.
+  - Staging directory removed on success, failure, and cancellation.
+- Queue FIFO ordering, cancellation of queued & running fake processes, and retry transitions.
+- Every error-hint pattern in Section 7.
