@@ -31,7 +31,7 @@ apps/macos/
 │       │   └── DownloaderCoreFFI.xcframework/  # Built by scripts/gen-swift-bindings.sh (gitignored)
 │       └── Sources/
 │           └── DownloaderCore/
-│               └── downloader_ffi.swift     # Generated UniFFI Swift bindings (gitignored or synced)
+│               └── DownloaderCore.swift     # Generated UniFFI Swift bindings (per uniffi.toml module_name)
 ├── Sources/
 │   ├── App/
 │   │   ├── UniversalDownloaderApp.swift     # @main App, WindowGroup, Settings scene, Cmd shortcuts

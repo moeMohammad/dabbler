@@ -1,6 +1,6 @@
 # Implementation Plan
 
-- **Status**: Active Roadmap (Phases 0–1 Complete; Phase 2 Ready)
+- **Status**: Active Roadmap (Phases 0–2 Complete; Phases 3–5 In Progress)
 - **Last Updated**: 2026-12-12
 - **Scope**: End-to-end delivery of `downloader-core`, `downloader-ffi`, macOS (SwiftUI), Windows (WinUI 3), and Linux (GTK4/Libadwaita)
 - **Related Docs**: [AGENTS.md](AGENTS.md), [ARCHITECTURE.md](docs/ARCHITECTURE.md), [FFI_CONTRACT.md](docs/specs/FFI_CONTRACT.md)
@@ -81,10 +81,10 @@ This table tracks how every feature and hard-won fix from the legacy Python/Fast
 ### Phase 2 — UniFFI Bridge (`crates/downloader-ffi`)
 **Goal**: Expose the verified Rust core cleanly to Swift and C#.
 
-- [ ] Implement `crates/downloader-ffi` matching [FFI_CONTRACT.md](docs/specs/FFI_CONTRACT.md) verbatim (`DownloaderClient`, `DownloaderEventListener`, all DTOs and `FfiError`).
-- [ ] Write `scripts/gen-swift-bindings.sh` to build universal `DownloaderCoreFFI.xcframework` + Swift bindings into `apps/macos/Packages/DownloaderCore/`.
-- [ ] Write `scripts/gen-csharp-bindings.ps1` using pinned `uniffi-bindgen-cs` to build `downloader_ffi.dll` + `DownloaderCore.cs` into `apps/windows/src/UniversalDownloader/Native/`.
-- [ ] Add FFI smoke tests verifying object creation, event listener callback delivery from background thread, error marshaling, and clean `shutdown()` from both Swift and C#.
+- [x] Implement `crates/downloader-ffi` matching [FFI_CONTRACT.md](docs/specs/FFI_CONTRACT.md) verbatim (`DownloaderClient`, `DownloaderEventListener`, all DTOs and `FfiError`).
+- [x] Write `scripts/gen-swift-bindings.sh` to build universal (or host-arch fallback) `DownloaderCoreFFI.xcframework` + `DownloaderCore.swift` bindings into `apps/macos/Packages/DownloaderCore/`.
+- [x] Write `scripts/gen-csharp-bindings.ps1` using pinned `uniffi-bindgen-cs` (`v0.12.1+v0.32.2`) to build `downloader_ffi.dll` + `DownloaderCore.cs` into `apps/windows/src/UniversalDownloader/Native/`.
+- [x] Add FFI smoke tests verifying object creation, event listener callback delivery from background thread, error marshaling, and clean `shutdown()` (Rust `crates/downloader-ffi/tests/ffi_bridge_tests.rs` + SwiftPM `DownloaderCoreSmokeTests`; Windows C# binding smoke test verified in Windows CI).
 
 **Verification Gate**: Generated Swift package and C# bindings compile cleanly and pass round-trip smoke tests on macOS and Windows CI.
 

@@ -292,10 +292,11 @@ Each native app calls `client.shutdown()` on application termination. `shutdown(
 ## 5. Binding Generation Commands
 
 - **macOS**: `./scripts/gen-swift-bindings.sh`
-  - Builds `aarch64-apple-darwin` and `x86_64-apple-darwin` staticlibs (`libdownloader_ffi.a`).
-  - Runs `cargo run -p downloader-ffi --bin uniffi-bindgen -- generate --library ... --language swift --out-dir apps/macos/Packages/DownloaderCore/Sources/DownloaderCore`.
-  - Wraps universal binary + generated C header/modulemap into `apps/macos/Packages/DownloaderCore/Binaries/DownloaderCoreFFI.xcframework`.
+  - Builds universal `aarch64-apple-darwin` + `x86_64-apple-darwin` staticlibs (`libdownloader_ffi.a`) via `lipo` when both `rustup` targets are installed, and gracefully falls back to the host architecture (`uname -m`) on single-target Homebrew Rust toolchains.
+  - Runs `cargo run -p downloader-ffi --bin uniffi-bindgen -- generate --library ... --crate downloader_ffi --language swift --metadata-no-deps --out-dir ...`, producing `apps/macos/Packages/DownloaderCore/Sources/DownloaderCore/DownloaderCore.swift` (per `module_name = "DownloaderCore"` in `crates/downloader-ffi/uniffi.toml`).
+  - Wraps the static library + generated `DownloaderCoreFFI.h` and `module.modulemap` into `apps/macos/Packages/DownloaderCore/Binaries/DownloaderCoreFFI.xcframework`.
 - **Windows**: `pwsh ./scripts/gen-csharp-bindings.ps1`
-  - Builds `x86_64-pc-windows-msvc` (and `aarch64-pc-windows-msvc`) cdylib (`downloader_ffi.dll`).
-  - Runs `uniffi-bindgen-cs --library target/release/downloader_ffi.dll --out-dir apps/windows/src/UniversalDownloader/Native`.
-  - Copies `downloader_ffi.dll` into the WinUI 3 output directory via `.csproj` `<Content CopyToOutputDirectory="PreserveNewest" />`.
+  - Enforces the pinned `uniffi = "=0.32.2"` <-> `NordSecurity/uniffi-bindgen-cs` tag `v0.12.1+v0.32.2` alignment.
+  - Builds `x86_64-pc-windows-msvc` (or configurable `-Target`, e.g. `aarch64-pc-windows-msvc`) cdylib (`downloader_ffi.dll`).
+  - Runs `uniffi-bindgen-cs --library ... --out-dir apps/windows/src/UniversalDownloader/Native` producing `DownloaderCore.cs`.
+  - Copies `downloader_ffi.dll` into `apps/windows/src/UniversalDownloader/Native/` (copied to output directory via `.csproj` `<Content CopyToOutputDirectory="PreserveNewest" />`).

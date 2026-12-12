@@ -1,0 +1,7 @@
+[bindings.swift]
+module_name = "DownloaderCore"
+ffi_module_name = "DownloaderCoreFFI"
+
+[bindings.csharp]
+namespace = "UniversalDownloader.Native"
+cdylib_name = "downloader_ffi"
