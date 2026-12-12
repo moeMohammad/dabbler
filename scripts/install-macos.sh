@@ -1,0 +1,136 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Build and install Universal Downloader (Release) into /Applications/Universal Downloader.app.
+# Usage:
+#   ./scripts/install-macos.sh                   # Build + install (fetches sidecars if missing)
+#   ./scripts/install-macos.sh --refresh-sidecars # Force re-download of sidecars
+#   ./scripts/install-macos.sh --open            # Launch the installed app after installing
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+MACOS_DIR="${ROOT_DIR}/apps/macos"
+SIDECAR_DIR="${MACOS_DIR}/Sources/Resources/bin"
+DERIVED_DATA="${MACOS_DIR}/build/DerivedData"
+APP_DISPLAY_NAME="Universal Downloader.app"
+
+if [ -w "/Applications" ]; then
+  INSTALL_DIR="/Applications"
+else
+  INSTALL_DIR="${HOME}/Applications"
+  mkdir -p "${INSTALL_DIR}"
+fi
+INSTALL_PATH="${INSTALL_DIR}/${APP_DISPLAY_NAME}"
+
+REFRESH_SIDECARS=0
+OPEN_AFTER=0
+for arg in "$@"; do
+  case "${arg}" in
+    --refresh-sidecars) REFRESH_SIDECARS=1 ;;
+    --open) OPEN_AFTER=1 ;;
+    *)
+      echo "Unknown option: ${arg}" >&2
+      echo "Usage: $0 [--refresh-sidecars] [--open]" >&2
+      exit 2
+      ;;
+  esac
+done
+
+# 1. Ensure macOS sidecar binaries (yt-dlp, ffmpeg, ffprobe, deno) are present
+if [ "${REFRESH_SIDECARS}" -eq 1 ] \
+  || [ ! -x "${SIDECAR_DIR}/yt-dlp" ] \
+  || [ ! -x "${SIDECAR_DIR}/ffmpeg" ] \
+  || [ ! -x "${SIDECAR_DIR}/ffprobe" ] \
+  || [ ! -x "${SIDECAR_DIR}/deno" ]; then
+  echo "==> Fetching macOS sidecars into ${SIDECAR_DIR}..."
+  python3 "${ROOT_DIR}/scripts/fetch-sidecars.py" --platform macos
+else
+  echo "==> Sidecars already present in ${SIDECAR_DIR} (pass --refresh-sidecars to re-fetch)."
+fi
+
+# 2. Rebuild Rust UniFFI XCFramework & Swift bindings (Release)
+echo "==> Building Rust UniFFI XCFramework and Swift bindings..."
+"${ROOT_DIR}/scripts/gen-swift-bindings.sh" --release
+
+# 3. Regenerate Xcode project from project.yml
+echo "==> Generating Xcode project via xcodegen..."
+(cd "${MACOS_DIR}" && xcodegen generate)
+
+# 4. Build Release .app bundle (match architectures present in DownloaderCoreFFI.xcframework)
+echo "==> Building UniversalDownloader (Release)..."
+XCFW_LIB="$(find "${MACOS_DIR}/Packages/DownloaderCore/Binaries/DownloaderCoreFFI.xcframework" -name 'libdownloader_ffi.a' | head -n 1)"
+XCODE_ARCH_FLAGS=()
+if [ -n "${XCFW_LIB}" ]; then
+  LIPO_INFO="$(lipo -info "${XCFW_LIB}" 2>/dev/null || true)"
+  if echo "${LIPO_INFO}" | grep -q "arm64" && echo "${LIPO_INFO}" | grep -q "x86_64"; then
+    echo "    Detected universal (arm64 + x86_64) XCFramework."
+  else
+    HOST_ARCH="$(uname -m)"
+    echo "    Detected single-arch XCFramework; building Release for ${HOST_ARCH}."
+    XCODE_ARCH_FLAGS=(ONLY_ACTIVE_ARCH=YES "ARCHS=${HOST_ARCH}")
+  fi
+fi
+
+xcodebuild \
+  -project "${MACOS_DIR}/UniversalDownloader.xcodeproj" \
+  -scheme UniversalDownloader \
+  -configuration Release \
+  -derivedDataPath "${DERIVED_DATA}" \
+  "${XCODE_ARCH_FLAGS[@]}" \
+  build
+
+BUILT_APP="${DERIVED_DATA}/Build/Products/Release/UniversalDownloader.app"
+if [ ! -d "${BUILT_APP}" ]; then
+  echo "ERROR: Built app bundle not found at ${BUILT_APP}" >&2
+  exit 1
+fi
+
+# 5. Ensure bundled sidecars are executable and ad-hoc signed with hardened runtime
+# Note: yt-dlp_macos is a PyInstaller single-file binary that dlopens its extracted Python.framework,
+# so it requires YtDlpEntitlements.plist (disable-library-validation) under Hardened Runtime.
+APP_BIN_DIR="${BUILT_APP}/Contents/Resources/bin"
+YTDLP_ENTITLEMENTS="${MACOS_DIR}/Sources/Resources/YtDlpEntitlements.plist"
+for tool in yt-dlp ffmpeg ffprobe deno; do
+  if [ ! -f "${APP_BIN_DIR}/${tool}" ]; then
+    echo "ERROR: Expected bundled sidecar missing: ${APP_BIN_DIR}/${tool}" >&2
+    exit 1
+  fi
+  chmod +x "${APP_BIN_DIR}/${tool}"
+  if [ "${tool}" = "yt-dlp" ]; then
+    codesign --force --sign - --options runtime --entitlements "${YTDLP_ENTITLEMENTS}" "${APP_BIN_DIR}/${tool}"
+  else
+    codesign --force --sign - --options runtime "${APP_BIN_DIR}/${tool}"
+  fi
+done
+codesign --force --sign - --options runtime --entitlements "${MACOS_DIR}/Sources/Resources/Entitlements.plist" "${BUILT_APP}"
+
+# 6. Gracefully quit any running instance before replacing the installed bundle
+if pgrep -x "UniversalDownloader" >/dev/null 2>&1; then
+  echo "==> Quitting running UniversalDownloader instance..."
+  osascript -e 'tell application "Universal Downloader" to quit' >/dev/null 2>&1 || true
+  sleep 1
+  pkill -x "UniversalDownloader" >/dev/null 2>&1 || true
+fi
+
+# 7. Install to /Applications/Universal Downloader.app (or ~/Applications)
+echo "==> Installing to ${INSTALL_PATH}..."
+rm -rf "${INSTALL_PATH}"
+ditto "${BUILT_APP}" "${INSTALL_PATH}"
+
+# 8. Verify installed bundle & sidecars (fail hard if any sidecar fails to execute)
+echo "==> Verifying installed bundle and bundled sidecars..."
+codesign --verify --deep --strict "${INSTALL_PATH}"
+YTDLP_VER="$("${INSTALL_PATH}/Contents/Resources/bin/yt-dlp" --version)"
+FFMPEG_VER="$("${INSTALL_PATH}/Contents/Resources/bin/ffmpeg" -version | head -n 1)"
+DENO_VER="$("${INSTALL_PATH}/Contents/Resources/bin/deno" --version | head -n 1)"
+if [ -z "${YTDLP_VER}" ] || [ -z "${FFMPEG_VER}" ] || [ -z "${DENO_VER}" ]; then
+  echo "ERROR: Sidecar verification returned empty version output." >&2
+  exit 1
+fi
+echo "    yt-dlp : ${YTDLP_VER}"
+echo "    ffmpeg : ${FFMPEG_VER}"
+echo "    deno   : ${DENO_VER}"
+echo "==> Installed cleanly at: ${INSTALL_PATH}"
+
+if [ "${OPEN_AFTER}" -eq 1 ]; then
+  open "${INSTALL_PATH}"
+fi

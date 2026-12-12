@@ -119,14 +119,13 @@ to `DownloaderClient(bundledBinDir: bundledBinDir, listener: bridge)`.
 
 ## 5. Signing, Entitlements & Notarization
 
-### 5.1 Entitlements (`Entitlements.plist`)
-- `com.apple.security.app-sandbox`: **`false`** (required for browser cookies & updated sidecar execution).
-- `com.apple.security.cs.disable-library-validation`: only if required by third-party dynamic libraries (keep `false` when all sidecars are standalone executables signed under our Developer ID).
-- Hardened Runtime enabled (`--options runtime`) for Apple Notarization compliance.
+### 5.1 Entitlements (`Entitlements.plist` & `YtDlpEntitlements.plist`)
+- Main app (`Entitlements.plist`): `com.apple.security.app-sandbox`: **`false`** (required for browser cookies & updated sidecar execution); Hardened Runtime enabled (`--options runtime`).
+- Bundled `yt-dlp` (`YtDlpEntitlements.plist`): `com.apple.security.cs.disable-library-validation`: **`true`** and `com.apple.security.cs.allow-unsigned-executable-memory`: **`true`** — required because official `yt-dlp_macos` is a PyInstaller single-file binary that extracts and `dlopen`s its embedded `Python.framework` under Hardened Runtime.
 
 ### 5.2 Signing Order (Critical for Notarization)
 Sign inside-out before creating the `.dmg`:
-1. Sign every sidecar binary in `Contents/Resources/bin/` (`yt-dlp`, `ffmpeg`, `ffprobe`, `deno`) with `--force --options runtime --timestamp --sign "Developer ID Application: ..."`.
+1. Sign every sidecar binary in `Contents/Resources/bin/` (`yt-dlp` with `--entitlements Sources/Resources/YtDlpEntitlements.plist`, plus `ffmpeg`, `ffprobe`, `deno`) with `--force --options runtime --timestamp --sign "Developer ID Application: ..."`.
 2. Sign embedded frameworks (e.g., `Sparkle.framework` if enabled).
 3. Sign the outer `Universal Downloader.app` bundle.
 4. Package into a stylized `.dmg` (`create-dmg` / `hdiutil`) and sign the `.dmg`.
@@ -139,9 +138,14 @@ Sign inside-out before creating the `.dmg`:
 
 ---
 
-## 6. Build & Development Commands
+## 6. Build, Install & Development Commands
 
 ```bash
+# Quick one-step Release build & local install into /Applications/Universal Downloader.app
+# (fetches sidecars if missing, rebuilds XCFramework + Swift bindings, runs xcodegen + Release build, installs & verifies):
+./scripts/install-macos.sh
+
+# Or step-by-step for Debug development & XCTests:
 # 1. Fetch macOS sidecar binaries (yt-dlp, ffmpeg, ffprobe, deno) into apps/macos/Sources/Resources/bin
 python3 scripts/fetch-sidecars.py --platform macos
 

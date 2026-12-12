@@ -116,6 +116,7 @@ downloader/
 │   └── linux/                         # See docs/platforms/LINUX.md
 ├── scripts/
 │   ├── gen-swift-bindings.sh          # Builds universal XCFramework + Swift bindings
+│   ├── install-macos.sh               # One-step macOS Release build, sidecar bundle, sign & install to /Applications
 │   ├── gen-csharp-bindings.ps1        # Builds Windows DLL + C# bindings via uniffi-bindgen-cs
 │   ├── fetch-sidecars.py              # Downloads & verifies yt-dlp, ffmpeg, deno for CI/dev bundling
 │   └── check-doc-links.py             # Validates relative Markdown links across docs/

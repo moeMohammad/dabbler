@@ -141,9 +141,16 @@ jobs:
 
           APP_PATH="apps/macos/build/Release/UniversalDownloader.app"
           # Inside-out signing: sidecars -> app bundle
+          # yt-dlp_macos is a PyInstaller single-file binary and needs disable-library-validation under Hardened Runtime.
           for bin in "${APP_PATH}/Contents/Resources/bin/"*; do
             if [[ -f "${bin}" && -x "${bin}" ]]; then
-              codesign --force --options runtime --timestamp --sign "${SIGNING_IDENTITY}" "${bin}"
+              if [[ "$(basename "${bin}")" == "yt-dlp" ]]; then
+                codesign --force --options runtime --timestamp \
+                  --entitlements apps/macos/Sources/Resources/YtDlpEntitlements.plist \
+                  --sign "${SIGNING_IDENTITY}" "${bin}"
+              else
+                codesign --force --options runtime --timestamp --sign "${SIGNING_IDENTITY}" "${bin}"
+              fi
             fi
           done
           codesign --force --options runtime --timestamp \

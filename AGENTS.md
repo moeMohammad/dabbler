@@ -121,12 +121,25 @@ After creating a new `.md` file, immediately register it in:
 
 ---
 
-## 5. Agent Definition of Done Checklist
+## 5. Mandatory Build & Reinstall After Code Changes
+
+Whenever you make **any** code change, add a feature, fix a bug, update UI/assets, or modify core/FFI behavior, you **MUST rebuild and reinstall the native app on the current host platform** before declaring the task complete so the user's installed app immediately reflects the latest build:
+
+- **macOS**: Run `./scripts/install-macos.sh` (fetches any missing bundled sidecars, rebuilds the Rust UniFFI XCFramework & Swift bindings, regenerates the Xcode project, compiles the Release `.app`, signs bundled sidecars, quits any running copy, and reinstalls to `/Applications/Universal Downloader.app` — or `~/Applications/Universal Downloader.app` if `/Applications` is not writable).
+- **Windows**: Run `pwsh scripts/gen-csharp-bindings.ps1`, publish the unpackaged self-contained WinUI 3 build (`dotnet publish apps/windows/src/UniversalDownloader/UniversalDownloader.csproj -c Release -r win-x64 --self-contained true`), and update the user's installed copy in `%LOCALAPPDATA%\Programs\Universal Downloader` (or re-run the Inno Setup installer).
+- **Linux**: Run `cargo build --release -p universal-downloader-linux` and reinstall the updated binary / desktop assets into the user's local install target (e.g., `~/.local/bin` or AppImage/Flatpak).
+
+*(Pure documentation-only edits that do not change any source code, assets, build configs, or sidecars do not require a rebuild/reinstall.)*
+
+---
+
+## 6. Agent Definition of Done Checklist
 
 Before finishing **any** task in this repository, verify every box:
 
 - [ ] Code changes respect the architectural boundary (domain logic in `downloader-core`, thin native UIs per OS).
 - [ ] Unit/integration tests cover new or modified behavior and pass locally (or platform-specific checks are documented if running on another OS).
+- [ ] **App rebuilt & reinstalled locally** on the current host OS (e.g., `./scripts/install-macos.sh` on macOS) whenever code, assets, or build configs changed.
 - [ ] All affected spec and architecture `.md` files listed in the **Change-to-Doc Sync Matrix** have been updated to match the exact current behavior.
 - [ ] If a new subsystem, contract, or major decision was added, a new `.md` spec or ADR was created and registered in `AGENTS.md`, `CLAUDE.md`, `README.md`, and `docs/ARCHITECTURE.md`.
 - [ ] `IMPLEMENTATION.md` progress checkboxes and notes accurately reflect what was completed or changed.
