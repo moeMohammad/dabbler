@@ -1,0 +1,484 @@
+import DownloaderCore
+import XCTest
+@testable import UniversalDownloader
+
+final class MockDownloaderClient: DownloaderCore.DownloaderClientProtocol, @unchecked Sendable {
+    var settings: AppSettingsDto
+    var sidecarStatus: SidecarStatusDto
+    var browsers: [BrowserInfo]
+    var jobs: [JobSnapshot] = []
+    var history: [HistoryEntryDto] = []
+
+    var detectedTargets: [String: DownloadTarget] = [:]
+    var enqueueRequests: [DownloadRequestDto] = []
+    var enqueueResult: Result<JobSnapshot, FfiError>?
+    var cancelledJobIds: [String] = []
+    var retriedJobIds: [String] = []
+    var removedJobIds: [String] = []
+    var refreshSidecarsCalls = 0
+    var triggerUpdateCalls = 0
+    var triggerUpdateError: FfiError?
+    var shutdownCalls = 0
+    var setOutputDirError: FfiError?
+
+    init(
+        settings: AppSettingsDto = AppSettingsDto(
+            outputDir: "/Users/test/Downloads",
+            theme: .system,
+            defaultYoutubeMode: .video,
+            defaultYoutubeResolution: .p1080,
+            defaultUseFirefoxCookies: false,
+            maxConcurrentDownloads: 1,
+            autoCheckYtDlpUpdates: true,
+            autoDetectUrlTarget: true,
+            allowSystemBinaries: false
+        ),
+        browsers: [BrowserInfo] = [
+            BrowserInfo(kind: .firefox, displayName: "Firefox", detected: true),
+            BrowserInfo(kind: .chrome, displayName: "Google Chrome", detected: true),
+            BrowserInfo(kind: .safari, displayName: "Safari", detected: true),
+            BrowserInfo(kind: .brave, displayName: "Brave", detected: false),
+        ]
+    ) {
+        self.settings = settings
+        self.browsers = browsers
+        self.sidecarStatus = SidecarStatusDto(
+            health: .ready,
+            ytDlp: ToolVersionInfo(name: "yt-dlp", available: true, version: "2026.12.01", resolvedPath: "/bin/yt-dlp", isUserUpdated: false),
+            ffmpeg: ToolVersionInfo(name: "ffmpeg", available: true, version: "7.1", resolvedPath: "/bin/ffmpeg", isUserUpdated: false),
+            deno: ToolVersionInfo(name: "deno", available: true, version: "2.3.1", resolvedPath: "/bin/deno", isUserUpdated: false),
+            summaryMessage: "All media tools ready."
+        )
+    }
+
+    func cancelJob(jobId: String) throws {
+        cancelledJobIds.append(jobId)
+    }
+
+    func clearFinishedJobs() {
+        jobs.removeAll { $0.state.isTerminal }
+    }
+
+    func clearHistory() throws {
+        history.removeAll()
+    }
+
+    func deleteHistoryEntry(id: String) throws {
+        history.removeAll { $0.id == id }
+    }
+
+    func detectTarget(url: String) -> DownloadTarget? {
+        if let mapped = detectedTargets[url] {
+            return mapped
+        }
+        if url.contains("instagram.com") {
+            return .instagram
+        }
+        if url.contains("youtube.com") || url.contains("youtu.be") {
+            return .youTube
+        }
+        return nil
+    }
+
+    func enqueueDownload(request: DownloadRequestDto) throws -> JobSnapshot {
+        enqueueRequests.append(request)
+        if let result = enqueueResult {
+            return try result.get()
+        }
+        let snapshot = JobSnapshot.stub(
+            id: "job-\(enqueueRequests.count)",
+            target: request.target,
+            url: request.url,
+            outputDir: request.outputDir ?? settings.outputDir,
+            state: .queued
+        )
+        jobs.append(snapshot)
+        return snapshot
+    }
+
+    func getJob(jobId: String) -> JobSnapshot? {
+        jobs.first { $0.id == jobId }
+    }
+
+    func getSettings() -> AppSettingsDto {
+        settings
+    }
+
+    func getSidecarStatus() -> SidecarStatusDto {
+        sidecarStatus
+    }
+
+    func listHistory(limit: UInt32) throws -> [HistoryEntryDto] {
+        Array(history.prefix(Int(limit)))
+    }
+
+    func listJobs() -> [JobSnapshot] {
+        jobs
+    }
+
+    func refreshSidecars() {
+        refreshSidecarsCalls += 1
+    }
+
+    func removeJob(jobId: String) throws {
+        removedJobIds.append(jobId)
+        jobs.removeAll { $0.id == jobId }
+    }
+
+    func retryJob(jobId: String) throws -> JobSnapshot {
+        retriedJobIds.append(jobId)
+        return JobSnapshot.stub(id: jobId, state: .queued)
+    }
+
+    func setOutputDir(outputDir: String) throws -> String {
+        if let setOutputDirError {
+            throw setOutputDirError
+        }
+        settings.outputDir = outputDir
+        return outputDir
+    }
+
+    func shutdown() {
+        shutdownCalls += 1
+    }
+
+    func supportedBrowsers() -> [BrowserInfo] {
+        browsers
+    }
+
+    func triggerYtDlpUpdate() throws {
+        triggerUpdateCalls += 1
+        if let triggerUpdateError {
+            throw triggerUpdateError
+        }
+    }
+
+    func updateSettings(settings: AppSettingsDto) throws -> AppSettingsDto {
+        self.settings = settings
+        return settings
+    }
+}
+
+@MainActor
+final class SpyPlatformBridge: PlatformBridge {
+    var clipboardText: String?
+    var pickedOutputDir: String?
+    var pickedCookieFile: String?
+
+    var lastDockUpdate: (percent: Double?, isActive: Bool)?
+    var dockCompletionBounceCount = 0
+    var dockResetCount = 0
+    var completionNotifications: [(title: String, outputSummary: String)] = []
+    var failureNotifications: [(title: String, reason: String)] = []
+    var copiedStrings: [String] = []
+    var appliedThemes: [ThemePreference] = []
+    var announcements: [String] = []
+    var openedFDACount = 0
+
+    func pickOutputDirectory(initialPath: String?) -> String? { pickedOutputDir }
+    func pickCookieFile(initialPath: String?) -> String? { pickedCookieFile }
+    func revealInFinder(paths: [String], fallbackDirectory: String) {}
+    func openFullDiskAccessSettings() { openedFDACount += 1 }
+    func updateDockProgress(percent: Double?, isActive: Bool) { lastDockUpdate = (percent, isActive) }
+    func notifyDockCompletion() { dockCompletionBounceCount += 1 }
+    func resetDockProgress() { dockResetCount += 1 }
+    func postCompletionNotification(title: String, outputSummary: String) {
+        completionNotifications.append((title, outputSummary))
+    }
+    func postFailureNotification(title: String, reason: String) {
+        failureNotifications.append((title, reason))
+    }
+    func readClipboardString() -> String? { clipboardText }
+    func copyToClipboard(_ text: String) { copiedStrings.append(text) }
+    func applyAppearance(_ theme: ThemePreference) { appliedThemes.append(theme) }
+    func announceAccessibility(_ message: String) { announcements.append(message) }
+}
+
+extension JobSnapshot {
+    static func stub(
+        id: String = "job-1",
+        target: DownloadTarget = .youTube,
+        url: String = "https://youtube.com/watch?v=dQw4w9WgXcQ",
+        title: String? = "Sample Video",
+        formatSummary: String = "MP4 1080p",
+        outputDir: String = "/Users/test/Downloads",
+        outputFiles: [String] = [],
+        state: JobState = .queued,
+        statusMessage: String = "Queued",
+        percent: Float? = nil,
+        totalSize: String? = nil,
+        speed: String? = nil,
+        eta: String? = nil,
+        playlistIndex: UInt32? = nil,
+        playlistCount: UInt32? = nil,
+        error: String? = nil,
+        errorHint: String? = nil,
+        logs: [String] = [],
+        createdAtMs: Int64 = 1_700_000_000_000
+    ) -> JobSnapshot {
+        JobSnapshot(
+            id: id,
+            target: target,
+            url: url,
+            title: title,
+            formatSummary: formatSummary,
+            outputDir: outputDir,
+            outputFiles: outputFiles,
+            state: state,
+            statusMessage: statusMessage,
+            percent: percent,
+            totalSize: totalSize,
+            speed: speed,
+            eta: eta,
+            playlistIndex: playlistIndex,
+            playlistCount: playlistCount,
+            error: error,
+            errorHint: errorHint,
+            logs: logs,
+            createdAtMs: createdAtMs
+        )
+    }
+}
+
+@MainActor
+final class DownloaderStoreTests: XCTestCase {
+    func testAutoSwitchesTabWhenInstagramURLPasted() {
+        let client = MockDownloaderClient()
+        let spy = SpyPlatformBridge()
+        spy.clipboardText = "https://www.instagram.com/reel/abc123/"
+        let store = DownloaderStore(client: client, platform: spy)
+
+        XCTAssertEqual(store.selectedTarget, .youTube)
+        store.pasteURLFromClipboard(focusField: true)
+
+        XCTAssertEqual(store.selectedTarget, .instagram)
+        XCTAssertEqual(store.urlInput, "https://www.instagram.com/reel/abc123/")
+        XCTAssertEqual(store.toastMessage, "Switched to Instagram")
+    }
+
+    func testRespectsDisabledAutoDetectUrlTarget() {
+        var settings = MockDownloaderClient().settings
+        settings.autoDetectUrlTarget = false
+        let client = MockDownloaderClient(settings: settings)
+        let store = DownloaderStore(client: client, platform: SpyPlatformBridge())
+
+        store.updateURLInput("https://www.instagram.com/reel/abc123/")
+
+        XCTAssertEqual(store.selectedTarget, .youTube)
+        XCTAssertNil(store.toastMessage)
+    }
+
+    func testYouTubeAudioMp3HidesResolutionAndUpdatesCTA() {
+        let store = DownloaderStore(client: MockDownloaderClient(), platform: SpyPlatformBridge())
+
+        XCTAssertTrue(store.isResolutionVisible)
+        XCTAssertEqual(store.primaryButtonTitle, "Download")
+
+        store.youtubeMode = .audioMp3
+        XCTAssertFalse(store.isResolutionVisible)
+        XCTAssertEqual(store.primaryButtonTitle, "Download MP3")
+
+        store.selectTarget(.instagram)
+        XCTAssertFalse(store.isResolutionVisible)
+        XCTAssertEqual(store.primaryButtonTitle, "Download")
+    }
+
+    func testCTABecomesAddToQueueWhileRunning() {
+        let store = DownloaderStore(client: MockDownloaderClient(), platform: SpyPlatformBridge())
+        XCTAssertEqual(store.primaryButtonTitle, "Download")
+
+        let runningJob = JobSnapshot.stub(
+            id: "active-1",
+            state: .downloading,
+            statusMessage: "Downloading",
+            percent: 42.5
+        )
+        store.handle(.jobUpdated(job: runningJob))
+
+        XCTAssertTrue(store.hasRunningJob)
+        XCTAssertEqual(store.primaryButtonTitle, "Add to Queue")
+
+        store.youtubeMode = .audioMp3
+        XCTAssertEqual(store.primaryButtonTitle, "Add to Queue")
+    }
+
+    func testValidationErrorSurfacesCleanInlineMessage() {
+        let client = MockDownloaderClient()
+        let spy = SpyPlatformBridge()
+        client.enqueueResult = .failure(.InvalidUrl(message: "Enter a valid YouTube link."))
+        let store = DownloaderStore(client: client, platform: spy)
+
+        store.urlInput = "not-a-url"
+        store.submitDownload()
+
+        XCTAssertEqual(store.inlineError, "Enter a valid YouTube link.")
+        XCTAssertEqual(spy.announcements.last, "Enter a valid YouTube link.")
+        XCTAssertEqual(store.urlInput, "not-a-url")
+    }
+
+    func testEventHandlingProgressCommitCompletionFailureAndSidecars() {
+        let client = MockDownloaderClient()
+        let spy = SpyPlatformBridge()
+        let store = DownloaderStore(client: client, platform: spy)
+
+        // 1. Downloading progress event
+        let downloading = JobSnapshot.stub(
+            id: "j1",
+            state: .downloading,
+            statusMessage: "Downloading",
+            percent: 64.2,
+            totalSize: "42.8MiB",
+            speed: "3.4MiB/s",
+            eta: "00:12"
+        )
+        store.handle(.jobUpdated(job: downloading))
+        XCTAssertEqual(store.statusCardJob?.percent, 64.2)
+        XCTAssertEqual(spy.lastDockUpdate?.isActive, true)
+        XCTAssertEqual(spy.lastDockUpdate?.percent ?? -1, 64.2, accuracy: 0.05)
+
+        // 2. Log line appended & File committed
+        store.handle(.jobLogAppended(jobId: "j1", line: "[download] 64.2%"))
+        store.handle(.fileCommitted(jobId: "j1", finalPath: "/Users/test/Downloads/video.mp4"))
+        XCTAssertEqual(store.activityLogs, ["[download] 64.2%"])
+        XCTAssertEqual(store.statusCardJob?.outputFiles, ["/Users/test/Downloads/video.mp4"])
+
+        // 3. Completed transition notifies Dock & NotificationCenter
+        var completed = downloading
+        completed.state = .completed
+        completed.percent = 100
+        completed.outputFiles = ["/Users/test/Downloads/video.mp4"]
+        store.handle(.jobUpdated(job: completed))
+        XCTAssertEqual(spy.dockCompletionBounceCount, 1)
+        XCTAssertEqual(spy.completionNotifications.count, 1)
+        XCTAssertEqual(spy.lastDockUpdate?.isActive, false)
+
+        // 4. Failure with Safari FDA hint
+        let failed = JobSnapshot.stub(
+            id: "j2",
+            state: .failed,
+            error: "Operation not permitted: Cookies.binarycookies",
+            errorHint: "macOS blocked access to Safari cookies. Grant Full Disk Access to Universal Downloader in System Settings > Privacy & Security, or use Firefox cookies instead."
+        )
+        store.handle(.jobUpdated(job: failed))
+        XCTAssertEqual(spy.failureNotifications.count, 1)
+        XCTAssertTrue(failed.isSafariFullDiskAccessHint)
+
+        // 5. Sidecar status event
+        var updatingStatus = client.sidecarStatus
+        updatingStatus.health = .updating
+        store.handle(.sidecarStatusChanged(status: updatingStatus))
+        XCTAssertTrue(store.isUpdatingYtDlp)
+        XCTAssertEqual(store.sidecarStatus.health, .updating)
+
+        // 6. Shutdown is idempotent and resets Dock
+        store.shutdown()
+        store.shutdown()
+        XCTAssertEqual(client.shutdownCalls, 1)
+        XCTAssertEqual(spy.dockResetCount, 1)
+    }
+
+    func testHistoryReloadDeduplicatesSessionJobs() {
+        let client = MockDownloaderClient()
+        let store = DownloaderStore(client: client, platform: SpyPlatformBridge())
+
+        let sessionJob = JobSnapshot.stub(id: "same-id", state: .completed)
+        store.handle(.jobUpdated(job: sessionJob))
+
+        client.history = [
+            HistoryEntryDto(
+                id: "same-id",
+                target: .youTube,
+                url: sessionJob.url,
+                title: "Session Video",
+                formatSummary: "MP4 1080p",
+                outputDir: "/Users/test/Downloads",
+                outputFiles: ["/Users/test/Downloads/a.mp4"],
+                state: .completed,
+                errorMessage: nil,
+                usedCookies: false,
+                createdAtMs: 1,
+                finishedAtMs: 2
+            ),
+            HistoryEntryDto(
+                id: "older-id",
+                target: .instagram,
+                url: "https://instagram.com/reel/xyz/",
+                title: "Older Reel",
+                formatSummary: "Instagram",
+                outputDir: "/Users/test/Downloads",
+                outputFiles: ["/Users/test/Downloads/b.mp4"],
+                state: .completed,
+                errorMessage: nil,
+                usedCookies: true,
+                createdAtMs: 1,
+                finishedAtMs: 2
+            ),
+        ]
+
+        store.handle(.historyChanged)
+        XCTAssertEqual(store.recentHistoryEntries.map(\.id), ["older-id"])
+    }
+
+    func testCycleThemePersistsAndAppliesAppearance() {
+        let client = MockDownloaderClient()
+        let spy = SpyPlatformBridge()
+        let store = DownloaderStore(client: client, platform: spy)
+
+        XCTAssertEqual(store.settings.theme, .system)
+        store.cycleTheme()
+        XCTAssertEqual(store.settings.theme, .light)
+        XCTAssertEqual(client.settings.theme, .light)
+        XCTAssertEqual(store.preferredColorScheme, .light)
+
+        store.cycleTheme()
+        XCTAssertEqual(store.settings.theme, .dark)
+        XCTAssertEqual(store.preferredColorScheme, .dark)
+
+        store.cycleTheme()
+        XCTAssertEqual(store.settings.theme, .system)
+        XCTAssertNil(store.preferredColorScheme)
+        XCTAssertEqual(spy.appliedThemes, [.system, .light, .dark, .system])
+    }
+
+    func testCoreEventBridgeBuffersPreAttachAndDeliversOnMainActor() async {
+        let bridge = CoreEventBridge()
+        let client = MockDownloaderClient()
+
+        var degradedStatus = client.sidecarStatus
+        degradedStatus.health = .degraded
+        degradedStatus.summaryMessage = "Deno missing"
+
+        // Emit before store attaches (simulates startup probe firing inside DownloaderClient.init)
+        bridge.onEvent(event: .sidecarStatusChanged(status: degradedStatus))
+
+        let store = DownloaderStore(client: client, platform: SpyPlatformBridge(), eventBridge: bridge)
+        // Yield to MainActor queue so buffered task executes
+        await Task.yield()
+        try? await Task.sleep(for: .milliseconds(30))
+
+        XCTAssertEqual(store.sidecarStatus.health, .degraded)
+        XCTAssertEqual(store.sidecarStatus.summaryMessage, "Deno missing")
+    }
+
+    func testActivityLogCapsAt2000LinesAndCopiesToClipboard() {
+        let client = MockDownloaderClient()
+        let spy = SpyPlatformBridge()
+        let store = DownloaderStore(client: client, platform: spy)
+
+        let job = JobSnapshot.stub(id: "log-job", state: .downloading)
+        store.handle(.jobUpdated(job: job))
+
+        for i in 1...2_010 {
+            store.handle(.jobLogAppended(jobId: "log-job", line: "line \(i)"))
+        }
+
+        XCTAssertEqual(store.activityLogs.count, 2_000)
+        XCTAssertEqual(store.activityLogs.first, "line 11")
+        XCTAssertEqual(store.activityLogs.last, "line 2010")
+
+        store.copyActivityLog()
+        XCTAssertEqual(spy.copiedStrings.count, 1)
+        XCTAssertTrue(spy.copiedStrings[0].hasPrefix("line 11\n"))
+        XCTAssertTrue(spy.copiedStrings[0].hasSuffix("\nline 2010"))
+    }
+}

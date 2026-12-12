@@ -22,8 +22,8 @@
 
 ```text
 apps/macos/
-├── project.yml                              # XcodeGen spec (generates UniversalDownloader.xcodeproj cleanly in git)
-├── UniversalDownloader.xcodeproj/           # Generated or committed Xcode workspace
+├── project.yml                              # XcodeGen spec (generates UniversalDownloader.xcodeproj cleanly)
+├── UniversalDownloader.xcodeproj/           # Generated via `xcodegen generate` (gitignored)
 ├── Packages/
 │   └── DownloaderCore/                      # Local SwiftPM package wrapping UniFFI output
 │       ├── Package.swift                    # Declares binaryTarget(DownloaderCoreFFI) + target(DownloaderCore)
@@ -38,6 +38,7 @@ apps/macos/
 │   │   ├── AppDelegate.swift                # NSApplicationDelegate: graceful client.shutdown() on quit, Dock tile
 │   │   └── AppCommands.swift                # Native macOS menu bar items (File, Download, View, Help)
 │   ├── State/
+│   │   ├── DownloaderClientProtocol.swift   # Protocol alias & helpers enabling mock-injected XCTests
 │   │   ├── DownloaderStore.swift            # @MainActor @Observable view model owning DownloaderClient
 │   │   └── CoreEventBridge.swift            # Implements DownloaderEventListener -> hops to @MainActor
 │   ├── Views/

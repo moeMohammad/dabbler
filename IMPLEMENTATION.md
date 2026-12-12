@@ -1,6 +1,6 @@
 # Implementation Plan
 
-- **Status**: Active Roadmap (Phases 0–2 Complete; Phases 3–5 In Progress)
+- **Status**: Active Roadmap (Phases 0–3 Complete; Phases 4–5 In Progress)
 - **Last Updated**: 2026-12-12
 - **Scope**: End-to-end delivery of `downloader-core`, `downloader-ffi`, macOS (SwiftUI), Windows (WinUI 3), and Linux (GTK4/Libadwaita)
 - **Related Docs**: [AGENTS.md](AGENTS.md), [ARCHITECTURE.md](docs/ARCHITECTURE.md), [FFI_CONTRACT.md](docs/specs/FFI_CONTRACT.md)
@@ -93,12 +93,12 @@ This table tracks how every feature and hard-won fix from the legacy Python/Fast
 ### Phase 3 — macOS Native App (`apps/macos` — SwiftUI + AppKit)
 **Goal**: Ship a polished, native macOS 14+ application per [MACOS.md](docs/platforms/MACOS.md) and [UI_UX_SPEC.md](docs/specs/UI_UX_SPEC.md).
 
-- [ ] Scaffold `apps/macos/` (`project.yml`, `DownloaderCore` local SwiftPM package, `Sources/App`, `State`, `Views`, `Platform`, `Resources`).
-- [ ] Implement `DownloaderStore` (`@MainActor @Observable`) and `CoreEventBridge` with `AppDelegate.applicationWillTerminate` shutdown hook.
-- [ ] Build main UI: Header & Tool Status chip, YouTube/Instagram Hero Card (with URL auto-detect & Paste button), Advanced Cookies disclosure, native `NSOpenPanel` Save Strip, Active Status Card (tabular-nums progress, Cancel, actionable error callout + macOS Safari FDA deep link), Queue & History list (Reveal in Finder via `NSWorkspace.activateFileViewerSelecting`), and collapsible Activity Log.
-- [ ] Build native macOS `Settings` window (`General` + `Tools` tabs with `Update yt-dlp`).
-- [ ] Wire native integrations: keyboard shortcuts (`Cmd+L`, `Cmd+1/2`, `Cmd+O`, `Cmd+,`, `Cmd+.`), `NSDockTile` progress bar, `UNUserNotificationCenter` alerts, drag-and-drop URL handling, Light/Dark/System theme.
-- [ ] Write Swift unit tests (`DownloaderStoreTests`, `AdvancedCookiesStateTests`).
+- [x] Scaffold `apps/macos/` (`project.yml`, `DownloaderCore` local SwiftPM package, `Sources/App`, `State`, `Views`, `Platform`, `Resources`).
+- [x] Implement `DownloaderStore` (`@MainActor @Observable`) and `CoreEventBridge` with `AppDelegate.applicationWillTerminate` shutdown hook.
+- [x] Build main UI: Header & Tool Status chip, YouTube/Instagram Hero Card (with URL auto-detect & Paste button), Advanced Cookies disclosure, native `NSOpenPanel` Save Strip, Active Status Card (tabular-nums progress, Cancel, actionable error callout + macOS Safari FDA deep link), Queue & History list (Reveal in Finder via `NSWorkspace.activateFileViewerSelecting`), and collapsible Activity Log.
+- [x] Build native macOS `Settings` window (`General` + `Tools` tabs with `Update yt-dlp`).
+- [x] Wire native integrations: keyboard shortcuts (`Cmd+L`, `Cmd+1/2`, `Cmd+O`, `Cmd+,`, `Cmd+.`), `NSDockTile` progress bar, `UNUserNotificationCenter` alerts, drag-and-drop URL handling, Light/Dark/System theme.
+- [x] Write Swift unit tests (`DownloaderStoreTests`, `AdvancedCookiesStateTests` — 15/15 XCTests passing under Swift 6 strict concurrency).
 
 **Verification Gate**: `xcodebuild test` passes; manual QA verifies YouTube MP4 (1080p/720p/480p), YouTube MP3, duplicate-title playlist, Instagram anonymous + Firefox cookies, cancellation, Reveal in Finder, and `yt-dlp` self-update on macOS.
 
