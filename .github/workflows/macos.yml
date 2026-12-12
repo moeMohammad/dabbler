@@ -153,6 +153,25 @@ jobs:
               fi
             fi
           done
+          # Refresh output_sizes in sidecars-manifest.json after Developer ID signing sidecars
+          # so first-launch manifest fast-path matches post-sign binary sizes.
+          python3 - "${APP_PATH}/Contents/Resources/bin" <<'PY'
+          import json, sys
+          from pathlib import Path
+          bin_dir = Path(sys.argv[1])
+          manifest = bin_dir / "sidecars-manifest.json"
+          if manifest.is_file():
+              data = json.loads(manifest.read_text(encoding="utf-8"))
+              for entry in data.get("entries", []):
+                  sizes = {}
+                  for out in entry.get("outputs", []):
+                      p = bin_dir / out
+                      if p.is_file():
+                          sizes[out] = p.stat().st_size
+                  if sizes:
+                      entry["output_sizes"] = sizes
+              manifest.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+          PY
           codesign --force --options runtime --timestamp \
             --entitlements apps/macos/Sources/Resources/Entitlements.plist \
             --sign "${SIGNING_IDENTITY}" \

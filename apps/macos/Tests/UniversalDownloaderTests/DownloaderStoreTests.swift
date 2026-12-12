@@ -440,6 +440,27 @@ final class DownloaderStoreTests: XCTestCase {
         XCTAssertEqual(spy.appliedThemes, [.system, .light, .dark, .system])
     }
 
+    func testSwitchLightDirectlyToSystemAndReapplyAppearance() {
+        let client = MockDownloaderClient()
+        let spy = SpyPlatformBridge()
+        let store = DownloaderStore(client: client, platform: spy)
+
+        var lightSettings = store.settings
+        lightSettings.theme = .light
+        store.updateSettings(lightSettings)
+        XCTAssertEqual(store.settings.theme, .light)
+        XCTAssertEqual(store.preferredColorScheme, .light)
+
+        var systemSettings = store.settings
+        systemSettings.theme = .system
+        store.updateSettings(systemSettings)
+        XCTAssertEqual(store.settings.theme, .system)
+        XCTAssertNil(store.preferredColorScheme)
+
+        store.reapplyAppearance()
+        XCTAssertEqual(spy.appliedThemes, [.system, .light, .system, .system])
+    }
+
     func testCoreEventBridgeBuffersPreAttachAndDeliversOnMainActor() async {
         let bridge = CoreEventBridge()
         let client = MockDownloaderClient()

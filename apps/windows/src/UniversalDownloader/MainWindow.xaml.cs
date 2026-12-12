@@ -4,7 +4,6 @@ using Microsoft.UI.Xaml;
 using UniversalDownloader.Core.Abstractions;
 using UniversalDownloader.Core.Models;
 using UniversalDownloader.Core.ViewModels;
-using UniversalDownloader.Native;
 using UniversalDownloader.Services;
 using Windows.Graphics;
 using WinRT.Interop;
@@ -40,7 +39,7 @@ public sealed partial class MainWindow : Window, IThemeService
 
         var bundledBinDir = Path.Combine(AppContext.BaseDirectory, "bin");
         var eventBridge = new CoreEventBridge(DispatcherQueue);
-        IDownloaderClient client = new UniFfiClientAdapter(bundledBinDir, eventBridge);
+        IDownloaderClient client = new Native.UniFfiClientAdapter(bundledBinDir, eventBridge);
 
         var filePicker = new FolderPickerService(_hwnd);
         var explorer = new ExplorerService();
@@ -60,6 +59,7 @@ public sealed partial class MainWindow : Window, IThemeService
         MainContentPage.Initialize(_viewModel);
         _viewModel.Initialize();
 
+        RootGrid.ActualThemeChanged += (_, _) => UpdateTitleBarCaptionColors();
         Closed += OnWindowClosed;
     }
 
@@ -73,7 +73,7 @@ public sealed partial class MainWindow : Window, IThemeService
         };
 
         RootGrid.RequestedTheme = elementTheme;
-        UpdateTitleBarCaptionColors(elementTheme);
+        UpdateTitleBarCaptionColors();
     }
 
     public void ShutdownCore()
@@ -111,10 +111,10 @@ public sealed partial class MainWindow : Window, IThemeService
             presenter.PreferredMinimumHeight = MinHeightDip;
         }
 
-        UpdateTitleBarCaptionColors(RootGrid.RequestedTheme);
+        UpdateTitleBarCaptionColors();
     }
 
-    private void UpdateTitleBarCaptionColors(ElementTheme theme)
+    private void UpdateTitleBarCaptionColors()
     {
         if (!AppWindowTitleBar.IsCustomizationSupported())
         {
@@ -125,8 +125,12 @@ public sealed partial class MainWindow : Window, IThemeService
         titleBar.ButtonBackgroundColor = Colors.Transparent;
         titleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
 
-        var isDark = theme == ElementTheme.Dark ||
-            (theme == ElementTheme.Default && Application.Current.RequestedTheme == ApplicationTheme.Dark);
+        var isDark = RootGrid.RequestedTheme switch
+        {
+            ElementTheme.Dark => true,
+            ElementTheme.Light => false,
+            _ => RootGrid.ActualTheme == ElementTheme.Dark,
+        };
 
         titleBar.ButtonForegroundColor = isDark ? Colors.White : Colors.Black;
         titleBar.ButtonHoverForegroundColor = isDark ? Colors.White : Colors.Black;

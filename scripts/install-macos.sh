@@ -103,6 +103,54 @@ for tool in yt-dlp ffmpeg ffprobe deno; do
     codesign --force --sign - --options runtime "${APP_BIN_DIR}/${tool}"
   fi
 done
+
+# Verify signed sidecars once at build time and record verified versions + post-sign sizes
+# into sidecars-manifest.json before sealing the app signature so first-launch startup probe is instant.
+echo "==> Verifying signed sidecars and stamping sidecars-manifest.json..."
+YTDLP_VER="$("${APP_BIN_DIR}/yt-dlp" --version)"
+FFMPEG_VER="$("${APP_BIN_DIR}/ffmpeg" -version | head -n 1)"
+DENO_VER="$("${APP_BIN_DIR}/deno" --version | head -n 1)"
+if [ -z "${YTDLP_VER}" ] || [ -z "${FFMPEG_VER}" ] || [ -z "${DENO_VER}" ]; then
+  echo "ERROR: Sidecar verification returned empty version output." >&2
+  exit 1
+fi
+python3 - "${APP_BIN_DIR}" "${YTDLP_VER}" "${FFMPEG_VER}" "${DENO_VER}" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+bin_dir = Path(sys.argv[1])
+versions = {
+    "yt-dlp": sys.argv[2].strip(),
+    "ffmpeg": sys.argv[3].strip(),
+    "deno": sys.argv[4].strip(),
+}
+manifest_path = bin_dir / "sidecars-manifest.json"
+if manifest_path.is_file():
+    data = json.loads(manifest_path.read_text(encoding="utf-8"))
+else:
+    data = {"platform": "macos", "arch": "host", "entries": []}
+
+entries = list(data.get("entries", []))
+for tool_name, ver in versions.items():
+    exe_path = bin_dir / tool_name
+    size = exe_path.stat().st_size if exe_path.is_file() else None
+    matched = next((e for e in entries if e.get("tool") == tool_name), None)
+    if matched is None:
+        matched = {"tool": tool_name, "version": ver, "outputs": [tool_name]}
+        entries.append(matched)
+    matched["resolved_version"] = ver
+    if tool_name == "yt-dlp":
+        matched["version"] = ver
+    if size is not None:
+        sizes = dict(matched.get("output_sizes", {}))
+        sizes[tool_name] = size
+        matched["output_sizes"] = sizes
+
+data["entries"] = entries
+manifest_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+PY
+
 codesign --force --sign - --options runtime --entitlements "${MACOS_DIR}/Sources/Resources/Entitlements.plist" "${BUILT_APP}"
 
 # 6. Gracefully quit any running instance (new or legacy name) before replacing the installed bundle
@@ -125,16 +173,9 @@ echo "==> Installing to ${INSTALL_PATH}..."
 rm -rf "${INSTALL_PATH}"
 ditto "${BUILT_APP}" "${INSTALL_PATH}"
 
-# 8. Verify installed bundle & sidecars (fail hard if any sidecar fails to execute)
-echo "==> Verifying installed bundle and bundled sidecars..."
+# 8. Verify installed bundle signature
+echo "==> Verifying installed bundle signature..."
 codesign --verify --deep --strict "${INSTALL_PATH}"
-YTDLP_VER="$("${INSTALL_PATH}/Contents/Resources/bin/yt-dlp" --version)"
-FFMPEG_VER="$("${INSTALL_PATH}/Contents/Resources/bin/ffmpeg" -version | head -n 1)"
-DENO_VER="$("${INSTALL_PATH}/Contents/Resources/bin/deno" --version | head -n 1)"
-if [ -z "${YTDLP_VER}" ] || [ -z "${FFMPEG_VER}" ] || [ -z "${DENO_VER}" ]; then
-  echo "ERROR: Sidecar verification returned empty version output." >&2
-  exit 1
-fi
 echo "    yt-dlp : ${YTDLP_VER}"
 echo "    ffmpeg : ${FFMPEG_VER}"
 echo "    deno   : ${DENO_VER}"

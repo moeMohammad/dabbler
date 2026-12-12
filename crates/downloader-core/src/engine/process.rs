@@ -1,12 +1,14 @@
 use std::ffi::OsString;
 use std::path::Path;
 use std::process::{ExitStatus, Stdio};
+#[cfg(unix)]
 use std::time::Duration;
 
 use tokio::process::{Child, ChildStderr, ChildStdout, Command};
 
 use crate::error::CoreError;
 
+#[cfg(unix)]
 const GRACEFUL_SHUTDOWN_TIMEOUT: Duration = Duration::from_millis(1500);
 
 /// Managed subprocess handle that guarantees clean process-tree termination on cancellation:

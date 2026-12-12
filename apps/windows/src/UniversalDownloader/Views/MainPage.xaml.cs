@@ -68,6 +68,7 @@ public sealed partial class MainPage : Page
         var dialog = new SettingsDialog(ViewModel.Settings)
         {
             XamlRoot = XamlRoot,
+            RequestedTheme = ActualTheme,
         };
 
         await dialog.ShowAsync();

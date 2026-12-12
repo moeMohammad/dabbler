@@ -1,7 +1,7 @@
 # macOS Platform Architecture & Structure
 
 - **Status**: Active
-- **Last Updated**: 2026-12-12
+- **Last Updated**: 2026-12-13
 - **Scope**: `apps/macos/`
 - **Related Docs**: [ARCHITECTURE.md](../ARCHITECTURE.md), [FFI_CONTRACT.md](../specs/FFI_CONTRACT.md), [UI_UX_SPEC.md](../specs/UI_UX_SPEC.md), [COOKIES_AND_AUTH.md](../specs/COOKIES_AND_AUTH.md), [SIDECAR_BINARIES.md](../specs/SIDECAR_BINARIES.md)
 
@@ -109,7 +109,7 @@ to `DownloaderClient(bundledBinDir: bundledBinDir, listener: bridge)`.
 ## 4. Native macOS Integrations & HIG
 
 - **Window Chrome**: Unified toolbar style (`.windowToolbarStyle(.unified)`), subtle translucent background material where appropriate, native macOS `Settings` window (`Cmd+,`), and standard macOS menu bar commands (`Cmd+L` focus URL, `Cmd+1`/`Cmd+2` switch source, `Cmd+O` choose folder, `Cmd+.` cancel).
-- **Theme Support**: Maps `ThemePreference` (`System`, `Light`, `Dark`) to `.preferredColorScheme(...)` (`nil`, `.light`, `.dark`) and `NSApp.appearance`.
+- **Theme Support**: Maps `ThemePreference` (`System`, `Light`, `Dark`) directly to `NSApp.appearance` (`nil`, `.aqua`, `.darkAqua`) and clears any per-window `window.appearance` overrides (re-applied on `applicationDidFinishLaunching` and window appear). Avoids SwiftUI's `.preferredColorScheme(_:)` on macOS windows, which gets stuck on `.light`/`.dark` when reverted back to `nil` (`System`).
 - **Reveal in Finder**: Calls `NSWorkspace.shared.activateFileViewerSelecting([fileURL])`, highlighting the exact saved `.mp4`/`.mp3` file in Finder (falling back to `NSWorkspace.shared.open(outputDirURL)` if moved).
 - **Dock Progress**: Updates `NSApp.dockTile` with a native thin progress bar during active downloads and bounces gently (`NSApp.requestUserAttention(.informationalRequest)`) when a download finishes while the app is unfocused.
 - **Notifications**: Optional macOS Notification Center alerts on download completion/failure when window is not key.

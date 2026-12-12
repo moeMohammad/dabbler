@@ -309,20 +309,18 @@ fn move_file_with_cross_device_fallback(
 fn is_cross_device_error(err: &io::Error) -> bool {
     #[cfg(unix)]
     {
-        if err.raw_os_error() == Some(libc::EXDEV) {
-            return true;
-        }
+        err.raw_os_error() == Some(libc::EXDEV)
     }
     #[cfg(windows)]
     {
         // ERROR_NOT_SAME_DEVICE = 17
-        if err.raw_os_error() == Some(17) {
-            return true;
-        }
+        err.raw_os_error() == Some(17)
     }
     #[cfg(not(any(unix, windows)))]
-    let _ = err;
-    false
+    {
+        let _ = err;
+        false
+    }
 }
 
 #[cfg(test)]

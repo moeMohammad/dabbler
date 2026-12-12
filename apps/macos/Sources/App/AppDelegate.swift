@@ -7,6 +7,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func bind(store: DownloaderStore) {
         self.store = store
+        store.reapplyAppearance()
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        store?.reapplyAppearance()
     }
 
     func applicationWillTerminate(_ notification: Notification) {

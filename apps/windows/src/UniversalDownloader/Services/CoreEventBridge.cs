@@ -9,7 +9,7 @@ namespace UniversalDownloader.Services;
 /// incoming background-thread Rust events onto the WinUI 3 <see cref="DispatcherQueue"/>
 /// asynchronously so Rust worker threads never block on UI updates.
 /// </summary>
-public sealed class CoreEventBridge : DownloaderEventListener
+internal sealed class CoreEventBridge : DownloaderEventListener
 {
     private readonly DispatcherQueue _dispatcher;
     private Action<CoreModels.DownloaderEvent>? _handler;

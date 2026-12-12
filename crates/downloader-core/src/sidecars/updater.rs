@@ -13,7 +13,7 @@ use crate::sidecars::manifest::{
     compare_yt_dlp_versions, current_yt_dlp_asset_name, parse_sha256_sums, verify_file_sha256,
     SidecarTool, YT_DLP_RELEASES_API_URL, YT_DLP_SUMS_ASSET_NAME,
 };
-use crate::sidecars::probe_binary_version;
+use crate::sidecars::{is_executable_file, probe_binary_version};
 
 const UPDATE_HTTP_TIMEOUT: Duration = Duration::from_secs(20);
 const DOWNLOAD_HTTP_TIMEOUT: Duration = Duration::from_secs(120);
@@ -320,32 +320,27 @@ pub async fn install_verified_binary(
         )));
     }
 
-    // Re-verify live binary after swap; roll back on any error.
-    match probe_binary_version(&target_path, &["--version"]).await {
-        Some(live_version) => {
-            if had_existing {
-                let _ = fs::remove_file(&backup_path);
-            }
-            let _ = fs::remove_dir(user_bin_dir.join(".staging"));
-            Ok(UpdateOutcome::Updated {
-                new_version: if live_version.is_empty() {
-                    staged_version
-                } else {
-                    live_version
-                },
-                path: target_path,
-            })
+    // Confirm the moved binary is present and executable; roll back if the swap left an invalid file.
+    // The exact same binary was already SHA-256 verified and `--version` smoke-tested immediately
+    // before the same-filesystem rename, so we avoid paying a second 10s PyInstaller unpack.
+    if is_executable_file(&target_path) {
+        if had_existing {
+            let _ = fs::remove_file(&backup_path);
         }
-        None => {
-            let _ = fs::remove_file(&target_path);
-            if had_existing {
-                let _ = fs::rename(&backup_path, &target_path);
-            }
-            Err(CoreError::SidecarCorrupt(
-                "Swapped yt-dlp binary failed post-swap verification; rolled back to previous version."
-                    .to_string(),
-            ))
+        let _ = fs::remove_dir(user_bin_dir.join(".staging"));
+        Ok(UpdateOutcome::Updated {
+            new_version: staged_version,
+            path: target_path,
+        })
+    } else {
+        let _ = fs::remove_file(&target_path);
+        if had_existing {
+            let _ = fs::rename(&backup_path, &target_path);
         }
+        Err(CoreError::SidecarCorrupt(
+            "Swapped yt-dlp binary is not executable after swap; rolled back to previous version."
+                .to_string(),
+        ))
     }
 }
 
@@ -368,6 +363,7 @@ fn set_executable_permissions(_path: &Path) -> Result<(), CoreError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
     use crate::sidecars::manifest::compute_file_sha256;
     use tempfile::TempDir;
 

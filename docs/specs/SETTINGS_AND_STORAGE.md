@@ -15,7 +15,7 @@
 |---|---|---|---|
 | **Config (`settings.json`)** | `~/Library/Application Support/Snatch/` | `%APPDATA%\Snatch\` | `$XDG_CONFIG_HOME/snatch/` (default `~/.config/snatch/`) |
 | **Data (`history.db`, `bin/`)** | `~/Library/Application Support/Snatch/` | `%LOCALAPPDATA%\Snatch\` | `$XDG_DATA_HOME/snatch/` (default `~/.local/share/snatch/`) |
-| **Cache (fallback staging, update temps)** | `~/Library/Caches/Snatch/` | `%LOCALAPPDATA%\Snatch\Cache\` | `$XDG_CACHE_HOME/snatch/` (default `~/.cache/snatch/`) |
+| **Cache (fallback staging, update temps, `sidecar-probe-cache.json`)** | `~/Library/Caches/Snatch/` | `%LOCALAPPDATA%\Snatch\Cache\` | `$XDG_CACHE_HOME/snatch/` (default `~/.cache/snatch/`) |
 | **Default Output Folder** | `~/Downloads` (fallback `~`) | `%USERPROFILE%\Downloads` (fallback `%USERPROFILE%`) | `XDG_DOWNLOAD_DIR` / `~/Downloads` (fallback `~`) |
 
 > **Compatibility Note**: On first launch across macOS, Windows, and Linux, if `Snatch`'s `settings.json` does not exist yet, `config.rs` automatically checks the legacy `Universal Downloader/settings.json` path (used by earlier builds and `/Users/mohammad/coding/tools`) and imports the user's saved `output_dir` seamlessly.

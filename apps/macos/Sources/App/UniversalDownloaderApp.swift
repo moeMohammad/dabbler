@@ -18,9 +18,9 @@ struct UniversalDownloaderApp: App {
         WindowGroup("Snatch") {
             ContentView(store: store)
                 .frame(minWidth: 540, minHeight: 620)
-                .preferredColorScheme(store.preferredColorScheme)
                 .onAppear {
                     appDelegate.bind(store: store)
+                    store.reapplyAppearance()
                 }
                 .onOpenURL { url in
                     store.handleDroppedOrOpenedURL(url.absoluteString)
@@ -34,7 +34,9 @@ struct UniversalDownloaderApp: App {
 
         Settings {
             SettingsView(store: store)
-                .preferredColorScheme(store.preferredColorScheme)
+                .onAppear {
+                    store.reapplyAppearance()
+                }
         }
     }
 }

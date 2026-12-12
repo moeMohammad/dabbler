@@ -1,7 +1,7 @@
 # Sidecar Binaries Specification
 
 - **Status**: Active
-- **Last Updated**: 2026-12-12
+- **Last Updated**: 2026-12-13
 - **Scope**: `crates/downloader-core/src/sidecars/`, `scripts/fetch-sidecars.py`
 - **Related Docs**: [ARCHITECTURE.md](../ARCHITECTURE.md), [DOWNLOAD_ENGINE.md](DOWNLOAD_ENGINE.md), [MACOS.md](../platforms/MACOS.md), [WINDOWS.md](../platforms/WINDOWS.md), [LINUX.md](../platforms/LINUX.md)
 
@@ -54,14 +54,23 @@ When `SidecarManager` resolves a binary (e.g., `yt-dlp`), it checks locations in
 
 ---
 
-## 4. Startup Readiness Probe
+## 4. Startup Readiness Probe & Caching
 
-On startup (asynchronously on Tokio, never blocking UI paint), `SidecarManager::probe_all()` runs:
-- `yt-dlp --version` (timeout **`30s`** — PyInstaller standalone `yt-dlp_macos`, `yt-dlp.exe`, and `yt-dlp_linux` unpack ~40 MB on cold start and can exceed 10s under macOS Gatekeeper/XProtect or Windows Defender real-time scanning)
-- `ffmpeg -version` (first line only, timeout `10s`)
-- `deno --version` (first line only, timeout `10s`)
+On startup, `SidecarManager::new_with_cache()` avoids repeating slow cold PyInstaller `yt-dlp` unpacks on every launch:
 
-Probing distinguishes `ProbeOutcome::Ok(version)`, `ProbeOutcome::TimedOut`, and `ProbeOutcome::Failed`: a corrupt/unrunnable user-updated `yt-dlp` override (`Failed`) is automatically removed so bundled `yt-dlp` takes over, whereas a slow `TimedOut` probe **never** deletes a user override.
+1. **Fingerprint Probe Cache (`<cache_dir>/sidecar-probe-cache.json`)**:
+   - Each successfully verified binary is cached by path and filesystem fingerprint (`file_size`, `mtime` secs/nanos, and Unix `inode`).
+   - Unchanged executables resolve in **< 1 ms** without spawning a subprocess; any modified, replaced, or deleted file automatically invalidates its entry and triggers a live probe. `Failed` and `TimedOut` outcomes are never cached.
+2. **Bundled Manifest Fast-Path (`<bundled_bin_dir>/sidecars-manifest.json`)**:
+   - `scripts/fetch-sidecars.py` resolves concrete `yt-dlp` release tags and records `output_sizes` (and macOS packaging scripts stamp verified post-sign `resolved_version` + `output_sizes` before sealing the `.app` signature).
+   - On the very first launch after a fresh install or app upgrade, bundled binaries whose executable bit and exact byte size match `sidecars-manifest.json` hydrate `SidecarStatus` synchronously to `Ready` in milliseconds instead of waiting ~10s for PyInstaller extraction.
+3. **Concurrent Live Probes on Cache Miss (`SidecarManager::probe_all()`)**:
+   - Uncached or changed tools are probed concurrently on Tokio (`yt-dlp` user + bundled candidates in parallel alongside `ffmpeg` and `deno`):
+     - `yt-dlp --version` (timeout **`30s`** — PyInstaller standalone `yt-dlp_macos`, `yt-dlp.exe`, and `yt-dlp_linux` unpack ~40 MB on cold start and can exceed 10s under macOS Gatekeeper/XProtect or Windows Defender real-time scanning)
+     - `ffmpeg -version` (first line only, timeout `10s`)
+     - `deno --version` (first line only, timeout `10s`)
+   - Probing distinguishes `ProbeOutcome::Ok(version)`, `ProbeOutcome::TimedOut`, and `ProbeOutcome::Failed`: a corrupt/unrunnable user-updated `yt-dlp` override (`Failed`) is automatically removed so bundled `yt-dlp` takes over, whereas a slow `TimedOut` probe **never** deletes a user override.
+   - If spawning `yt-dlp` fails during a download, its cached probe entry is invalidated immediately so the next check re-probes live.
 
 It emits `DownloaderEvent::SidecarStatusChanged(SidecarStatus)` reporting:
 - `state`: `Ready` | `Degraded` (e.g., `deno` missing — Instagram works, YouTube may fail) | `Missing` (missing `yt-dlp` or `ffmpeg`) | `Updating`
@@ -88,7 +97,7 @@ Because YouTube and Instagram frequently change site internals, users must be ab
 5. **Atomic Swap with Rollback**:
    - Move current `<app_data_dir>/bin/<yt-dlp>` (if present) to `<yt-dlp>.prev`.
    - Atomically rename `<temp_path>` -> `<app_data_dir>/bin/<yt-dlp>`.
-   - Re-run `probe_all()` and emit updated `SidecarStatus`. If verification fails, restore `<yt-dlp>.prev`.
+   - Verify the swapped binary is executable (rolling back `<yt-dlp>.prev` if invalid), record the smoke-tested version into `sidecar-probe-cache.json` (avoiding redundant 10s PyInstaller re-unpacks), and re-run `probe_all()` to emit the updated `SidecarStatus`.
    - On Windows (where renaming over a locked `.exe` fails), wait for zero active jobs and verify handle release before swap.
 
 ---

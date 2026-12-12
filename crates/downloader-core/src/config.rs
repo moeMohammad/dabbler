@@ -13,6 +13,7 @@ pub const LEGACY_APP_DISPLAY_DIR_NAME: &str = "Universal Downloader";
 pub const LINUX_APP_DIR_NAME: &str = "snatch";
 pub const SETTINGS_FILE_NAME: &str = "settings.json";
 pub const HISTORY_DB_FILE_NAME: &str = "history.db";
+pub const SIDECAR_PROBE_CACHE_FILE_NAME: &str = "sidecar-probe-cache.json";
 
 /// Standard OS directories resolved by `downloader-core`.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -105,6 +106,10 @@ impl AppPaths {
 
     pub fn fallback_staging_root(&self) -> PathBuf {
         self.cache_dir.join("staging")
+    }
+
+    pub fn sidecar_probe_cache_path(&self) -> PathBuf {
+        self.cache_dir.join(SIDECAR_PROBE_CACHE_FILE_NAME)
     }
 }
 

@@ -74,8 +74,14 @@ final class LivePlatformBridge: PlatformBridge {
     }
 
     func applyAppearance(_ theme: ThemePreference) {
-        guard !isRunningUnderTests else { return }
-        NSApp?.appearance = theme.nsAppearance
+        guard !isRunningUnderTests, let app = NSApp else { return }
+        app.appearance = theme.nsAppearance
+        // Clear any per-window appearance overrides so every open window (main, Settings,
+        // panels) inherits `NSApp.appearance` and reverts cleanly to the live system theme
+        // when switching back to `.system` (`nil`).
+        for window in app.windows where window.appearance != nil {
+            window.appearance = nil
+        }
     }
 
     func announceAccessibility(_ message: String) {
@@ -572,6 +578,10 @@ final class DownloaderStore {
         var updated = settings
         updated.theme = settings.theme.next
         updateSettings(updated)
+    }
+
+    func reapplyAppearance() {
+        platform.applyAppearance(settings.theme)
     }
 
     func updateSettings(_ updated: AppSettingsDto) {

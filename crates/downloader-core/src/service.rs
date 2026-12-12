@@ -78,10 +78,11 @@ impl DownloaderService {
         );
 
         let history = Arc::new(HistoryStore::open(&paths.history_db_path())?);
-        let sidecars = Arc::new(SidecarManager::new(
+        let sidecars = Arc::new(SidecarManager::new_with_cache(
             paths.user_bin_dir(),
             bundled_bin_dir,
             settings.allow_system_binaries,
+            Some(paths.sidecar_probe_cache_path()),
         ));
 
         let (event_tx, mut event_rx) = mpsc::unbounded_channel::<DownloaderEvent>();
@@ -382,6 +383,14 @@ impl DownloaderService {
                     queue.has_active_downloads()
                 })
                 .await;
+
+            if let Ok(UpdateOutcome::Updated {
+                ref new_version,
+                ref path,
+            }) = update_result
+            {
+                sidecars.record_verified_probe(path, new_version);
+            }
 
             let mut status = sidecars.probe_all().await;
             match update_result {

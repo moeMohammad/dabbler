@@ -112,6 +112,24 @@ def http_download_file(url: str, dest: Path, timeout: int = 180) -> str:
 
 
 def resolve_latest_tag(repo: str) -> str:
+    # Prefer the web redirect (`/releases/latest` -> `/releases/tag/<tag>`) to avoid
+    # consuming GitHub REST API rate limits; fall back to the JSON API if needed.
+    redirect_url = f"https://github.com/{repo}/releases/latest"
+    headers = {"User-Agent": USER_AGENT}
+    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    try:
+        req = urllib.request.Request(redirect_url, headers=headers, method="HEAD")
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            final_url = resp.geturl()
+        if "/releases/tag/" in final_url:
+            tag = final_url.rsplit("/releases/tag/", 1)[-1].split("?", 1)[0].strip("/")
+            if tag:
+                return tag
+    except (urllib.error.URLError, OSError):
+        pass
+
     url = f"https://api.github.com/repos/{repo}/releases/latest"
     payload = json.loads(http_get_bytes(url, timeout=20).decode("utf-8"))
     tag = payload.get("tag_name")
@@ -437,16 +455,31 @@ def execute_plan(
                 for name, src_path in extracted.items():
                     atomic_install(src_path, out_dir / name, target_platform)
 
-            manifest_entries.append(
-                {
-                    "tool": plan.tool,
-                    "version": plan.version,
-                    "asset": plan.asset_name,
-                    "url": plan.url,
-                    "sha256": actual_sha256,
-                    "outputs": list(plan.output_binaries),
-                }
-            )
+            resolved_version = plan.version
+            if plan.tool == "yt-dlp" and resolved_version == "latest":
+                try:
+                    resolved_version = resolve_latest_tag("yt-dlp/yt-dlp")
+                except (RuntimeError, urllib.error.URLError, OSError):
+                    resolved_version = plan.version
+
+            output_sizes = {
+                name: (out_dir / name).stat().st_size
+                for name in plan.output_binaries
+                if (out_dir / name).is_file()
+            }
+
+            entry: dict[str, object] = {
+                "tool": plan.tool,
+                "version": resolved_version,
+                "asset": plan.asset_name,
+                "url": plan.url,
+                "sha256": actual_sha256,
+                "outputs": list(plan.output_binaries),
+                "output_sizes": output_sizes,
+            }
+            if plan.tool == "yt-dlp" and resolved_version != "latest":
+                entry["resolved_version"] = resolved_version
+            manifest_entries.append(entry)
 
     if manifest_entries:
         manifest_path = out_dir / "sidecars-manifest.json"

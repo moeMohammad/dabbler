@@ -181,6 +181,7 @@ impl DownloadEngine {
         let mut process = match ManagedProcess::spawn(&tools.yt_dlp, &args, staging_guard.path()) {
             Ok(p) => p,
             Err(err) => {
+                self.sidecars.invalidate_cached_probe(&tools.yt_dlp);
                 let msg = err.to_string();
                 callbacks.on_log(format!("Download failed: {msg}"));
                 return DownloadOutcome::Failed {

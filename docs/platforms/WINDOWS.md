@@ -1,7 +1,7 @@
 # Windows Platform Architecture & Structure
 
 - **Status**: Active
-- **Last Updated**: 2026-12-12
+- **Last Updated**: 2026-12-13
 - **Scope**: `apps/windows/`
 - **Related Docs**: [ARCHITECTURE.md](../ARCHITECTURE.md), [FFI_CONTRACT.md](../specs/FFI_CONTRACT.md), [UI_UX_SPEC.md](../specs/UI_UX_SPEC.md), [COOKIES_AND_AUTH.md](../specs/COOKIES_AND_AUTH.md), [SIDECAR_BINARIES.md](../specs/SIDECAR_BINARIES.md)
 
@@ -99,6 +99,7 @@ apps/windows/
   <WindowsPackageType>None</WindowsPackageType>
   <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
   <SelfContained>true</SelfContained>
+  <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   <Nullable>enable</Nullable>
 </PropertyGroup>
 ```
@@ -137,7 +138,7 @@ public sealed class CoreEventBridge : DownloaderEventListener
 ## 5. Native Windows UX & Fluent Design
 
 - **Backdrop & Titlebar**: `MicaBackdrop` (`Kind = Base`) with custom titlebar (`ExtendsContentIntoTitleBar = true`) hosting the compact app icon, title, and system caption buttons.
-- **Theme Switching**: Updates `FrameworkElement.RequestedTheme` (`ElementTheme.Default`, `Light`, `Dark`) and updates titlebar caption button foreground colors to match.
+- **Theme Switching**: Updates `FrameworkElement.RequestedTheme` (`ElementTheme.Default`, `Light`, `Dark`), listens to `RootGrid.ActualThemeChanged` so custom titlebar caption button foreground colors always track live system theme changes, and propagates `ActualTheme` to `SettingsDialog`.
 - **Native Controls**:
   - Source Switcher: WinUI `SelectorBar` (YouTube / Instagram).
   - Format Switcher: `RadioButtons` or segmented `SelectorBar` (Video / Audio MP3).

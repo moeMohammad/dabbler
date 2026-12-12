@@ -1,5 +1,5 @@
+using CoreAbstractions = UniversalDownloader.Core.Abstractions;
 using CoreModels = UniversalDownloader.Core.Models;
-using UniversalDownloader.Core.Abstractions;
 using UniversalDownloader.Services;
 
 namespace UniversalDownloader.Native;
@@ -9,7 +9,7 @@ namespace UniversalDownloader.Native;
 /// produced by <c>scripts/gen-csharp-bindings.ps1</c> via <c>uniffi-bindgen-cs v0.12.1+v0.32.2</c>)
 /// to the portable <see cref="IDownloaderClient"/> interface consumed by ViewModels.
 /// </summary>
-public sealed class UniFfiClientAdapter : IDownloaderClient
+internal sealed class UniFfiClientAdapter : CoreAbstractions.IDownloaderClient
 {
     private readonly DownloaderClient _nativeClient;
     private readonly CoreEventBridge _eventBridge;
