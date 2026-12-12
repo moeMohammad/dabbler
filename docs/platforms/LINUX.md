@@ -24,16 +24,18 @@ apps/linux/
 ├── Cargo.toml                               # Workspace member depending directly on downloader-core, gtk4, libadwaita
 ├── build.rs                                 # Compiles Blueprint (.blp) -> .ui & bundles GResources
 ├── src/
+│   ├── lib.rs                               # Crate root (exports GTK-free state::model for cross-OS unit testing)
 │   ├── main.rs                              # adw::Application init, GResource registration, icon paths, CLI args
 │   ├── app.rs                               # UniversalDownloaderApp subclass (actions, shortcuts, shutdown hook)
 │   ├── state/
 │   │   ├── mod.rs
+│   │   ├── model.rs                         # GTK-free presenter/state model (tab switch, cookies, status/queue, reveal fallback)
 │   │   ├── bridge.rs                        # Subscribes to DownloaderService events -> async-channel -> glib MainContext
 │   │   └── store.rs                         # UI state holder syncing widgets, queue list model, and settings
 │   ├── ui/
 │   │   ├── mod.rs
 │   │   ├── window.rs                        # AdwApplicationWindow composite template & main layout orchestration
-│   │   ├── hero_card.rs                     # YouTube/Instagram ToggleGroup, URL Entry, format/res/cookies, Browse + CTA
+│   │   ├── hero_card.rs                     # Linked GtkToggleButton switcher (Libadwaita 1.5), URL Entry, options, Browse + CTA
 │   │   ├── advanced_cookies.rs              # AdwExpanderRow for alternate browser DropDown & cookies.txt FileDialog
 │   │   ├── status_card.rs                   # Large tabular-nums %, GtkProgressBar, speed/ETA, error banner, Cancel
 │   │   ├── queue_section.rs                 # AdwPreferencesGroup / GtkListBox for queued & recent downloads
@@ -59,6 +61,8 @@ apps/linux/
 ├── data/
 │   ├── io.github.moemohammad.UniversalDownloader.desktop.in
 │   └── io.github.moemohammad.UniversalDownloader.metainfo.xml.in
+├── tests/
+│   └── gtk_smoke.rs                         # Headless GTK4/Libadwaita template & widget smoke tests (run under xvfb-run)
 └── packaging/
     ├── flatpak/
     │   └── io.github.moemohammad.UniversalDownloader.yml  # Flatpak manifest (GNOME runtime + bundled deno/yt-dlp/ffmpeg)
@@ -95,15 +99,15 @@ On startup, `main.rs` determines `bundled_bin_dir` automatically:
   - `Light` -> `adw::ColorScheme::ForceLight`
   - `Dark` -> `adw::ColorScheme::ForceDark`
 - **Native Widgets**:
-  - Source Switcher: `adw::ToggleGroup` / segmented `GtkToggleButton` linked box (`YouTube` | `Instagram`).
+  - Source Switcher: linked `GtkToggleButton` group (`YouTube` | `Instagram`, compatible with Libadwaita 1.5 / Ubuntu 24.04 without requiring Libadwaita 1.7 `AdwToggleGroup`).
   - Options: `adw::PreferencesGroup` / clean horizontal option strip with `adw::SwitchRow` or `GtkCheckButton` (`Firefox cookies`), `GtkDropDown` (`1080p`, `720p`, `480p`).
   - Save Folder: `GtkEntry` + `Browse...` button invoking `gtk::FileDialog::select_folder()` (automatically delegates to XDG Desktop Portal — native Nautilus/Dolphin picker!).
   - Primary Button: `GtkButton` with `.suggested-action` + `.pill` CSS classes.
   - Activity Log: `adw::ExpanderRow` revealing a styled dark `GtkTextView` with monospace font + `Copy Log` button.
   - Settings: `adw::PreferencesDialog` (`Ctrl+,`) with **General** and **Tools** pages.
 - **Reveal in Files**:
-  - Calls D-Bus `org.freedesktop.FileManager1.ShowItems` (via `zbus` or `ashpd::open_uri::OpenFileRequest`) so Nautilus, Dolphin, Thunar, and Nemo highlight the exact saved file.
-  - Gracefully falls back to `gtk::FileLauncher` / `xdg-open` on the parent directory if `FileManager1` is unavailable.
+  - Calls D-Bus `org.freedesktop.FileManager1.ShowItems` (or `ShowFolders` when falling back to `output_dir`) directly via `gio::DBusProxy` (no extra `zbus`/`ashpd` dependency required) so Nautilus, Dolphin, Thunar, and Nemo highlight the exact saved file.
+  - Checks whether `output_files[0]` still exists on disk and gracefully falls back to `gtk::FileLauncher` (`open_containing_folder` / `launch`) or `output_dir` if the file was moved/deleted or `FileManager1` is unavailable.
 
 ---
 

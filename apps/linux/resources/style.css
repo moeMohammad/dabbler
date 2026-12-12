@@ -1,0 +1,133 @@
+/* Universal Downloader — Libadwaita-native minimal styles matching docs/specs/UI_UX_SPEC.md */
+
+.hero-card,
+.status-card {
+  padding: 20px;
+}
+
+.source-switcher button {
+  min-height: 36px;
+  font-weight: 600;
+}
+
+/* Header Tool Readiness chip */
+.tool-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.85em;
+  font-weight: 600;
+}
+
+.tool-status-dot {
+  min-width: 8px;
+  min-height: 8px;
+  border-radius: 999px;
+  background-color: alpha(currentColor, 0.45);
+}
+
+.tool-chip-ready .tool-status-dot {
+  background-color: @success_color;
+}
+
+.tool-chip-updating .tool-status-dot {
+  background-color: @accent_color;
+}
+
+.tool-chip-issue .tool-status-dot {
+  background-color: @error_color;
+}
+
+.tool-chip-issue {
+  color: @error_color;
+}
+
+/* Tabular-numeral hero progress readout */
+.progress-percent {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.progress-percent-active {
+  font-size: 44pt;
+}
+
+.progress-percent-idle {
+  font-size: 32pt;
+  opacity: 0.55;
+}
+
+.numeric {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Semantic state pills (automatically adapt to Light, Dark & High-Contrast Libadwaita themes) */
+.status-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.82em;
+  font-weight: 600;
+}
+
+.pill-idle {
+  background-color: alpha(currentColor, 0.08);
+  color: alpha(currentColor, 0.72);
+}
+
+.pill-queued {
+  background-color: alpha(currentColor, 0.10);
+  color: alpha(currentColor, 0.80);
+}
+
+.pill-running {
+  background-color: alpha(@accent_color, 0.15);
+  color: @accent_color;
+}
+
+.pill-done {
+  background-color: alpha(@success_color, 0.15);
+  color: @success_color;
+}
+
+.pill-error {
+  background-color: alpha(@error_color, 0.15);
+  color: @error_color;
+}
+
+.pill-cancelled {
+  background-color: alpha(currentColor, 0.10);
+  color: alpha(currentColor, 0.65);
+}
+
+/* Format badge inside queue/history rows */
+.format-badge {
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 0.80em;
+  font-weight: 600;
+  background-color: alpha(currentColor, 0.08);
+}
+
+/* Actionable error callout */
+.error-callout {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background-color: alpha(@error_color, 0.10);
+  border: 1px solid alpha(@error_color, 0.28);
+  color: @error_color;
+}
+
+/* High-contrast dark monospace activity log viewer */
+.log-scroll {
+  border-radius: 8px;
+  background-color: #0f0f12;
+  padding: 8px;
+}
+
+textview.log-view,
+textview.log-view text {
+  background-color: #0f0f12;
+  color: #e4e4e7;
+  font-family: monospace;
+  font-size: 0.88em;
+}

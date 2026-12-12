@@ -1,0 +1,91 @@
+using Gtk 4.0;
+using Adw 1;
+
+Gtk.ListBoxRow queue_row {
+  activatable: false;
+  selectable: false;
+
+  child: Gtk.Box {
+    orientation: horizontal;
+    spacing: 12;
+    margin-top: 10;
+    margin-bottom: 10;
+    margin-start: 12;
+    margin-end: 12;
+
+    Gtk.Image row_source_icon {
+      icon-name: "ud-youtube-symbolic";
+      valign: center;
+      styles ["dim-label"]
+    }
+
+    Gtk.Box {
+      orientation: vertical;
+      spacing: 4;
+      hexpand: true;
+      valign: center;
+
+      Gtk.Label row_title_label {
+        label: "Download item";
+        xalign: 0;
+        ellipsize: end;
+        styles ["heading"]
+      }
+
+      Gtk.Box {
+        orientation: horizontal;
+        spacing: 8;
+
+        Gtk.Label row_format_label {
+          label: "MP4 1080p";
+          styles ["format-badge"]
+        }
+
+        Gtk.Label row_status_pill {
+          label: "Queued";
+          styles ["status-pill"]
+        }
+      }
+    }
+
+    Gtk.Box {
+      orientation: horizontal;
+      spacing: 4;
+      valign: center;
+
+      Gtk.Button row_reveal_btn {
+        icon-name: "folder-open-symbolic";
+        tooltip-text: "Reveal in Files";
+        visible: false;
+        styles ["flat"]
+      }
+
+      Gtk.Button row_copy_url_btn {
+        icon-name: "edit-copy-symbolic";
+        tooltip-text: "Copy URL";
+        visible: true;
+        styles ["flat"]
+      }
+
+      Gtk.Button row_retry_btn {
+        icon-name: "view-refresh-symbolic";
+        tooltip-text: "Retry download";
+        visible: false;
+        styles ["flat"]
+      }
+
+      Gtk.Button row_cancel_btn {
+        label: "Cancel";
+        visible: false;
+        styles ["flat", "destructive-action"]
+      }
+
+      Gtk.Button row_remove_btn {
+        icon-name: "user-trash-symbolic";
+        tooltip-text: "Remove";
+        visible: false;
+        styles ["flat"]
+      }
+    }
+  };
+}

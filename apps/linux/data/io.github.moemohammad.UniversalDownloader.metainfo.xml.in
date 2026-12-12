@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.moemohammad.UniversalDownloader</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Universal Downloader</name>
+  <summary>Native YouTube and Instagram media downloader</summary>
+
+  <description>
+    <p>
+      Universal Downloader is a calm, native GTK4 and Libadwaita desktop application for
+      downloading YouTube videos (1080p, 720p, 480p MP4), YouTube MP3 audio (192 kbps),
+      and Instagram Reels, Posts, and Carousels without requiring a Python installation.
+    </p>
+    <ul>
+      <li>Shared Rust core with FIFO download queue, instant cancellation, and collision-free playlist renaming</li>
+      <li>Built-in cross-browser cookie discovery (Firefox default plus Chromium browsers and Netscape cookies.txt)</li>
+      <li>Managed standalone yt-dlp, FFmpeg, and Deno sidecars with SHA-256-verified yt-dlp self-updates</li>
+      <li>Native Wayland/X11 integration, XDG Desktop Portals, Reveal in Files, and adaptive Light/Dark appearance</li>
+    </ul>
+  </description>
+
+  <launchable type="desktop-id">io.github.moemohammad.UniversalDownloader.desktop</launchable>
+  <url type="homepage">https://github.com/moeMohammad/downloader</url>
+  <url type="bugtracker">https://github.com/moeMohammad/downloader/issues</url>
+
+  <developer id="io.github.moemohammad">
+    <name>Universal Downloader Contributors</name>
+  </developer>
+
+  <content_rating type="oars-1.1" />
+
+  <requires>
+    <display_length compare="ge">540</display_length>
+  </requires>
+
+  <recommends>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </recommends>
+
+  <releases>
+    <release version="0.1.0" date="2026-12-12">
+      <description>
+        <p>Initial native Linux GTK4 + Libadwaita release.</p>
+      </description>
+    </release>
+  </releases>
+</component>

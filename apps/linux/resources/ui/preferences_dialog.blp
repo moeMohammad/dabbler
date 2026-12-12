@@ -1,0 +1,153 @@
+using Gtk 4.0;
+using Adw 1;
+
+Adw.PreferencesDialog preferences_dialog {
+  title: "Preferences";
+
+  Adw.PreferencesPage general_page {
+    name: "general";
+    title: "General";
+    icon-name: "preferences-system-symbolic";
+
+    Adw.PreferencesGroup {
+      title: "Storage & Appearance";
+
+      Adw.ActionRow pref_output_dir_row {
+        title: "Default Output Folder";
+        subtitle: "~/Downloads";
+
+        [suffix]
+        Gtk.Button pref_browse_folder_btn {
+          label: "Browse…";
+          valign: center;
+        }
+      }
+
+      Adw.ComboRow pref_theme_row {
+        title: "Appearance";
+        subtitle: "Follow system theme or force Light/Dark";
+        model: Gtk.StringList {
+          strings [
+            "System",
+            "Light",
+            "Dark"
+          ]
+        };
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: "Download Defaults";
+
+      Adw.ComboRow pref_yt_mode_row {
+        title: "Default YouTube Format";
+        model: Gtk.StringList {
+          strings [
+            "Video (MP4)",
+            "Audio MP3 (192 kbps)"
+          ]
+        };
+      }
+
+      Adw.ComboRow pref_yt_resolution_row {
+        title: "Default YouTube Resolution";
+        model: Gtk.StringList {
+          strings [
+            "1080p",
+            "720p",
+            "480p"
+          ]
+        };
+      }
+
+      Adw.SwitchRow pref_firefox_cookies_row {
+        title: "Use Firefox Cookies by Default";
+        subtitle: "Enable Firefox browser cookies on startup";
+      }
+
+      Adw.SwitchRow pref_auto_detect_row {
+        title: "Auto-Switch Tab on Pasted URL";
+        subtitle: "Automatically switch between YouTube and Instagram tabs";
+      }
+
+      Adw.SpinRow pref_max_concurrent_row {
+        title: "Max Concurrent Downloads";
+        subtitle: "1 is recommended to avoid YouTube/Instagram rate-limiting (up to 3)";
+        digits: 0;
+        adjustment: Gtk.Adjustment {
+          lower: 1;
+          upper: 3;
+          step-increment: 1;
+          page-increment: 1;
+          value: 1;
+        };
+      }
+    }
+  }
+
+  Adw.PreferencesPage tools_page {
+    name: "tools";
+    title: "Tools";
+    icon-name: "applications-utilities-symbolic";
+
+    Adw.PreferencesGroup {
+      title: "Managed Sidecar Binaries";
+      description: "Standalone yt-dlp, FFmpeg, and Deno binaries managed without Python.";
+
+      Adw.ActionRow pref_ytdlp_row {
+        title: "yt-dlp";
+        subtitle: "Checking…";
+      }
+
+      Adw.ActionRow pref_ffmpeg_row {
+        title: "FFmpeg / FFprobe";
+        subtitle: "Checking…";
+      }
+
+      Adw.ActionRow pref_deno_row {
+        title: "Deno (YouTube EJS Runtime)";
+        subtitle: "Checking…";
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: "Updates & Resolution";
+
+      Adw.ActionRow pref_tools_summary_row {
+        title: "Tool Status";
+        subtitle: "Checking media tools…";
+
+        [suffix]
+        Gtk.Spinner pref_update_spinner {
+          valign: center;
+          visible: false;
+        }
+
+        [suffix]
+        Gtk.Button pref_refresh_tools_btn {
+          icon-name: "view-refresh-symbolic";
+          tooltip-text: "Re-check installed tools";
+          valign: center;
+          styles ["flat"]
+        }
+
+        [suffix]
+        Gtk.Button pref_update_ytdlp_btn {
+          label: "Check for yt-dlp Updates";
+          valign: center;
+          styles ["suggested-action"]
+        }
+      }
+
+      Adw.SwitchRow pref_auto_check_updates_row {
+        title: "Check for yt-dlp Updates Automatically";
+        subtitle: "Verify SHA-256 checksums before replacing yt-dlp";
+      }
+
+      Adw.SwitchRow pref_allow_system_bins_row {
+        title: "Allow System PATH Binaries";
+        subtitle: "Fall back to system-installed yt-dlp, ffmpeg, or deno if not bundled";
+      }
+    }
+  }
+}

@@ -1,0 +1,59 @@
+id: io.github.moemohammad.UniversalDownloader
+runtime: org.gnome.Platform
+runtime-version: '47'
+sdk: org.gnome.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+command: universal-downloader-linux
+
+finish-args:
+  - --share=ipc
+  - --socket=fallback-x11
+  - --socket=wayland
+  - --device=dri
+  - --share=network
+  # Default output directory; users may pick any other folder via XDG FileChooser Portal
+  - --filesystem=xdg-download
+  # Read-only Firefox browser cookie access (Chromium users can opt in via Flatseal or cookies.txt)
+  - --filesystem=~/.mozilla/firefox:ro
+  - --filesystem=~/.config/mozilla/firefox:ro
+  # Native "Reveal in Files" via D-Bus org.freedesktop.FileManager1.ShowItems
+  - --talk-name=org.freedesktop.FileManager1
+
+build-options:
+  append-path: /usr/lib/sdk/rust-stable/bin
+  env:
+    CARGO_HOME: /run/build/universal-downloader/cargo
+
+modules:
+  - name: blueprint-compiler
+    buildsystem: meson
+    sources:
+      - type: git
+        url: https://gitlab.gnome.org/jwestman/blueprint-compiler.git
+        tag: v0.14.0
+
+  - name: sidecars
+    buildsystem: simple
+    build-commands:
+      # Expects sidecar binaries pre-fetched & SHA-256 verified by scripts/fetch-sidecars.py
+      # into apps/linux/bin/ before running flatpak-builder.
+      - install -Dm755 yt-dlp /app/bin/yt-dlp
+      - install -Dm755 deno /app/bin/deno
+      - install -Dm755 ffmpeg /app/bin/ffmpeg
+      - install -Dm755 ffprobe /app/bin/ffprobe
+    sources:
+      - type: dir
+        path: ../../bin
+
+  - name: universal-downloader
+    buildsystem: simple
+    build-commands:
+      - cargo build --release --offline -p universal-downloader-linux
+      - install -Dm755 target/release/universal-downloader-linux /app/bin/universal-downloader-linux
+      - install -Dm644 apps/linux/data/io.github.moemohammad.UniversalDownloader.desktop.in /app/share/applications/io.github.moemohammad.UniversalDownloader.desktop
+      - install -Dm644 apps/linux/data/io.github.moemohammad.UniversalDownloader.metainfo.xml.in /app/share/metainfo/io.github.moemohammad.UniversalDownloader.metainfo.xml
+      - install -Dm644 apps/linux/resources/icons/hicolor/scalable/apps/io.github.moemohammad.UniversalDownloader.svg /app/share/icons/hicolor/scalable/apps/io.github.moemohammad.UniversalDownloader.svg
+    sources:
+      - type: dir
+        path: ../../../..

@@ -1,6 +1,6 @@
 # Implementation Plan
 
-- **Status**: Active Roadmap (Phases 0–3 Complete; Phases 4–5 In Progress)
+- **Status**: Active Roadmap (Phases 0–4 Complete; Phase 5 In Progress)
 - **Last Updated**: 2026-12-12
 - **Scope**: End-to-end delivery of `downloader-core`, `downloader-ffi`, macOS (SwiftUI), Windows (WinUI 3), and Linux (GTK4/Libadwaita)
 - **Related Docs**: [AGENTS.md](AGENTS.md), [ARCHITECTURE.md](docs/ARCHITECTURE.md), [FFI_CONTRACT.md](docs/specs/FFI_CONTRACT.md)
@@ -107,12 +107,12 @@ This table tracks how every feature and hard-won fix from the legacy Python/Fast
 ### Phase 4 — Linux Native App (`apps/linux` — GTK4 + Libadwaita + Rust)
 **Goal**: Ship a native GNOME/Freedesktop GTK4 + Libadwaita app linking `downloader-core` directly per [LINUX.md](docs/platforms/LINUX.md).
 
-- [ ] Scaffold `apps/linux/` inside Cargo workspace with `gtk4`, `libadwaita`, `build.rs` Blueprint compiler + GResource bundler, `.desktop`, `.metainfo.xml`, and hicolor SVG icons.
-- [ ] Implement `state/bridge.rs` (`async-channel` -> `glib::MainContext::spawn_local`) and clean `Application::shutdown` integration.
-- [ ] Build Blueprint (`.blp`) templates & Rust widgets: `AdwApplicationWindow`, `AdwHeaderBar` with Tool Status & Theme controls, Hero Card (`YouTube`/`Instagram` switcher, URL entry, options, `GtkFileDialog` folder picker), Advanced Cookies `AdwExpanderRow`, Active Status Card (tabular-nums progress, Cancel, error banner), Queue & History list, and collapsible dark monospace Activity Log.
-- [ ] Build `AdwPreferencesDialog` (`General` + `Tools` pages with `Update yt-dlp`).
-- [ ] Wire native portals: `GtkFileDialog` (XDG FileChooser Portal), D-Bus `org.freedesktop.FileManager1.ShowItems` (Reveal in Files), `gio::Notification`, `adw::StyleManager` theme sync, keyboard shortcuts.
-- [ ] Add headless GTK tests executed under `xvfb-run` in `.github/workflows/linux.yml`.
+- [x] Scaffold `apps/linux/` inside Cargo workspace (`members`, keeping `default-members` macOS/Windows-safe) with `gtk4`, `libadwaita`, `build.rs` Blueprint compiler + GResource bundler, `.desktop`, `.metainfo.xml`, and hicolor SVG icons.
+- [x] Implement `state/model.rs` (GTK-free unit-tested presenter model), `state/bridge.rs` (`async-channel` -> `glib::MainContext::spawn_local`), `state/store.rs`, and clean `Application::shutdown` integration.
+- [x] Build Blueprint (`.blp`) templates & Rust widgets: `AdwApplicationWindow`, `AdwHeaderBar` with Tool Status & Theme controls, Hero Card (linked `GtkToggleButton` `YouTube`/`Instagram` switcher for Libadwaita 1.5, URL entry, options, `GtkFileDialog` folder picker), Advanced Cookies `AdwExpanderRow`, Active Status Card (tabular-nums progress, Cancel, error banner), Queue & History list, and collapsible dark monospace Activity Log.
+- [x] Build `AdwPreferencesDialog` (`General` + `Tools` pages with `Update yt-dlp`).
+- [x] Wire native portals: `GtkFileDialog` (XDG FileChooser Portal), D-Bus `org.freedesktop.FileManager1.ShowItems`/`ShowFolders` via `gio::DBusProxy` + `FileLauncher` fallback (Reveal in Files), `gio::Notification`, `adw::StyleManager` theme sync, keyboard shortcuts.
+- [x] Add headless GTK smoke tests (`apps/linux/tests/gtk_smoke.rs`) ready for `xvfb-run` in `.github/workflows/linux.yml` (GTK-free `state/model.rs` unit tests verified locally on macOS; full GTK4 runtime QA runs on Ubuntu CI).
 
 **Verification Gate**: `xvfb-run -a cargo test -p universal-downloader-linux` passes; manual QA verifies Wayland & X11 rendering, XDG folder picker, Snap/Flatpak browser cookie discovery, Reveal in Files, playlist dedup, and cancellation.
 

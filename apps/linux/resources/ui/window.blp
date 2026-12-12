@@ -1,0 +1,500 @@
+using Gtk 4.0;
+using Adw 1;
+
+Adw.ApplicationWindow main_window {
+  title: "Universal Downloader";
+  default-width: 760;
+  default-height: 740;
+  width-request: 540;
+
+  content: Adw.ToastOverlay toast_overlay {
+    child: Adw.ToolbarView {
+      [top]
+      Adw.HeaderBar header_bar {
+        [title]
+        Adw.WindowTitle {
+          title: "Universal Downloader";
+          subtitle: "YouTube & Instagram";
+        }
+
+        [end]
+        Gtk.Button preferences_button {
+          icon-name: "emblem-system-symbolic";
+          tooltip-text: "Preferences (Ctrl+,)";
+          action-name: "win.preferences";
+          styles ["flat"]
+        }
+
+        [end]
+        Gtk.Button theme_button {
+          icon-name: "dark-mode-symbolic";
+          tooltip-text: "Theme: System";
+          styles ["flat"]
+        }
+
+        [end]
+        Gtk.Button tool_status_button {
+          tooltip-text: "Checking media tools...";
+          styles ["flat", "tool-chip", "tool-chip-checking"]
+
+          child: Gtk.Box {
+            orientation: horizontal;
+            spacing: 6;
+            valign: center;
+
+            Gtk.Spinner tool_status_spinner {
+              spinning: true;
+              visible: true;
+            }
+
+            Gtk.Box tool_status_dot {
+              valign: center;
+              visible: false;
+              styles ["tool-status-dot"]
+            }
+
+            Gtk.Label tool_status_label {
+              label: "Tools: Checking";
+            }
+          };
+        }
+      }
+
+      content: Gtk.ScrolledWindow main_scroll {
+        hscrollbar-policy: never;
+        vexpand: true;
+
+        child: Adw.Clamp {
+          maximum-size: 820;
+          tightening-threshold: 600;
+
+          child: Gtk.Box main_column {
+            orientation: vertical;
+            spacing: 18;
+            margin-top: 20;
+            margin-bottom: 24;
+            margin-start: 20;
+            margin-end: 20;
+
+            /* 1. Hero Download Card */
+            Gtk.Box hero_card {
+              orientation: vertical;
+              spacing: 16;
+              styles ["card", "hero-card"]
+
+              /* Source Switcher (YouTube | Instagram) */
+              Gtk.Box source_switcher_box {
+                orientation: horizontal;
+                homogeneous: true;
+                styles ["linked", "source-switcher"]
+
+                Gtk.ToggleButton tab_youtube {
+                  active: true;
+
+                  child: Adw.ButtonContent {
+                    icon-name: "ud-youtube-symbolic";
+                    label: "YouTube";
+                  };
+                }
+
+                Gtk.ToggleButton tab_instagram {
+                  group: tab_youtube;
+
+                  child: Adw.ButtonContent {
+                    icon-name: "ud-instagram-symbolic";
+                    label: "Instagram";
+                  };
+                }
+              }
+
+              /* URL Input */
+              Gtk.Box url_section {
+                orientation: vertical;
+                spacing: 6;
+
+                Gtk.Label url_label {
+                  label: "PASTE A YOUTUBE LINK";
+                  xalign: 0;
+                  styles ["caption-heading", "dim-label"]
+                }
+
+                Gtk.Box {
+                  orientation: horizontal;
+                  spacing: 8;
+
+                  Gtk.Entry url_entry {
+                    hexpand: true;
+                    placeholder-text: "https://youtube.com/watch?v=...";
+                    secondary-icon-tooltip-text: "Clear URL";
+                  }
+
+                  Gtk.Button paste_button {
+                    label: "Paste";
+                    tooltip-text: "Paste link from clipboard (Ctrl+Shift+V)";
+                  }
+                }
+              }
+
+              /* Format, Resolution & Firefox Cookies strip */
+              Gtk.Box options_row {
+                orientation: horizontal;
+                spacing: 18;
+
+                Gtk.Box youtube_format_box {
+                  orientation: vertical;
+                  spacing: 6;
+
+                  Gtk.Label {
+                    label: "FORMAT";
+                    xalign: 0;
+                    styles ["caption-heading", "dim-label"]
+                  }
+
+                  Gtk.Box {
+                    orientation: horizontal;
+                    styles ["linked"]
+
+                    Gtk.ToggleButton mode_video_btn {
+                      label: "Video";
+                      active: true;
+                    }
+
+                    Gtk.ToggleButton mode_audio_btn {
+                      label: "Audio MP3";
+                      group: mode_video_btn;
+                    }
+                  }
+                }
+
+                Gtk.Box youtube_resolution_box {
+                  orientation: vertical;
+                  spacing: 6;
+
+                  Gtk.Label {
+                    label: "RESOLUTION";
+                    xalign: 0;
+                    styles ["caption-heading", "dim-label"]
+                  }
+
+                  Gtk.DropDown resolution_dropdown {
+                    model: Gtk.StringList {
+                      strings [
+                        "1080p",
+                        "720p",
+                        "480p"
+                      ]
+                    };
+                  }
+                }
+
+                Gtk.Box cookies_box {
+                  orientation: vertical;
+                  spacing: 6;
+                  hexpand: true;
+
+                  Gtk.Label {
+                    label: "COOKIES";
+                    xalign: 0;
+                    styles ["caption-heading", "dim-label"]
+                  }
+
+                  Gtk.CheckButton firefox_cookies_check {
+                    label: "Firefox cookies";
+                    valign: center;
+                    tooltip-text: "Use Firefox browser cookies (recommended for age-restricted, bot-checked, or private media)";
+                  }
+                }
+              }
+
+              /* Collapsible Advanced Cookies Disclosure */
+              Gtk.ListBox {
+                selection-mode: none;
+                styles ["boxed-list"]
+
+                Adw.ExpanderRow advanced_cookies_expander {
+                  title: "Advanced Cookies";
+                  subtitle: "Alternate browser or Netscape cookies.txt";
+                  expanded: false;
+
+                  Adw.ComboRow cookie_mode_row {
+                    title: "Cookie Source";
+                    model: Gtk.StringList {
+                      strings [
+                        "None",
+                        "Other Browser",
+                        "Netscape cookies.txt"
+                      ]
+                    };
+                  }
+
+                  Adw.ComboRow other_browser_row {
+                    title: "Browser";
+                    subtitle: "Detected installed browsers are marked below";
+                    visible: false;
+                  }
+
+                  Adw.ActionRow cookie_file_row {
+                    title: "cookies.txt File";
+                    subtitle: "No file selected";
+                    visible: false;
+
+                    [suffix]
+                    Gtk.Button choose_cookie_file_btn {
+                      label: "Choose…";
+                      valign: center;
+                    }
+
+                    [suffix]
+                    Gtk.Button clear_cookie_file_btn {
+                      icon-name: "edit-clear-symbolic";
+                      tooltip-text: "Clear cookie file";
+                      valign: center;
+                      visible: false;
+                      styles ["flat"]
+                    }
+                  }
+
+                  Adw.ActionRow flatpak_cookie_hint_row {
+                    title: "Flatpak Sandbox Note";
+                    subtitle: "Firefox profile access is preconfigured. For Chromium browsers inside Flatpak, grant read-only profile access via Flatseal or select a Netscape cookies.txt file.";
+                    visible: false;
+                  }
+                }
+              }
+
+              /* Inline Form Error */
+              Gtk.Label form_error_label {
+                xalign: 0;
+                wrap: true;
+                visible: false;
+                styles ["error", "caption"]
+              }
+
+              /* Save Folder Strip & Primary CTA */
+              Gtk.Box footer_row {
+                orientation: horizontal;
+                spacing: 8;
+
+                Gtk.Image {
+                  icon-name: "folder-download-symbolic";
+                  styles ["dim-label"]
+                }
+
+                Gtk.Entry output_dir_entry {
+                  hexpand: true;
+                  placeholder-text: "~/Downloads";
+                  tooltip-text: "Destination folder for saved downloads";
+                }
+
+                Gtk.Button browse_folder_btn {
+                  label: "Browse…";
+                  tooltip-text: "Choose output folder (Ctrl+O)";
+                }
+
+                Gtk.Button download_btn {
+                  label: "Download";
+                  styles ["suggested-action", "pill"]
+                }
+              }
+            }
+
+            /* 2. Active Status & Progress Panel */
+            Gtk.Box status_card {
+              orientation: vertical;
+              spacing: 12;
+              styles ["card", "status-card"]
+
+              Gtk.Box {
+                orientation: horizontal;
+                spacing: 12;
+
+                Gtk.Box {
+                  orientation: vertical;
+                  spacing: 2;
+                  hexpand: true;
+
+                  Gtk.Label {
+                    label: "Status";
+                    xalign: 0;
+                    styles ["heading"]
+                  }
+
+                  Gtk.Label status_phase_label {
+                    label: "Ready when you are.";
+                    xalign: 0;
+                    ellipsize: end;
+                    styles ["dim-label"]
+                  }
+                }
+
+                Gtk.Label status_pill_label {
+                  label: "Idle";
+                  valign: center;
+                  styles ["status-pill", "pill-idle"]
+                }
+              }
+
+              Gtk.Box {
+                orientation: horizontal;
+                spacing: 12;
+
+                Gtk.Label status_percent_label {
+                  label: "—";
+                  xalign: 0;
+                  hexpand: true;
+                  styles ["progress-percent", "progress-percent-idle"]
+                }
+
+                Gtk.Button status_reveal_btn {
+                  valign: center;
+                  visible: false;
+
+                  child: Adw.ButtonContent {
+                    icon-name: "folder-open-symbolic";
+                    label: "Reveal File";
+                  };
+                }
+
+                Gtk.Button status_cancel_btn {
+                  label: "Cancel";
+                  valign: center;
+                  visible: false;
+                  tooltip-text: "Cancel active download (Ctrl+.)";
+                  styles ["destructive-action"]
+                }
+              }
+
+              Gtk.ProgressBar status_progress_bar {
+                hexpand: true;
+              }
+
+              Gtk.Label status_meta_label {
+                label: "Saving to ~/Downloads";
+                xalign: 0;
+                ellipsize: end;
+                styles ["caption", "dim-label", "numeric"]
+              }
+
+              Gtk.Box status_error_box {
+                orientation: horizontal;
+                spacing: 12;
+                visible: false;
+                styles ["error-callout"]
+
+                Gtk.Image {
+                  icon-name: "dialog-warning-symbolic";
+                  valign: start;
+                }
+
+                Gtk.Box {
+                  orientation: vertical;
+                  spacing: 4;
+                  hexpand: true;
+
+                  Gtk.Label status_error_summary_label {
+                    xalign: 0;
+                    wrap: true;
+                    styles ["heading"]
+                  }
+
+                  Gtk.Label status_error_hint_label {
+                    xalign: 0;
+                    wrap: true;
+                    visible: false;
+                    styles ["caption"]
+                  }
+                }
+
+                Gtk.Button status_retry_btn {
+                  label: "Retry";
+                  valign: center;
+                }
+              }
+            }
+
+            /* 3. Queue & Recent Downloads Section */
+            Gtk.Box queue_section {
+              orientation: vertical;
+              spacing: 8;
+
+              Gtk.Box {
+                orientation: horizontal;
+                spacing: 8;
+
+                Gtk.Label queue_heading_label {
+                  label: "Queue & Recent";
+                  xalign: 0;
+                  hexpand: true;
+                  styles ["heading"]
+                }
+
+                Gtk.Button clear_done_btn {
+                  label: "Clear Done";
+                  visible: false;
+                  styles ["flat"]
+                }
+              }
+
+              Gtk.Label queue_empty_label {
+                label: "No downloads yet. Paste a YouTube or Instagram link above to begin.";
+                xalign: 0;
+                wrap: true;
+                styles ["dim-label", "caption"]
+              }
+
+              Gtk.ListBox queue_list_box {
+                selection-mode: none;
+                visible: false;
+                styles ["boxed-list"]
+              }
+            }
+
+            /* 4. Collapsible Activity Log */
+            Gtk.ListBox {
+              selection-mode: none;
+              styles ["boxed-list"]
+
+              Adw.ExpanderRow activity_log_expander {
+                title: "Activity Log";
+                subtitle: "Show output";
+                expanded: false;
+
+                [suffix]
+                Gtk.Button copy_log_btn {
+                  label: "Copy Log";
+                  valign: center;
+                  sensitive: false;
+                  styles ["flat"]
+                }
+
+                Gtk.ListBoxRow {
+                  activatable: false;
+                  selectable: false;
+
+                  child: Gtk.ScrolledWindow log_scroll {
+                    min-content-height: 200;
+                    max-content-height: 280;
+                    propagate-natural-height: true;
+                    margin-top: 8;
+                    margin-bottom: 8;
+                    margin-start: 10;
+                    margin-end: 10;
+                    styles ["log-scroll"]
+
+                    child: Gtk.TextView log_text_view {
+                      editable: false;
+                      cursor-visible: false;
+                      monospace: true;
+                      wrap-mode: word_char;
+                      styles ["log-view"]
+                    };
+                  };
+                }
+              }
+            }
+          };
+        };
+      };
+    };
+  };
+}
