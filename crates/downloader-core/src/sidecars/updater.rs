@@ -15,9 +15,49 @@ use crate::sidecars::manifest::{
 };
 use crate::sidecars::probe_binary_version;
 
-const UPDATE_HTTP_TIMEOUT: Duration = Duration::from_secs(15);
+const UPDATE_HTTP_TIMEOUT: Duration = Duration::from_secs(20);
 const DOWNLOAD_HTTP_TIMEOUT: Duration = Duration::from_secs(120);
-const USER_AGENT: &str = concat!("UniversalDownloader/", env!("CARGO_PKG_VERSION"));
+const USER_AGENT: &str = concat!("Snatch/", env!("CARGO_PKG_VERSION"));
+
+fn build_http_client(timeout: Duration) -> Result<Client, CoreError> {
+    let mut builder = Client::builder().user_agent(USER_AGENT).timeout(timeout);
+
+    // Explicitly load custom PEM CA bundles if configured via standard env vars
+    // (covers corporate/developer HTTPS proxies on macOS, Windows, and Linux in addition to
+    // OS native roots + bundled Mozilla webpki roots enabled via Cargo features).
+    for env_key in ["SSL_CERT_FILE", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE"] {
+        if let Some(path) = std::env::var_os(env_key) {
+            if let Ok(pem_bytes) = fs::read(&path) {
+                if let Ok(certs) = reqwest::Certificate::from_pem_bundle(&pem_bytes) {
+                    for cert in certs {
+                        builder = builder.add_root_certificate(cert);
+                    }
+                    break;
+                } else if let Ok(cert) = reqwest::Certificate::from_pem(&pem_bytes) {
+                    builder = builder.add_root_certificate(cert);
+                    break;
+                }
+            }
+        }
+    }
+
+    builder
+        .build()
+        .map_err(|err| CoreError::SidecarUpdateFailed(format!("HTTP client error: {err}")))
+}
+
+fn format_error_chain(err: &dyn std::error::Error) -> String {
+    let mut parts = vec![err.to_string()];
+    let mut current = err.source();
+    while let Some(source) = current {
+        let text = source.to_string();
+        if !parts.last().is_some_and(|prev| prev.contains(&text)) {
+            parts.push(text);
+        }
+        current = source.source();
+    }
+    parts.join(": ")
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum UpdateOutcome {
@@ -68,11 +108,7 @@ pub async fn update_yt_dlp_from_release_url(
         ));
     }
 
-    let api_client = Client::builder()
-        .user_agent(USER_AGENT)
-        .timeout(UPDATE_HTTP_TIMEOUT)
-        .build()
-        .map_err(|err| CoreError::SidecarUpdateFailed(format!("HTTP client error: {err}")))?;
+    let api_client = build_http_client(UPDATE_HTTP_TIMEOUT)?;
 
     let release: GitHubRelease = api_client
         .get(release_api_url)
@@ -80,11 +116,17 @@ pub async fn update_yt_dlp_from_release_url(
         .send()
         .await
         .map_err(|err| {
-            CoreError::SidecarUpdateFailed(format!("Failed to check yt-dlp releases: {err}"))
+            CoreError::SidecarUpdateFailed(format!(
+                "Failed to check yt-dlp releases: {}",
+                format_error_chain(&err)
+            ))
         })?
         .error_for_status()
         .map_err(|err| {
-            CoreError::SidecarUpdateFailed(format!("GitHub releases request failed: {err}"))
+            CoreError::SidecarUpdateFailed(format!(
+                "GitHub releases request failed: {}",
+                format_error_chain(&err)
+            ))
         })?
         .json()
         .await
@@ -136,7 +178,8 @@ pub async fn update_yt_dlp_from_release_url(
         .await
         .map_err(|err| {
             CoreError::SidecarUpdateFailed(format!(
-                "Failed to download {YT_DLP_SUMS_ASSET_NAME}: {err}"
+                "Failed to download {YT_DLP_SUMS_ASSET_NAME}: {}",
+                format_error_chain(&err)
             ))
         })?
         .error_for_status()
@@ -169,18 +212,17 @@ pub async fn update_yt_dlp_from_release_url(
     let staged_ext = if cfg!(windows) { ".exe" } else { "" };
     let staged_path = staging_dir.join(format!("yt-dlp-update-{}{staged_ext}", Uuid::new_v4()));
 
-    let download_client = Client::builder()
-        .user_agent(USER_AGENT)
-        .timeout(DOWNLOAD_HTTP_TIMEOUT)
-        .build()
-        .map_err(|err| CoreError::SidecarUpdateFailed(format!("HTTP client error: {err}")))?;
+    let download_client = build_http_client(DOWNLOAD_HTTP_TIMEOUT)?;
 
     let mut response = download_client
         .get(&target_asset.browser_download_url)
         .send()
         .await
         .map_err(|err| {
-            CoreError::SidecarUpdateFailed(format!("Failed to download yt-dlp binary: {err}"))
+            CoreError::SidecarUpdateFailed(format!(
+                "Failed to download yt-dlp binary: {}",
+                format_error_chain(&err)
+            ))
         })?
         .error_for_status()
         .map_err(|err| CoreError::SidecarUpdateFailed(format!("yt-dlp asset HTTP error: {err}")))?;
@@ -419,5 +461,39 @@ mod tests {
         .await
         .unwrap_err();
         assert!(matches!(err, CoreError::SidecarUpdateBlocked(_)));
+    }
+
+    #[test]
+    fn build_http_client_succeeds_and_formats_nested_error_chains() {
+        let client = build_http_client(Duration::from_secs(5));
+        assert!(client.is_ok());
+
+        #[derive(Debug)]
+        struct Inner;
+        impl std::fmt::Display for Inner {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                write!(f, "certificate verify failed")
+            }
+        }
+        impl std::error::Error for Inner {}
+
+        #[derive(Debug)]
+        struct Outer(Inner);
+        impl std::fmt::Display for Outer {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                write!(f, "error sending request")
+            }
+        }
+        impl std::error::Error for Outer {
+            fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+                Some(&self.0)
+            }
+        }
+
+        let formatted = format_error_chain(&Outer(Inner));
+        assert_eq!(
+            formatted,
+            "error sending request: certificate verify failed"
+        );
     }
 }

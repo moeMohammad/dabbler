@@ -57,9 +57,11 @@ When `SidecarManager` resolves a binary (e.g., `yt-dlp`), it checks locations in
 ## 4. Startup Readiness Probe
 
 On startup (asynchronously on Tokio, never blocking UI paint), `SidecarManager::probe_all()` runs:
-- `yt-dlp --version` (timeout `5s`)
-- `ffmpeg -version` (first line only, timeout `5s`)
-- `deno --version` (first line only, timeout `5s`)
+- `yt-dlp --version` (timeout **`30s`** — PyInstaller standalone `yt-dlp_macos`, `yt-dlp.exe`, and `yt-dlp_linux` unpack ~40 MB on cold start and can exceed 10s under macOS Gatekeeper/XProtect or Windows Defender real-time scanning)
+- `ffmpeg -version` (first line only, timeout `10s`)
+- `deno --version` (first line only, timeout `10s`)
+
+Probing distinguishes `ProbeOutcome::Ok(version)`, `ProbeOutcome::TimedOut`, and `ProbeOutcome::Failed`: a corrupt/unrunnable user-updated `yt-dlp` override (`Failed`) is automatically removed so bundled `yt-dlp` takes over, whereas a slow `TimedOut` probe **never** deletes a user override.
 
 It emits `DownloaderEvent::SidecarStatusChanged(SidecarStatus)` reporting:
 - `state`: `Ready` | `Degraded` (e.g., `deno` missing — Instagram works, YouTube may fail) | `Missing` (missing `yt-dlp` or `ffmpeg`) | `Updating`
@@ -71,15 +73,18 @@ It emits `DownloaderEvent::SidecarStatusChanged(SidecarStatus)` reporting:
 
 Because YouTube and Instagram frequently change site internals, users must be able to update `yt-dlp` inside the app (and optionally check on launch, throttled to once per 24 hours).
 
+### TLS, Root Certificates & Proxy Support
+`reqwest` is compiled with `rustls-tls-native-roots`, `rustls-tls-webpki-roots`, and `system-proxy` (zero OpenSSL dependency), AND `updater.rs` explicitly loads custom PEM bundles from `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE`, or `CURL_CA_BUNDLE` if set. This ensures HTTPS calls to GitHub Releases work reliably across macOS (Keychain + System Proxy), Windows (Schannel Root Store + WinHTTP Proxy), and Linux (`/etc/ssl/certs` + `SSL_CERT_FILE` + minimal containers via Mozilla webpki roots). Errors format the full nested `std::error::Error::source()` chain for clear diagnostics.
+
 ### Update Algorithm
 1. **Guard**: Refuse or defer update while any download job is actively running (`Preparing`, `Downloading`, `Processing`).
-2. **Release Check**: Query GitHub Releases API (`https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest`) over TLS with an explicit `User-Agent` and `15s` timeout. Compare `tag_name` (e.g., `2026.12.10`) with current active `yt-dlp --version`.
+2. **Release Check**: Query GitHub Releases API (`https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest`) over TLS with an explicit `User-Agent` (`Snatch/<version>`) and `20s` timeout. Compare `tag_name` (e.g., `2026.12.10`) with current active `yt-dlp --version`.
 3. **Download & Checksum Verification**:
    - Download `SHA2-256SUMS` and the platform asset (`yt-dlp_macos`, `yt-dlp.exe`, `yt-dlp_linux`, etc.) into `<app_data_dir>/bin/.staging/<temp_name>`.
    - Compute SHA-256 of the downloaded file in Rust (`sha2` crate) and verify exact match against `SHA2-256SUMS`. Abort & delete temp file immediately on mismatch.
 4. **Executable Permissions & Smoke Test**:
    - Unix: set mode `0o755`.
-   - macOS: ensure no quarantine xattr blocks execution; verify it launches cleanly via `<temp_path> --version` (`5s` timeout).
+   - macOS: ensure no quarantine xattr blocks execution; verify it launches cleanly via `<temp_path> --version` (`30s` timeout).
 5. **Atomic Swap with Rollback**:
    - Move current `<app_data_dir>/bin/<yt-dlp>` (if present) to `<yt-dlp>.prev`.
    - Atomically rename `<temp_path>` -> `<app_data_dir>/bin/<yt-dlp>`.
@@ -90,6 +95,6 @@ Because YouTube and Instagram frequently change site internals, users must be ab
 
 ## 6. Security & Code-Signing Considerations
 
-- **macOS Notarization**: All bundled binaries inside `Contents/Resources/bin/` (`yt-dlp`, `ffmpeg`, `ffprobe`, `deno`) MUST be signed with Developer ID Application + hardened runtime (`codesign --options runtime`) before notarizing the `.app`/`.dmg`. User-updated `yt-dlp` stored in `~/Library/Application Support/Universal Downloader/bin/` runs outside the signed app bundle (which works because the app is non-sandboxed and verifies upstream SHA-256 checksums).
+- **macOS Notarization**: All bundled binaries inside `Contents/Resources/bin/` (`yt-dlp` signed with `YtDlpEntitlements.plist` granting `disable-library-validation` for PyInstaller's extracted Python framework, plus `ffmpeg`, `ffprobe`, `deno`) MUST be signed with Developer ID Application + hardened runtime (`codesign --options runtime`) before notarizing the `.app`/`.dmg`. User-updated `yt-dlp` stored in `~/Library/Application Support/Snatch/bin/` runs outside the signed app bundle (which works because the app is non-sandboxed and verifies upstream SHA-256 checksums).
 - **Windows**: Ship sidecars in `<InstallDir>\bin\`, sign executables where certificates are available, and document SmartScreen behavior for unsigned dev builds.
-- **Linux**: Avoid executing binaries from `noexec`-mounted `/tmp`; always place updated sidecars in `$XDG_DATA_HOME/universal-downloader/bin/`.
+- **Linux**: Avoid executing binaries from `noexec`-mounted `/tmp`; always place updated sidecars in `$XDG_DATA_HOME/snatch/bin/`.

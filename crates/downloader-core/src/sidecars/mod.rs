@@ -14,7 +14,27 @@ use crate::error::CoreError;
 use crate::models::{DownloadTarget, SidecarHealth, SidecarStatus, ToolVersionInfo};
 use crate::sidecars::manifest::{compare_yt_dlp_versions, SidecarTool};
 
-pub const PROBE_TIMEOUT: Duration = Duration::from_secs(5);
+/// Timeout for lightweight native sidecar probes (`ffmpeg`, `deno`).
+pub const PROBE_TIMEOUT: Duration = Duration::from_secs(10);
+/// Generous timeout for standalone PyInstaller `yt-dlp` binaries (`yt-dlp_macos`, `yt-dlp.exe`,
+/// `yt-dlp_linux`), whose first-run unpack + OS AV/Gatekeeper scan regularly exceeds 5–10 seconds.
+pub const YT_DLP_PROBE_TIMEOUT: Duration = Duration::from_secs(30);
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ProbeOutcome {
+    Ok(String),
+    TimedOut,
+    Failed,
+}
+
+impl ProbeOutcome {
+    pub fn into_version(self) -> Option<String> {
+        match self {
+            Self::Ok(ver) => Some(ver),
+            Self::TimedOut | Self::Failed => None,
+        }
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ResolvedSidecar {
@@ -225,20 +245,25 @@ impl SidecarManager {
         let bundled_path = self.bundled_bin_dir.as_ref().map(|d| d.join(exe));
 
         let user_exists = is_executable_file(&user_path);
-        let user_probe = if user_exists {
-            probe_binary_version(&user_path, &["--version"]).await
+        let user_outcome = if user_exists {
+            probe_binary_version_outcome(&user_path, &["--version"], YT_DLP_PROBE_TIMEOUT).await
         } else {
-            None
+            ProbeOutcome::Failed
         };
 
         // Remove corrupt/unrunnable user override so subsequent resolution never picks it.
-        if user_exists && user_probe.is_none() {
+        // Never delete a user override merely because a cold PyInstaller probe timed out.
+        if user_exists && matches!(user_outcome, ProbeOutcome::Failed) {
             let _ = fs::remove_file(&user_path);
         }
 
+        let user_probe = user_outcome.into_version();
+
         let bundled_probe = match &bundled_path {
             Some(path) if is_executable_file(path) => {
-                probe_binary_version(path, &["--version"]).await
+                probe_binary_version_outcome(path, &["--version"], YT_DLP_PROBE_TIMEOUT)
+                    .await
+                    .into_version()
             }
             _ => None,
         };
@@ -288,7 +313,11 @@ impl SidecarManager {
 
         if self.allow_system_binaries() {
             if let Some(sys_path) = find_on_path(exe) {
-                if let Some(ver) = probe_binary_version(&sys_path, &["--version"]).await {
+                if let Some(ver) =
+                    probe_binary_version_outcome(&sys_path, &["--version"], YT_DLP_PROBE_TIMEOUT)
+                        .await
+                        .into_version()
+                {
                     return ToolVersionInfo {
                         name: "yt-dlp".to_string(),
                         available: true,
@@ -307,7 +336,10 @@ impl SidecarManager {
         let Some(resolved) = self.resolve_binary(tool) else {
             return ToolVersionInfo::missing(tool.display_name());
         };
-        match probe_binary_version(&resolved.path, args).await {
+        match probe_binary_version_outcome(&resolved.path, args, PROBE_TIMEOUT)
+            .await
+            .into_version()
+        {
             Some(version) => ToolVersionInfo {
                 name: tool.display_name().to_string(),
                 available: true,
@@ -320,8 +352,19 @@ impl SidecarManager {
     }
 }
 
-/// Run `<binary> <args...>` with a 5-second timeout and return the first non-empty stdout line.
+/// Run `<binary> <args...>` with the `YT_DLP_PROBE_TIMEOUT` (30s) and return the first non-empty stdout line.
 pub async fn probe_binary_version(path: &Path, args: &[&str]) -> Option<String> {
+    probe_binary_version_outcome(path, args, YT_DLP_PROBE_TIMEOUT)
+        .await
+        .into_version()
+}
+
+/// Run `<binary> <args...>` with an explicit timeout, distinguishing timeout from execution failure.
+pub async fn probe_binary_version_outcome(
+    path: &Path,
+    args: &[&str],
+    timeout: Duration,
+) -> ProbeOutcome {
     let mut cmd = Command::new(path);
     cmd.args(args);
     cmd.kill_on_drop(true);
@@ -331,20 +374,32 @@ pub async fn probe_binary_version(path: &Path, args: &[&str]) -> Option<String> 
         cmd.creation_flags(CREATE_NO_WINDOW);
     }
 
-    let output = tokio::time::timeout(PROBE_TIMEOUT, cmd.output())
-        .await
-        .ok()?
-        .ok()?;
+    let output = match tokio::time::timeout(timeout, cmd.output()).await {
+        Ok(Ok(output)) => output,
+        Ok(Err(_)) => return ProbeOutcome::Failed,
+        Err(_) => {
+            tracing::warn!(
+                path = %path.display(),
+                timeout_secs = timeout.as_secs(),
+                "sidecar version probe timed out"
+            );
+            return ProbeOutcome::TimedOut;
+        }
+    };
     if !output.status.success() {
-        return None;
+        return ProbeOutcome::Failed;
     }
 
     let stdout = String::from_utf8_lossy(&output.stdout);
-    stdout
+    match stdout
         .lines()
         .map(str::trim)
         .find(|line| !line.is_empty())
         .map(ToOwned::to_owned)
+    {
+        Some(line) => ProbeOutcome::Ok(line),
+        None => ProbeOutcome::Failed,
+    }
 }
 
 fn is_executable_file(path: &Path) -> bool {
@@ -501,5 +556,23 @@ mod tests {
 
         let tools = mgr.resolve_for_download(DownloadTarget::YouTube).unwrap();
         assert_eq!(tools.yt_dlp, bundled_ytdlp);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn timed_out_probe_returns_timed_out_distinct_from_failed() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let temp = TempDir::new().unwrap();
+        let slow_bin = temp.path().join("slow-yt-dlp");
+        fs::write(&slow_bin, "#!/bin/sh\nsleep 2\necho \"2026.12.10\"\n").unwrap();
+        let mut perms = fs::metadata(&slow_bin).unwrap().permissions();
+        perms.set_mode(0o755);
+        fs::set_permissions(&slow_bin, perms).unwrap();
+
+        let outcome =
+            probe_binary_version_outcome(&slow_bin, &["--version"], Duration::from_millis(100))
+                .await;
+        assert_eq!(outcome, ProbeOutcome::TimedOut);
     }
 }

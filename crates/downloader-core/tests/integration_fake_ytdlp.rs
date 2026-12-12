@@ -655,3 +655,34 @@ fn main() {
     );
     assert!(!output_dir.join(".downloader-tmp").exists());
 }
+
+#[test]
+#[ignore = "hits live GitHub API and real bundled macOS sidecars"]
+fn live_sidecar_probe_and_github_release_check() {
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    rt.block_on(async {
+        let bundled = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../apps/macos/Sources/Resources/bin");
+        let temp = TempDir::new().unwrap();
+        let mgr = downloader_core::sidecars::SidecarManager::new(
+            temp.path().join("user_bin"),
+            Some(bundled),
+            false,
+        );
+        let status = mgr.probe_all().await;
+        println!("LIVE PROBE STATUS: {status:#?}");
+        assert_eq!(status.health, SidecarHealth::Ready);
+        assert!(status.yt_dlp.available);
+        assert!(status.ffmpeg.available);
+        assert!(status.deno.available);
+
+        let outcome = downloader_core::sidecars::updater::update_yt_dlp(
+            &temp.path().join("user_bin"),
+            status.yt_dlp.version.as_deref(),
+            || false,
+        )
+        .await
+        .expect("live GitHub yt-dlp release check must succeed");
+        println!("LIVE UPDATE CHECK OUTCOME: {outcome:?}");
+    });
+}
