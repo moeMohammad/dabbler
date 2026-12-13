@@ -1,15 +1,15 @@
 # Third-Party Licenses & Notices
 
-- **Last Updated**: 2026-12-12
+- **Last Updated**: 2026-12-13
 - **Scope**: Bundled sidecar binaries, Rust core/FFI crates, and native platform UI dependencies
 
-Universal Downloader is licensed under the MIT License. Binary distributions bundle standalone third-party tools and link open-source libraries governed by their respective licenses below.
+Dabbler is licensed under the MIT License. Binary distributions bundle standalone third-party tools and link open-source libraries governed by their respective licenses below.
 
 ---
 
 ## 1. Bundled Sidecar Binaries
 
-Universal Downloader invokes sidecar binaries strictly as **separate standalone subprocesses** (via direct `argv` execution, never linked into our binary).
+Dabbler invokes sidecar binaries strictly as **separate standalone subprocesses** (via direct `argv` execution, never linked into our binary).
 
 ### yt-dlp (and bundled yt-dlp-ejs)
 - **Project**: <https://github.com/yt-dlp/yt-dlp>
@@ -27,7 +27,7 @@ Universal Downloader invokes sidecar binaries strictly as **separate standalone 
   - **License**: **GNU General Public License (GPL) v3.0** (matching upstream `darwin-*.LICENSE` distributed with `ffmpeg-static`).
 - **Source Code & Compliance Notice**:
   - Complete corresponding source code, configure flags, and build scripts for FFmpeg builds are publicly available from <https://ffmpeg.org/download.html>, <https://github.com/BtbN/FFmpeg-Builds>, and <https://github.com/eugeneware/ffmpeg-static> (release `b6.1.1`).
-  - Because `ffmpeg` and `ffprobe` are executed strictly as independent external executables over OS process boundaries, Universal Downloader's own source code remains MIT-licensed while shipped FFmpeg executables remain governed by their respective LGPL/GPL licenses.
+  - Because `ffmpeg` and `ffprobe` are executed strictly as independent external executables over OS process boundaries, Dabbler's own source code remains MIT-licensed while shipped FFmpeg executables remain governed by their respective LGPL/GPL licenses.
 
 ### Deno
 - **Project**: <https://github.com/denoland/deno>

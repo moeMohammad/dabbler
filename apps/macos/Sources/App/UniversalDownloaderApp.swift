@@ -15,7 +15,7 @@ struct UniversalDownloaderApp: App {
     }
 
     var body: some Scene {
-        WindowGroup("Snatch") {
+        WindowGroup("Dabbler") {
             ContentView(store: store)
                 .frame(minWidth: 540, minHeight: 620)
                 .onAppear {

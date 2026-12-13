@@ -35,7 +35,7 @@ pub fn derive_error_hint(
         && browser == Some(BrowserKind::Safari)
     {
         return Some(
-            "macOS blocked access to Safari cookies. Grant Full Disk Access to Snatch in System Settings > Privacy & Security, or use Firefox cookies instead."
+            "macOS blocked access to Safari cookies. Grant Full Disk Access to Dabbler in System Settings > Privacy & Security, or use Firefox cookies instead."
                 .to_string(),
         );
     }

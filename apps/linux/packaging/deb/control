@@ -1,13 +1,13 @@
-Package: snatch
+Package: dabbler
 Version: 0.1.0
 Section: video
 Priority: optional
 Architecture: amd64
-Maintainer: Snatch Contributors <maintainers@example.com>
-Homepage: https://github.com/moeMohammad/snatch
+Maintainer: Dabbler Contributors <maintainers@example.com>
+Homepage: https://github.com/moeMohammad/dabbler
 Depends: libc6 (>= 2.38), libgtk-4-1 (>= 4.14), libadwaita-1-0 (>= 1.5), libglib2.0-0 (>= 2.78)
 Recommends: ffmpeg
 Description: Native GTK4 and Libadwaita media downloader for YouTube and Instagram
- Snatch provides a native Linux desktop interface built with GTK4 and
+ Dabbler provides a native Linux desktop interface built with GTK4 and
  Libadwaita backed by a shared Rust core and managed standalone yt-dlp,
  FFmpeg, and Deno sidecars with zero Python runtime dependency.

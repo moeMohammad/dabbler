@@ -1,12 +1,12 @@
 [Desktop Entry]
 Type=Application
-Name=Snatch
+Name=Dabbler
 GenericName=Media Downloader
 Comment=Download YouTube videos/MP3s and Instagram media natively
-Exec=snatch %U
-Icon=io.github.moemohammad.Snatch
+Exec=dabbler %U
+Icon=io.github.moemohammad.Dabbler
 Terminal=false
 Categories=AudioVideo;Network;Utility;GTK;
-Keywords=snatch;youtube;instagram;download;video;mp3;mp4;yt-dlp;
+Keywords=dabbler;youtube;instagram;download;video;mp3;mp4;yt-dlp;
 StartupNotify=true
-StartupWMClass=io.github.moemohammad.Snatch
+StartupWMClass=io.github.moemohammad.Dabbler

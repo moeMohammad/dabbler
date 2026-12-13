@@ -9,7 +9,7 @@
 
 ## 1. Purpose
 
-End users should install **Universal Downloader** and immediately download YouTube (1080p MP4 / MP3) and Instagram media with **zero Python, Homebrew, Chocolatey, or terminal setup**.
+End users should install **Dabbler** and immediately download YouTube (1080p MP4 / MP3) and Instagram media with **zero Python, Homebrew, Chocolatey, or terminal setup**.
 
 To achieve this, `downloader-core` manages three standalone native sidecar tools:
 
@@ -29,7 +29,7 @@ When `SidecarManager` resolves a binary (e.g., `yt-dlp`), it checks locations in
    - Used if the file exists, is executable, and matches recorded integrity metadata (or passes `--version` probe).
    - If the **app-bundled** `yt-dlp` version is **newer** than the user-cached version (e.g., right after the user upgraded the main app), the newer bundled version takes precedence and clears the stale override.
 2. **App-Bundled Sidecar (`<bundled_bin_dir>/<binary>`)**:
-   - macOS: `Universal Downloader.app/Contents/Resources/bin/`
+   - macOS: `Dabbler.app/Contents/Resources/bin/`
    - Windows: `<InstallDir>\bin\`
    - Linux: `/app/bin/` (Flatpak), `$APPDIR/usr/bin/` (AppImage), or `/usr/lib/universal-downloader/bin/` (`.deb`/`.rpm`)
 3. **Optional System `PATH` Fallback** *(development mode & Linux distro builds where system `ffmpeg`/`deno` are preferred)*:
@@ -87,7 +87,7 @@ Because YouTube and Instagram frequently change site internals, users must be ab
 
 ### Update Algorithm
 1. **Guard**: Refuse or defer update while any download job is actively running (`Preparing`, `Downloading`, `Processing`).
-2. **Release Check**: Query GitHub Releases API (`https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest`) over TLS with an explicit `User-Agent` (`Snatch/<version>`) and `20s` timeout. Compare `tag_name` (e.g., `2026.12.10`) with current active `yt-dlp --version`.
+2. **Release Check**: Query GitHub Releases API (`https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest`) over TLS with an explicit `User-Agent` (`Dabbler/<version>`) and `20s` timeout. Compare `tag_name` (e.g., `2026.12.10`) with current active `yt-dlp --version`.
 3. **Download & Checksum Verification**:
    - Download `SHA2-256SUMS` and the platform asset (`yt-dlp_macos`, `yt-dlp.exe`, `yt-dlp_linux`, etc.) into `<app_data_dir>/bin/.staging/<temp_name>`.
    - Compute SHA-256 of the downloaded file in Rust (`sha2` crate) and verify exact match against `SHA2-256SUMS`. Abort & delete temp file immediately on mismatch.
@@ -104,6 +104,6 @@ Because YouTube and Instagram frequently change site internals, users must be ab
 
 ## 6. Security & Code-Signing Considerations
 
-- **macOS Notarization**: All bundled binaries inside `Contents/Resources/bin/` (`yt-dlp` signed with `YtDlpEntitlements.plist` granting `disable-library-validation` for PyInstaller's extracted Python framework, plus `ffmpeg`, `ffprobe`, `deno`) MUST be signed with Developer ID Application + hardened runtime (`codesign --options runtime`) before notarizing the `.app`/`.dmg`. User-updated `yt-dlp` stored in `~/Library/Application Support/Snatch/bin/` runs outside the signed app bundle (which works because the app is non-sandboxed and verifies upstream SHA-256 checksums).
+- **macOS Notarization**: All bundled binaries inside `Contents/Resources/bin/` (`yt-dlp` signed with `YtDlpEntitlements.plist` granting `disable-library-validation` for PyInstaller's extracted Python framework, plus `ffmpeg`, `ffprobe`, `deno`) MUST be signed with Developer ID Application + hardened runtime (`codesign --options runtime`) before notarizing the `.app`/`.dmg`. User-updated `yt-dlp` stored in `~/Library/Application Support/Dabbler/bin/` runs outside the signed app bundle (which works because the app is non-sandboxed and verifies upstream SHA-256 checksums).
 - **Windows**: Ship sidecars in `<InstallDir>\bin\`, sign executables where certificates are available, and document SmartScreen behavior for unsigned dev builds.
-- **Linux**: Avoid executing binaries from `noexec`-mounted `/tmp`; always place updated sidecars in `$XDG_DATA_HOME/snatch/bin/`.
+- **Linux**: Avoid executing binaries from `noexec`-mounted `/tmp`; always place updated sidecars in `$XDG_DATA_HOME/dabbler/bin/`.

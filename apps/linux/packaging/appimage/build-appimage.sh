@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Build a self-contained Snatch AppImage with bundled yt-dlp, ffmpeg, ffprobe, and deno.
+# Build a self-contained Dabbler AppImage with bundled yt-dlp, ffmpeg, ffprobe, and deno.
 # Requirements on Linux build host:
 #   - Rust toolchain + GTK4/Libadwaita dev headers + blueprint-compiler
 #   - python3 (for scripts/fetch-sidecars.py if apps/linux/bin/ is not pre-populated)
@@ -27,10 +27,10 @@ case "${HOST_ARCH}" in
     ;;
 esac
 
-APP_ID="io.github.moemohammad.Snatch"
+APP_ID="io.github.moemohammad.Dabbler"
 BUILD_ROOT="${LINUX_DIR}/target-appimage"
-APPDIR="${BUILD_ROOT}/Snatch.AppDir"
-OUT_APPIMAGE="${BUILD_ROOT}/Snatch-${APPIMAGE_ARCH}.AppImage"
+APPDIR="${BUILD_ROOT}/Dabbler.AppDir"
+OUT_APPIMAGE="${BUILD_ROOT}/Dabbler-${APPIMAGE_ARCH}.AppImage"
 
 rm -rf "${APPDIR}"
 mkdir -p \
@@ -40,12 +40,12 @@ mkdir -p \
   "${APPDIR}/usr/share/icons/hicolor/scalable/apps" \
   "${APPDIR}/usr/share/icons/hicolor/256x256/apps"
 
-echo "[1/4] Building snatch (release)..."
+echo "[1/4] Building dabbler (release)..."
 (cd "${REPO_ROOT}" && cargo build --release -p universal-downloader-linux)
 
 install -Dm755 \
-  "${REPO_ROOT}/target/release/snatch" \
-  "${APPDIR}/usr/bin/snatch"
+  "${REPO_ROOT}/target/release/dabbler" \
+  "${APPDIR}/usr/bin/dabbler"
 
 echo "[2/4] Bundling SHA-256 verified sidecar binaries into AppDir/usr/bin..."
 SIDECAR_DIR="${LINUX_DIR}/bin"
@@ -93,7 +93,7 @@ HERE="$(dirname "$(readlink -f "${0}")")"
 export APPDIR="${HERE}"
 export PATH="${HERE}/usr/bin:${PATH}"
 export XDG_DATA_DIRS="${HERE}/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
-exec "${HERE}/usr/bin/snatch" "$@"
+exec "${HERE}/usr/bin/dabbler" "$@"
 EOF
 chmod 0755 "${APPDIR}/AppRun"
 

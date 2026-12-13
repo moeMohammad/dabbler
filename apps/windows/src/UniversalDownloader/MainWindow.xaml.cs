@@ -102,7 +102,7 @@ public sealed partial class MainWindow : Window, IThemeService
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
 
-        _appWindow.Title = "Snatch";
+        _appWindow.Title = "Dabbler";
         var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "app-icon.ico");
         if (File.Exists(iconPath))
         {

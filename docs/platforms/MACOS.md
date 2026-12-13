@@ -127,7 +127,7 @@ to `DownloaderClient(bundledBinDir: bundledBinDir, listener: bridge)`.
 Sign inside-out before creating the `.dmg`:
 1. Sign every sidecar binary in `Contents/Resources/bin/` (`yt-dlp` with `--entitlements Sources/Resources/YtDlpEntitlements.plist`, plus `ffmpeg`, `ffprobe`, `deno`) with `--force --options runtime --timestamp --sign "Developer ID Application: ..."`.
 2. Sign embedded frameworks (e.g., `Sparkle.framework` if enabled).
-3. Sign the outer `Universal Downloader.app` bundle.
+3. Sign the outer `Dabbler.app` bundle.
 4. Package into a stylized `.dmg` (`create-dmg` / `hdiutil`) and sign the `.dmg`.
 5. Submit via `xcrun notarytool submit ... --wait` and run `xcrun stapler staple`.
 
@@ -141,7 +141,7 @@ Sign inside-out before creating the `.dmg`:
 ## 6. Build, Install & Development Commands
 
 ```bash
-# Quick one-step Release build & local install into /Applications/Snatch.app
+# Quick one-step Release build & local install into /Applications/Dabbler.app
 # (fetches sidecars if missing, rebuilds XCFramework + Swift bindings, runs xcodegen + Release build, installs & verifies):
 ./scripts/install-macos.sh
 
@@ -155,5 +155,5 @@ python3 scripts/fetch-sidecars.py --platform macos
 # 3. Generate Xcode project (if using XcodeGen) and build/test
 cd apps/macos
 xcodegen generate
-xcodebuild -project Snatch.xcodeproj -scheme Snatch -configuration Debug test
+xcodebuild -project Dabbler.xcodeproj -scheme Dabbler -configuration Debug test
 ```

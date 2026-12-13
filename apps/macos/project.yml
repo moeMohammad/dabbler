@@ -1,6 +1,6 @@
-name: Snatch
+name: Dabbler
 options:
-  bundleIdPrefix: com.snatch
+  bundleIdPrefix: com.dabbler
   deploymentTarget:
     macOS: "14.0"
   xcodeVersion: "16.0"
@@ -20,7 +20,7 @@ settings:
     CURRENT_PROJECT_VERSION: "1"
 
 targets:
-  Snatch:
+  Dabbler:
     type: application
     platform: macOS
     deploymentTarget: "14.0"
@@ -36,8 +36,8 @@ targets:
         product: DownloaderCore
     settings:
       base:
-        PRODUCT_NAME: Snatch
-        PRODUCT_BUNDLE_IDENTIFIER: com.snatch.app
+        PRODUCT_NAME: Dabbler
+        PRODUCT_BUNDLE_IDENTIFIER: com.dabbler.app
         INFOPLIST_FILE: Sources/Resources/Info.plist
         CODE_SIGN_ENTITLEMENTS: Sources/Resources/Entitlements.plist
         CODE_SIGN_STYLE: Manual
@@ -62,40 +62,40 @@ targets:
             cp -R "${SRC_BIN}/." "${DST_BIN}/"
           fi
 
-  SnatchTests:
+  DabblerTests:
     type: bundle.unit-test
     platform: macOS
     deploymentTarget: "14.0"
     sources:
       - path: Tests/UniversalDownloaderTests
     dependencies:
-      - target: Snatch
+      - target: Dabbler
       - package: DownloaderCore
         product: DownloaderCore
     settings:
       base:
-        PRODUCT_NAME: SnatchTests
-        PRODUCT_BUNDLE_IDENTIFIER: com.snatch.tests
+        PRODUCT_NAME: DabblerTests
+        PRODUCT_BUNDLE_IDENTIFIER: com.dabbler.tests
         GENERATE_INFOPLIST_FILE: YES
         CODE_SIGN_STYLE: Manual
         CODE_SIGN_IDENTITY: "-"
         DEVELOPMENT_TEAM: ""
         AD_HOC_CODE_SIGNING_ALLOWED: YES
-        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Snatch.app/Contents/MacOS/Snatch"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Dabbler.app/Contents/MacOS/Dabbler"
         BUNDLE_LOADER: "$(TEST_HOST)"
 
 schemes:
-  Snatch:
+  Dabbler:
     build:
       targets:
-        Snatch: all
-        SnatchTests: [test]
+        Dabbler: all
+        DabblerTests: [test]
     run:
       config: Debug
     test:
       config: Debug
       targets:
-        - SnatchTests
+        - DabblerTests
     profile:
       config: Release
     analyze:

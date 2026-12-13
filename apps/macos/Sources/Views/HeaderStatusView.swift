@@ -50,7 +50,7 @@ struct HeaderStatusView: View {
             .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 1) {
-                Text("Snatch")
+                Text("Dabbler")
                     .font(.headline)
                 Text("YouTube & Instagram")
                     .font(.caption)

@@ -80,7 +80,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.prepare.outputs.tag }}
-          name: "Snatch ${{ needs.prepare.outputs.tag }}"
+          name: "Dabbler ${{ needs.prepare.outputs.tag }}"
           prerelease: ${{ needs.prepare.outputs.prerelease == 'true' }}
           generate_release_notes: true
           files: release-artifacts/*

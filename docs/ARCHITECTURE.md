@@ -9,7 +9,7 @@
 
 ## 1. Architectural Overview
 
-**Universal Downloader** uses a **shared Rust core + thin native UI per OS** architecture:
+**Dabbler** uses a **shared Rust core + thin native UI per OS** architecture:
 
 - **Single Domain Core (`crates/downloader-core`)**: Owns 100% of business logic, validation, queue scheduling, `yt-dlp` / `ffmpeg` / `deno` subprocess orchestration, collision-free playlist staging, cross-platform browser cookie resolution, settings persistence, and download history.
 - **UniFFI Bridge (`crates/downloader-ffi`)**: Exposes a coarse-grained, thread-safe, event-driven API to non-Rust UI layers (**Swift** on macOS via official UniFFI Swift bindings; **C#** on Windows via `uniffi-bindgen-cs`).

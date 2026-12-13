@@ -1,6 +1,6 @@
-; Snatch - Windows Per-User Installer (Inno Setup 6)
+; Dabbler - Windows Per-User Installer (Inno Setup 6)
 ; Installs unpackaged self-contained WinUI 3 output + managed sidecars into:
-;   {localappdata}\Programs\Snatch
+;   {localappdata}\Programs\Dabbler
 ; No UAC elevation required (PrivilegesRequired=lowest).
 
 #ifndef MyAppVersion
@@ -15,10 +15,10 @@
   #define PublishDir "..\src\UniversalDownloader\bin\Release\net8.0-windows10.0.19041.0\win-x64\publish"
 #endif
 
-#define MyAppName "Snatch"
-#define MyAppPublisher "Snatch Contributors"
-#define MyAppURL "https://github.com/moeMohammad/snatch"
-#define MyAppExeName "Snatch.exe"
+#define MyAppName "Dabbler"
+#define MyAppPublisher "Dabbler Contributors"
+#define MyAppURL "https://github.com/moeMohammad/dabbler"
+#define MyAppExeName "Dabbler.exe"
 
 [Setup]
 AppId={{9B7C5E31-6D0F-4C24-8E7A-2A3581B81D01}
@@ -38,7 +38,7 @@ ArchitecturesAllowed=x64compatible arm64
 ArchitecturesInstallIn64BitMode=x64compatible arm64
 MinVersion=10.0.17763
 OutputDir=Output
-OutputBaseFilename=Snatch-Setup-{#MyAppArch}-{#MyAppVersion}
+OutputBaseFilename=Dabbler-Setup-{#MyAppArch}-{#MyAppVersion}
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
@@ -95,9 +95,9 @@ begin
   begin
     MsgResult := MsgBox(
       'Microsoft Visual C++ 2015-2022 Redistributable was not detected on this system.' + #13#10 + #13#10 +
-      'Snatch requires the Visual C++ Runtime to load its native download engine. ' +
+      'Dabbler requires the Visual C++ Runtime to load its native download engine. ' +
       'If the app fails to start after installation, please install the latest Microsoft Visual C++ Redistributable from microsoft.com.' + #13#10 + #13#10 +
-      'Continue installing Snatch?',
+      'Continue installing Dabbler?',
       mbConfirmation,
       MB_YESNO);
     Result := (MsgResult = IDYES);

@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>io.github.moemohammad.Snatch</id>
+  <id>io.github.moemohammad.Dabbler</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT</project_license>
-  <name>Snatch</name>
+  <name>Dabbler</name>
   <summary>Native YouTube and Instagram media downloader</summary>
 
   <description>
     <p>
-      Snatch is a calm, native GTK4 and Libadwaita desktop application for
+      Dabbler is a calm, native GTK4 and Libadwaita desktop application for
       downloading YouTube videos (1080p, 720p, 480p MP4), YouTube MP3 audio (192 kbps),
       and Instagram Reels, Posts, and Carousels without requiring a Python installation.
     </p>
@@ -20,12 +20,12 @@
     </ul>
   </description>
 
-  <launchable type="desktop-id">io.github.moemohammad.Snatch.desktop</launchable>
-  <url type="homepage">https://github.com/moeMohammad/snatch</url>
-  <url type="bugtracker">https://github.com/moeMohammad/snatch/issues</url>
+  <launchable type="desktop-id">io.github.moemohammad.Dabbler.desktop</launchable>
+  <url type="homepage">https://github.com/moeMohammad/dabbler</url>
+  <url type="bugtracker">https://github.com/moeMohammad/dabbler/issues</url>
 
   <developer id="io.github.moemohammad">
-    <name>Snatch Contributors</name>
+    <name>Dabbler Contributors</name>
   </developer>
 
   <content_rating type="oars-1.1" />
@@ -42,7 +42,7 @@
   <releases>
     <release version="0.1.0" date="2026-12-13">
       <description>
-        <p>Initial native Linux GTK4 + Libadwaita release of Snatch.</p>
+        <p>Initial native Linux GTK4 + Libadwaita release of Dabbler.</p>
       </description>
     </release>
   </releases>

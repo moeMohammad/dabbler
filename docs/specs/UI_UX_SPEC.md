@@ -9,7 +9,7 @@
 
 ## 1. Design Philosophy
 
-Universal Downloader preserves the **calm, focused, minimalist utility aesthetic** of `/Users/mohammad/coding/tools` while letting each operating system shine natively:
+Dabbler preserves the **calm, focused, minimalist utility aesthetic** of `/Users/mohammad/coding/tools` while letting each operating system shine natively:
 
 - **Shared Information Architecture**: Same workflow, mental model, labels, states, and capabilities across macOS, Windows, and Linux.
 - **Native Look & Feel**: Never mimic HTML/CSS widgets clumsily. Use native SwiftUI controls on macOS, WinUI 3 Fluent/Mica controls on Windows, and Libadwaita/GTK4 widgets on Linux, honoring each platform's Human Interface Guidelines (HIG), system fonts, native scrollbars, keyboard shortcuts, and light/dark system appearance.
@@ -23,7 +23,7 @@ Single focused window (`min width 540pt`, default `760 x 720pt`, comfortable cen
 
 ```text
 +-----------------------------------------------------------------------+
-| [Icon] Universal Downloader           [Tools: Ready ●] [Theme] [Gear] |
+| [Icon] Dabbler                        [Tools: Ready ●] [Theme] [Gear] |
 +-----------------------------------------------------------------------+
 |  [  YouTube  |  Instagram  ]                                          |
 |                                                                       |
@@ -58,7 +58,7 @@ Single focused window (`min width 540pt`, default `760 x 720pt`, comfortable cen
 ## 3. Section-by-Section Behavior
 
 ### 3.1 Header / Toolbar
-- **Brand**: App download icon badge + `"Universal Downloader"` + subtle subtitle `"YouTube & Instagram"`.
+- **Brand**: Dabbler app icon badge + `"Dabbler"` + subtle subtitle `"YouTube & Instagram"`.
 - **Tool Readiness Chip**:
   - Replaces the old `"Server Online / Offline"` chip from `/Users/mohammad/coding/tools`.
   - States:

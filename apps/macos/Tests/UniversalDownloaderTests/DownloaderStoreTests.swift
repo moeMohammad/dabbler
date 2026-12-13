@@ -1,6 +1,6 @@
 import DownloaderCore
 import XCTest
-@testable import Snatch
+@testable import Dabbler
 
 final class MockDownloaderClient: DownloaderCore.DownloaderClientProtocol, @unchecked Sendable {
     var settings: AppSettingsDto
@@ -357,7 +357,7 @@ final class DownloaderStoreTests: XCTestCase {
             id: "j2",
             state: .failed,
             error: "Operation not permitted: Cookies.binarycookies",
-            errorHint: "macOS blocked access to Safari cookies. Grant Full Disk Access to Snatch in System Settings > Privacy & Security, or use Firefox cookies instead."
+            errorHint: "macOS blocked access to Safari cookies. Grant Full Disk Access to Dabbler in System Settings > Privacy & Security, or use Firefox cookies instead."
         )
         store.handle(.jobUpdated(job: failed))
         XCTAssertEqual(spy.failureNotifications.count, 1)

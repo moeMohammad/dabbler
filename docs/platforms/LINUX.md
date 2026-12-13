@@ -55,17 +55,20 @@ apps/linux/
 │   │   └── queue_row.blp                    # Blueprint template for each Queue / History row
 │   └── icons/
 │       └── hicolor/
+│           ├── 128x128/apps/io.github.moemohammad.Dabbler.png
+│           ├── 256x256/apps/io.github.moemohammad.Dabbler.png
+│           ├── 512x512/apps/io.github.moemohammad.Dabbler.png
 │           └── scalable/
-│               ├── apps/io.github.moemohammad.UniversalDownloader.svg
+│               ├── apps/io.github.moemohammad.Dabbler.svg
 │               └── actions/                 # Custom symbolic YouTube/Instagram icons
 ├── data/
-│   ├── io.github.moemohammad.UniversalDownloader.desktop.in
-│   └── io.github.moemohammad.UniversalDownloader.metainfo.xml.in
+│   ├── io.github.moemohammad.Dabbler.desktop.in
+│   └── io.github.moemohammad.Dabbler.metainfo.xml.in
 ├── tests/
 │   └── gtk_smoke.rs                         # Headless GTK4/Libadwaita template & widget smoke tests (run under xvfb-run)
 └── packaging/
     ├── flatpak/
-    │   └── io.github.moemohammad.UniversalDownloader.yml  # Flatpak manifest (GNOME runtime + bundled deno/yt-dlp/ffmpeg)
+    │   └── io.github.moemohammad.Dabbler.yml  # Flatpak manifest (GNOME runtime + bundled deno/yt-dlp/ffmpeg)
     ├── appimage/
     │   └── build-appimage.sh                # AppImage bundle script
     └── deb/

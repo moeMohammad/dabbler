@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Build and install Snatch (Release) into /Applications/Snatch.app.
+# Build and install Dabbler (Release) into /Applications/Dabbler.app.
 # Usage:
 #   ./scripts/install-macos.sh                   # Build + install (fetches sidecars if missing)
 #   ./scripts/install-macos.sh --refresh-sidecars # Force re-download of sidecars
@@ -11,8 +11,8 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MACOS_DIR="${ROOT_DIR}/apps/macos"
 SIDECAR_DIR="${MACOS_DIR}/Sources/Resources/bin"
 DERIVED_DATA="${MACOS_DIR}/build/DerivedData"
-APP_DISPLAY_NAME="Snatch.app"
-LEGACY_APP_NAME="Universal Downloader.app"
+APP_DISPLAY_NAME="Dabbler.app"
+LEGACY_APP_NAMES=("Snatch.app" "Universal Downloader.app")
 
 if [ -w "/Applications" ]; then
   INSTALL_DIR="/Applications"
@@ -21,7 +21,6 @@ else
   mkdir -p "${INSTALL_DIR}"
 fi
 INSTALL_PATH="${INSTALL_DIR}/${APP_DISPLAY_NAME}"
-LEGACY_INSTALL_PATH="${INSTALL_DIR}/${LEGACY_APP_NAME}"
 
 REFRESH_SIDECARS=0
 OPEN_AFTER=0
@@ -58,7 +57,7 @@ echo "==> Generating Xcode project via xcodegen..."
 (cd "${MACOS_DIR}" && xcodegen generate)
 
 # 4. Build Release .app bundle (match architectures present in DownloaderCoreFFI.xcframework)
-echo "==> Building Snatch (Release)..."
+echo "==> Building Dabbler (Release)..."
 XCFW_LIB="$(find "${MACOS_DIR}/Packages/DownloaderCore/Binaries/DownloaderCoreFFI.xcframework" -name 'libdownloader_ffi.a' | head -n 1)"
 XCODE_ARCH_FLAGS=()
 if [ -n "${XCFW_LIB}" ]; then
@@ -73,14 +72,14 @@ if [ -n "${XCFW_LIB}" ]; then
 fi
 
 xcodebuild \
-  -project "${MACOS_DIR}/Snatch.xcodeproj" \
-  -scheme Snatch \
+  -project "${MACOS_DIR}/Dabbler.xcodeproj" \
+  -scheme Dabbler \
   -configuration Release \
   -derivedDataPath "${DERIVED_DATA}" \
   "${XCODE_ARCH_FLAGS[@]}" \
   build
 
-BUILT_APP="${DERIVED_DATA}/Build/Products/Release/Snatch.app"
+BUILT_APP="${DERIVED_DATA}/Build/Products/Release/Dabbler.app"
 if [ ! -d "${BUILT_APP}" ]; then
   echo "ERROR: Built app bundle not found at ${BUILT_APP}" >&2
   exit 1
@@ -154,9 +153,10 @@ PY
 codesign --force --sign - --options runtime --entitlements "${MACOS_DIR}/Sources/Resources/Entitlements.plist" "${BUILT_APP}"
 
 # 6. Gracefully quit any running instance (new or legacy name) before replacing the installed bundle
-for proc_name in Snatch UniversalDownloader; do
+for proc_name in Dabbler Snatch UniversalDownloader; do
   if pgrep -x "${proc_name}" >/dev/null 2>&1; then
     echo "==> Quitting running ${proc_name} instance..."
+    osascript -e 'tell application "Dabbler" to quit' >/dev/null 2>&1 || true
     osascript -e 'tell application "Snatch" to quit' >/dev/null 2>&1 || true
     osascript -e 'tell application "Universal Downloader" to quit' >/dev/null 2>&1 || true
     sleep 1
@@ -164,11 +164,14 @@ for proc_name in Snatch UniversalDownloader; do
   fi
 done
 
-# 7. Install to /Applications/Snatch.app (and remove legacy Universal Downloader.app if present)
-if [ -d "${LEGACY_INSTALL_PATH}" ]; then
-  echo "==> Removing legacy ${LEGACY_INSTALL_PATH}..."
-  rm -rf "${LEGACY_INSTALL_PATH}"
-fi
+# 7. Install to /Applications/Dabbler.app (and remove legacy app bundles if present)
+for legacy_name in "${LEGACY_APP_NAMES[@]}"; do
+  legacy_path="${INSTALL_DIR}/${legacy_name}"
+  if [ -d "${legacy_path}" ]; then
+    echo "==> Removing legacy ${legacy_path}..."
+    rm -rf "${legacy_path}"
+  fi
+done
 echo "==> Installing to ${INSTALL_PATH}..."
 rm -rf "${INSTALL_PATH}"
 ditto "${BUILT_APP}" "${INSTALL_PATH}"

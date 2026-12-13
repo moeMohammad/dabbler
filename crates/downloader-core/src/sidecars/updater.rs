@@ -17,7 +17,7 @@ use crate::sidecars::{is_executable_file, probe_binary_version};
 
 const UPDATE_HTTP_TIMEOUT: Duration = Duration::from_secs(20);
 const DOWNLOAD_HTTP_TIMEOUT: Duration = Duration::from_secs(120);
-const USER_AGENT: &str = concat!("Snatch/", env!("CARGO_PKG_VERSION"));
+const USER_AGENT: &str = concat!("Dabbler/", env!("CARGO_PKG_VERSION"));
 
 fn build_http_client(timeout: Duration) -> Result<Client, CoreError> {
     let mut builder = Client::builder().user_agent(USER_AGENT).timeout(timeout);

@@ -98,8 +98,8 @@ jobs:
         working-directory: apps/macos
         run: |
           xcodebuild \
-            -project Snatch.xcodeproj \
-            -scheme Snatch \
+            -project Dabbler.xcodeproj \
+            -scheme Dabbler \
             -configuration Debug \
             test
 
@@ -107,8 +107,8 @@ jobs:
         working-directory: apps/macos
         run: |
           xcodebuild \
-            -project Snatch.xcodeproj \
-            -scheme Snatch \
+            -project Dabbler.xcodeproj \
+            -scheme Dabbler \
             -configuration Release \
             ARCHS="arm64 x86_64" \
             ONLY_ACTIVE_ARCH=NO \
@@ -139,7 +139,7 @@ jobs:
           security list-keychain -d user -s "${KEYCHAIN_PATH}"
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "${KEYCHAIN_PASS}" "${KEYCHAIN_PATH}"
 
-          APP_PATH="apps/macos/build/Release/Snatch.app"
+          APP_PATH="apps/macos/build/Release/Dabbler.app"
           # Inside-out signing: sidecars -> app bundle
           # yt-dlp_macos is a PyInstaller single-file binary and needs disable-library-validation under Hardened Runtime.
           for bin in "${APP_PATH}/Contents/Resources/bin/"*; do
@@ -186,15 +186,15 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           set -euo pipefail
-          APP_PATH="apps/macos/build/Release/Snatch.app"
+          APP_PATH="apps/macos/build/Release/Dabbler.app"
           DMG_STAGING="${RUNNER_TEMP}/dmg-staging"
-          DMG_OUT="dist/Snatch-macos-universal-${{ steps.meta.outputs.version }}.dmg"
+          DMG_OUT="dist/Dabbler-macos-universal-${{ steps.meta.outputs.version }}.dmg"
           mkdir -p "${DMG_STAGING}" dist
-          cp -R "${APP_PATH}" "${DMG_STAGING}/Snatch.app"
+          cp -R "${APP_PATH}" "${DMG_STAGING}/Dabbler.app"
           ln -s /Applications "${DMG_STAGING}/Applications"
 
           hdiutil create \
-            -volname "Snatch" \
+            -volname "Dabbler" \
             -srcfolder "${DMG_STAGING}" \
             -ov -format UDZO \
             "${DMG_OUT}"

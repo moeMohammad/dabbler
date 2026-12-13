@@ -1,6 +1,6 @@
 # Architecture Decision Records (ADRs)
 
-This directory records major architectural and technical decisions for **Universal Downloader**. Whenever an agent or contributor makes or revises a significant design decision, they must add a numbered ADR here and link it in the index below (per [AGENTS.md](../../AGENTS.md)).
+This directory records major architectural and technical decisions for **Dabbler**. Whenever an agent or contributor makes or revises a significant design decision, they must add a numbered ADR here and link it in the index below (per [AGENTS.md](../../AGENTS.md)).
 
 ## Index
 

@@ -1,6 +1,6 @@
 import DownloaderCore
 import XCTest
-@testable import Snatch
+@testable import Dabbler
 
 @MainActor
 final class AdvancedCookiesStateTests: XCTestCase {
