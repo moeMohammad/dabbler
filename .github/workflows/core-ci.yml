@@ -58,4 +58,9 @@ jobs:
 
       - name: Validate doc links on host OS
         shell: bash
-        run: python3 scripts/check-doc-links.py
+        run: |
+          if python3 --version >/dev/null 2>&1; then
+            python3 scripts/check-doc-links.py
+          else
+            python scripts/check-doc-links.py
+          fi

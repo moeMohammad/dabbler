@@ -3,7 +3,6 @@
     x:Class="UniversalDownloader.Views.SettingsDialog"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:models="using:UniversalDownloader.Core.Models"
     Title="Settings"
     PrimaryButtonText="Save"
     CloseButtonText="Close"
@@ -59,10 +58,10 @@
                     <ComboBox
                         HorizontalAlignment="Stretch"
                         ItemsSource="{x:Bind ViewModel.ThemeOptions, Mode=OneWay}"
-                        SelectedItem="{x:Bind ViewModel.Theme, Mode=TwoWay}">
+                        SelectedIndex="{x:Bind ViewModel.ThemeIndex, Mode=TwoWay}">
                         <ComboBox.ItemTemplate>
-                            <DataTemplate x:DataType="models:ThemePreference">
-                                <TextBlock Text="{x:Bind Converter={StaticResource ThemeLabelConverter}}" />
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Converter={StaticResource ThemeLabelConverter}}" />
                             </DataTemplate>
                         </ComboBox.ItemTemplate>
                     </ComboBox>
@@ -89,10 +88,10 @@
                     <ComboBox
                         HorizontalAlignment="Stretch"
                         ItemsSource="{x:Bind ViewModel.YouTubeModeOptions, Mode=OneWay}"
-                        SelectedItem="{x:Bind ViewModel.DefaultYouTubeMode, Mode=TwoWay}">
+                        SelectedIndex="{x:Bind ViewModel.DefaultYouTubeModeIndex, Mode=TwoWay}">
                         <ComboBox.ItemTemplate>
-                            <DataTemplate x:DataType="models:YouTubeMode">
-                                <TextBlock Text="{x:Bind Converter={StaticResource YouTubeModeLabelConverter}}" />
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Converter={StaticResource YouTubeModeLabelConverter}}" />
                             </DataTemplate>
                         </ComboBox.ItemTemplate>
                     </ComboBox>
@@ -103,10 +102,10 @@
                     <ComboBox
                         HorizontalAlignment="Stretch"
                         ItemsSource="{x:Bind ViewModel.ResolutionOptions, Mode=OneWay}"
-                        SelectedItem="{x:Bind ViewModel.DefaultYouTubeResolution, Mode=TwoWay}">
+                        SelectedIndex="{x:Bind ViewModel.DefaultYouTubeResolutionIndex, Mode=TwoWay}">
                         <ComboBox.ItemTemplate>
-                            <DataTemplate x:DataType="models:VideoResolution">
-                                <TextBlock Text="{x:Bind Converter={StaticResource ResolutionLabelConverter}}" />
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Converter={StaticResource ResolutionLabelConverter}}" />
                             </DataTemplate>
                         </ComboBox.ItemTemplate>
                     </ComboBox>

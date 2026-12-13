@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -15,6 +16,10 @@ namespace UniversalDownloader;
 /// minimum/default dimensions per UI_UX_SPEC, HWND-bound Windows services,
 /// and guaranteed Rust core shutdown on <see cref="Window.Closed"/>.
 /// </summary>
+[SuppressMessage(
+    "Design",
+    "CA1001:Types that own disposable fields should be disposable",
+    Justification = "MainViewModel is disposed deterministically in MainWindow.OnWindowClosed and ShutdownCore.")]
 public sealed partial class MainWindow : Window, IThemeService
 {
     private const int DefaultWidthDip = 760;
@@ -39,7 +44,7 @@ public sealed partial class MainWindow : Window, IThemeService
 
         var bundledBinDir = Path.Combine(AppContext.BaseDirectory, "bin");
         var eventBridge = new CoreEventBridge(DispatcherQueue);
-        IDownloaderClient client = new Native.UniFfiClientAdapter(bundledBinDir, eventBridge);
+        var client = new Native.UniFfiClientAdapter(bundledBinDir, eventBridge);
 
         var filePicker = new FolderPickerService(_hwnd);
         var explorer = new ExplorerService();

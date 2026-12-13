@@ -35,10 +35,12 @@
                     Style="{StaticResource CaptionTextBlockStyle}"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 <ComboBox
+                    x:Name="BrowserComboBox"
                     HorizontalAlignment="Stretch"
                     PlaceholderText="Select an installed browser"
                     ItemsSource="{x:Bind ViewModel.SupportedBrowsers, Mode=OneWay}"
-                    SelectedItem="{x:Bind ViewModel.SelectedBrowser, Mode=TwoWay}">
+                    SelectedItem="{x:Bind ViewModel.SelectedBrowser, Mode=OneWay}"
+                    SelectionChanged="OnBrowserSelectionChanged">
                     <ComboBox.ItemTemplate>
                         <DataTemplate x:DataType="models:BrowserInfo">
                             <TextBlock Text="{x:Bind SelectionLabel}" />

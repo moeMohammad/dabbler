@@ -75,12 +75,52 @@ impl StagingGuard {
 
 impl Drop for StagingGuard {
     fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.staging_dir);
+        remove_dir_all_resilient(&self.staging_dir);
         if let Some(parent) = &self.cleanup_parent_if_empty {
             // `remove_dir` only removes the directory if it is completely empty.
-            let _ = fs::remove_dir(parent);
+            remove_empty_dir_resilient(parent);
         }
     }
+}
+
+#[cfg(windows)]
+fn remove_dir_all_resilient(path: &Path) {
+    if fs::remove_dir_all(path).is_ok() || !path.exists() {
+        return;
+    }
+
+    // On Windows, a just-terminated child process can briefly hold a handle on its
+    // current working directory for a few milliseconds after exit.
+    for _ in 0..10 {
+        std::thread::sleep(Duration::from_millis(25));
+        if fs::remove_dir_all(path).is_ok() || !path.exists() {
+            return;
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn remove_dir_all_resilient(path: &Path) {
+    let _ = fs::remove_dir_all(path);
+}
+
+#[cfg(windows)]
+fn remove_empty_dir_resilient(path: &Path) {
+    if fs::remove_dir(path).is_ok() || !path.exists() {
+        return;
+    }
+
+    for _ in 0..5 {
+        std::thread::sleep(Duration::from_millis(25));
+        if fs::remove_dir(path).is_ok() || !path.exists() {
+            return;
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn remove_empty_dir_resilient(path: &Path) {
+    let _ = fs::remove_dir(path);
 }
 
 /// Sweep orphaned staging subdirectories older than `max_age` (default 24h) left behind by crashes.
@@ -385,20 +425,31 @@ mod tests {
 
         fs::write(output_dir.join("same.mp4"), b"old-bytes").unwrap();
         fs::write(output_dir.join("same [v2].mp4"), b"old-v2").unwrap();
-        fs::write(output_dir.join("track *1*.mp3"), b"old-star").unwrap();
-        fs::write(output_dir.join("what?.mp4"), b"old-q").unwrap();
+        fs::write(output_dir.join("clip {1,2}.mp4"), b"old-braces").unwrap();
+        // `*` and `?` are illegal filename characters on Windows NTFS (and yt-dlp sanitizes them
+        // before creating staged files on Windows), so test them on Unix filesystems.
+        #[cfg(unix)]
+        {
+            fs::write(output_dir.join("track *1*.mp3"), b"old-star").unwrap();
+            fs::write(output_dir.join("what?.mp4"), b"old-q").unwrap();
+        }
 
         let guard = StagingGuard::create(&output_dir, &fallback_dir, "job-2").unwrap();
         let lock = Mutex::new(());
         let mut taken = HashSet::new();
 
-        for (staged_name, expected_name) in [
+        let cases: &[(&str, &str)] = &[
             ("0001__a__same.mp4", "same1.mp4"),
             ("0002__b__same [v2].mp4", "same [v2]1.mp4"),
-            ("0003__c__track *1*.mp3", "track *1*1.mp3"),
-            ("0004__d__what?.mp4", "what?1.mp4"),
-            ("0005__e__unique.mp4", "unique.mp4"),
-        ] {
+            ("0003__c__clip {1,2}.mp4", "clip {1,2}1.mp4"),
+            ("0004__d__unique.mp4", "unique.mp4"),
+            #[cfg(unix)]
+            ("0005__e__track *1*.mp3", "track *1*1.mp3"),
+            #[cfg(unix)]
+            ("0006__f__what?.mp4", "what?1.mp4"),
+        ];
+
+        for &(staged_name, expected_name) in cases {
             let staged = guard.path().join(staged_name);
             fs::write(&staged, b"new-bytes").unwrap();
             let committed = commit_staged_file(&staged, &output_dir, &mut taken, &lock).unwrap();

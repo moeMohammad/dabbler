@@ -132,4 +132,29 @@ public sealed class SettingsViewModelTests : IDisposable
         vm.MaxConcurrentDownloadsValue = 0d;
         Assert.Equal(1, vm.MaxConcurrentDownloads);
     }
+
+    [Fact]
+    public void ComboBoxIndexProperties_RoundTripAndIgnoreOutOfRangeValues()
+    {
+        var vm = CreateViewModel();
+        Assert.Equal(0, vm.ThemeIndex);
+        Assert.Equal(0, vm.DefaultYouTubeModeIndex);
+        Assert.Equal(0, vm.DefaultYouTubeResolutionIndex);
+
+        vm.ThemeIndex = 2;
+        vm.DefaultYouTubeModeIndex = 1;
+        vm.DefaultYouTubeResolutionIndex = 1;
+
+        Assert.Equal(ThemePreference.Dark, vm.Theme);
+        Assert.Equal(YouTubeMode.AudioMp3, vm.DefaultYouTubeMode);
+        Assert.Equal(VideoResolution.P720, vm.DefaultYouTubeResolution);
+
+        vm.ThemeIndex = -1;
+        vm.DefaultYouTubeModeIndex = 99;
+        vm.DefaultYouTubeResolutionIndex = -1;
+
+        Assert.Equal(ThemePreference.Dark, vm.Theme);
+        Assert.Equal(YouTubeMode.AudioMp3, vm.DefaultYouTubeMode);
+        Assert.Equal(VideoResolution.P720, vm.DefaultYouTubeResolution);
+    }
 }

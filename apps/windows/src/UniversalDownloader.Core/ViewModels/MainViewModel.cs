@@ -75,6 +75,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private YouTubeMode _youTubeMode = YouTubeMode.Video;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ResolutionIndex))]
     private VideoResolution _resolution = VideoResolution.P1080;
 
     [ObservableProperty]
@@ -216,6 +217,24 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public bool IsYouTubeVideoMode => YouTubeMode == YouTubeMode.Video;
     public bool IsYouTubeAudioMode => YouTubeMode == YouTubeMode.AudioMp3;
     public bool ShowResolutionPicker => SelectedTarget == DownloadTarget.YouTube && YouTubeMode == YouTubeMode.Video;
+
+    public int ResolutionIndex
+    {
+        get => Resolution switch
+        {
+            VideoResolution.P1080 => 0,
+            VideoResolution.P720 => 1,
+            VideoResolution.P480 => 2,
+            _ => 0,
+        };
+        set
+        {
+            if (value >= 0 && value < ResolutionOptions.Count)
+            {
+                Resolution = ResolutionOptions[value];
+            }
+        }
+    }
 
     public string UrlInputLabel =>
         SelectedTarget == DownloadTarget.YouTube

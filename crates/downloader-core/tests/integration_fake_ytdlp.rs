@@ -71,6 +71,7 @@ fn compile_rust_exe(src: &str, dest_exe: &Path) {
     let src_path = dest_exe.with_extension("rs");
     fs::write(&src_path, src).unwrap();
     let status = std::process::Command::new("rustc")
+        .arg("--edition=2021")
         .arg(&src_path)
         .arg("-o")
         .arg(dest_exe)
@@ -98,7 +99,8 @@ fn install_mock_windows_sidecars(bin_dir: &Path, yt_dlp_rs: &str) {
 }
 
 fn wait_for_sidecars_ready(service: &DownloaderService) {
-    let ready = wait_until(Duration::from_secs(5), || {
+    // Allow extra headroom on Windows runners where Defender may scan freshly compiled mock `.exe`s.
+    let ready = wait_until(Duration::from_secs(15), || {
         service.get_sidecar_status().health == SidecarHealth::Ready
     });
     assert!(
@@ -109,7 +111,7 @@ fn wait_for_sidecars_ready(service: &DownloaderService) {
 }
 
 fn wait_for_job_terminal(service: &DownloaderService, job_id: &str) -> JobSnapshot {
-    let done = wait_until(Duration::from_secs(10), || {
+    let done = wait_until(Duration::from_secs(20), || {
         service
             .get_job(job_id)
             .map(|j| j.state.is_terminal())
@@ -378,7 +380,7 @@ fn main() {
     let job2 = service.enqueue_download(req("second")).unwrap();
 
     // Wait for job1 to enter Downloading while job2 remains Queued (concurrency=1).
-    assert!(wait_until(Duration::from_secs(5), || {
+    assert!(wait_until(Duration::from_secs(15), || {
         service
             .get_job(&job1.id)
             .map(|j| j.state == JobState::Downloading)
@@ -639,7 +641,7 @@ fn main() {
         })
         .unwrap();
 
-    assert!(wait_until(Duration::from_secs(5), || {
+    assert!(wait_until(Duration::from_secs(15), || {
         service
             .get_job(&job.id)
             .map(|j| j.state == JobState::Downloading)

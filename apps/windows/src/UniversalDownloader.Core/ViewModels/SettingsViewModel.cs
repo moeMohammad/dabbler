@@ -39,12 +39,15 @@ public sealed partial class SettingsViewModel : ObservableObject
     private string _outputDir = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ThemeIndex))]
     private ThemePreference _theme = ThemePreference.System;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DefaultYouTubeModeIndex))]
     private YouTubeMode _defaultYouTubeMode = YouTubeMode.Video;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DefaultYouTubeResolutionIndex))]
     private VideoResolution _defaultYouTubeResolution = VideoResolution.P1080;
 
     [ObservableProperty]
@@ -94,6 +97,59 @@ public sealed partial class SettingsViewModel : ObservableObject
         _filePicker = filePicker;
         _themeService = themeService;
         _sidecarStatus = CreateCheckingStatus();
+    }
+
+    public int ThemeIndex
+    {
+        get => Theme switch
+        {
+            ThemePreference.System => 0,
+            ThemePreference.Light => 1,
+            ThemePreference.Dark => 2,
+            _ => 0,
+        };
+        set
+        {
+            if (value >= 0 && value < ThemeOptions.Count)
+            {
+                Theme = ThemeOptions[value];
+            }
+        }
+    }
+
+    public int DefaultYouTubeModeIndex
+    {
+        get => DefaultYouTubeMode switch
+        {
+            YouTubeMode.Video => 0,
+            YouTubeMode.AudioMp3 => 1,
+            _ => 0,
+        };
+        set
+        {
+            if (value >= 0 && value < YouTubeModeOptions.Count)
+            {
+                DefaultYouTubeMode = YouTubeModeOptions[value];
+            }
+        }
+    }
+
+    public int DefaultYouTubeResolutionIndex
+    {
+        get => DefaultYouTubeResolution switch
+        {
+            VideoResolution.P1080 => 0,
+            VideoResolution.P720 => 1,
+            VideoResolution.P480 => 2,
+            _ => 0,
+        };
+        set
+        {
+            if (value >= 0 && value < ResolutionOptions.Count)
+            {
+                DefaultYouTubeResolution = ResolutionOptions[value];
+            }
+        }
     }
 
     public double MaxConcurrentDownloadsValue

@@ -88,4 +88,17 @@ public sealed partial class AdvancedCookiesPanel : UserControl
             _ => AdvancedCookieSource.None,
         };
     }
+
+    private void OnBrowserSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ViewModel is null)
+        {
+            return;
+        }
+
+        if (BrowserComboBox.SelectedItem is BrowserInfo selected && !Equals(ViewModel.SelectedBrowser, selected))
+        {
+            ViewModel.SelectedBrowser = selected;
+        }
+    }
 }

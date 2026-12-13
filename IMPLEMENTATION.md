@@ -1,7 +1,7 @@
 # Implementation Plan
 
 - **Status**: Active Roadmap (Phases 0–6 Complete; v1 Ready for Tagged Release)
-- **Last Updated**: 2026-12-12
+- **Last Updated**: 2026-12-13
 - **Scope**: End-to-end delivery of `downloader-core`, `downloader-ffi`, macOS (SwiftUI), Windows (WinUI 3), and Linux (GTK4/Libadwaita)
 - **Related Docs**: [AGENTS.md](AGENTS.md), [ARCHITECTURE.md](docs/ARCHITECTURE.md), [FFI_CONTRACT.md](docs/specs/FFI_CONTRACT.md)
 
@@ -126,7 +126,7 @@ This table tracks how every feature and hard-won fix from the legacy Python/Fast
 - [x] Build Fluent UI (`MicaBackdrop`, custom titlebar, `SelectorBar` YouTube/Instagram switcher, URL field, options, `Expander` Advanced Cookies, HWND-initialized `FolderPicker` Save Strip, Active Status Card with `InfoBar` error hints & tabular numerals, Queue & History list, collapsible Cascadia Mono Activity Log, Settings dialog).
 - [x] Wire native Windows integrations: `SHOpenFolderAndSelectItems` Reveal in Explorer, COM `ITaskbarList3` taskbar progress, `AppNotificationManager` toasts, Light/Dark/System `RequestedTheme`, keyboard shortcuts, and Inno Setup installer (`apps/windows/installer/UniversalDownloader.iss`).
 - [x] Implement zero flashing console windows (`CREATE_NO_WINDOW`) and clean Win32 Job Object cancellation in `downloader-core` (WinUI XAML compile/publish & runtime QA execute on Windows CI).
-- [x] Write xUnit ViewModel tests (`UniversalDownloader.Tests` — 21/21 passing with 0 warnings/errors).
+- [x] Write xUnit ViewModel tests (`UniversalDownloader.Tests` — 23/23 passing with 0 warnings/errors).
 
 **Verification Gate**: `dotnet test` passes; `dotnet publish -c Release -r win-x64` runs on a clean Windows VM with zero Python/.NET/WindowsAppSDK pre-installed; manual QA verifies YouTube MP4/MP3, Instagram + Firefox cookies, DPAPI hint handling, playlist dedup, and Reveal in Explorer.
 

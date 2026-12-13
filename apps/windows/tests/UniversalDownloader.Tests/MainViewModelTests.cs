@@ -108,6 +108,28 @@ public sealed class MainViewModelTests : IDisposable
     }
 
     [Fact]
+    public void ResolutionIndex_SyncsWithResolutionAndIgnoresOutOfRangeIndices()
+    {
+        using var vm = CreateInitializedViewModel();
+        Assert.Equal(0, vm.ResolutionIndex);
+        Assert.Equal(VideoResolution.P1080, vm.Resolution);
+
+        vm.ResolutionIndex = 1;
+        Assert.Equal(VideoResolution.P720, vm.Resolution);
+
+        vm.ResolutionIndex = 2;
+        Assert.Equal(VideoResolution.P480, vm.Resolution);
+
+        // WinUI ComboBox transiently reports -1 during template/source updates.
+        vm.ResolutionIndex = -1;
+        Assert.Equal(VideoResolution.P480, vm.Resolution);
+        Assert.Equal(2, vm.ResolutionIndex);
+
+        vm.Resolution = VideoResolution.P1080;
+        Assert.Equal(0, vm.ResolutionIndex);
+    }
+
+    [Fact]
     public void PrimaryActionLabel_BecomesAddToQueue_WhileAnotherJobIsActive()
     {
         using var vm = CreateInitializedViewModel();

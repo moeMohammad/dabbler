@@ -1,7 +1,7 @@
 # Download Engine Specification
 
 - **Status**: Active
-- **Last Updated**: 2026-12-12
+- **Last Updated**: 2026-12-13
 - **Scope**: `crates/downloader-core/src/engine/`, `crates/downloader-core/src/queue/`
 - **Related Docs**: [ARCHITECTURE.md](../ARCHITECTURE.md), [COOKIES_AND_AUTH.md](COOKIES_AND_AUTH.md), [SIDECAR_BINARIES.md](SIDECAR_BINARIES.md), [FFI_CONTRACT.md](FFI_CONTRACT.md)
 
@@ -155,7 +155,7 @@ When orchestrating the standalone `yt-dlp` binary from Rust, we achieve **identi
    - Atomically move `staged_path` -> `<output_dir>/<unique_stem>.<ext>` via `std::fs::rename` (with copy-to-temp-then-rename fallback on cross-device error `EXDEV`).
    - Append the final path to `job.output_files` and emit `DownloaderEvent::FileCommitted`.
 4. **Staging Cleanup**:
-   - In a RAII drop guard (runs on success, failure, and cancellation), remove `<staging_dir>` recursively.
+   - In a RAII drop guard (runs on success, failure, and cancellation), remove `<staging_dir>` recursively (retrying briefly on Windows in case a just-terminated child process momentarily holds its working-directory handle).
    - If `<output_dir>/.downloader-tmp/` is empty after removal, remove `.downloader-tmp/` as well so the user's Downloads folder stays spotless.
    - On app startup, sweep any orphaned `<staging_dir>` older than 24 hours left behind by a hard power loss or SIGKILL.
 
@@ -204,7 +204,7 @@ Every implementation of `engine/` and `queue/` must include automated Rust tests
 - Collision-free staging & commit:
   - 3 playlist videos all titled `"same"` -> `same.mp4`, `same1.mp4`, `same2.mp4`.
   - Pre-existing `"same.mp4"` on disk preserved intact while new download saves as `"same1.mp4"`.
-  - Titles containing glob metacharacters (`"same [v2]"`, `"track *1*"`, `"what?"`) renamed without glob breakage.
+  - Titles containing glob metacharacters (`"same [v2]"`, `"clip {1,2}"`, plus `"track *1*"` and `"what?"` on Unix filesystems where `*` and `?` are legal filename characters) renamed without glob breakage.
   - Unique titles left completely untouched.
   - Staging directory removed on success, failure, and cancellation.
 - Queue FIFO ordering, cancellation of queued & running fake processes, and retry transitions.
