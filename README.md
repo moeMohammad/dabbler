@@ -2,9 +2,6 @@
 
 A fast, privacy-respecting, **truly native desktop downloader** for **YouTube** and **Instagram** on **macOS**, **Windows**, and **Linux** — powered by a shared **Rust core** and managed `yt-dlp`, `ffmpeg`, and `deno` sidecar binaries (zero Python installation required for end users).
 
-> **Status**: Active Implementation (Rust Core, UniFFI Bridge, macOS, Linux, Windows apps & CI/CD pipelines built; formerly Snatch / Universal Downloader).
-> Originated from the local FastAPI + browser UI prototype in `/Users/mohammad/coding/tools`.
-
 ## Key Features (v1)
 
 - **YouTube Downloads**:
