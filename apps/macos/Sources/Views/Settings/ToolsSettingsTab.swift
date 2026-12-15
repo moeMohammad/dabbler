@@ -4,56 +4,38 @@ import SwiftUI
 struct ToolsSettingsTab: View {
     @Bindable var store: DownloaderStore
 
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
+        let palette = StudioPalette(colorScheme: colorScheme, contrast: contrast)
+
         Form {
-            Section("Managed Sidecar Status") {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(store.sidecarStatus.health.chipLabel)
-                            .font(.headline)
-                        Text(store.sidecarStatus.summaryMessage)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-
-                    Spacer()
-
-                    Button("Refresh") {
-                        store.refreshSidecars()
-                    }
-                    .controlSize(.small)
-                }
-
-                toolRow(store.sidecarStatus.ytDlp)
-                toolRow(store.sidecarStatus.ffmpeg)
-                toolRow(store.sidecarStatus.deno)
+            Section {
+                summaryRow(palette: palette)
             }
 
-            Section("yt-dlp Self-Update") {
-                HStack {
-                    Button {
-                        store.triggerYtDlpUpdate()
-                    } label: {
-                        HStack(spacing: 6) {
-                            if store.isUpdatingYtDlp {
-                                ProgressView()
-                                    .controlSize(.small)
-                            }
-                            Text(store.isUpdatingYtDlp ? "Updating yt-dlp…" : "Check for yt-dlp Updates")
-                        }
-                    }
-                    .disabled(store.isUpdatingYtDlp)
+            Section("Managed Sidecars") {
+                toolRow(store.sidecarStatus.ytDlp, displayTitle: "yt-dlp", palette: palette)
+                toolRow(store.sidecarStatus.ffmpeg, displayTitle: "FFmpeg / FFprobe", palette: palette)
+                toolRow(store.sidecarStatus.deno, displayTitle: "Deno (YouTube EJS)", palette: palette)
+            }
 
-                    Spacer()
-                }
-
+            Section {
                 Toggle("Check for yt-dlp updates automatically", isOn: autoCheckUpdatesBinding)
+            } header: {
+                Text("Updates")
+            } footer: {
+                Text("Managed yt-dlp updates are verified against official SHA-256 checksums before activation.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
             if let error = store.settingsError {
                 Section {
-                    Label(error, systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.red)
+                    Label(error, systemImage: "exclamationmark.circle")
+                        .foregroundStyle(palette.danger)
                 }
             }
         }
@@ -61,40 +43,101 @@ struct ToolsSettingsTab: View {
         .padding(.vertical, 4)
     }
 
-    private func toolRow(_ tool: ToolVersionInfo) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Label(
-                    tool.name,
-                    systemImage: tool.available ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"
-                )
-                .foregroundStyle(tool.available ? Color.primary : Color.orange)
-                .font(.callout.weight(.semibold))
+    // MARK: - Summary Row
 
-                if tool.isUserUpdated {
-                    Text("User-updated")
-                        .font(.caption2.weight(.medium))
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Color.secondary.opacity(0.12), in: Capsule())
+    private func summaryRow(palette: StudioPalette) -> some View {
+        let health = store.sidecarStatus.health
+        let dotColor: Color = {
+            switch health {
+            case .ready: return palette.success
+            case .updating: return palette.accentPrimary
+            case .degraded: return palette.warning
+            case .missing: return palette.danger
+            case .checking: return palette.textTertiary
+            }
+        }()
+
+        return HStack(alignment: .center, spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    if (health == .updating || health == .checking) && !reduceMotion {
+                        ProgressView()
+                            .controlSize(.mini)
+                    } else {
+                        Circle()
+                            .fill(dotColor)
+                            .frame(width: 7, height: 7)
+                    }
+
+                    Text(health.chipLabel)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(palette.textPrimary)
                 }
 
-                Spacer()
+                Text(store.sidecarStatus.summaryMessage)
+                    .font(.system(size: 12))
+                    .foregroundStyle(palette.textSecondary)
+            }
+
+            Spacer(minLength: 8)
+
+            Button("Refresh") {
+                store.refreshSidecars()
+            }
+            .controlSize(.small)
+
+            Button {
+                store.triggerYtDlpUpdate()
+            } label: {
+                HStack(spacing: 5) {
+                    if store.isUpdatingYtDlp {
+                        ProgressView()
+                            .controlSize(.mini)
+                    }
+                    Text(store.isUpdatingYtDlp ? "Updating…" : "Check for yt-dlp Updates")
+                }
+            }
+            .controlSize(.small)
+            .disabled(store.isUpdatingYtDlp)
+        }
+        .padding(.vertical, 2)
+    }
+
+    // MARK: - Sidecar Row
+
+    private func toolRow(_ tool: ToolVersionInfo, displayTitle: String, palette: StudioPalette) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Image(systemName: tool.available ? "checkmark.circle" : "exclamationmark.triangle")
+                    .font(.system(size: 13))
+                    .foregroundStyle(tool.available ? palette.success : palette.warning)
+
+                Text(displayTitle)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(palette.textPrimary)
+
+                if tool.isUserUpdated {
+                    Text("Updated")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(palette.textSecondary)
+                }
+
+                Spacer(minLength: 6)
 
                 Text(tool.version ?? (tool.available ? "Installed" : "Missing"))
-                    .font(.caption)
+                    .font(.system(size: 12, design: .monospaced))
                     .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(tool.available ? palette.textSecondary : palette.warning)
             }
 
             if let path = tool.resolvedPath, !path.isEmpty {
                 Text(path)
-                    .font(.caption2.monospaced())
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(palette.textTertiary)
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .textSelection(.enabled)
+                    .padding(.leading, 21)
             }
         }
         .padding(.vertical, 2)

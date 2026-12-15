@@ -17,6 +17,6 @@ struct SettingsView: View {
                 }
                 .tag(SettingsTab.tools)
         }
-        .frame(width: 540, height: 430)
+        .frame(width: 540, height: 440)
     }
 }

@@ -3,230 +3,176 @@ import SwiftUI
 
 struct ActiveStatusCard: View {
     @Bindable var store: DownloaderStore
+
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let job = store.statusCardJob
+        let palette = StudioPalette(colorScheme: colorScheme, contrast: contrast)
 
-        VStack(alignment: .leading, spacing: 12) {
-            headerRow(job: job)
-            heroPercentRow(job: job)
-            progressBar(job: job)
-            metaLine(job: job)
-
-            if let job, job.state == .failed {
-                errorCallout(job: job)
+        Group {
+            if let job = store.statusCardJob {
+                activeTransferSection(job: job, palette: palette)
+            } else {
+                idleStatusSection(palette: palette)
             }
         }
-        .padding(18)
-        .background(cardBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.08), lineWidth: 1)
-        )
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: store.statusCardJob?.id)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: store.statusCardJob?.state)
     }
 
-    private func headerRow(job: JobSnapshot?) -> some View {
-        HStack(alignment: .center, spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Status")
-                    .font(.headline)
-                Text(phaseLabel(for: job))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-            }
+    // MARK: - Idle State
 
-            Spacer(minLength: 8)
+    private func idleStatusSection(palette: StudioPalette) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Ready · Drop a link or press ⌘⇧V to paste")
+                .font(.system(size: 13, weight: .regular))
+                .foregroundStyle(palette.textSecondary)
 
-            if let job {
-                if job.state.isActive || job.state == .queued {
-                    Button("Cancel") {
-                        store.cancelJob(job.id)
-                    }
-                    .controlSize(.small)
-                    .help("Cancel download (⌘.)")
-                } else if job.state == .completed {
-                    Button {
-                        store.revealInFinder(paths: job.outputFiles, fallbackDirectory: job.outputDir)
-                    } label: {
-                        Label("Reveal in Finder", systemImage: "folder")
-                    }
-                    .controlSize(.small)
-                }
-            }
-
-            statePill(for: job?.state)
+            Text("Saving to \(DownloaderStore.abbreviatedDisplayPath(store.settings.outputDir))")
+                .font(.system(size: 12, weight: .regular))
+                .foregroundStyle(palette.textTertiary)
+                .lineLimit(1)
+                .truncationMode(.middle)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Ready. Drop a link or press Command Shift V to paste. \(store.statusMetaLineText)")
     }
 
-    private func heroPercentRow(job: JobSnapshot?) -> some View {
-        let text = percentageText(for: job)
-        let isIdle = job == nil
+    // MARK: - Active / Terminal State
 
-        return Text(text)
-            .font(.system(size: isIdle ? 32 : 44, weight: .semibold, design: .rounded))
-            .monospacedDigit()
-            .foregroundStyle(isIdle ? .secondary : .primary)
-            .accessibilityLabel("Download progress \(text)")
+    private func activeTransferSection(job: JobSnapshot, palette: StudioPalette) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .center, spacing: 10) {
+                Text(job.displayTitle)
+                    .font(.system(size: 13.5, weight: .medium))
+                    .foregroundStyle(palette.textPrimary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .help(job.url)
+
+                Spacer(minLength: 8)
+
+                contextualAction(job: job, palette: palette)
+            }
+
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text(store.heroPercentText)
+                    .font(.system(size: 30, weight: .semibold))
+                    .monospacedDigit()
+                    .tracking(-0.6)
+                    .foregroundStyle(percentColor(for: job.state, palette: palette))
+                    .accessibilityLabel("Download progress \(store.heroPercentText)")
+
+                Text(phaseSubtitle(for: job))
+                    .font(.system(size: 12.5, weight: .regular))
+                    .foregroundStyle(palette.textSecondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+
+                Spacer(minLength: 0)
+            }
+
+            FlatProgressBar(
+                job: job,
+                palette: palette,
+                reduceMotion: reduceMotion
+            )
+
+            Text(displayMetaLine(for: job))
+                .font(.system(size: 12, weight: .regular))
+                .monospacedDigit()
+                .foregroundStyle(palette.textSecondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+
+            if job.state == .failed {
+                errorNotice(job: job, palette: palette)
+                    .padding(.top, 4)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder
-    private func progressBar(job: JobSnapshot?) -> some View {
-        if let job {
-            switch job.state {
-            case .preparing, .processing:
-                ProgressView()
-                    .progressViewStyle(.linear)
-            case .downloading:
-                if let percent = job.percent {
-                    ProgressView(value: Double(min(max(percent, 0), 100)), total: 100)
-                        .progressViewStyle(.linear)
-                } else {
-                    ProgressView()
-                        .progressViewStyle(.linear)
-                }
-            case .completed:
-                ProgressView(value: 100, total: 100)
-                    .progressViewStyle(.linear)
-                    .tint(successForeground)
-            case .queued:
-                ProgressView(value: 0, total: 100)
-                    .progressViewStyle(.linear)
-            case .failed:
-                ProgressView(value: Double(min(max(job.percent ?? 0, 0), 100)), total: 100)
-                    .progressViewStyle(.linear)
-                    .tint(dangerForeground)
-            case .cancelled:
-                ProgressView(value: Double(min(max(job.percent ?? 0, 0), 100)), total: 100)
-                    .progressViewStyle(.linear)
-                    .tint(.secondary)
+    private func contextualAction(job: JobSnapshot, palette: StudioPalette) -> some View {
+        if job.isActiveOrQueued {
+            Button("Cancel") {
+                store.cancelJob(job.id)
             }
-        } else {
-            ProgressView(value: 0, total: 100)
-                .progressViewStyle(.linear)
+            .buttonStyle(QuietTextButtonStyle(palette: palette))
+            .help("Cancel download (⌘.)")
+        } else if job.state == .completed {
+            Button("Reveal in Finder") {
+                store.revealInFinder(paths: job.outputFiles, fallbackDirectory: job.outputDir)
+            }
+            .buttonStyle(QuietTextButtonStyle(palette: palette, tint: palette.accentPrimary))
+            .help("Reveal downloaded file in Finder")
+        } else if job.state == .failed || job.state == .cancelled {
+            Button("Retry") {
+                store.retryJob(job.id)
+            }
+            .buttonStyle(QuietTextButtonStyle(palette: palette, tint: palette.accentPrimary))
+            .help("Retry download")
         }
     }
 
-    private func metaLine(job: JobSnapshot?) -> some View {
-        Text(metaText(for: job))
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .monospacedDigit()
-            .lineLimit(1)
-            .truncationMode(.middle)
-    }
-
-    private func errorCallout(job: JobSnapshot) -> some View {
+    private func errorNotice(job: JobSnapshot, palette: StudioPalette) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             if let error = job.error, !error.isEmpty {
-                Label(error, systemImage: "xmark.octagon.fill")
-                    .font(.callout.weight(.medium))
-                    .foregroundStyle(dangerForeground)
+                Text(error)
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(palette.danger)
                     .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             if let hint = job.errorHint, !hint.isEmpty {
                 Text(hint)
-                    .font(.callout)
-                    .foregroundStyle(.primary)
+                    .font(.system(size: 12))
+                    .foregroundStyle(palette.textSecondary)
                     .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 Button("Retry") {
                     store.retryJob(job.id)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
+                .buttonStyle(QuietTextButtonStyle(palette: palette, tint: palette.textPrimary))
+
+                if store.canOfferFirefoxCookieRecovery(for: job) {
+                    Button("Use Firefox Cookies & Retry") {
+                        store.switchToFirefoxCookiesAndRetry(job: job)
+                    }
+                    .buttonStyle(QuietTextButtonStyle(palette: palette, tint: palette.accentPrimary))
+                    .help("Enable Firefox cookies and re-enqueue this download")
+                }
 
                 if job.isSafariFullDiskAccessHint {
                     Button("Open Privacy Settings") {
                         store.openFullDiskAccessSettings()
                     }
-                    .controlSize(.small)
+                    .buttonStyle(QuietTextButtonStyle(palette: palette, tint: palette.accentPrimary))
                 }
             }
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(dangerBackground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(dangerForeground.opacity(0.25), lineWidth: 1)
-        )
+        .background(palette.dangerBg, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 
-    private func statePill(for state: JobState?) -> some View {
-        let label = state?.pillLabel ?? "Idle"
-        let fg: Color
-        let bg: Color
-
-        switch state {
-        case nil:
-            fg = .secondary
-            bg = Color.secondary.opacity(0.12)
-        case .queued:
-            fg = .secondary
-            bg = Color.secondary.opacity(0.14)
-        case .preparing, .downloading, .processing:
-            fg = .accentColor
-            bg = Color.accentColor.opacity(0.14)
-        case .completed:
-            fg = successForeground
-            bg = successBackground
-        case .failed:
-            fg = dangerForeground
-            bg = dangerBackground
-        case .cancelled:
-            fg = .secondary
-            bg = Color.secondary.opacity(0.14)
-        }
-
-        return Text(label)
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(fg)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 4)
-            .background(bg, in: Capsule())
-    }
-
-    private func phaseLabel(for job: JobSnapshot?) -> String {
-        guard let job else { return "Ready when you are." }
-        var message = job.statusMessage.isEmpty ? job.state.pillLabel : job.statusMessage
+    private func phaseSubtitle(for job: JobSnapshot) -> String {
+        var message = job.statusMessage.isEmpty ? job.state.quietStatusLabel : job.statusMessage
         if let idx = job.playlistIndex, let count = job.playlistCount, count > 1 {
-            message += " (Item \(idx) of \(count))"
+            message += " · Item \(idx) of \(count)"
         }
         return message
     }
 
-    private func percentageText(for job: JobSnapshot?) -> String {
-        guard let job else { return "—" }
-        switch job.state {
-        case .completed:
-            return "100%"
-        case .preparing, .processing:
-            return "…"
-        case .downloading:
-            if let percent = job.percent {
-                return String(format: "%.1f%%", min(max(percent, 0), 100))
-            }
-            return "…"
-        case .queued:
-            return "—"
-        case .failed, .cancelled:
-            if let percent = job.percent {
-                return String(format: "%.1f%%", min(max(percent, 0), 100))
-            }
-            return "—"
-        }
-    }
-
-    private func metaText(for job: JobSnapshot?) -> String {
-        guard let job else {
-            return "Saving to \(store.settings.outputDir)"
-        }
-
+    private func displayMetaLine(for job: JobSnapshot) -> String {
         if job.state == .downloading {
             var parts: [String] = []
             if let totalSize = job.totalSize, !totalSize.isEmpty {
@@ -238,49 +184,117 @@ struct ActiveStatusCard: View {
             if let eta = job.eta, !eta.isEmpty {
                 parts.append("ETA \(eta)")
             }
-            if let idx = job.playlistIndex, let count = job.playlistCount, count > 1 {
-                parts.append("Item \(idx) of \(count)")
-            }
             if !parts.isEmpty {
                 return parts.joined(separator: " · ")
             }
         }
 
         if job.state == .completed, !job.outputFiles.isEmpty {
-            if job.outputFiles.count == 1, let first = job.outputFiles.first {
-                return "Saved \(URL(fileURLWithPath: first).lastPathComponent) to \(job.outputDir)"
+            let dir = DownloaderStore.abbreviatedDisplayPath(job.outputDir)
+            if job.outputFiles.count == 1, let fileName = job.primaryFileName {
+                return "Saved \(fileName) to \(dir)"
             }
-            return "Saved \(job.outputFiles.count) files to \(job.outputDir)"
+            return "Saved \(job.outputFiles.count) files to \(dir)"
         }
 
-        return "Saving to \(job.outputDir)"
+        return "Saving to \(DownloaderStore.abbreviatedDisplayPath(job.outputDir))"
     }
 
-    private var cardBackground: Color {
-        colorScheme == .dark ? Color(nsColor: .controlBackgroundColor) : Color(nsColor: .windowBackgroundColor)
+    private func percentColor(for state: JobState, palette: StudioPalette) -> Color {
+        switch state {
+        case .completed:
+            return palette.success
+        case .failed:
+            return palette.danger
+        case .queued, .cancelled:
+            return palette.textSecondary
+        case .preparing, .downloading, .processing:
+            return palette.textPrimary
+        }
+    }
+}
+
+// MARK: - Flat 4pt Progress Bar (Zero Gradient)
+
+private struct FlatProgressBar: View {
+    let job: JobSnapshot
+    let palette: StudioPalette
+    let reduceMotion: Bool
+
+    @State private var indeterminatePhase: CGFloat = 0
+
+    private var isIndeterminate: Bool {
+        switch job.state {
+        case .preparing, .processing:
+            return true
+        case .downloading:
+            return job.percent == nil
+        case .queued, .completed, .failed, .cancelled:
+            return false
+        }
     }
 
-    private var successForeground: Color {
-        colorScheme == .dark
-            ? Color(red: 0.290, green: 0.871, blue: 0.502)
-            : Color(red: 0.082, green: 0.502, blue: 0.239)
+    private var fraction: Double {
+        switch job.state {
+        case .completed:
+            return 1.0
+        case .queued:
+            return 0.0
+        case .downloading, .failed, .cancelled:
+            let pct = Double(job.percent ?? 0)
+            return min(max(pct / 100.0, 0), 1.0)
+        case .preparing, .processing:
+            return 0.0
+        }
     }
 
-    private var successBackground: Color {
-        colorScheme == .dark
-            ? Color(red: 0.290, green: 0.871, blue: 0.502).opacity(0.10)
-            : Color(red: 0.941, green: 0.992, blue: 0.957)
+    private var fillColor: Color {
+        switch job.state {
+        case .preparing, .downloading, .processing:
+            return palette.accentPrimary
+        case .completed:
+            return palette.success
+        case .failed:
+            return palette.danger
+        case .queued, .cancelled:
+            return palette.textTertiary
+        }
     }
 
-    private var dangerForeground: Color {
-        colorScheme == .dark
-            ? Color(red: 0.973, green: 0.443, blue: 0.443)
-            : Color(red: 0.725, green: 0.110, blue: 0.110)
-    }
+    var body: some View {
+        GeometryReader { geo in
+            let width = max(geo.size.width, 1)
 
-    private var dangerBackground: Color {
-        colorScheme == .dark
-            ? Color(red: 0.973, green: 0.443, blue: 0.443).opacity(0.10)
-            : Color(red: 0.996, green: 0.949, blue: 0.949)
+            ZStack(alignment: .leading) {
+                RoundedRectangle(cornerRadius: 2, style: .continuous)
+                    .fill(palette.borderHairline)
+
+                if isIndeterminate {
+                    let barWidth = width * 0.30
+                    let travel = max(width - barWidth, 0)
+                    RoundedRectangle(cornerRadius: 2, style: .continuous)
+                        .fill(fillColor)
+                        .frame(width: barWidth)
+                        .offset(x: reduceMotion ? travel * 0.5 : travel * indeterminatePhase)
+                        .onAppear {
+                            guard !reduceMotion else { return }
+                            indeterminatePhase = 0
+                            withAnimation(.easeInOut(duration: 1.15).repeatForever(autoreverses: true)) {
+                                indeterminatePhase = 1
+                            }
+                        }
+                        .onDisappear {
+                            indeterminatePhase = 0
+                        }
+                } else {
+                    RoundedRectangle(cornerRadius: 2, style: .continuous)
+                        .fill(fillColor)
+                        .frame(width: width * fraction)
+                        .animation(reduceMotion ? nil : .linear(duration: 0.12), value: fraction)
+                }
+            }
+        }
+        .frame(height: 4)
+        .accessibilityHidden(true)
     }
 }

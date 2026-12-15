@@ -157,4 +157,41 @@ public sealed class SettingsViewModelTests : IDisposable
         Assert.Equal(YouTubeMode.AudioMp3, vm.DefaultYouTubeMode);
         Assert.Equal(VideoResolution.P720, vm.DefaultYouTubeResolution);
     }
+
+    [Fact]
+    public void VisualThemeSelectorAndSidecarBadges_ReflectSelectionAndAvailability()
+    {
+        _client.SidecarStatus = new SidecarStatusDto(
+            Health: SidecarHealth.Degraded,
+            YtDlp: new ToolVersionInfo("yt-dlp", true, "2026.12.15", @"C:\Data\bin\yt-dlp.exe", IsUserUpdated: true),
+            Ffmpeg: new ToolVersionInfo("ffmpeg", true, "7.1", @"C:\App\bin\ffmpeg.exe", false),
+            Deno: new ToolVersionInfo("deno", false, null, null, false),
+            SummaryMessage: "deno is missing.");
+
+        var vm = CreateViewModel();
+
+        Assert.True(vm.IsSystemThemeSelected);
+        Assert.False(vm.IsLightThemeSelected);
+        Assert.False(vm.IsDarkThemeSelected);
+
+        vm.SelectTheme(ThemePreference.Light);
+        Assert.True(vm.IsLightThemeSelected);
+        Assert.Equal(1, vm.ThemeIndex);
+
+        vm.SelectThemeCommand.Execute(ThemePreference.Dark);
+        Assert.True(vm.IsDarkThemeSelected);
+        Assert.Equal(2, vm.ThemeIndex);
+
+        Assert.True(vm.IsYtDlpAvailable);
+        Assert.True(vm.IsYtDlpUserUpdated);
+        Assert.Equal("2026.12.15", vm.YtDlpRawVersionText);
+        Assert.True(vm.IsFfmpegAvailable);
+        Assert.Equal("7.1", vm.FfmpegRawVersionText);
+        Assert.False(vm.IsDenoAvailable);
+        Assert.Equal("Missing", vm.DenoRawVersionText);
+        Assert.False(vm.IsCheckingOrUpdatingSidecars);
+
+        vm.ApplySidecarStatus(_client.SidecarStatus with { Health = SidecarHealth.Checking });
+        Assert.True(vm.IsCheckingOrUpdatingSidecars);
+    }
 }

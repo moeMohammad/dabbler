@@ -1,16 +1,22 @@
-//! Queue & Recent Downloads list controller rendering `queue_row.ui` rows with contextual
-//! actions (Cancel, Reveal in Files, Copy URL, Retry, Remove) and Clear Done.
+//! Right Downloads sidebar controller: minimal underline `All · Active · History` tabs with live
+//! counts, quiet `Clear Done` / `Clear` actions, calm empty state, and airy hairline-separated
+//! `queue_row.ui` rows (`16px` monochrome source icon, title, single muted metadata line with
+//! semantic color on status word only, `2px` flat progress hairline, and accessible borderless
+//! icon quick-actions).
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::path::Path;
 use std::rc::Rc;
 
 use downloader_core::DownloadTarget;
 use gtk::prelude::*;
-use gtk::{gdk, Builder, Button, Image, Label, ListBox, ListBoxRow};
+use gtk::{
+    accessible, gdk, Builder, Button, Image, Label, ListBox, ListBoxRow, ProgressBar,
+    ScrolledWindow, ToggleButton,
+};
 
 use crate::platform::file_manager::reveal_in_file_manager;
-use crate::state::model::{QueueRowItem, RESOURCE_PREFIX};
+use crate::state::model::{QueueFilter, QueueRowItem, RESOURCE_PREFIX};
 use crate::state::store::DownloaderStore;
 
 pub struct QueueSectionController;
@@ -21,23 +27,73 @@ impl QueueSectionController {
         window: &adw::ApplicationWindow,
         store: Rc<DownloaderStore>,
     ) -> Rc<Self> {
-        let heading_label: Label = builder
-            .object("queue_heading_label")
-            .expect("window.ui missing `queue_heading_label`");
         let clear_done_btn: Button = builder
             .object("clear_done_btn")
             .expect("window.ui missing `clear_done_btn`");
+        let clear_history_btn: Button = builder
+            .object("clear_history_btn")
+            .expect("window.ui missing `clear_history_btn`");
+        let filter_all_btn: ToggleButton = builder
+            .object("filter_all_btn")
+            .expect("window.ui missing `filter_all_btn`");
+        let filter_active_btn: ToggleButton = builder
+            .object("filter_active_btn")
+            .expect("window.ui missing `filter_active_btn`");
+        let filter_history_btn: ToggleButton = builder
+            .object("filter_history_btn")
+            .expect("window.ui missing `filter_history_btn`");
         let empty_label: Label = builder
             .object("queue_empty_label")
             .expect("window.ui missing `queue_empty_label`");
+        let list_scroll: ScrolledWindow = builder
+            .object("queue_list_scroll")
+            .expect("window.ui missing `queue_list_scroll`");
         let list_box: ListBox = builder
             .object("queue_list_box")
             .expect("window.ui missing `queue_list_box`");
 
+        let syncing = Rc::new(Cell::new(false));
+
+        // Minimal underline filter tabs (`All · Active · History`).
+        {
+            let store = Rc::clone(&store);
+            let syncing = Rc::clone(&syncing);
+            filter_all_btn.connect_toggled(move |btn| {
+                if !syncing.get() && btn.is_active() {
+                    store.set_queue_filter(QueueFilter::All);
+                }
+            });
+        }
+        {
+            let store = Rc::clone(&store);
+            let syncing = Rc::clone(&syncing);
+            filter_active_btn.connect_toggled(move |btn| {
+                if !syncing.get() && btn.is_active() {
+                    store.set_queue_filter(QueueFilter::Active);
+                }
+            });
+        }
+        {
+            let store = Rc::clone(&store);
+            let syncing = Rc::clone(&syncing);
+            filter_history_btn.connect_toggled(move |btn| {
+                if !syncing.get() && btn.is_active() {
+                    store.set_queue_filter(QueueFilter::History);
+                }
+            });
+        }
+
+        // Cleanup actions.
         {
             let store = Rc::clone(&store);
             clear_done_btn.connect_clicked(move |_| {
-                store.clear_done();
+                store.clear_finished_jobs_only();
+            });
+        }
+        {
+            let store = Rc::clone(&store);
+            clear_history_btn.connect_clicked(move |_| {
+                store.clear_history_only();
             });
         }
 
@@ -46,20 +102,44 @@ impl QueueSectionController {
         let store_ref = Rc::clone(&store);
 
         store.subscribe(move |model| {
-            let rows = model.queue_and_recent_rows();
-            let clearable = model.has_clearable_items();
+            syncing.set(true);
 
-            if rows.is_empty() {
-                heading_label.set_label("Queue & Recent");
-            } else {
-                heading_label.set_label(&format!("Queue & Recent ({})", rows.len()));
+            let counts = model.queue_filter_counts();
+            filter_all_btn.set_label(&format!("All {}", counts.all));
+            filter_active_btn.set_label(&format!("Active {}", counts.active));
+            filter_history_btn.set_label(&format!("History {}", counts.history));
+
+            let want_all = model.queue_filter == QueueFilter::All;
+            let want_active = model.queue_filter == QueueFilter::Active;
+            let want_history = model.queue_filter == QueueFilter::History;
+            if filter_all_btn.is_active() != want_all {
+                filter_all_btn.set_active(want_all);
+            }
+            if filter_active_btn.is_active() != want_active {
+                filter_active_btn.set_active(want_active);
+            }
+            if filter_history_btn.is_active() != want_history {
+                filter_history_btn.set_active(want_history);
             }
 
-            clear_done_btn.set_visible(clearable);
-            empty_label.set_visible(rows.is_empty());
-            list_box.set_visible(!rows.is_empty());
+            let show_clear_done =
+                model.queue_filter == QueueFilter::All && model.has_finished_live_jobs();
+            let show_clear_history = match model.queue_filter {
+                QueueFilter::History => model.has_history_entries(),
+                QueueFilter::All => !show_clear_done && model.has_history_entries(),
+                QueueFilter::Active => false,
+            };
+            clear_done_btn.set_visible(show_clear_done);
+            clear_history_btn.set_visible(show_clear_history);
 
-            // Avoid rebuilding every row on high-frequency progress ticks if row metadata did not change.
+            let rows = model.filtered_queue_and_recent_rows();
+            empty_label.set_label(model.queue_empty_label());
+            empty_label.set_visible(rows.is_empty());
+            list_scroll.set_visible(!rows.is_empty());
+
+            syncing.set(false);
+
+            // Avoid rebuilding every row on high-frequency ticks when row presentation did not change.
             if *last_rendered.borrow() == rows {
                 return;
             }
@@ -97,9 +177,15 @@ fn build_queue_row(
     let format_label: Label = row_builder
         .object("row_format_label")
         .expect("queue_row.ui missing `row_format_label`");
-    let status_pill: Label = row_builder
-        .object("row_status_pill")
-        .expect("queue_row.ui missing `row_status_pill`");
+    let error_dot: gtk::Box = row_builder
+        .object("row_error_dot")
+        .expect("queue_row.ui missing `row_error_dot`");
+    let status_label: Label = row_builder
+        .object("row_status_label")
+        .expect("queue_row.ui missing `row_status_label`");
+    let micro_progress: ProgressBar = row_builder
+        .object("row_micro_progress")
+        .expect("queue_row.ui missing `row_micro_progress`");
     let cancel_btn: Button = row_builder
         .object("row_cancel_btn")
         .expect("queue_row.ui missing `row_cancel_btn`");
@@ -116,6 +202,13 @@ fn build_queue_row(
         .object("row_remove_btn")
         .expect("queue_row.ui missing `row_remove_btn`");
 
+    // Accessible labels for borderless icon-only quick-actions.
+    reveal_btn.update_property(&[accessible::Property::Label("Reveal in Files")]);
+    copy_url_btn.update_property(&[accessible::Property::Label("Copy URL")]);
+    retry_btn.update_property(&[accessible::Property::Label("Retry download")]);
+    cancel_btn.update_property(&[accessible::Property::Label("Cancel download")]);
+    remove_btn.update_property(&[accessible::Property::Label("Remove item")]);
+
     let icon_name = match item.target {
         DownloadTarget::YouTube => "ud-youtube-symbolic",
         DownloadTarget::Instagram => "ud-instagram-symbolic",
@@ -127,8 +220,18 @@ fn build_queue_row(
     title_label.set_tooltip_text(Some(&item.url));
     format_label.set_label(&item.format_summary);
 
-    status_pill.set_label(item.pill_label);
-    status_pill.add_css_class(item.pill_css_class);
+    error_dot.set_visible(item.show_error_dot);
+    status_label.set_label(&item.status_text);
+    status_label.add_css_class(item.status_css_class);
+
+    micro_progress.set_visible(item.show_micro_progress);
+    if item.show_micro_progress {
+        let fraction = item
+            .progress_percent
+            .map(|p| f64::from(p) / 100.0)
+            .unwrap_or(0.25);
+        micro_progress.set_fraction(fraction);
+    }
 
     cancel_btn.set_visible(item.can_cancel);
     reveal_btn.set_visible(item.can_reveal);
@@ -171,12 +274,19 @@ fn build_queue_row(
         });
     }
 
-    // Retry action.
+    // Retry action (live job retries directly; persisted history loads link into capture bar).
     if item.can_retry {
         let store = Rc::clone(&store);
         let id = item.id.clone();
+        let is_live = item.is_live_job;
+        let target = item.target;
+        let url = item.url.clone();
         retry_btn.connect_clicked(move |_| {
-            store.retry_job(&id);
+            if is_live {
+                store.retry_job(&id);
+            } else {
+                store.load_url_from_history(target, url.clone());
+            }
         });
     }
 

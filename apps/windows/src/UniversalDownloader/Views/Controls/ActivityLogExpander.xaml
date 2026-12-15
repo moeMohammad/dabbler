@@ -4,71 +4,76 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <Expander
-        HorizontalAlignment="Stretch"
-        HorizontalContentAlignment="Stretch"
-        IsExpanded="{x:Bind ViewModel.IsLogExpanded, Mode=TwoWay}">
-        <Expander.Header>
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
+    <!-- Quiet Flat Inline Activity Log Disclosure (Zero Card Frame) -->
+    <StackPanel Spacing="6">
+        <Grid MinHeight="34" ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
 
-                <TextBlock
-                    Grid.Column="0"
-                    Text="Activity Log"
-                    Style="{StaticResource BodyStrongTextBlockStyle}"
-                    VerticalAlignment="Center" />
-
-                <TextBlock
-                    Grid.Column="1"
-                    Text="{x:Bind ViewModel.LogToggleLabel, Mode=OneWay}"
-                    Style="{StaticResource CaptionTextBlockStyle}"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    VerticalAlignment="Center" />
-            </Grid>
-        </Expander.Header>
-
-        <StackPanel Spacing="8">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-
-                <TextBlock
-                    Grid.Column="0"
-                    Text="ANSI-cleaned output from yt-dlp and staging committer"
-                    Style="{StaticResource CaptionTextBlockStyle}"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    VerticalAlignment="Center" />
-
-                <Button
-                    Grid.Column="1"
-                    Content="Copy Log"
-                    Command="{x:Bind ViewModel.CopyLogCommand}"
-                    IsEnabled="{x:Bind ViewModel.HasLogs, Mode=OneWay}" />
-            </Grid>
-
-            <Border
-                CornerRadius="8"
-                Padding="12"
-                Background="{ThemeResource LogSurfaceBrush}"
-                MaxHeight="280">
-                <ScrollViewer
-                    x:Name="LogScrollViewer"
-                    VerticalScrollBarVisibility="Auto"
-                    HorizontalScrollBarVisibility="Auto">
+            <!-- Borderless Disclosure Row: Chevron + Activity Log (N) -->
+            <Button
+                Grid.Column="0"
+                HorizontalAlignment="Left"
+                Padding="0,4"
+                Background="Transparent"
+                BorderThickness="0"
+                CornerRadius="6"
+                Command="{x:Bind ViewModel.ToggleLogCommand}"
+                ToolTipService.ToolTip="Toggle Activity Log (Ctrl+Shift+L)"
+                AutomationProperties.Name="Toggle Activity Log">
+                <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                    <FontIcon
+                        Glyph="{x:Bind ViewModel.IsLogExpanded, Mode=OneWay, Converter={StaticResource BoolToChevronGlyphConverter}}"
+                        FontSize="10"
+                        Foreground="{ThemeResource TertiaryTextBrush}" />
                     <TextBlock
-                        Text="{x:Bind ViewModel.ActivityLogText, Mode=OneWay}"
-                        FontFamily="Cascadia Mono, Consolas, Courier New"
-                        FontSize="12"
-                        Foreground="{ThemeResource LogForegroundBrush}"
-                        IsTextSelectionEnabled="True"
-                        TextWrapping="NoWrap" />
-                </ScrollViewer>
-            </Border>
-        </StackPanel>
-    </Expander>
+                        Text="{x:Bind ViewModel.LogHeaderTitle, Mode=OneWay}"
+                        FontSize="13"
+                        FontWeight="Medium"
+                        Typography.NumeralAlignment="Tabular"
+                        Foreground="{ThemeResource SecondaryTextBrush}" />
+                </StackPanel>
+            </Button>
+
+            <!-- Quiet Borderless Copy Action -->
+            <Button
+                Grid.Column="1"
+                Content="Copy"
+                Padding="8,4"
+                CornerRadius="6"
+                FontSize="12"
+                Background="Transparent"
+                BorderThickness="0"
+                Foreground="{ThemeResource SecondaryTextBrush}"
+                Command="{x:Bind ViewModel.CopyLogCommand}"
+                IsEnabled="{x:Bind ViewModel.HasLogs, Mode=OneWay}"
+                ToolTipService.ToolTip="Copy full plain-text activity log"
+                AutomationProperties.Name="Copy Log" />
+        </Grid>
+
+        <!-- Calm Flat Monospace Log Pane (Restrained Error/Warning Highlighting Only) -->
+        <Border
+            CornerRadius="8"
+            Background="{ThemeResource LogSurfaceBrush}"
+            Visibility="{x:Bind ViewModel.IsLogExpanded, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+            <ScrollViewer
+                x:Name="LogScrollViewer"
+                MinHeight="130"
+                MaxHeight="240"
+                Padding="12,10"
+                VerticalScrollBarVisibility="Auto"
+                HorizontalScrollBarVisibility="Auto">
+                <RichTextBlock
+                    x:Name="LogRichTextBlock"
+                    FontFamily="Cascadia Mono, Consolas, Courier New"
+                    FontSize="11.5"
+                    LineHeight="17"
+                    Foreground="{ThemeResource LogForegroundBrush}"
+                    IsTextSelectionEnabled="True"
+                    TextWrapping="NoWrap" />
+            </ScrollViewer>
+        </Border>
+    </StackPanel>
 </UserControl>

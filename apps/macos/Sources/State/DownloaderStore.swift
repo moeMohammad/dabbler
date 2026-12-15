@@ -146,6 +146,8 @@ final class DownloaderStore {
     var settingsError: String?
     var toastMessage: String?
     var isActivityLogExpanded: Bool = false
+    var isDownloadsSidebarOpen: Bool = false
+    var selectedQueueFilter: QueueFilter = .all
     var urlFocusTrigger: Int = 0
     var selectedSettingsTab: SettingsTab = .general
     var startupError: String?
@@ -298,12 +300,173 @@ final class DownloaderStore {
         return history.filter { !activeOrSessionIds.contains($0.id) }
     }
 
+    var activeAndQueuedJobs: [JobSnapshot] {
+        jobs.filter { $0.state.isActive } + jobs.filter { $0.state == .queued }
+    }
+
+    var finishedSessionJobs: [JobSnapshot] {
+        Array(jobs.filter { $0.state.isTerminal }.reversed())
+    }
+
+    var activeAndQueuedCount: Int {
+        activeAndQueuedJobs.count
+    }
+
+    var activeQueueCount: Int {
+        activeAndQueuedCount
+    }
+
+    var showClosedSidebarActiveBadge: Bool {
+        !isDownloadsSidebarOpen && activeAndQueuedCount > 0
+    }
+
+    var historyQueueCount: Int {
+        finishedSessionJobs.count + recentHistoryEntries.count
+    }
+
+    var totalQueueAndHistoryCount: Int {
+        activeQueueCount + historyQueueCount
+    }
+
+    var filteredSessionJobs: [JobSnapshot] {
+        switch selectedQueueFilter {
+        case .all:
+            return activeAndQueuedJobs + finishedSessionJobs
+        case .active:
+            return activeAndQueuedJobs
+        case .history:
+            return finishedSessionJobs
+        }
+    }
+
+    var filteredHistoryEntries: [HistoryEntryDto] {
+        switch selectedQueueFilter {
+        case .all, .history:
+            return recentHistoryEntries
+        case .active:
+            return []
+        }
+    }
+
+    func count(for filter: QueueFilter) -> Int {
+        switch filter {
+        case .all:
+            return totalQueueAndHistoryCount
+        case .active:
+            return activeQueueCount
+        case .history:
+            return historyQueueCount
+        }
+    }
+
+    var activeAdvancedCookieBadge: String? {
+        switch advancedCookieMode {
+        case .none:
+            return nil
+        case .otherBrowser:
+            guard let selected = selectedAlternateBrowser else { return nil }
+            return alternateBrowsers.first(where: { $0.kind == selected })?.displayName
+        case .cookieFile:
+            let trimmed = cookieFilePath.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.isEmpty ? nil : URL(fileURLWithPath: trimmed).lastPathComponent
+        }
+    }
+
+    /// Abbreviates the user's home directory to `~` purely for calm display in read-only labels.
+    static func abbreviatedDisplayPath(_ path: String) -> String {
+        let home = NSHomeDirectory()
+        if path == home {
+            return "~"
+        }
+        if path.hasPrefix(home + "/") {
+            return "~" + path.dropFirst(home.count)
+        }
+        return path
+    }
+
+    var heroPercentText: String {
+        guard let job = statusCardJob else { return "—" }
+        switch job.state {
+        case .completed:
+            return "100%"
+        case .preparing, .processing:
+            return "…"
+        case .downloading:
+            if let percent = job.percent {
+                return String(format: "%.1f%%", min(max(percent, 0), 100))
+            }
+            return "…"
+        case .queued:
+            return "—"
+        case .failed, .cancelled:
+            if let percent = job.percent {
+                return String(format: "%.1f%%", min(max(percent, 0), 100))
+            }
+            return "—"
+        }
+    }
+
+    var statusPhaseLabel: String {
+        guard let job = statusCardJob else { return "Ready when you are." }
+        var message = job.statusMessage.isEmpty ? job.state.pillLabel : job.statusMessage
+        if let idx = job.playlistIndex, let count = job.playlistCount, count > 1 {
+            message += " (Item \(idx) of \(count))"
+        }
+        return message
+    }
+
+    var statusPillLabel: String {
+        statusCardJob?.state.pillLabel ?? "Idle"
+    }
+
+    var statusMetaLineText: String {
+        guard let job = statusCardJob else {
+            return "Saving to \(settings.outputDir)"
+        }
+
+        if job.state == .downloading {
+            var parts: [String] = []
+            if let totalSize = job.totalSize, !totalSize.isEmpty {
+                parts.append(totalSize)
+            }
+            if let speed = job.speed, !speed.isEmpty {
+                parts.append(speed)
+            }
+            if let eta = job.eta, !eta.isEmpty {
+                parts.append("ETA \(eta)")
+            }
+            if let idx = job.playlistIndex, let count = job.playlistCount, count > 1 {
+                parts.append("Item \(idx) of \(count)")
+            }
+            if !parts.isEmpty {
+                return parts.joined(separator: " · ")
+            }
+        }
+
+        if job.state == .completed, !job.outputFiles.isEmpty {
+            if job.outputFiles.count == 1, let fileName = job.primaryFileName {
+                return "Saved \(fileName) to \(job.outputDir)"
+            }
+            return "Saved \(job.outputFiles.count) files to \(job.outputDir)"
+        }
+
+        return "Saving to \(job.outputDir)"
+    }
+
+    func canOfferFirefoxCookieRecovery(for job: JobSnapshot) -> Bool {
+        job.state == .failed && job.isFirefoxCookieRecoverySuggested && !useFirefoxCookies
+    }
+
     var hasFinishedJobs: Bool {
         jobs.contains { $0.state.isTerminal }
     }
 
     var isUpdatingYtDlp: Bool {
         sidecarStatus.health == .updating
+    }
+
+    var isToolStatusVisibleInHeader: Bool {
+        sidecarStatus.health.isVisibleInHeader
     }
 
     // MARK: - Form & Cookie Controls
@@ -510,6 +673,62 @@ final class DownloaderStore {
         }
     }
 
+    func switchToFirefoxCookiesAndRetry(job: JobSnapshot) {
+        inlineError = nil
+        setUseFirefoxCookies(true)
+        selectedTarget = job.target
+
+        let inferredMode: YouTubeMode
+        if job.formatSummary.localizedCaseInsensitiveContains("MP3") {
+            inferredMode = .audioMp3
+        } else if job.formatSummary.localizedCaseInsensitiveContains("MP4") {
+            inferredMode = .video
+        } else {
+            inferredMode = youtubeMode
+        }
+
+        let inferredResolution: VideoResolution
+        if job.formatSummary.contains("720") {
+            inferredResolution = .p720
+        } else if job.formatSummary.contains("480") {
+            inferredResolution = .p480
+        } else if job.formatSummary.contains("1080") {
+            inferredResolution = .p1080
+        } else {
+            inferredResolution = youtubeResolution
+        }
+
+        let trimmedOutDir = job.outputDir.trimmingCharacters(in: .whitespacesAndNewlines)
+        let request = DownloadRequestDto(
+            target: job.target,
+            url: job.url,
+            outputDir: trimmedOutDir.isEmpty ? nil : trimmedOutDir,
+            youtubeMode: inferredMode,
+            resolution: inferredResolution,
+            cookies: .firefoxDefault
+        )
+
+        do {
+            let snapshot = try client.enqueueDownload(request: request)
+            upsertJob(snapshot)
+            featuredJobId = snapshot.id
+            showToast("Retrying with Firefox cookies")
+            syncDockProgress()
+        } catch let error as FfiError {
+            let message = error.userMessage
+            inlineError = message
+            platform.announceAccessibility(message)
+        } catch {
+            inlineError = error.localizedDescription
+            platform.announceAccessibility(error.localizedDescription)
+        }
+    }
+
+    func focusSessionJob(_ jobId: String) {
+        guard jobs.contains(where: { $0.id == jobId }) else { return }
+        featuredJobId = jobId
+    }
+
     func removeJob(_ jobId: String) {
         do {
             try client.removeJob(jobId: jobId)
@@ -619,6 +838,10 @@ final class DownloaderStore {
 
     func toggleActivityLog() {
         isActivityLogExpanded.toggle()
+    }
+
+    func toggleDownloadsSidebar() {
+        isDownloadsSidebarOpen.toggle()
     }
 
     func copyActivityLog() {

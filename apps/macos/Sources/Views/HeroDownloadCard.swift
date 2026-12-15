@@ -3,189 +3,334 @@ import SwiftUI
 
 struct HeroDownloadCard: View {
     @Bindable var store: DownloaderStore
+    var isDropTargeted: Bool = false
+
     @FocusState private var isURLFieldFocused: Bool
+    @FocusState private var isOutputDirFocused: Bool
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            sourcePicker
-            urlInputSection
-            optionsRow
-            AdvancedCookiesSection(store: store)
+        let palette = StudioPalette(colorScheme: colorScheme, contrast: contrast)
+
+        VStack(alignment: .leading, spacing: 18) {
+            sourceSegmentedTabs(palette: palette)
+            urlInputField(palette: palette)
+            inlineOptionsSection(palette: palette)
 
             if let error = store.inlineError {
-                inlineErrorBanner(error)
+                inlineErrorBanner(error, palette: palette)
+                    .transition(.opacity)
             }
 
-            Divider()
-            saveFolderAndCTAFooter
+            actionFooter(palette: palette)
         }
-        .padding(18)
-        .background(cardBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.08), lineWidth: 1)
-        )
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: store.selectedTarget)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: store.isResolutionVisible)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: store.isAdvancedCookiesExpanded)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: store.inlineError != nil)
         .onChange(of: store.urlFocusTrigger) { _, _ in
             isURLFieldFocused = true
         }
+        .onChange(of: isOutputDirFocused) { wasFocused, isNowFocused in
+            if wasFocused && !isNowFocused {
+                let trimmed = store.outputDirInput.trimmingCharacters(in: .whitespacesAndNewlines)
+                if trimmed != store.settings.outputDir && !trimmed.isEmpty {
+                    store.commitOutputDir(trimmed)
+                }
+            }
+        }
     }
 
-    private var sourcePicker: some View {
-        Picker("Source", selection: targetBinding) {
-            Label("YouTube", systemImage: DownloadTarget.youTube.symbolName)
-                .tag(DownloadTarget.youTube)
-            Label("Instagram", systemImage: DownloadTarget.instagram.symbolName)
-                .tag(DownloadTarget.instagram)
+    // MARK: - Minimal Segmented Source Tabs
+
+    private func sourceSegmentedTabs(palette: StudioPalette) -> some View {
+        HStack(spacing: 2) {
+            sourceSegment(.youTube, shortcutHint: "⌘1", palette: palette)
+            sourceSegment(.instagram, shortcutHint: "⌘2", palette: palette)
         }
-        .pickerStyle(.segmented)
-        .labelsHidden()
+        .padding(3)
+        .background(palette.surfaceControl, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .fixedSize()
+        .accessibilityElement(children: .contain)
         .accessibilityLabel("Download source")
     }
 
-    private var urlInputSection: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(store.selectedTarget.inputPromptLabel)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .tracking(0.5)
+    private func sourceSegment(
+        _ target: DownloadTarget,
+        shortcutHint: String,
+        palette: StudioPalette
+    ) -> some View {
+        let isSelected = store.selectedTarget == target
 
-            HStack(spacing: 8) {
-                TextField(store.selectedTarget.placeholderURL, text: urlBinding)
-                    .textFieldStyle(.roundedBorder)
-                    .font(.body)
-                    .focused($isURLFieldFocused)
-                    .onSubmit {
-                        store.submitDownload()
-                    }
-                    .accessibilityLabel("Media URL")
+        return Button {
+            store.selectTarget(target)
+        } label: {
+            HStack(spacing: 6) {
+                SourceIconView(target: target, size: 13.5)
+                    .foregroundStyle(isSelected ? palette.textPrimary : palette.textSecondary)
 
-                if !store.urlInput.isEmpty {
-                    Button {
-                        store.clearURLInput()
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.secondary)
-                    }
-                    .buttonStyle(.plain)
-                    .help("Clear URL")
-                    .accessibilityLabel("Clear URL")
-                }
-
-                Button("Paste") {
-                    store.pasteURLFromClipboard(focusField: true)
-                }
-                .controlSize(.regular)
-                .help("Paste URL from clipboard (⇧⌘V)")
+                Text(target.displayName)
+                    .font(.system(size: 13, weight: isSelected ? .medium : .regular))
+                    .foregroundStyle(isSelected ? palette.textPrimary : palette.textSecondary)
             }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background {
+                if isSelected {
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(palette.surfaceControlActive)
+                }
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
         }
+        .buttonStyle(.plain)
+        .help("Switch to \(target.displayName) (\(shortcutHint))")
+        .accessibilityLabel(target.displayName)
+        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
     }
 
-    private var optionsRow: some View {
-        HStack(alignment: .top, spacing: 20) {
-            if store.selectedTarget == .youTube {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("FORMAT")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .tracking(0.5)
+    // MARK: - Calm 44pt URL Input
 
-                    Picker("Format", selection: $store.youtubeMode) {
-                        Text(YouTubeMode.video.displayName).tag(YouTubeMode.video)
-                        Text(YouTubeMode.audioMp3.displayName).tag(YouTubeMode.audioMp3)
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .frame(width: 190)
+    private func urlInputField(palette: StudioPalette) -> some View {
+        let isHighlighted = isURLFieldFocused || isDropTargeted
+
+        return HStack(spacing: 8) {
+            TextField(store.selectedTarget.placeholderURL, text: urlBinding)
+                .textFieldStyle(.plain)
+                .font(.system(size: 14, weight: .regular))
+                .foregroundStyle(palette.textPrimary)
+                .focused($isURLFieldFocused)
+                .onSubmit {
+                    store.submitDownload()
                 }
+                .accessibilityLabel(store.selectedTarget.inputPromptLabel)
 
-                if store.isResolutionVisible {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("RESOLUTION")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .tracking(0.5)
+            if !store.urlInput.isEmpty {
+                Button {
+                    store.clearURLInput()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 11, weight: .medium))
+                }
+                .buttonStyle(QuietIconButtonStyle(palette: palette, size: 22))
+                .help("Clear URL")
+                .accessibilityLabel("Clear URL")
+            }
 
-                        Picker("Resolution", selection: $store.youtubeResolution) {
-                            ForEach(VideoResolution.allChoices, id: \.self) { res in
-                                Text(res.displayName).tag(res)
-                            }
-                        }
-                        .labelsHidden()
-                        .frame(width: 100)
+            Button("Paste") {
+                store.pasteURLFromClipboard(focusField: true)
+            }
+            .buttonStyle(QuietTextButtonStyle(palette: palette))
+            .help("Paste URL from clipboard (⇧⌘V)")
+            .accessibilityLabel("Paste URL from clipboard")
+        }
+        .padding(.leading, 14)
+        .padding(.trailing, 8)
+        .frame(height: 44)
+        .background(palette.surfaceInput, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(
+                    isHighlighted ? palette.accentPrimary : palette.borderControl,
+                    lineWidth: isHighlighted ? 1.5 : 1
+                )
+        )
+    }
+
+    // MARK: - Quiet Inline Options (Zero Uppercase Headings)
+
+    private func inlineOptionsSection(palette: StudioPalette) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if store.selectedTarget == .youTube {
+                HStack(spacing: 10) {
+                    flatSegmentedTrack(
+                        items: YouTubeMode.allChoices,
+                        selection: store.youtubeMode,
+                        label: \.displayName,
+                        accessibilityPrefix: "Format",
+                        palette: palette
+                    ) { mode in
+                        store.youtubeMode = mode
                     }
+
+                    if store.isResolutionVisible {
+                        flatSegmentedTrack(
+                            items: VideoResolution.allChoices,
+                            selection: store.youtubeResolution,
+                            label: \.displayName,
+                            accessibilityPrefix: "Resolution",
+                            monospacedDigits: true,
+                            palette: palette
+                        ) { resolution in
+                            store.youtubeResolution = resolution
+                        }
+                        .transition(.opacity)
+                    }
+
+                    Spacer(minLength: 0)
                 }
             }
 
-            VStack(alignment: .leading, spacing: 6) {
-                Text("COOKIES")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .tracking(0.5)
-
+            HStack(spacing: 16) {
                 Toggle("Firefox cookies", isOn: firefoxCookiesBinding)
                     .toggleStyle(.checkbox)
-                    .padding(.top, 2)
+                    .font(.system(size: 13))
+                    .foregroundStyle(palette.textPrimary)
+                    .help("Authenticate downloads with your local Firefox session cookies")
+
+                Button {
+                    store.isAdvancedCookiesExpanded.toggle()
+                } label: {
+                    HStack(spacing: 4) {
+                        Text("Advanced cookies")
+                            .font(.system(size: 12.5, weight: .regular))
+                            .foregroundStyle(palette.textSecondary)
+
+                        if let activeOverride = store.activeAdvancedCookieBadge {
+                            Text("· \(activeOverride)")
+                                .font(.system(size: 12.5, weight: .medium))
+                                .foregroundStyle(palette.textPrimary)
+                                .lineLimit(1)
+                        }
+
+                        Image(systemName: store.isAdvancedCookiesExpanded ? "chevron.down" : "chevron.right")
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(palette.textTertiary)
+                    }
+                }
+                .buttonStyle(QuietTextButtonStyle(palette: palette))
+                .accessibilityLabel("Advanced cookies")
+                .accessibilityValue(store.isAdvancedCookiesExpanded ? "Expanded" : "Collapsed")
+
+                Spacer(minLength: 0)
             }
 
-            Spacer(minLength: 0)
+            if store.isAdvancedCookiesExpanded {
+                AdvancedCookiesSection(store: store)
+                    .transition(.opacity)
+            }
         }
     }
 
-    private func inlineErrorBanner(_ message: String) -> some View {
+    private func flatSegmentedTrack<T: Hashable>(
+        items: [T],
+        selection: T,
+        label: KeyPath<T, String>,
+        accessibilityPrefix: String,
+        monospacedDigits: Bool = false,
+        palette: StudioPalette,
+        onSelect: @escaping (T) -> Void
+    ) -> some View {
+        HStack(spacing: 2) {
+            ForEach(items, id: \.self) { item in
+                let isSelected = selection == item
+                Button {
+                    onSelect(item)
+                } label: {
+                    let text = Text(item[keyPath: label])
+                        .font(.system(size: 12.5, weight: isSelected ? .medium : .regular))
+                        .foregroundStyle(isSelected ? palette.textPrimary : palette.textSecondary)
+
+                    Group {
+                        if monospacedDigits {
+                            text.monospacedDigit()
+                        } else {
+                            text
+                        }
+                    }
+                    .padding(.horizontal, 10)
+                    .frame(height: 26)
+                    .background {
+                        if isSelected {
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .fill(palette.surfaceControlActive)
+                        }
+                    }
+                    .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(accessibilityPrefix) \(item[keyPath: label])")
+                .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+            }
+        }
+        .padding(3)
+        .frame(height: 32)
+        .background(palette.surfaceControl, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .fixedSize()
+    }
+
+    // MARK: - Inline Validation Error
+
+    private func inlineErrorBanner(_ message: String, palette: StudioPalette) -> some View {
         HStack(spacing: 8) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(dangerForeground)
+            Image(systemName: "exclamationmark.circle")
+                .font(.system(size: 13))
+                .foregroundStyle(palette.danger)
             Text(message)
-                .font(.callout)
-                .foregroundStyle(dangerForeground)
+                .font(.system(size: 12.5))
+                .foregroundStyle(palette.danger)
                 .textSelection(.enabled)
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .background(dangerBackground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(palette.dangerBg, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 
-    private var saveFolderAndCTAFooter: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "folder")
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
+    // MARK: - Clean Action Footer
 
-            TextField("Save folder", text: $store.outputDirInput)
-                .textFieldStyle(.roundedBorder)
-                .font(.callout)
-                .onSubmit {
-                    store.commitOutputDir(store.outputDirInput)
+    private func actionFooter(palette: StudioPalette) -> some View {
+        HStack(spacing: 12) {
+            HStack(spacing: 6) {
+                Image(systemName: "folder")
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(palette.textTertiary)
+                    .accessibilityHidden(true)
+
+                TextField("Output folder", text: $store.outputDirInput)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(palette.textSecondary)
+                    .focused($isOutputDirFocused)
+                    .onSubmit {
+                        store.commitOutputDir(store.outputDirInput)
+                    }
+                    .accessibilityLabel("Output folder path")
+
+                Button("Change…") {
+                    store.chooseOutputFolder()
                 }
-                .accessibilityLabel("Output folder path")
-
-            Button("Browse…") {
-                store.chooseOutputFolder()
+                .buttonStyle(QuietTextButtonStyle(palette: palette))
+                .help("Choose Output Folder (⌘O)")
             }
-            .help("Choose Output Folder (⌘O)")
+            .padding(.horizontal, isOutputDirFocused ? 8 : 0)
+            .frame(height: 32)
+            .background(
+                isOutputDirFocused ? palette.surfaceInput : .clear,
+                in: RoundedRectangle(cornerRadius: 7, style: .continuous)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .strokeBorder(isOutputDirFocused ? palette.accentPrimary : .clear, lineWidth: 1.25)
+            )
 
             Button {
                 store.submitDownload()
             } label: {
                 Text(store.primaryButtonTitle)
-                    .font(.body.weight(.semibold))
-                    .frame(minWidth: 112)
+                    .lineLimit(1)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(QuietPrimaryButtonStyle(palette: palette, reduceMotion: reduceMotion))
             .keyboardShortcut(.return, modifiers: .command)
+            .help("\(store.primaryButtonTitle) (⌘↩)")
         }
+        .padding(.top, 2)
     }
 
-    private var targetBinding: Binding<DownloadTarget> {
-        Binding(
-            get: { store.selectedTarget },
-            set: { store.selectTarget($0) }
-        )
-    }
+    // MARK: - Bindings
 
     private var urlBinding: Binding<String> {
         Binding(
@@ -199,21 +344,5 @@ struct HeroDownloadCard: View {
             get: { store.useFirefoxCookies },
             set: { store.setUseFirefoxCookies($0) }
         )
-    }
-
-    private var cardBackground: Color {
-        colorScheme == .dark ? Color(nsColor: .controlBackgroundColor) : Color(nsColor: .windowBackgroundColor)
-    }
-
-    private var dangerForeground: Color {
-        colorScheme == .dark
-            ? Color(red: 0.973, green: 0.443, blue: 0.443) // #F87171
-            : Color(red: 0.725, green: 0.110, blue: 0.110) // #B91C1C
-    }
-
-    private var dangerBackground: Color {
-        colorScheme == .dark
-            ? Color(red: 0.973, green: 0.443, blue: 0.443).opacity(0.10)
-            : Color(red: 0.996, green: 0.949, blue: 0.949) // #FEF2F2
     }
 }

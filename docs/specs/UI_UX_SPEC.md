@@ -1,176 +1,371 @@
 # Shared UI & UX Specification
 
 - **Status**: Active
-- **Last Updated**: 2026-12-12
+- **Last Updated**: 2026-12-16
 - **Scope**: `apps/macos/`, `apps/windows/`, `apps/linux/`
-- **Related Docs**: [ARCHITECTURE.md](../ARCHITECTURE.md), [FFI_CONTRACT.md](FFI_CONTRACT.md), [MACOS.md](../platforms/MACOS.md), [WINDOWS.md](../platforms/WINDOWS.md), [LINUX.md](../platforms/LINUX.md)
+- **Related Docs**: [ARCHITECTURE.md](../ARCHITECTURE.md), [FFI_CONTRACT.md](FFI_CONTRACT.md), [DOWNLOAD_ENGINE.md](DOWNLOAD_ENGINE.md), [COOKIES_AND_AUTH.md](COOKIES_AND_AUTH.md), [SIDECAR_BINARIES.md](SIDECAR_BINARIES.md), [SETTINGS_AND_STORAGE.md](SETTINGS_AND_STORAGE.md), [MACOS.md](../platforms/MACOS.md), [WINDOWS.md](../platforms/WINDOWS.md), [LINUX.md](../platforms/LINUX.md)
 
 ---
 
-## 1. Design Philosophy
+## 1. Design Philosophy — The Quiet Workbench
 
-Dabbler preserves the **calm, focused, minimalist utility aesthetic** of `/Users/mohammad/coding/tools` while letting each operating system shine natively:
+Dabbler is a calm, minimal, native desktop media utility inspired by the restraint of **Things 3**, **Linear**, **Apple Notes**, and **Transmit**. Every platform (macOS SwiftUI + AppKit, Windows WinUI 3 + Fluent 2, Linux GTK4 + Libadwaita) shares one disciplined visual language built on typography, generous whitespace, and native craft.
 
-- **Shared Information Architecture**: Same workflow, mental model, labels, states, and capabilities across macOS, Windows, and Linux.
-- **Native Look & Feel**: Never mimic HTML/CSS widgets clumsily. Use native SwiftUI controls on macOS, WinUI 3 Fluent/Mica controls on Windows, and Libadwaita/GTK4 widgets on Linux, honoring each platform's Human Interface Guidelines (HIG), system fonts, native scrollbars, keyboard shortcuts, and light/dark system appearance.
-- **Zero-Friction Core Loop**: Paste URL -> (optional Format/Resolution/Firefox cookies) -> press Enter / click Download -> live tabular-nums progress -> Reveal saved file in one click.
+### Non-Negotiable Visual Rules
+1. **Zero Gradients, Zero Glows, Zero Ambient Washes**: Never use decorative background radial/linear washes, gradient progress bars, gradient CTA buttons, colored drop shadows, or window-wide pink/red source tinting.
+2. **Flat Luminance Stepping & Collapsible Sidebar, Not Cards-in-Cards**: Replace floating rounded cards with a calm, focused main capture surface paired with a **collapsible right `Downloads` sidebar** (`All | Active | History`) that starts **closed by default** and opens natively on demand (inline on wide windows `>= 820`, overlay on narrow windows `< 820`). Organize content inside each surface with generous whitespace and subtle `1px` hairlines.
+3. **Zero Pill & Border Soup**:
+   - Never wrap static metadata (`MP4 1080p`, `42.8 MiB`, `3.4 MiB/s`, `ETA 00:12`, `3 lines`) in bordered pills or badges. Render metadata as clean, well-spaced typographic text.
+   - Never nest bordered buttons inside bordered input boxes (`Paste`, `Clear`, `Browse…` inside inputs are quiet and borderless).
+   - Never render a boxed multi-step pipeline stepper, dashed drop-zone box, or `32×32` colored icon boxes in list rows.
+   - Never sprinkle colored status dots across every row or pill; reserve a tiny `6pt` dot strictly for failures or actionable tool issues (`Tools Issue` / `Failed`).
+4. **One Matte Primary CTA + One Calm Accent**:
+   - Primary CTA uses crisp **matte monochrome ink** (`#18181B` with `#FFFFFF` label in Light; `#F4F4F5` with `#111214` label in Dark) — zero glow, zero gradient, unmistakable focal hierarchy.
+   - Interactive focus rings, flat `4pt` progress fills, and active download highlights use **one calm solid blue accent** (`#2563EB` Light / `#60A5FA` Dark).
+   - YouTube and Instagram are distinguished cleanly via minimal monochrome icons and labels — never by recoloring the whole window.
+5. **Strict Architectural Invariant**: 100% of domain logic stays in `crates/downloader-core`. Zero breaking changes to `crates/downloader-ffi` or core DTOs.
 
 ---
 
-## 2. Main Window Layout
+## 2. Focused Layout & Toggleable Downloads Sidebar
 
-Single focused window (`min width 540pt`, default `760 x 720pt`, comfortable centered content column up to `820pt` max width):
+### 2.1 Window Dimensions & Breakpoint
+
+| Metric | Value | Notes |
+|---|---|---|
+| **Default Window Size** | `700–720 × 600` (macOS `700 × 600`, Windows/Linux `720 × 600`) | Launches focused and uncluttered with the `Downloads` sidebar collapsed |
+| **Minimum Window Size** | `540 × 560` | Clean split-screen tiling with zero clipped controls |
+| **Main Pane Comfortable Max Width** | `660` (centered when sidebar is closed) | Prevents inputs from stretching awkwardly on wide windows |
+| **Downloads Sidebar Width** | `280–360pt` *(ideal `320–330pt`)* | Starts **collapsed (`false`)** by default; toggled via header icon or `Cmd+Shift+D` / `Ctrl+Shift+D` |
+| **Sidebar Presentation Breakpoint** | **`>= 820`** Inline trailing pane · **`< 820`** Native overlay drawer | Smoothly overlays on narrow windows without cramping capture controls |
+
+### 2.2 Default View (Downloads Sidebar Collapsed)
 
 ```text
 +-----------------------------------------------------------------------+
-| [Icon] Dabbler                        [Tools: Ready ●] [Theme] [Gear] |
+| Dabbler                                      [Theme]  [Gear]  [◧ 1]   |
 +-----------------------------------------------------------------------+
-|  [  YouTube  |  Instagram  ]                                          |
 |                                                                       |
-|  PASTE A YOUTUBE LINK                                                 |
-|  [ https://youtube.com/watch?v=...                     ] [Paste]      |
+|    [ YouTube | Instagram ]                                            |
 |                                                                       |
-|  FORMAT                 RESOLUTION            COOKIES                 |
-|  [ Video | Audio MP3 ]  [ 1080p v ]           [x] Firefox cookies     |
+|    +-------------------------------------------------------------+    |
+|    | https://youtube.com/watch?v=...                     × Paste |    |
+|    +-------------------------------------------------------------+    |
 |                                                                       |
-|  > Advanced Cookies (Browser / cookies.txt)                           |
+|    [ Video | Audio MP3 ]   [ 1080p | 720p | 480p ]                    |
 |                                                                       |
-|  [Folder Icon] ~/Downloads           [Browse...]   [  Download  ]     |
-|  (inline validation error, if any)                                    |
+|    [✓] Firefox cookies       Advanced cookies ▸                       |
+|                                                                       |
+|    📁 ~/Downloads  Change…                           [ Download ]     |
+|                                                                       |
+|    ---------------------------------------------------------------    |
+|                                                                       |
+|    Synthwave Architecture (4K)                             Cancel     |
+|    64.2%   Downloading video · Item 1 of 3                            |
+|    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━──────────────────────────────────    |
+|    42.8 MiB · 3.4 MiB/s · ETA 00:12                                   |
+|                                                                       |
+|    ---------------------------------------------------------------    |
+|    ▸ Activity Log (12)                                       Copy     |
 +-----------------------------------------------------------------------+
-|  Status                                            [ Downloading ]    |
-|  Downloading video (Item 1 of 3)                   [   Cancel    ]    |
-|  64.2%                                                                |
-|  [==========================>----------------]                        |
-|  42.8 MiB · 3.4 MiB/s · ETA 00:12                                     |
-+-----------------------------------------------------------------------+
-|  Queue & Recent (2)                                     [Clear Done]  |
-|  • My Playlist Track 2      [Queued]                   [Cancel]       |
-|  • reel_uploader_abc.mp4    [Completed]       [Reveal] [Copy URL]     |
-+-----------------------------------------------------------------------+
-|  > Activity Log                                        show output    |
-|    (collapsible monospace ANSI-cleaned log + [Copy Log] button)       |
-+-----------------------------------------------------------------------+
+```
+
+### 2.3 Expanded View (Downloads Sidebar Toggled Open, `width >= 820` Inline / `< 820` Overlay)
+
+```text
++---------------------------------------------------------------------------------------------+
+| Dabbler                                                            [Theme]  [Gear]  [◧]     |
++---------------------------------------------------------------------------------------------+
+|                                                    |                                        |
+|  [ YouTube | Instagram ]                           |  Downloads                      Clear  |
+|                                                    |  All 5   Active 2   History 3          |
+|  +----------------------------------------------+  |  ------------------------------------  |
+|  | https://youtube.com/watch?v=...      × Paste |  |  ▶  Synthwave Architecture (4K)    ×   |
+|  +----------------------------------------------+  |     MP4 1080p · Downloading 64%        |
+|                                                    |     ━━━━━━━━━━━━──────                 |
+|  [ Video | Audio MP3 ]   [ 1080p | 720p | 480p ]   |  ------------------------------------  |
+|                                                    |  ◉  Industrial Design Desk Tour    ×   |
+|  [✓] Firefox cookies       Advanced cookies ▸      |     Instagram · Queued                 |
+|                                                    |  ------------------------------------  |
+|  📁 ~/Downloads  Change…            [ Download ]   |  ◉  Kyoto Morning Coffee Reel   📁 🔗 🗑|
+|                                                    |     Instagram · Completed              |
+|  ------------------------------------------------  |  ------------------------------------  |
+|                                                    |  ▶  Lo-Fi Study Beats           📁 🔗 🗑|
+|  Synthwave Architecture (4K)              Cancel   |     MP3 192k · Completed               |
+|  64.2%   Downloading video · Item 1 of 3           |  ------------------------------------  |
+|  ━━━━━━━━━━━━━━━━━━━━━━━━━━━─────────────────────  |  ▶  Members-Only Clip           ↻ 🔗 🗑|
+|  42.8 MiB · 3.4 MiB/s · ETA 00:12                  |     MP4 720p · ● Failed                |
+|                                                    |                                        |
+|  ------------------------------------------------  |                                        |
+|  ▸ Activity Log (12)                        Copy   |                                        |
++---------------------------------------------------------------------------------------------+
 ```
 
 ---
 
-## 3. Section-by-Section Behavior
+## 3. Section-by-Section Specification
 
-### 3.1 Header / Toolbar
-- **Brand**: Dabbler app icon badge + `"Dabbler"` + subtle subtitle `"YouTube & Instagram"`.
-- **Tool Readiness Chip**:
-  - Replaces the old `"Server Online / Offline"` chip from `/Users/mohammad/coding/tools`.
-  - States:
-    - `Checking` (neutral dot)
-    - `Ready` (green dot) — `yt-dlp`, `ffmpeg`, `deno` verified
-    - `Updating` (blue/accent spinner) — `yt-dlp` self-update running
-    - `Tools Issue` (amber/red dot) — clickable, opens **Settings > Tools** sheet/window.
-- **Theme Switcher**: Cycles or selects `System` / `Light` / `Dark` (persisted via `settings.theme`).
-- **Settings Button**: Opens native Settings window/sheet (`Cmd+,` on macOS, `Ctrl+,` on Windows/Linux).
+### 3.1 Minimal Logo-Free Header / Toolbar (`44–48pt` height)
+Pinned at the top of the window — never scrolls away:
 
-### 3.2 Hero Download Card
-- **Source Switcher (2 tabs)**:
-  1. **YouTube** (`DownloadTarget::YouTube`)
-  2. **Instagram** (`DownloadTarget::Instagram`)
-  - If `settings.auto_detect_url_target` is enabled and the user pastes an Instagram URL while on the YouTube tab (or vice versa), automatically switch tabs and show a subtle non-intrusive hint/toast (`Switched to Instagram`).
-- **URL Input**:
-  - Prominent single-line text input with clear label (`"Paste a YouTube link"` / `"Paste an Instagram link"`) and placeholder (`"https://youtube.com/watch?v=..."` / `"https://instagram.com/reel/..."`).
-  - Trailing **Paste** button (or clear button when populated) for effortless mouse usage.
-  - Pressing `Enter` submits the download immediately.
-- **YouTube Options**:
-  - **Format**: Segmented control: `Video` (MP4) | `Audio MP3`.
-  - **Resolution**: Dropdown (`1080p`, `720p`, `480p`). Automatically **hidden** (or collapsed smoothly) when `Audio MP3` is selected.
-  - **Cookies**: `Firefox cookies` checkbox (primary zero-friction toggle).
-- **Instagram Options**:
-  - **Cookies**: `Firefox cookies` checkbox.
-- **Advanced Cookies Disclosure** (collapsed by default on both tabs):
-  - Radio / selector allowing:
-    - `None`
-    - `Other Browser`: dropdown populated from `supported_browsers()` (shows detected badge next to installed browsers; Safari shown on macOS only).
-    - `Netscape cookies.txt`: read-only path display + native file picker (`*.txt`).
-  - Checking the top-level `Firefox cookies` box resets Advanced selection to `FirefoxDefault`, and choosing an Advanced source unchecks `Firefox cookies` — guaranteeing the mutual-exclusivity rule visually so users rarely hit validation errors.
-- **Save Folder Strip**:
-  - Folder icon + editable path text field + native **`Browse...`** button invoking the OS folder picker (`NSOpenPanel` / `FolderPicker` / `GtkFileDialog`).
-  - Selecting a folder via `Browse...` or committing edits persists `output_dir` immediately via `set_output_dir()`.
-- **Primary Action Button**:
-  - Label adapts dynamically:
-    - Idle & YouTube Video -> `"Download"`
-    - Idle & YouTube Audio MP3 -> `"Download MP3"`
-    - Idle & Instagram -> `"Download"`
-    - Another job is actively running -> `"Add to Queue"` (still enabled — never locked out while downloading!).
-- **Inline Form Error**:
-  - Displays validation messages (`"URL is required."`, `"Enter a valid YouTube link."`, etc.) directly above the footer in semantic danger color without opening disruptive modal dialogs.
+- **Leading / Window Title**: Plain, crisp **`"Dabbler"`** text only (`14pt` Semibold or native OS window title). **Do NOT render the app icon logo inside the window header/titlebar** (keep the app icon exclusively for OS Dock, Finder, Taskbar, and Application Launcher integration) and **no `"YouTube & Instagram"` subtitle**.
+- **Trailing**:
+  1. **Conditional Tool Status Indicator** (clickable → opens **Settings > Tools**):
+     - **Hidden completely** when `health` is `Ready` or initial `Checking` — so the resting top-right header remains calm and uncluttered.
+     - Shown **only** when attention or active update feedback is needed:
+       - `Updating` → quiet mini spinner + `"Updating…"` (borderless muted text)
+       - `Degraded` / `Missing` → `"Tools Issue"` with small `6pt` dot in semantic warning/danger color (subtle flat tint allowed only on this issue state)
+     - Tooltip shows `sidecarStatus.summaryMessage`.
+     - *(Compatibility note: Presenter models and `Settings > Tools` retain full status strings like `"Tools: Ready"` for detailed diagnostics and existing unit tests.)*
+  2. **Theme Switcher**: Borderless icon button cycling `System` → `Light` → `Dark` → `System` (persisted via `settings.theme`; tooltip announces current mode).
+  3. **Settings Trigger**: Borderless gear icon button opening native Settings (`Cmd+,` on macOS, `Ctrl+,` on Windows/Linux).
+  4. **Downloads Sidebar Toggle**: Borderless right-sidebar icon button (`sidebar.right` on macOS, Fluent right-pane icon on Windows, `sidebar-show-right-symbolic` on Linux; tooltip `"Toggle Downloads Sidebar (⌘⇧D)"` / `"Toggle Downloads Sidebar (Ctrl+Shift+D)"`). When the sidebar is **collapsed** and `activeAndQueuedCount > 0`, displays a quiet tabular count right beside the icon so active background queue work remains glanceable.
 
-### 3.3 Active Status & Progress Panel
-- Displays the currently running job (or the most recently completed/failed job if queue is idle).
-- **Status Header**: Title (`"Status"`), phase label (`"Ready when you are."`, `"Preparing..."`, `"Downloading"`, `"Merging video & audio..."`, `"Converting to MP3..."`, `"Completed"`, `"Cancelled"`, or concise error summary), and semantic **State Pill** (`Idle`, `Queued`, `Running`, `Done`, `Error`, `Cancelled`).
-- **Hero Percentage**: Large tabular-numeral readout (`44pt` active, `32pt` idle: `—` when idle, `…` when indeterminate, `64.2%` when downloading, `100%` when done).
-- **Progress Bar**: Smooth linear bar (indeterminate pulse during `Preparing` and `Processing`; determinate `0..100` during `Downloading`).
-- **Meta Line**:
-  - While downloading: `"42.8 MiB · 3.4 MiB/s · ETA 00:12"` (plus `" · Item 2 of 8"` for playlists).
-  - When idle/completed: `"Saving to /Users/you/Downloads"`.
-- **Actionable Error Callout** (shown when `state == Failed` and `error_hint` is present):
-  - Displays the enriched hint (e.g., `"Enable Firefox cookies and retry"` or `"Close Chrome completely..."`) plus quick buttons (`Retry`, and if macOS Safari FDA error, `Open Privacy Settings`).
-- **Quick Actions**: `Cancel` button while active; `Reveal File` button upon completion.
+### 3.2 Capture Area (Top of Left Main Pane — Open Surface, `28pt` Horizontal / `24pt` Vertical Padding)
+Sits directly on the flat primary canvas (`surface.primary`) with **no outer card border**:
 
-### 3.4 Queue & Recent Downloads Panel
-- Shows active queued items and recent history (collapsible or tabbed `Queue` / `History` if more than a few rows):
-  - Each row shows: source icon, title or URL, format badge (`MP4 1080p` / `MP3 192k` / `Instagram`), status pill, and contextual actions:
-    - `Queued`: `Cancel`
-    - `Completed`: `Reveal in Finder / Explorer / Files`, `Copy URL`
-    - `Failed` / `Cancelled`: `Retry`, `Remove`
+1. **Minimal Segmented Source Tabs & Authentic Source Vector Glyphs**:
+   - **`YouTube`** (`DownloadTarget::YouTube`) | **`Instagram`** (`DownloadTarget::Instagram`) paired with minimal `14–16pt` monochrome vector glyphs:
+     - **YouTube glyph**: clean rounded-rectangle outline/silhouette with a centered play triangle.
+     - **Instagram glyph**: authentic minimal **Instagram rounded-square camera vector** — rounded outer square outline + centered circular lens + small top-right flash dot, matching stroke weight and optical size with the YouTube glyph. **Never** substitute a camera shutter aperture (`camera.aperture`) or generic DSLR camera icon.
+   - Quiet neutral recessed track (`surface.control`, `8pt` radius, `3pt` padding); active segment uses flat `surface.controlActive` + crisp `text.primary` label — **zero colored borders or glows**.
+   - Auto-detect target switching (`settings.auto_detect_url_target`): switches tabs seamlessly when pasting a link from the other source and shows a quiet transient toast (`"Switched to Instagram"` / `"Switched to YouTube"`). **No persistent detected-link pill.**
 
-### 3.5 Collapsible Activity Log
-- Collapsed by default (`"Activity Log"` + `"Show output"` / `"Hide output"`).
-- Expands into a dark-surface monospace viewer (`max height ~280pt`, auto-scrolling to bottom when pinned) displaying ANSI-stripped `yt-dlp` and staging rename logs.
-- Includes a **`Copy Log`** button for easy troubleshooting.
+2. **Calm Command-Bar URL Input (`44pt` height)**:
+   - Single-line text field (`14pt` body, `10pt` radius, `surface.input`, `1px` `border.control` at rest, crisp `1.5px` solid `accent.primary` focus ring when focused — no outer glow shadow).
+   - Contextual placeholder: `"Paste a YouTube link..."` / `"Paste an Instagram link..."` (accessible label names the active target clearly; no screaming uppercase `PASTE A YOUTUBE LINK` visual heading).
+   - **Inline Borderless Trailing Actions**:
+     - When populated: subtle `×` icon (`Clear`, refocuses input).
+     - Quiet borderless `Paste` text button (`text.secondary` → `text.primary` on hover; tooltip shows `⌘⇧V` / `Ctrl+Shift+V`).
+   - Pressing `Enter` / `Return` immediately submits the download.
+   - Dropping a URL or text anywhere on the window populates the URL input, runs auto-detect if enabled, and highlights the URL input border cleanly in `accent.primary` while dragging.
 
-### 3.6 Settings Sheet / Window
-Two clean sections:
+3. **Quiet Inline Options (Zero Uppercase Headings)**:
+   - **Row 1 — YouTube Format & Resolution** (visible only when `selectedTarget == YouTube`):
+     - Compact flat segmented **`Video`** | **`Audio MP3`** (`32pt` height, neutral `surface.control` track).
+     - Adjacent compact flat segmented **`1080p`** | **`720p`** | **`480p`** (`32pt` height, smoothly hidden/collapsed when `Audio MP3` is selected or on Instagram).
+   - **Row 2 — Cookies** (visible on both YouTube & Instagram):
+     - Clean native **`Firefox cookies`** checkbox/toggle.
+     - Adjacent quiet borderless text disclosure: **`Advanced cookies ▸`** (rotates to `▾` when open; appends quiet muted text like `· Chrome` or `· cookies.txt` if an alternate source is active — no bordered badge).
+   - **Inline Advanced Cookies Disclosure** (collapsed by default):
+     - Indented cleanly beneath Row 2 with a subtle `2px` left vertical hairline (not a boxed card):
+       - Flat segmented mode selector: `None` | `Other Browser` | `cookies.txt`.
+       - `Other Browser`: native browser picker from `supported_browsers()` (marking installed browsers with `Detected`; Safari on macOS only) + calm 1-line OS note (macOS Safari `Open Privacy Settings` link & Keychain note; Windows DPAPI/lock note; Linux Flatpak note when in Flatpak).
+       - `cookies.txt`: muted truncated path + quiet `Choose…` and `Clear` actions.
+     - Enforces strict visual mutual exclusivity (`Firefox cookies` on resets Advanced to `None`; selecting an Advanced source unchecks `Firefox cookies`).
+
+4. **Inline Validation Error** (hidden unless error active):
+   - Clean flat `semantic.dangerBg` strip (`8pt` radius, `10pt 12pt` padding, no harsh outline) with subtle error icon, selectable error text in `semantic.danger`, and assertive screen-reader announcement.
+
+5. **Clean Action Footer**:
+   - **Left — Quiet Destination Selector**: Small muted folder icon + clean editable/middle-truncated path (`~/Downloads`, commits on `Enter`/blur via `set_output_dir()`) + subtle borderless **`Change…`** (or `Browse…`) button (`Cmd+O` / `Ctrl+O`). Not enclosed in a heavy bordered capsule.
+   - **Right — Single Matte Primary CTA Button**:
+     - `38–40pt` height, `9pt` radius, `18pt` horizontal padding, solid `cta.bg` fill with `cta.fg` semibold label (**no gradient, no glow shadow**).
+     - Exact dynamic labels preserved:
+       - Idle & YouTube Video → **`"Download"`**
+       - Idle & YouTube Audio MP3 → **`"Download MP3"`**
+       - Idle & Instagram → **`"Download"`**
+       - Another job actively running → **`"Add to Queue"`** (always enabled).
+
+### 3.3 Minimal Transfer Status Section (Middle of Left Main Pane)
+Separated from the capture controls above by a single `1px` `border.hairline` — **no surrounding card box, no 4-step pipeline stepper, no bordered telemetry chips**:
+
+#### Idle State (`focalJob == nil`)
+- Renders one calm, uncrowded block (zero dashed drop-zone box, zero empty `0%` progress bar, zero giant `—`):
+  - Primary quiet line: `"Ready · Drop a link or press ⌘⇧V to paste"` (Windows/Linux: `"Ready · Drop a link or press Ctrl+Shift+V to paste"`).
+  - Subtle secondary line: `"Saving to <output_dir>"`.
+- *(Compatibility note: Presenter models retain `HeroPercentText = "—"`, `StatusPhaseLabel = "Ready when you are."`, `StatusPillLabel = "Idle"`, and `MetaLineText = "Saving to ..."` so existing unit tests stay green.)*
+
+#### Active / Completed / Failed / Cancelled State (`focalJob != nil`)
+1. **Header Line**:
+   - Left: Job title (`13.5–14pt` Medium, `text.primary`, 1-line truncated).
+   - Right: Single quiet contextual action button (`Cancel` while queued/active, `Reveal in Finder / Explorer / Files` when completed, `Retry` when failed/cancelled) — clean borderless or subtle native button, never a loud bordered icon-box.
+2. **Progress Readout Line**:
+   - Refined tabular-numeral readout (`28–32pt` Semibold, `tnum`: `64.2%`, `100%`, `…` when indeterminate, `—` when unknown) beside concise muted phase text (`"Downloading video · Item 1 of 3"`, `"Preparing…"`, `"Merging video & audio…"`, `"Converting to MP3…"`, `"Completed"`, `"Cancelled"`, or concise error summary).
+3. **Flat `4pt` Progress Bar**:
+   - Crisp `4pt`-tall rounded track (`cornerRadius: 2`, `border.hairline` background, **flat solid fill — zero gradient**):
+     - Active (`Preparing`, `Downloading`, `Processing`) → `accent.primary` (smooth indeterminate pulse during `Preparing`/`Processing` or unknown percent, respecting Reduced Motion)
+     - `Completed` → `semantic.success` (`100%`)
+     - `Failed` → `semantic.danger`
+     - `Cancelled` / `Queued` → `text.tertiary`
+4. **Single Typographic Metadata Line**:
+   - One clean `12pt` tabular-nums line in `text.secondary` (zero bordered chips):
+     - Downloading: `42.8 MiB · 3.4 MiB/s · ETA 00:12` (with ` · Item 2 of 8` for playlists)
+     - Completed: `Saved <filename> to <output_dir>` (or `Saved N files to <output_dir>`)
+     - Otherwise: `Saving to <output_dir>`
+5. **Actionable Error Notice** (shown only when `state == Failed`):
+   - Flat `semantic.dangerBg` inset block (`8pt` radius, `12pt` padding, no heavy border) displaying selectable `job.error` headline, `job.error_hint` body, and clean recovery actions:
+     - **`Retry`**
+     - **`Use Firefox Cookies & Retry`** (shown when `error_hint` mentions `"Firefox"` and Firefox cookies are not currently enabled)
+     - **`Open Privacy Settings`** (macOS only, when `error_hint` mentions `"Full Disk Access"`).
+
+### 3.4 Quiet Activity Log Disclosure (Bottom of Left Main Pane)
+Separated by a single `1px` `border.hairline` — **no outer card frame**:
+
+- **Collapsed Row (`36pt` height)**:
+  - Disclosure chevron (`▸` / `▾`) + `"Activity Log"` (`13pt` Medium, `text.secondary`) + quiet tabular line count (`"(12)"` when non-empty) + borderless **`Copy`** button on the right (enabled when logs exist). Toggled by click or `Cmd+Shift+L` / `Ctrl+Shift+L`.
+- **Expanded Monospace Pane**:
+  - Clean flat monospace scroll area (`11.5pt` mono, `140–240pt` height, `8pt` radius, `log.bg` surface, selectable text, auto-scrolling to bottom).
+  - Restrained readability only: plain `log.text` for normal output, muted `semantic.danger` for lines containing `ERROR`, muted `semantic.warning` for lines containing `WARNING`. **No multi-color rainbow syntax highlighting.** Clipboard copy always exports clean plain text.
+
+### 3.5 Collapsible Right Downloads Sidebar (`280–360pt`, `surface.sidebar`)
+Starts **collapsed (`false`)** by default so the app launches clean and focused. Toggled on demand via the top-right Sidebar button or `Cmd+Shift+D` / `Ctrl+Shift+D`. When open, displays flush inline beside the Main Pane on wide windows (`>= 820`, separated by a `1px` vertical hairline) or as a smooth native overlay drawer on narrow windows (`< 820`). Active transfer progress remains directly visible in the Main Pane even while the sidebar is closed:
+
+1. **Header (`20pt` horizontal padding)**:
+   - `"Downloads"` (`14pt` Semibold, `text.primary`) on the left.
+   - Quiet borderless **`Clear`** action or menu (`Clear Done` / `Clear History`) on the right (visible only when clearable items exist).
+2. **Minimal Filter Tabs**:
+   - Three clean horizontal text tabs: **`All`** · **`Active`** · **`History`** (with quiet inline counts, e.g., `All 5`, `Active 1`, `History 4`).
+   - Active tab uses `text.primary` Semibold with a crisp `2px` bottom underline (or ultra-subtle `surface.hover` fill) — **no outer boxed container, no colored dots**.
+   - Filtering is purely presentation-layer over existing `jobs` + deduplicated `history` (`Active` = `Preparing`/`Downloading`/`Processing`/`Queued`; `History` = terminal session jobs + persisted history).
+3. **Airy, Scannable Rows**:
+   - Separated by inset `1px` `border.hairline` dividers (subtle `surface.hover` on pointer hover — **no inner cards, no `32×32` colored icon squares, no bordered format/status pills**):
+     - **Leading**: Crisp `14–16pt` monochrome/muted authentic source vector glyph (YouTube rounded-rectangle play / Instagram rounded-square camera with centered lens + top-right dot).
+     - **Center**:
+       - Title (`13pt` Medium, `text.primary`, 1-line ellipsis, full URL tooltip on hover).
+       - Single quiet metadata line (`12pt`, `text.secondary`, `tnum`): `<format> · <status>` (e.g., `MP4 1080p · Downloading 64%`, `Instagram · Queued`, `MP3 192k · Completed`, `MP4 720p · Failed`). Apply subtle semantic text color **only** to the status word (`accent.primary` active, `semantic.success` completed, `semantic.danger` failed with optional tiny `6pt` dot, `text.secondary` queued/cancelled).
+       - Thin **`2pt` flat progress hairline** underneath the metadata line **only** on actively downloading rows (`accent.primary` flat fill on `border.hairline` track).
+     - **Trailing**: Quiet borderless `14pt` icon quick-actions (`text.tertiary` → `text.primary` on hover, with tooltips and explicit accessible labels):
+       - `Queued` / Active: **Cancel** (`×`)
+       - `Completed`: **Reveal in Finder / Explorer / Files** (folder), **Copy URL** (link/copy), **Remove** (trash on history/terminal items)
+       - `Failed` / `Cancelled`: **Retry** (refresh), **Copy URL**, **Remove** (trash).
+4. **Quiet Empty State**:
+   - Centered muted copy (`"No downloads yet"`, `"No active downloads"`, `"No history yet"`) in `text.tertiary` — calm and uncluttered.
+
+### 3.6 Settings / Preferences Window
+Clean native grouped preferences across two tabs/pages (no heavy visual chrome):
+
 1. **General**:
-   - Default output folder + `Browse...`
+   - Default output folder + **`Browse…`**
    - Appearance (`System`, `Light`, `Dark`)
-   - Default YouTube format & resolution
-   - Default `Firefox cookies` preference
-   - Auto-switch tab on pasted URL (`on` / `off`)
-   - Max concurrent downloads (`1` recommended, up to `3`)
-2. **Tools (Sidecars)**:
-   - Displays version & path for `yt-dlp`, `ffmpeg`, and `deno`.
-   - **`Check for yt-dlp Updates`** button (triggers `trigger_yt_dlp_update()` with inline progress spinner).
-   - Toggle: `"Check for yt-dlp updates automatically"`.
+   - Default YouTube format (`Video (MP4)`, `Audio MP3 (192 kbps)`) & Default YouTube resolution (`1080p`, `720p`, `480p`)
+   - Toggle: `"Enable Firefox cookies by default"`
+   - Toggle: `"Auto-switch tab when pasting a YouTube or Instagram link"`
+   - `Max concurrent downloads` (`1` recommended, bounded `1..=3`)
+   - Toggle: `"Allow system PATH fallback for tools"`
+2. **Tools (Managed Sidecars)**:
+   - Clean summary row showing health status, summary message, **`Refresh`** / **`Re-check`**, and matte **`Check for yt-dlp Updates`** button (with inline spinner while updating).
+   - Clean rows for **`yt-dlp`**, **`FFmpeg / FFprobe`**, and **`Deno (YouTube EJS)`**: availability check/warning icon, tabular version string (`Updated` muted label when `is_user_updated`), and selectable monospace resolved path.
+   - Toggle: `"Check for yt-dlp updates automatically"` (SHA-256 verified).
 
 ---
 
-## 4. Visual Tokens Reference (Adapted from `/Users/mohammad/coding/tools`)
+## 4. Minimal Visual Design Tokens (Light & Dark)
 
-Platform apps should map these semantic tokens onto their native system equivalents first, using these hex values as reference accents and dark/light parity checks:
+Every foreground/background pair meets **WCAG AA (`>= 4.5:1` text, `>= 3:1` controls)**. No gradients exist in this token table.
 
-| Semantic Token | Light Reference | Dark Reference | Native Mapping Guidance |
+### 4.1 Color Tokens
+
+| Role | Token | Light Mode | Dark Mode | Usage |
+|---|---|---|---|---|
+| **Primary Pane** | `surface.primary` | `#FFFFFF` | `#141518` | Left capture, transfer status & log pane |
+| **Sidebar Pane** | `surface.sidebar` | `#F6F7F9` | `#101114` | Right Downloads sidebar |
+| **Input Surface** | `surface.input` | `#FFFFFF` | `#1A1B1F` | URL input & text fields |
+| **Segmented Track** | `surface.control` | `#F1F2F5` | `#1C1D22` | Flat neutral segmented tracks (source, format, resolution) |
+| **Active Segment** | `surface.controlActive` | `#FFFFFF` | `#272930` | Active segment fill inside neutral track |
+| **Subtle Hover** | `surface.hover` | `rgba(0, 0, 0, 0.04)` | `rgba(255, 255, 255, 0.05)` | Row hover & borderless icon button hover |
+| **Hairline Divider** | `border.hairline` | `rgba(0, 0, 0, 0.08)` | `rgba(255, 255, 255, 0.08)` | Pane split, header border, section & row hairlines |
+| **Control Border** | `border.control` | `rgba(0, 0, 0, 0.14)` | `rgba(255, 255, 255, 0.13)` | Resting border on URL & text inputs |
+| **Primary Text** | `text.primary` | `#111214` | `#F3F4F6` | Titles, inputs, active labels, hero percentage |
+| **Secondary Text** | `text.secondary` | `#5B616E` | `#9CA3AF` | Metadata lines, hints, inactive tabs |
+| **Tertiary Text** | `text.tertiary` | `#8A909E` | `#6B7280` | Placeholders, resting action icons, empty states |
+| **Matte Primary CTA** | `cta.bg` / `cta.fg` | `#18181B` / `#FFFFFF` *(hover `#27272A`)* | `#F4F4F5` / `#111214` *(hover `#FFFFFF`)* | Single matte Download button (17:1 contrast, zero glow) |
+| **Calm Accent** | `accent.primary` | `#2563EB` | `#60A5FA` | Focus ring, flat `4pt` / `2pt` progress bars, active status word, links |
+| **Success** | `semantic.success` / `Bg` | `#15803D` / `#F0FDF4` | `#4ADE80` / `rgba(74, 222, 128, 0.10)` | Completed status & fill, `Settings > Tools` healthy indicators |
+| **Warning** | `semantic.warning` / `Bg` | `#B45309` / `#FFFBEB` | `#FBBF24` / `rgba(251, 191, 36, 0.10)` | Degraded tools, Activity Log warnings |
+| **Danger** | `semantic.danger` / `Bg` | `#DC2626` / `#FEF2F2` | `#F87171` / `rgba(248, 113, 113, 0.10)` | Validation errors, Failed status, recovery notice, log errors |
+| **Activity Log** | `log.bg` / `log.text` | `#F6F7F9` / `#27272A` | `#0E0F12` / `#D4D4D8` | Calm flat monospace pane (harmonizes with Light & Dark) |
+
+### 4.2 Typography Scale
+
+| Role | Size | Weight | Notes |
 |---|---|---|---|
-| Accent / Primary CTA | `#2563EB` | `#60A5FA` | macOS: `.accentColor` / system blue; Windows: `AccentFillColorDefaultBrush`; Linux: Adwaita `.suggested-action` |
-| Success | `#15803D` / bg `#F0FDF4` | `#4ADE80` / bg `rgba(74,222,128,0.10)` | Semantic green status badge & online dot |
-| Danger / Error | `#B91C1C` / bg `#FEF2F2` | `#F87171` / bg `rgba(248,113,113,0.10)` | Semantic red error callout & pill |
-| Log Surface | `#0F0F12` text `#E4E4E7` | `#07070A` text `#D4D4D8` | High-contrast terminal monospace container |
-| Numeric Progress | Tabular numerals (`tnum`) | Tabular numerals (`tnum`) | SwiftUI `.monospacedDigit()`, WinUI `Typography.NumeralAlignment="Tabular"`, GTK `font-variant-numeric: tabular-nums` |
+| **Transfer Percentage** | `28–32pt` | Semibold (`600`) | **Tabular numerals (`tnum`)**, `-0.02em` tracking — refined, never oversized |
+| **Header / Pane Heading** | `14pt` | Semibold (`600`) | `"Dabbler"`, `"Downloads"` |
+| **URL Input** | `14pt` | Regular (`400`) | Clean single-line input |
+| **Body & Row Title** | `13pt` | Medium (`500`) titles · Regular (`400`) body | 1-line truncated row titles |
+| **Metadata & Tabs** | `12pt` | Regular (`400`) · Medium (`500`) active | **Tabular numerals (`tnum`)** for speed, size, ETA, counts |
+| **Activity Log** | `11.5pt` | Regular (`400`) | System monospace (`SF Mono` / `Cascadia Mono` / `monospace`), line-height `1.45` |
+
+### 4.3 Radii, Spacing & Motion
+
+- **Radii**: URL input `10pt`, Primary CTA `9pt`, Segmented tracks `8pt` (segments `6pt`), Error notice & log surface `8pt`, Progress bar `2pt` (`4pt` height; `1pt` for `2pt` row hairline).
+- **Spacing**: Left pane padding `28pt` horizontal / `24pt` vertical; Right sidebar padding `20pt` horizontal / `18pt` vertical; Section vertical spacing `16–20pt`; Inline control gap `8–12pt`.
+- **Motion (strictly honoring Reduced Motion)**:
+  - Subtle `150ms ease-out` for disclosure reveal, Resolution segmented hide/show, and hover fills.
+  - Smooth `120ms linear` progress fill updates.
+  - **Reduced Motion Active**: Zero slide/pulse animations; instant state switches and opacity-only toasts.
 
 ---
 
-## 5. Keyboard Shortcuts & Accessibility
+## 5. Native-First Platform Translation Rules
+
+### 5.1 macOS (`apps/macos/` — SwiftUI on macOS 14.0+ & AppKit)
+- **Window & Native Logo-Free Toolbar**:
+  - `UniversalDownloaderApp.swift`: `.defaultSize(width: 700, height: 600)`, `.frame(minWidth: 540, minHeight: 560)`, `.windowToolbarStyle(.unified)`.
+  - Use native `.navigationTitle("Dabbler")` on `ContentView` with **no in-window app icon logo** and **no custom `ToolbarItem(placement: .navigation)`** (avoiding macOS 26 Tahoe Liquid Glass capsule clipping around custom leading toolbar items; `AppIcon.appiconset` stays strictly for Dock/Finder).
+  - Trailing toolbar (`HeaderStatusView.swift`) hosts conditional tool status (hidden on `.ready`/`.checking`; shown only on `.updating` as spinner + `"Updating…"` or `.degraded`/`.missing` as `"Tools Issue"`), borderless Theme icon, borderless Settings gear, and the borderless **Downloads Sidebar toggle** (`sidebar.right` + quiet active count when closed and `activeAndQueuedCount > 0`).
+- **Collapsible Native Trailing Sidebar (`ContentView.swift`)**:
+  - Main Capture + Transfer Status + Activity Log pane centers cleanly (`maxWidth: 660`) on `surface.primary` when the sidebar is closed.
+  - `QueueHistorySection` lives in a smooth trailing sidebar toggled by `store.isDownloadsSidebarOpen` (default `false`, `Cmd+Shift+D` in `AppCommands.swift`): inline flush split (`300–350pt`, `1px` vertical hairline) at widths `>= 820pt`, and dismissible trailing overlay drawer (outside click, `Esc`, or `Cmd+Shift+D`) at `< 820pt`, honoring `@Environment(\.accessibilityReduceMotion)`.
+- **Minimal Theme (`StudioTheme.swift`)**:
+  - Pure flat Light/Dark tokens from Section 4 — zero ambient washes, zero gradient fills, zero glowing shadows, and zero per-source neon accents.
+  - **Critical Appearance Invariant**: Keep `NSApp.appearance` (`nil`, `.aqua`, `.darkAqua`) via `LivePlatformBridge.applyAppearance(_:)` exclusively. **Never** apply `.preferredColorScheme(_:)` to the root macOS window.
+- **Controls & Tests**:
+  - Clean flat segmented controls for Source (`YouTube | Instagram`), Format (`Video | Audio MP3`), and Resolution (`1080p | 720p | 480p`), native checkbox for `Firefox cookies`, borderless `Advanced cookies ▸` disclosure, borderless inline `Paste`/`Clear`/`Change…`, matte ink CTA, minimal Transfer Status (single quiet line when idle; `28–32pt` tabular % + flat `4pt` bar + 1 typographic meta line when active), minimal `Downloads` sidebar (`All · Active · History` underline tabs, `16pt` icons, 1 metadata line, `2pt` active hairline), and quiet inline Activity Log.
+  - Render authentic monochrome source vector glyphs (`SourceIconView`: rounded-square Instagram camera with centered circular lens + top-right flash dot, paired proportionally with a rounded-rectangle YouTube play glyph — never SF Symbol `camera.aperture`).
+  - Honor `@Environment(\.accessibilityReduceMotion)` and `@Environment(\.colorSchemeContrast)`, keep Swift 6 strict concurrency clean, and keep all `DownloaderStoreTests` & `AdvancedCookiesStateTests` passing.
+
+### 5.2 Windows (`apps/windows/` — WinUI 3 / Windows App SDK 1.7, Unpackaged .NET 8)
+- **Window Chrome & Logo-Free Pinned Header**:
+  - `MainWindow.xaml.cs`: `DefaultWidthDip = 720`, `DefaultHeightDip = 600`, `MinWidthDip = 540`, `MinHeightDip = 560`.
+  - Keep `MicaBackdrop` (`Kind="Base"`) and drag-only `AppTitleBar` hosting clean plain `"Dabbler"` titlebar text only — **no in-window icon `Image`** (`app-icon.ico` remains strictly for taskbar/executable/shortcuts).
+  - Pinned `44dip` non-scrolling header strip (Row 0 of `MainPage.xaml`, `1dip` bottom hairline) hosting conditional tool status (hidden on `Ready`/`Checking`; shown only on `Updating` or `Degraded`/`Missing` via `IsToolStatusHeaderVisible`), borderless Theme icon button, borderless Settings gear button, and the borderless **Downloads Sidebar toggle** (Fluent right-pane icon + quiet active count when `ShowClosedSidebarActiveBadge` is true, `Ctrl+Shift+D`).
+- **Collapsible Native `SplitView` Sidebar (`MainPage.xaml`)**:
+  - Native WinUI 3 `SplitView` (`PanePlacement="Right"`, `OpenPaneLength="330"`, `IsPaneOpen="{x:Bind ViewModel.IsDownloadsSidebarOpen, Mode=TwoWay}"`, `PaneBackground="{ThemeResource SidebarSurfaceBrush}"`), defaulting to `IsDownloadsSidebarOpen = false`:
+    - `SplitView.Content`: Centered (`MaxWidth="660"`) scrollable Main Capture + Transfer Status + Activity Log pane on `PrimarySurfaceBrush`.
+    - `SplitView.Pane`: `QueueHistoryList` (`Downloads` sidebar with `1dip` leading hairline).
+  - `VisualStateManager` + `<AdaptiveTrigger MinWindowWidth="820" />` sets `SplitView.DisplayMode="Inline"` on wide windows (`>= 820`) and `DisplayMode="Overlay"` on narrow windows (`< 820`).
+- **Minimal Theme Dictionaries (`App.xaml`)**:
+  - Pure flat `Light`, `Dark`, and `HighContrast` tokens matching Section 4 (`PrimarySurfaceBrush`, `SidebarSurfaceBrush`, `InputSurfaceBrush`, `ControlTrackBrush`, `ControlActiveBrush`, `HairlineBorderBrush`, `ControlBorderBrush`, `PrimaryCtaBackgroundBrush`, `PrimaryCtaForegroundBrush`, `QuietAccentBrush`, `LogSurfaceBrush`, `LogForegroundBrush`, semantic brushes) — zero gradients, zero glows, zero neon source accents.
+  - `HeroDownloadCard`, `ActiveStatusCard`, `QueueHistoryList`, `ActivityLogExpander`, and `SettingsDialog` stay clean, flat, and typographic (no outer card-in-card boxes, no bordered badges/chips, no `32×32` colored icon squares). Render authentic monochrome WinUI 3 vector glyphs (`Viewbox`/`Canvas`/`Path` bound to `Foreground` — rounded-square Instagram camera with centered lens + top-right dot, paired with rounded-rectangle YouTube play glyph, never generic Segoe `\uE722`).
+- **Invariants & Tests**:
+  - Preserve `RootGrid.RequestedTheme` + `ActualThemeChanged` caption color sync, `SettingsDialog.RequestedTheme = ActualTheme`, unpackaged SDK 1.7 compatibility, `WinRT.Interop`, `SHOpenFolderAndSelectItems`, `ITaskbarList3`, and all `UniversalDownloader.Tests` assertions (`SidecarChipLabel`, `ResolutionIndex`, `HeroPercentText`, `StatusPhaseLabel`, `StatusPillLabel`, `MetaLineText`, `QueueHeaderTitle`, `QueueAndHistoryItems`, `SelectedQueueFilter`, `SwitchToFirefoxCookiesAndRetry`, etc.).
+
+### 5.3 Linux (`apps/linux/` — GTK4 >= 4.14 & Libadwaita >= 1.5, Rust + Blueprint `.blp`)
+- **Strict Version Guardrail (Ubuntu 24.04 / CI Compatibility)**:
+  - `Cargo.toml` pins `gtk4` (`v4_14`) and `libadwaita` (`v1_5`).
+  - **DO NOT use Libadwaita 1.6+/1.7+ widgets** (`Adw.ToggleGroup`, `Adw.WrapBox`, `Adw.Spinner`, `Adw.InlineViewSwitcher`, `Adw.BottomSheet`) or **GTK 4.16+ CSS** (`color-mix()`, CSS `--custom-properties`, `@media (prefers-color-scheme: ...)`).
+  - Use strictly GTK 4.14 + Libadwaita 1.5 primitives: `Adw.ApplicationWindow` (`default-width: 720; default-height: 600; width-request: 540;`), **`Adw.OverlaySplitView`** (introduced in Libadwaita 1.4: `sidebar-position: end; show-sidebar: false; min-sidebar-width: 280; max-sidebar-width: 350;`), `Adw.Breakpoint` (`condition ("max-width: 819sp")`, setting `collapsed: true` on `Adw.OverlaySplitView` so narrow windows smoothly overlay), `Adw.ToolbarView`, logo-free `Adw.HeaderBar` (plain `"Dabbler"` title only + conditional tool status + Theme + Preferences + `Gtk.ToggleButton` `sidebar-show-right-symbolic` with quiet active count when collapsed, `Ctrl+Shift+D`), `Adw.Clamp { maximum-size: 660; }` centering main content, `Adw.ToastOverlay`, linked `Gtk.ToggleButton` groups, `Gtk.CheckButton`, `Gtk.Revealer`, `Gtk.ProgressBar`, `Gtk.Spinner`, `Gtk.DropTarget`, `Adw.ExpanderRow`, `Adw.PreferencesDialog`.
+- **Minimal Flat CSS (`resources/style.css`)**:
+  - Sync `.theme-dark`/`.theme-light`, `.high-contrast`, and `.reduced-motion` classes via `adw::StyleManager` + `gtk-enable-animations` (zero per-source window themes, gradients, or neon strokes).
+  - Style flush flat surfaces (`@primary_surface`, `@sidebar_surface`, `@hairline_border`, `@cta_bg`, `@cta_fg`, `@quiet_accent`, `@log_surface`) using `@define-color` and `alpha()` only.
+  - Keep `4px` flat solid `status_progress_bar` and `2px` flat row progress hairline; keep restrained `Gtk.TextTag` error/warning tinting only inside `log_text_view`.
+- **Compatibility Guardrails**:
+  - **Preserve all 10 `tests/gtk_smoke.rs` widget IDs**: `main_window`, `toast_overlay`, `url_entry`, `advanced_cookies_expander`, `status_progress_bar`, `activity_log_expander`, `preferences_dialog`, `pref_update_ytdlp_btn`, `queue_row`, `row_reveal_btn`.
+  - Keep existing `state::model` unit tests passing (`cargo test -p universal-downloader-linux --no-default-features`): keep `ToolChipView.label` test-compatible while hiding the header button on `Ready`/`Checking` (`show_tool_status_in_header()`, showing only on `Updating` or `Degraded`/`Missing`, and never showing a `"YouTube & Instagram"` header subtitle). Use authentic `16×16` monochrome symbolic SVGs (`ud-instagram-symbolic.svg` rounded-square camera + centered lens + top-right dot, paired with `ud-youtube-symbolic.svg`) registered in `resources.gresource.xml`.
+
+---
+
+## 6. Keyboard Shortcuts & Accessibility
+
+Every shortcut and accessibility guarantee remains intact across all 3 platforms:
 
 | Action | macOS | Windows & Linux |
 |---|---|---|
 | Focus URL Input | `Cmd + L` | `Ctrl + L` |
 | Paste & Focus URL | `Cmd + Shift + V` | `Ctrl + Shift + V` |
-| Start Download | `Return` | `Enter` |
+| Start Download / Add to Queue | `Return` *(or `Cmd + Return`)* | `Enter` |
 | Switch to YouTube / Instagram | `Cmd + 1` / `Cmd + 2` | `Ctrl + 1` / `Ctrl + 2` |
 | Choose Output Folder | `Cmd + O` | `Ctrl + O` |
+| Toggle Downloads Sidebar | `Cmd + Shift + D` | `Ctrl + Shift + D` |
 | Toggle Activity Log | `Cmd + Shift + L` | `Ctrl + Shift + L` |
-| Open Settings | `Cmd + ,` | `Ctrl + ,` |
-| Cancel Active Download | `Cmd + .` | `Esc` (when confirmed/focused) or `Ctrl + .` |
+| Open Settings / Preferences | `Cmd + ,` | `Ctrl + ,` |
+| Cancel Active Download | `Cmd + .` | `Ctrl + .` |
+| Quit Application | `Cmd + Q` | `Alt + F4` / `Ctrl + Q` |
 
 ### Accessibility Baseline
-- Full keyboard-only navigation across every control with visible native focus rings.
-- Screen reader announcements (`VoiceOver`, `Narrator`, `Orca`) for form validation errors, download completion, and failure states.
-- Respect OS reduced-motion preferences (disable shimmer/pulse animations when reduced motion is active).
-- Respect dynamic font scaling / high-contrast system themes.
+- Full keyboard-only navigation with crisp native focus rings across every control.
+- Explicit accessible names and tooltips on every icon-only button (`Clear`, `Reveal`, `Copy URL`, `Retry`, `Cancel`, `Remove`, `Theme`, `Settings`) and hidden visual form labels (`"Media URL"`, `"Format"`, `"Resolution"`, `"Output folder"`).
+- Live screen-reader announcements (`VoiceOver`, `Narrator`, `Orca`) for inline validation errors, download completion, and failures.
+- Strict respect for Reduced Motion (`accessibilityReduceMotion`, `UISettings.AnimationsEnabled`, `gtk-enable-animations`), High Contrast, and dynamic font scaling.

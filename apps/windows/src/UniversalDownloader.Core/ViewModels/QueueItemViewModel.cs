@@ -13,6 +13,8 @@ public sealed partial class QueueItemViewModel : ObservableObject
     public bool IsHistoryEntry { get; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsYouTubeTarget))]
+    [NotifyPropertyChangedFor(nameof(IsInstagramTarget))]
     private DownloadTarget _target;
 
     [ObservableProperty]
@@ -35,11 +37,19 @@ public sealed partial class QueueItemViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StatePill))]
+    [NotifyPropertyChangedFor(nameof(ProgressBadge))]
+    [NotifyPropertyChangedFor(nameof(RowStatusText))]
+    [NotifyPropertyChangedFor(nameof(IsFailedState))]
     [NotifyPropertyChangedFor(nameof(CanCancel))]
     [NotifyPropertyChangedFor(nameof(CanReveal))]
     [NotifyPropertyChangedFor(nameof(CanRetry))]
+    [NotifyPropertyChangedFor(nameof(CanRetryAction))]
     [NotifyPropertyChangedFor(nameof(CanRemove))]
     [NotifyPropertyChangedFor(nameof(IsActive))]
+    [NotifyPropertyChangedFor(nameof(IsActiveOrQueued))]
+    [NotifyPropertyChangedFor(nameof(ShowRowProgress))]
+    [NotifyPropertyChangedFor(nameof(IsRowProgressIndeterminate))]
+    [NotifyPropertyChangedFor(nameof(RowProgressValue))]
     private JobState _state;
 
     [ObservableProperty]
@@ -50,6 +60,9 @@ public sealed partial class QueueItemViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ProgressBadge))]
+    [NotifyPropertyChangedFor(nameof(RowStatusText))]
+    [NotifyPropertyChangedFor(nameof(IsRowProgressIndeterminate))]
+    [NotifyPropertyChangedFor(nameof(RowProgressValue))]
     private float? _percent;
 
     public long CreatedAtMs { get; }
@@ -121,7 +134,28 @@ public sealed partial class QueueItemViewModel : ObservableObject
             ? $"{Math.Clamp(p, 0f, 100f):0.0}%"
             : StatePill;
 
+    public string RowStatusText => DisplayFormatters.FormatRowStatusText(State, Percent);
+
+    public bool IsFailedState => State == JobState.Failed;
+
+    public bool IsYouTubeTarget => Target == DownloadTarget.YouTube;
+
+    public bool IsInstagramTarget => Target == DownloadTarget.Instagram;
+
     public bool IsActive => DisplayFormatters.IsActiveState(State);
+
+    public bool IsActiveOrQueued => State == JobState.Queued || DisplayFormatters.IsActiveState(State);
+
+    public bool ShowRowProgress => DisplayFormatters.IsActiveState(State);
+
+    public bool IsRowProgressIndeterminate =>
+        State is JobState.Preparing or JobState.Processing ||
+        (State == JobState.Downloading && Percent is null);
+
+    public double RowProgressValue =>
+        State == JobState.Downloading && Percent is { } p
+            ? Math.Clamp(p, 0f, 100f)
+            : 0d;
 
     public bool CanCancel =>
         !IsHistoryEntry && (State == JobState.Queued || DisplayFormatters.IsActiveState(State));
@@ -130,6 +164,9 @@ public sealed partial class QueueItemViewModel : ObservableObject
 
     public bool CanRetry =>
         !IsHistoryEntry && State is JobState.Failed or JobState.Cancelled;
+
+    public bool CanRetryAction =>
+        State is JobState.Failed or JobState.Cancelled;
 
     public bool CanRemove =>
         IsHistoryEntry || DisplayFormatters.IsTerminalState(State);

@@ -416,6 +416,310 @@ public sealed class MainViewModelTests : IDisposable
         Assert.Equal("Tools Issue", DisplayFormatters.FormatSidecarChipLabel(SidecarHealth.Missing));
     }
 
+    [Fact]
+    public void QueueFilter_FiltersActiveAndHistoryItemsWithAccurateCountsAndEmptyStates()
+    {
+        _client.History.Add(new HistoryEntryDto(
+            Id: "h-done",
+            Target: DownloadTarget.Instagram,
+            Url: "https://instagram.com/reel/done1/",
+            Title: "Finished Reel",
+            FormatSummary: "Instagram Media",
+            OutputDir: @"C:\Downloads",
+            OutputFiles: [@"C:\Downloads\done1.mp4"],
+            State: JobState.Completed,
+            ErrorMessage: null,
+            UsedCookies: false,
+            CreatedAtMs: 50,
+            FinishedAtMs: 90));
+
+        using var vm = CreateInitializedViewModel();
+
+        var completedSession = CreateSnapshot("j-done", JobState.Completed, percent: 100f) with { CreatedAtMs = 100 };
+        var downloading = CreateSnapshot("j-run", JobState.Downloading, percent: 42f) with { CreatedAtMs = 200 };
+        var queued = CreateSnapshot("j-wait", JobState.Queued) with { CreatedAtMs = 300 };
+
+        _client.Jobs.AddRange([completedSession, downloading, queued]);
+        _client.Emit(new DownloaderEvent.QueueChanged(_client.ListJobs()));
+
+        // Counts and minimal filter labels
+        Assert.Equal(4, vm.TotalItemCount);
+        Assert.Equal(2, vm.ActiveItemCount);
+        Assert.Equal(2, vm.HistoryItemCount);
+        Assert.True(vm.HasActiveOrQueuedItems);
+        Assert.Equal("All 4", vm.FilterAllLabel);
+        Assert.Equal("Active 2", vm.FilterActiveLabel);
+        Assert.Equal("History 2", vm.FilterHistoryLabel);
+
+        // All filter places active/queued jobs first (FIFO), then terminal session jobs, then history
+        Assert.Equal(QueueFilter.All, vm.SelectedQueueFilter);
+        Assert.True(vm.IsFilterAllSelected);
+        Assert.Equal(["j-run", "j-wait", "j-done", "h-done"], vm.FilteredQueueAndHistoryItems.Select(i => i.Id).ToArray());
+
+        // Row status strings are clean typographic labels
+        Assert.Equal("Downloading 42%", vm.FilteredQueueAndHistoryItems[0].RowStatusText);
+        Assert.Equal("Queued", vm.FilteredQueueAndHistoryItems[1].RowStatusText);
+        Assert.Equal("Completed", vm.FilteredQueueAndHistoryItems[2].RowStatusText);
+
+        // Active filter
+        vm.SelectQueueFilter(QueueFilter.Active);
+        Assert.True(vm.IsFilterActiveSelected);
+        Assert.Equal(["j-run", "j-wait"], vm.FilteredQueueAndHistoryItems.Select(i => i.Id).ToArray());
+        Assert.True(vm.HasFilteredQueueItems);
+        Assert.False(vm.ShowFilteredEmptyState);
+
+        // History filter
+        vm.SelectQueueFilter(QueueFilter.History);
+        Assert.True(vm.IsFilterHistorySelected);
+        Assert.Equal(["j-done", "h-done"], vm.FilteredQueueAndHistoryItems.Select(i => i.Id).ToArray());
+
+        // ClearFinishedJobsOnly leaves persisted history intact
+        Assert.True(vm.CanClearFinishedJobs);
+        Assert.True(vm.CanClearHistory);
+        vm.ClearFinishedJobsOnly();
+        Assert.Equal(1, _client.ClearFinishedJobsCalls);
+        Assert.Equal(0, _client.ClearHistoryCalls);
+        Assert.Equal(["h-done"], vm.FilteredQueueAndHistoryItems.Select(i => i.Id).ToArray());
+
+        // ClearHistoryOnly empties history filter and shows calm History empty state
+        vm.ClearHistoryOnly();
+        Assert.Equal(1, _client.ClearHistoryCalls);
+        Assert.Empty(vm.FilteredQueueAndHistoryItems);
+        Assert.True(vm.ShowFilteredEmptyState);
+        Assert.Equal("No history yet", vm.EmptyQueueTitle);
+
+        // Switching to Active with only active items still present shows them
+        vm.SelectQueueFilter(QueueFilter.Active);
+        Assert.Equal(2, vm.FilteredQueueAndHistoryItems.Count);
+    }
+
+    [Fact]
+    public void RetryItem_OnPersistedHistoryEntry_LoadsUrlAndTargetIntoCommandStage()
+    {
+        _client.History.Add(new HistoryEntryDto(
+            Id: "h-failed",
+            Target: DownloadTarget.Instagram,
+            Url: "https://instagram.com/reel/retryme/",
+            Title: "Private Reel",
+            FormatSummary: "Instagram Media",
+            OutputDir: @"C:\Downloads",
+            OutputFiles: [],
+            State: JobState.Failed,
+            ErrorMessage: "Login required",
+            UsedCookies: false,
+            CreatedAtMs: 50,
+            FinishedAtMs: 80));
+
+        using var vm = CreateInitializedViewModel();
+        var historyRow = Assert.Single(vm.QueueAndHistoryItems);
+        Assert.True(historyRow.IsHistoryEntry);
+        Assert.True(historyRow.IsFailedState);
+        Assert.Equal("Failed", historyRow.RowStatusText);
+        Assert.False(historyRow.CanRetry);
+        Assert.True(historyRow.CanRetryAction);
+
+        vm.RetryItem(historyRow);
+
+        Assert.Equal(DownloadTarget.Instagram, vm.SelectedTarget);
+        Assert.Equal("https://instagram.com/reel/retryme/", vm.Url);
+    }
+
+    [Fact]
+    public void TransferStatusToneAndMetadataLine_UpdateCalmlyAcrossStates()
+    {
+        using var vm = CreateInitializedViewModel();
+
+        // Idle
+        Assert.False(vm.HasFocalJob);
+        Assert.Equal(TransferTone.Muted, vm.DisplayedProgressTone);
+        Assert.Equal("Ready", vm.CompactSidecarLabel);
+
+        // Preparing -> Accent tone
+        var preparing = CreateSnapshot("j1", JobState.Preparing);
+        _client.Emit(new DownloaderEvent.JobUpdated(preparing));
+        Assert.True(vm.HasFocalJob);
+        Assert.Equal(TransferTone.Accent, vm.DisplayedProgressTone);
+
+        // Downloading -> Accent tone + single typographic metadata line
+        var downloading = preparing with
+        {
+            State = JobState.Downloading,
+            Percent = 64.2f,
+            TotalSize = "42.8MiB",
+            Speed = "3.4MiB/s",
+            Eta = "00:12",
+            PlaylistIndex = 2,
+            PlaylistCount = 8,
+        };
+        _client.Emit(new DownloaderEvent.JobUpdated(downloading));
+        Assert.Equal(TransferTone.Accent, vm.DisplayedProgressTone);
+        Assert.Equal("42.8MiB · 3.4MiB/s · ETA 00:12 · Item 2 of 8", vm.TransferMetadataLine);
+
+        // Completed -> Success tone + Saved file summary
+        var completedOne = downloading with
+        {
+            State = JobState.Completed,
+            Percent = 100f,
+            OutputFiles = [@"C:\Users\Tester\Downloads\my_clip.mp4"],
+        };
+        _client.Emit(new DownloaderEvent.JobUpdated(completedOne));
+        Assert.Equal(TransferTone.Success, vm.DisplayedProgressTone);
+        Assert.Equal(@"Saved my_clip.mp4 to C:\Users\Tester\Downloads", vm.TransferMetadataLine);
+
+        // Completed with multiple files summarizes file count
+        var completedMany = completedOne with
+        {
+            OutputFiles = [@"C:\Users\Tester\Downloads\a.mp4", @"C:\Users\Tester\Downloads\b.mp4"],
+        };
+        _client.Emit(new DownloaderEvent.JobUpdated(completedMany));
+        Assert.Equal(@"Saved 2 files to C:\Users\Tester\Downloads", vm.TransferMetadataLine);
+
+        // Failed -> Danger tone
+        _client.Emit(new DownloaderEvent.JobUpdated(downloading with { State = JobState.Failed, Error = "Timeout" }));
+        Assert.Equal(TransferTone.Danger, vm.DisplayedProgressTone);
+
+        // Cancelled -> Muted tone
+        _client.Emit(new DownloaderEvent.JobUpdated(downloading with { State = JobState.Cancelled }));
+        Assert.Equal(TransferTone.Muted, vm.DisplayedProgressTone);
+    }
+
+    [Fact]
+    public void ResolutionChips_SyncWithResolutionAndResolutionIndex()
+    {
+        using var vm = CreateInitializedViewModel();
+
+        Assert.True(vm.IsP1080Selected);
+        Assert.False(vm.IsP720Selected);
+        Assert.False(vm.IsP480Selected);
+
+        vm.SelectResolution(VideoResolution.P720);
+        Assert.False(vm.IsP1080Selected);
+        Assert.True(vm.IsP720Selected);
+        Assert.False(vm.IsP480Selected);
+        Assert.Equal(1, vm.ResolutionIndex);
+
+        vm.SelectResolution(VideoResolution.P480);
+        Assert.True(vm.IsP480Selected);
+        Assert.Equal(2, vm.ResolutionIndex);
+
+        vm.SelectResolutionCommand.Execute(VideoResolution.P1080);
+        Assert.True(vm.IsP1080Selected);
+        Assert.Equal(0, vm.ResolutionIndex);
+    }
+
+    [Fact]
+    public void DroppedUrlAndAdvancedCookiesSummary_UpdateReactively()
+    {
+        using var vm = CreateInitializedViewModel();
+
+        vm.AcceptDroppedText("  https://www.instagram.com/reel/abc/  ");
+        Assert.Equal("https://www.instagram.com/reel/abc/", vm.Url);
+        Assert.Equal(DownloadTarget.Instagram, vm.SelectedTarget);
+        Assert.Equal("Switched to Instagram", vm.AutoSwitchHint);
+        Assert.Equal("Paste an Instagram link...", vm.QuietUrlPlaceholder);
+
+        // Quiet Advanced cookies text disclosure summary
+        Assert.Equal("Advanced cookies", vm.AdvancedCookiesSummaryText);
+        vm.SelectedBrowser = vm.SupportedBrowsers.First(b => b.Kind == BrowserKind.Chrome);
+        Assert.Equal("Advanced cookies · Google Chrome", vm.AdvancedCookiesSummaryText);
+
+        vm.CookieFilePath = @"C:\temp\cookies.txt";
+        Assert.Equal("Advanced cookies · cookies.txt", vm.AdvancedCookiesSummaryText);
+
+        vm.UseFirefoxCookies = true;
+        Assert.Equal("Advanced cookies", vm.AdvancedCookiesSummaryText);
+    }
+
+    [Fact]
+    public void ActivityLogClassification_HighlightsErrorsAndWarningsOnly()
+    {
+        using var vm = CreateInitializedViewModel();
+        Assert.Equal("Activity Log", vm.LogHeaderTitle);
+        Assert.Empty(vm.ActivityLogLines);
+
+        var job = CreateSnapshot("j-term", JobState.Downloading) with
+        {
+            Logs =
+            [
+                "[download] 12.4% of 40.0MiB at 3.2MiB/s",
+                "WARNING: Falling back to default format",
+                "[Merger] Merging formats into clip.mp4",
+                "ERROR: HTTP Error 403",
+            ],
+        };
+        _client.Emit(new DownloaderEvent.JobUpdated(job));
+
+        Assert.Equal(4, vm.LogLineCount);
+        Assert.Equal("Activity Log (4)", vm.LogHeaderTitle);
+        Assert.Equal(TerminalLineKind.Default, vm.ActivityLogLines[0].Kind);
+        Assert.Equal(TerminalLineKind.Warning, vm.ActivityLogLines[1].Kind);
+        Assert.Equal(TerminalLineKind.Default, vm.ActivityLogLines[2].Kind);
+        Assert.Equal(TerminalLineKind.Error, vm.ActivityLogLines[3].Kind);
+
+        _client.Emit(new DownloaderEvent.JobLogAppended("j-term", "Saved clip.mp4"));
+        Assert.Equal("Activity Log (5)", vm.LogHeaderTitle);
+        Assert.Equal(TerminalLineKind.Default, vm.ActivityLogLines[^1].Kind);
+    }
+
+    [Fact]
+    public void ToolStatusHeaderVisibility_HiddenWhenReadyOrCheckingAndShownForUpdatingOrIssues()
+    {
+        using var vm = CreateInitializedViewModel();
+
+        // Healthy default Ready state stays hidden in the header while keeping SidecarChipLabel intact
+        Assert.False(vm.IsToolStatusHeaderVisible);
+        Assert.Equal("Tools: Ready", vm.SidecarChipLabel);
+
+        _client.Emit(new DownloaderEvent.SidecarStatusChanged(_client.SidecarStatus with { Health = SidecarHealth.Checking }));
+        Assert.False(vm.IsToolStatusHeaderVisible);
+        Assert.Equal("Tools: Checking", vm.SidecarChipLabel);
+
+        _client.Emit(new DownloaderEvent.SidecarStatusChanged(_client.SidecarStatus with { Health = SidecarHealth.Updating }));
+        Assert.True(vm.IsToolStatusHeaderVisible);
+        Assert.Equal("Updating…", vm.CompactSidecarLabel);
+        Assert.Equal("Tools: Updating", vm.SidecarChipLabel);
+
+        _client.Emit(new DownloaderEvent.SidecarStatusChanged(_client.SidecarStatus with { Health = SidecarHealth.Degraded }));
+        Assert.True(vm.IsToolStatusHeaderVisible);
+        Assert.Equal("Tools Issue", vm.CompactSidecarLabel);
+
+        _client.Emit(new DownloaderEvent.SidecarStatusChanged(_client.SidecarStatus with { Health = SidecarHealth.Missing }));
+        Assert.True(vm.IsToolStatusHeaderVisible);
+        Assert.Equal("Tools Issue", vm.CompactSidecarLabel);
+    }
+
+    [Fact]
+    public void DownloadsSidebar_StartsCollapsedTogglesCleanlyAndShowsClosedActiveBadge()
+    {
+        using var vm = CreateInitializedViewModel();
+
+        // Starts collapsed by default with no active badge
+        Assert.False(vm.IsDownloadsSidebarOpen);
+        Assert.False(vm.ShowClosedSidebarActiveBadge);
+        Assert.Equal("0", vm.ActiveItemCountText);
+
+        // Active download while sidebar is closed surfaces quiet numeric badge
+        var downloading = CreateSnapshot("j-active", JobState.Downloading, percent: 30f);
+        _client.Emit(new DownloaderEvent.JobUpdated(downloading));
+        Assert.True(vm.ShowClosedSidebarActiveBadge);
+        Assert.Equal("1", vm.ActiveItemCountText);
+
+        // Opening sidebar via command hides the closed-sidebar badge
+        vm.ToggleDownloadsSidebarCommand.Execute(null);
+        Assert.True(vm.IsDownloadsSidebarOpen);
+        Assert.False(vm.ShowClosedSidebarActiveBadge);
+
+        // Closing sidebar restores the badge while download is still active
+        vm.ToggleDownloadsSidebarCommand.Execute(null);
+        Assert.False(vm.IsDownloadsSidebarOpen);
+        Assert.True(vm.ShowClosedSidebarActiveBadge);
+
+        // Completing the download clears the badge
+        _client.Emit(new DownloaderEvent.JobUpdated(downloading with { State = JobState.Completed, Percent = 100f }));
+        Assert.False(vm.ShowClosedSidebarActiveBadge);
+        Assert.Equal("0", vm.ActiveItemCountText);
+    }
+
     private static JobSnapshot CreateSnapshot(
         string id,
         JobState state,

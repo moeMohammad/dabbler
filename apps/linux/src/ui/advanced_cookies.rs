@@ -1,11 +1,12 @@
-//! Collapsible `AdwExpanderRow` controller for Advanced Cookies (Other Browser or Netscape
-//! `cookies.txt`), visually enforcing mutual exclusivity with the primary `Firefox cookies` box.
+//! Quiet inline `AdwExpanderRow` controller for Advanced Cookies (Other Browser or Netscape
+//! `cookies.txt`), showing muted text suffix when active and enforcing strict visual mutual
+//! exclusivity with the primary `Firefox cookies` checkbox.
 
 use std::cell::Cell;
 use std::rc::Rc;
 
 use adw::prelude::*;
-use gtk::{Builder, Button, StringList};
+use gtk::{accessible, Builder, Button, Label, StringList};
 
 use crate::platform::file_dialogs::pick_cookie_file;
 use crate::state::model::{AdvancedCookieMode, UiModel};
@@ -22,6 +23,9 @@ impl AdvancedCookiesController {
         let expander: adw::ExpanderRow = builder
             .object("advanced_cookies_expander")
             .expect("window.ui missing `advanced_cookies_expander`");
+        let suffix_label: Label = builder
+            .object("advanced_cookies_suffix")
+            .expect("window.ui missing `advanced_cookies_suffix`");
         let cookie_mode_row: adw::ComboRow = builder
             .object("cookie_mode_row")
             .expect("window.ui missing `cookie_mode_row`");
@@ -41,6 +45,8 @@ impl AdvancedCookiesController {
             .object("flatpak_cookie_hint_row")
             .expect("window.ui missing `flatpak_cookie_hint_row`");
 
+        clear_cookie_file_btn.update_property(&[accessible::Property::Label("Clear cookie file")]);
+
         let initial_snapshot = store.snapshot();
         let browser_labels = initial_snapshot.alternate_browser_labels();
         let browser_label_refs: Vec<&str> = browser_labels.iter().map(String::as_str).collect();
@@ -49,7 +55,7 @@ impl AdvancedCookiesController {
 
         let syncing = Rc::new(Cell::new(false));
 
-        // Cookie source mode selector (None / Other Browser / Netscape cookies.txt).
+        // Cookie source mode selector (None / Other Browser / cookies.txt).
         {
             let store = Rc::clone(&store);
             let syncing = Rc::clone(&syncing);
@@ -102,6 +108,7 @@ impl AdvancedCookiesController {
                 sync_advanced_cookies(
                     model,
                     &expander,
+                    &suffix_label,
                     &cookie_mode_row,
                     &other_browser_row,
                     &cookie_file_row,
@@ -118,6 +125,7 @@ impl AdvancedCookiesController {
 fn sync_advanced_cookies(
     model: &UiModel,
     expander: &adw::ExpanderRow,
+    suffix_label: &Label,
     cookie_mode_row: &adw::ComboRow,
     other_browser_row: &adw::ComboRow,
     cookie_file_row: &adw::ActionRow,
@@ -154,19 +162,13 @@ fn sync_advanced_cookies(
     }
     clear_cookie_file_btn.set_visible(has_file);
 
-    let subtitle = match model.advanced_cookie_mode {
-        AdvancedCookieMode::None => "Alternate browser or Netscape cookies.txt".to_string(),
-        AdvancedCookieMode::OtherBrowser => match model.selected_other_browser {
-            Some(kind) => format!("Using {} cookies", kind.display_name()),
-            None => "Select an installed browser".to_string(),
-        },
-        AdvancedCookieMode::CookieFile => {
-            if has_file {
-                format!("Using cookie file: {}", model.cookie_file_path)
-            } else {
-                "Choose a Netscape cookies.txt file".to_string()
-            }
-        }
-    };
-    expander.set_subtitle(&subtitle);
+    if let Some(suffix) = model.advanced_cookies_suffix() {
+        suffix_label.set_label(&suffix);
+        suffix_label.set_visible(true);
+    } else {
+        suffix_label.set_visible(false);
+    }
+
+    // Keep disclosure row single-line and quiet.
+    expander.set_subtitle("");
 }

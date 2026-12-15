@@ -13,16 +13,17 @@ A fast, privacy-respecting, **truly native desktop downloader** for **YouTube** 
 - **Collision-Free Playlists & Duplicate Filenames**:
   - Preserves every item in playlists with repeated titles and never overwrites existing files on disk (`same.mp4`, `same1.mp4`, `same2.mp4`), isolating in-progress temporary files in an ephemeral staging folder.
 - **Cross-Platform Browser Cookies**:
-  - One-click **Firefox cookies** checkbox in the primary UI (most reliable cross-OS path).
-  - Full cross-platform browser discovery engine (Chrome, Chromium, Brave, Edge, Opera, Vivaldi, Firefox, Safari on macOS, plus Linux Snap/Flatpak profile detection) and legacy Netscape `cookies.txt` fallback in Advanced options.
-  - Actionable, OS-aware error hints for locked Chromium cookie databases and Windows DPAPI failures.
-- **Truly Native Desktop Experience**:
-  - **macOS**: Native SwiftUI + AppKit (`apps/macos`), macOS HIG, native folder picker, Dock progress, Reveal in Finder, Developer ID signed & notarized.
-  - **Windows**: Native WinUI 3 + C# (.NET 8/9) (`apps/windows`), Fluent Design / Mica, native folder picker, Taskbar progress, Reveal in Explorer, unpackaged self-contained build.
-  - **Linux**: Native GTK4 + Libadwaita + Blueprint in Rust (`apps/linux`), XDG Desktop Portals, native GNOME theming, Reveal in Files, Flatpak / AppImage / `.deb` / `.rpm`.
-  - Multi-item download queue, instant job cancellation with clean temp cleanup, collapsible ANSI-cleaned activity log, light/dark/system theme, and self-updating `yt-dlp` sidecar.
+  - One-click **Firefox cookies** checkbox in the primary UI (most reliable cross-OS path) plus 1-click **Use Firefox Cookies & Retry** error recovery.
+  - Full cross-platform browser discovery engine (Chrome, Chromium, Brave, Edge, Opera, Vivaldi, Firefox, Safari on macOS, plus Linux Snap/Flatpak profile detection) and legacy Netscape `cookies.txt` fallback in the inline `Advanced cookies` disclosure.
+  - Actionable, OS-aware error hints for locked Chromium cookie databases, Windows DPAPI failures, and macOS Safari Full Disk Access.
+- **Truly Native Desktop Experience (Quiet Workbench)**:
+  - **Clean, Focused Layout with Collapsible `Downloads` Sidebar** (`700–720 × 600` default): logo-free minimal header (conditional `Updating…` / `Tools Issue` only), flat luminance-stepped Light & Dark surfaces (zero gradients, zero glows, zero card-in-card clutter), centered Capture Area with authentic monochrome YouTube/Instagram vector glyphs, inline segmented Format & Resolution controls and drag-and-drop URL capture, matte primary CTA, minimal Transfer Status with flat `4pt` progress bar and tabular metrics, quiet flat monospace Activity Log, and a **collapsible native `Downloads` sidebar** (`All · Active · History`, collapsed by default, toggled via header button or `Cmd+Shift+D` / `Ctrl+Shift+D`).
+  - **macOS**: Native SwiftUI + AppKit (`apps/macos`), native `.navigationTitle("Dabbler")` unified toolbar, collapsible trailing sidebar, native folder picker, Dock progress, Reveal in Finder, `NSApp.appearance` Light/Dark/System sync, Developer ID signed & notarized.
+  - **Windows**: Native WinUI 3 + C# (.NET 8/9) (`apps/windows`), Fluent Design 2 / Mica, native `SplitView` right sidebar, flat `Light`/`Dark`/`HighContrast` theme dictionaries, native folder picker, Taskbar progress, Reveal in Explorer, unpackaged self-contained build.
+  - **Linux**: Native GTK4 (`>= 4.14`) + Libadwaita (`>= 1.5`) + Blueprint in Rust (`apps/linux`), native `Adw.OverlaySplitView` sidebar with `Adw.Breakpoint`, XDG Desktop Portals, native GNOME theming, Reveal in Files, Flatpak / AppImage / `.deb` / `.rpm`.
+  - Multi-item download queue, instant job cancellation with clean temp cleanup, Light/Dark/System appearance, and self-updating `yt-dlp` sidecar.
 
-## Planned Repository Structure
+## Repository Structure
 
 ```text
 dabbler/
@@ -79,7 +80,7 @@ dabbler/
 - [docs/specs/SIDECAR_BINARIES.md](docs/specs/SIDECAR_BINARIES.md) — Managed `yt-dlp`, `ffmpeg`/`ffprobe`, and `deno` lifecycle, checksums, and self-updates.
 - [docs/specs/SETTINGS_AND_STORAGE.md](docs/specs/SETTINGS_AND_STORAGE.md) — Platform config/data/cache directories, `settings.json`, and download history persistence.
 - [docs/specs/FFI_CONTRACT.md](docs/specs/FFI_CONTRACT.md) — Exact UniFFI API contract between Rust and Swift/C#.
-- [docs/specs/UI_UX_SPEC.md](docs/specs/UI_UX_SPEC.md) — Shared UX flows, visual hierarchy, states, accessibility, and light/dark tokens.
+- [docs/specs/UI_UX_SPEC.md](docs/specs/UI_UX_SPEC.md) — Quiet Workbench UX specification: focused main pane, collapsible native `Downloads` sidebar, flat WCAG AA Light/Dark tokens, states, accessibility, and per-platform native translation rules.
 
 ### Platform Guides
 - [docs/platforms/MACOS.md](docs/platforms/MACOS.md) — macOS SwiftUI + AppKit structure, XCFramework build, signing/notarization, and distribution.

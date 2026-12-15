@@ -1,10 +1,41 @@
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Media;
 using UniversalDownloader.Core.Models;
+using Windows.UI;
 
 namespace UniversalDownloader.Converters;
+
+/// <summary>
+/// Resolves ThemeDictionary brushes safely with dynamic in-app Light/Dark/HighContrast support.
+/// </summary>
+internal static class ThemeBrushHelper
+{
+    public static Brush ResolveBrush(string key, Color fallbackColor)
+    {
+        var resources = Application.Current?.Resources;
+        if (resources is not null)
+        {
+            var themeKey = App.CurrentThemeDictionaryKey;
+            if (resources.ThemeDictionaries.TryGetValue(themeKey, out var dictObj) &&
+                dictObj is ResourceDictionary themeDict &&
+                themeDict.TryGetValue(key, out var themedValue) &&
+                themedValue is Brush themedBrush)
+            {
+                return themedBrush;
+            }
+
+            if (resources.TryGetValue(key, out var value) && value is Brush resolvedBrush)
+            {
+                return resolvedBrush;
+            }
+        }
+
+        return new SolidColorBrush(fallbackColor);
+    }
+}
 
 public sealed class BoolToNullableBoolConverter : IValueConverter
 {
@@ -55,17 +86,6 @@ public sealed class ResolutionLabelConverter : IValueConverter
         throw new NotSupportedException();
 }
 
-public sealed class ThemeLabelConverter : IValueConverter
-{
-    public object Convert(object value, Type targetType, object parameter, string language) =>
-        value is ThemePreference theme
-            ? DisplayFormatters.FormatThemeLabel(theme)
-            : string.Empty;
-
-    public object ConvertBack(object value, Type targetType, object parameter, string language) =>
-        throw new NotSupportedException();
-}
-
 public sealed class YouTubeModeLabelConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, string language) =>
@@ -86,41 +106,33 @@ public sealed class JobStateToBrushConverter : IValueConverter
             {
                 JobState.Completed => "SuccessTextBrush",
                 JobState.Failed => "DangerTextBrush",
-                JobState.Preparing or JobState.Downloading or JobState.Processing => "BrandAccentBrush",
-                JobState.Cancelled => "WarningTextBrush",
-                _ => "TextFillColorSecondaryBrush",
+                JobState.Preparing or JobState.Downloading or JobState.Processing => "QuietAccentBrush",
+                _ => "SecondaryTextBrush",
             }
-            : "TextFillColorSecondaryBrush";
+            : "SecondaryTextBrush";
 
-        return LookupBrush(key);
+        return ThemeBrushHelper.ResolveBrush(key, Colors.Gray);
     }
 
     public object ConvertBack(object value, Type targetType, object parameter, string language) =>
         throw new NotSupportedException();
-
-    private static Brush LookupBrush(string key) =>
-        Application.Current.Resources.TryGetValue(key, out var brush) && brush is Brush resolved
-            ? resolved
-            : new SolidColorBrush(Colors.Gray);
 }
 
-public sealed class JobStateToBackgroundBrushConverter : IValueConverter
+public sealed class TransferToneToBrushConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, string language)
     {
-        var key = value is JobState state
-            ? state switch
+        var key = value is TransferTone tone
+            ? tone switch
             {
-                JobState.Completed => "SuccessBackgroundBrush",
-                JobState.Failed => "DangerBackgroundBrush",
-                JobState.Cancelled => "WarningBackgroundBrush",
-                _ => "SubtleFillColorSecondaryBrush",
+                TransferTone.Accent => "QuietAccentBrush",
+                TransferTone.Success => "SuccessTextBrush",
+                TransferTone.Danger => "DangerTextBrush",
+                _ => "TertiaryTextBrush",
             }
-            : "SubtleFillColorSecondaryBrush";
+            : "TertiaryTextBrush";
 
-        return Application.Current.Resources.TryGetValue(key, out var brush) && brush is Brush resolved
-            ? resolved
-            : new SolidColorBrush(Colors.Transparent);
+        return ThemeBrushHelper.ResolveBrush(key, Colors.Gray);
     }
 
     public object ConvertBack(object value, Type targetType, object parameter, string language) =>
@@ -135,28 +147,133 @@ public sealed class SidecarHealthToBrushConverter : IValueConverter
             ? health switch
             {
                 SidecarHealth.Ready => "SuccessTextBrush",
-                SidecarHealth.Updating => "BrandAccentBrush",
+                SidecarHealth.Updating => "QuietAccentBrush",
                 SidecarHealth.Degraded => "WarningTextBrush",
                 SidecarHealth.Missing => "DangerTextBrush",
-                _ => "TextFillColorSecondaryBrush",
+                _ => "TertiaryTextBrush",
             }
-            : "TextFillColorSecondaryBrush";
+            : "TertiaryTextBrush";
 
-        return Application.Current.Resources.TryGetValue(key, out var brush) && brush is Brush resolved
-            ? resolved
-            : new SolidColorBrush(Colors.Gray);
+        return ThemeBrushHelper.ResolveBrush(key, Colors.Gray);
     }
 
     public object ConvertBack(object value, Type targetType, object parameter, string language) =>
         throw new NotSupportedException();
 }
 
-public sealed class TargetToGlyphConverter : IValueConverter
+public sealed class SidecarHealthToHeaderBgConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, string language) =>
-        value is DownloadTarget target && target == DownloadTarget.Instagram
-            ? "\uE722" // Camera glyph
-            : "\uE714"; // Video glyph
+        value is SidecarHealth health
+            ? health switch
+            {
+                SidecarHealth.Degraded => ThemeBrushHelper.ResolveBrush("WarningBackgroundBrush", Colors.Transparent),
+                SidecarHealth.Missing => ThemeBrushHelper.ResolveBrush("DangerBackgroundBrush", Colors.Transparent),
+                _ => new SolidColorBrush(Colors.Transparent),
+            }
+            : new SolidColorBrush(Colors.Transparent);
+
+    public object ConvertBack(object value, Type targetType, object parameter, string language) =>
+        throw new NotSupportedException();
+}
+
+public sealed class SidecarHealthToHeaderTextBrushConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, string language)
+    {
+        var key = value is SidecarHealth health
+            ? health switch
+            {
+                SidecarHealth.Degraded => "WarningTextBrush",
+                SidecarHealth.Missing => "DangerTextBrush",
+                _ => "SecondaryTextBrush",
+            }
+            : "SecondaryTextBrush";
+
+        return ThemeBrushHelper.ResolveBrush(key, Colors.Gray);
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, string language) =>
+        throw new NotSupportedException();
+}
+
+public sealed class BoolToSegmentBackgroundConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, string language) =>
+        value is true
+            ? ThemeBrushHelper.ResolveBrush("ControlActiveBrush", Colors.White)
+            : new SolidColorBrush(Colors.Transparent);
+
+    public object ConvertBack(object value, Type targetType, object parameter, string language) =>
+        throw new NotSupportedException();
+}
+
+public sealed class BoolToSegmentForegroundConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, string language) =>
+        ThemeBrushHelper.ResolveBrush(
+            value is true ? "PrimaryTextBrush" : "SecondaryTextBrush",
+            Colors.Gray);
+
+    public object ConvertBack(object value, Type targetType, object parameter, string language) =>
+        throw new NotSupportedException();
+}
+
+public sealed class BoolToSidebarButtonBgConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, string language) =>
+        value is true
+            ? ThemeBrushHelper.ResolveBrush("ControlTrackBrush", Colors.Transparent)
+            : new SolidColorBrush(Colors.Transparent);
+
+    public object ConvertBack(object value, Type targetType, object parameter, string language) =>
+        throw new NotSupportedException();
+}
+
+public sealed class BoolToUnderlineBrushConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, string language) =>
+        value is true
+            ? ThemeBrushHelper.ResolveBrush("PrimaryTextBrush", Colors.Black)
+            : new SolidColorBrush(Colors.Transparent);
+
+    public object ConvertBack(object value, Type targetType, object parameter, string language) =>
+        throw new NotSupportedException();
+}
+
+public sealed class BoolToInfoBarSeverityConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, string language) =>
+        value is true ? InfoBarSeverity.Error : InfoBarSeverity.Informational;
+
+    public object ConvertBack(object value, Type targetType, object parameter, string language) =>
+        throw new NotSupportedException();
+}
+
+public sealed class BoolToToolAvailabilityGlyphConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, string language) =>
+        value is true ? "\uE73E" : "\uE7BA";
+
+    public object ConvertBack(object value, Type targetType, object parameter, string language) =>
+        throw new NotSupportedException();
+}
+
+public sealed class BoolToToolAvailabilityBrushConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, string language) =>
+        ThemeBrushHelper.ResolveBrush(
+            value is true ? "SuccessTextBrush" : "WarningTextBrush",
+            Colors.Gray);
+
+    public object ConvertBack(object value, Type targetType, object parameter, string language) =>
+        throw new NotSupportedException();
+}
+
+public sealed class BoolToChevronGlyphConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, string language) =>
+        value is true ? "\uE70D" : "\uE76C";
 
     public object ConvertBack(object value, Type targetType, object parameter, string language) =>
         throw new NotSupportedException();

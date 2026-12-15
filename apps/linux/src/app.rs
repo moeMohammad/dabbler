@@ -114,6 +114,7 @@ fn install_accelerators(app: &adw::Application) {
     app.set_accels_for_action("win.tab-youtube", &["<Primary>1"]);
     app.set_accels_for_action("win.tab-instagram", &["<Primary>2"]);
     app.set_accels_for_action("win.choose-folder", &["<Primary>o"]);
+    app.set_accels_for_action("win.toggle-downloads-sidebar", &["<Primary><Shift>d"]);
     app.set_accels_for_action("win.toggle-log", &["<Primary><Shift>l"]);
     app.set_accels_for_action("win.preferences", &["<Primary>comma"]);
     app.set_accels_for_action("win.cancel-active", &["<Primary>period"]);

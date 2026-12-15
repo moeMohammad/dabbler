@@ -12,7 +12,10 @@ const BLUEPRINT_FILES: &[&str] = &[
 const EXTRA_RESOURCE_FILES: &[&str] = &[
     "resources/resources.gresource.xml",
     "resources/style.css",
-    "resources/icons/hicolor/scalable/apps/io.github.moemohammad.UniversalDownloader.svg",
+    "resources/icons/hicolor/scalable/apps/io.github.moemohammad.Dabbler.svg",
+    "resources/icons/hicolor/128x128/apps/io.github.moemohammad.Dabbler.png",
+    "resources/icons/hicolor/256x256/apps/io.github.moemohammad.Dabbler.png",
+    "resources/icons/hicolor/512x512/apps/io.github.moemohammad.Dabbler.png",
     "resources/icons/hicolor/scalable/actions/ud-youtube-symbolic.svg",
     "resources/icons/hicolor/scalable/actions/ud-instagram-symbolic.svg",
 ];

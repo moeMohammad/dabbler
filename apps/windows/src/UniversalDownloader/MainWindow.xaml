@@ -16,34 +16,21 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- Custom Mica TitleBar drag region -->
+        <!-- Minimal Mica TitleBar drag-only region (plain title text; no in-window logo) -->
         <Grid
             x:Name="AppTitleBar"
             Grid.Row="0"
-            Padding="16,0,140,0"
+            Padding="18,0,148,0"
             VerticalAlignment="Stretch">
-            <StackPanel
-                Orientation="Horizontal"
-                Spacing="10"
-                VerticalAlignment="Center">
-                <Image
-                    Source="ms-appx:///Assets/app-icon-44.png"
-                    Width="22"
-                    Height="22" />
-                <TextBlock
-                    Text="Dabbler"
-                    Style="{StaticResource CaptionTextBlockStyle}"
-                    FontWeight="SemiBold"
-                    VerticalAlignment="Center" />
-                <TextBlock
-                    Text="YouTube &amp; Instagram"
-                    Style="{StaticResource CaptionTextBlockStyle}"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    VerticalAlignment="Center" />
-            </StackPanel>
+            <TextBlock
+                Text="Dabbler"
+                FontSize="14"
+                FontWeight="SemiBold"
+                Foreground="{ThemeResource PrimaryTextBrush}"
+                VerticalAlignment="Center" />
         </Grid>
 
-        <!-- Main Content Shell -->
+        <!-- Quiet Workbench Main Shell -->
         <views:MainPage x:Name="MainContentPage" Grid.Row="1" />
     </Grid>
 </Window>

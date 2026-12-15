@@ -11,27 +11,114 @@
             </ResourceDictionary.MergedDictionaries>
 
             <ResourceDictionary.ThemeDictionaries>
+                <!-- =========================================================
+                     LIGHT THEME — Quiet Workbench (docs/specs/UI_UX_SPEC.md)
+                     Zero gradients, zero glows, flat luminance stepping
+                     ========================================================= -->
                 <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="PrimarySurfaceBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="SidebarSurfaceBrush" Color="#F6F7F9" />
+                    <SolidColorBrush x:Key="InputSurfaceBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="ControlTrackBrush" Color="#F1F2F5" />
+                    <SolidColorBrush x:Key="ControlActiveBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="SubtleHoverBrush" Color="#0A000000" />
+
+                    <SolidColorBrush x:Key="HairlineBorderBrush" Color="#14000000" />
+                    <SolidColorBrush x:Key="ControlBorderBrush" Color="#24000000" />
+
+                    <SolidColorBrush x:Key="PrimaryTextBrush" Color="#111214" />
+                    <SolidColorBrush x:Key="SecondaryTextBrush" Color="#5B616E" />
+                    <SolidColorBrush x:Key="TertiaryTextBrush" Color="#8A909E" />
+
+                    <SolidColorBrush x:Key="PrimaryCtaBackgroundBrush" Color="#18181B" />
+                    <SolidColorBrush x:Key="PrimaryCtaHoverBrush" Color="#27272A" />
+                    <SolidColorBrush x:Key="PrimaryCtaForegroundBrush" Color="#FFFFFF" />
+
+                    <SolidColorBrush x:Key="QuietAccentBrush" Color="#2563EB" />
                     <SolidColorBrush x:Key="BrandAccentBrush" Color="#2563EB" />
+
                     <SolidColorBrush x:Key="SuccessTextBrush" Color="#15803D" />
                     <SolidColorBrush x:Key="SuccessBackgroundBrush" Color="#F0FDF4" />
-                    <SolidColorBrush x:Key="DangerTextBrush" Color="#B91C1C" />
-                    <SolidColorBrush x:Key="DangerBackgroundBrush" Color="#FEF2F2" />
                     <SolidColorBrush x:Key="WarningTextBrush" Color="#B45309" />
                     <SolidColorBrush x:Key="WarningBackgroundBrush" Color="#FFFBEB" />
-                    <SolidColorBrush x:Key="LogSurfaceBrush" Color="#0F0F12" />
-                    <SolidColorBrush x:Key="LogForegroundBrush" Color="#E4E4E7" />
+                    <SolidColorBrush x:Key="DangerTextBrush" Color="#DC2626" />
+                    <SolidColorBrush x:Key="DangerBackgroundBrush" Color="#FEF2F2" />
+
+                    <SolidColorBrush x:Key="LogSurfaceBrush" Color="#F6F7F9" />
+                    <SolidColorBrush x:Key="LogForegroundBrush" Color="#27272A" />
                 </ResourceDictionary>
+
+                <!-- =========================================================
+                     DARK THEME — Quiet Workbench (docs/specs/UI_UX_SPEC.md)
+                     Zero gradients, zero glows, flat luminance stepping
+                     ========================================================= -->
                 <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="PrimarySurfaceBrush" Color="#141518" />
+                    <SolidColorBrush x:Key="SidebarSurfaceBrush" Color="#101114" />
+                    <SolidColorBrush x:Key="InputSurfaceBrush" Color="#1A1B1F" />
+                    <SolidColorBrush x:Key="ControlTrackBrush" Color="#1C1D22" />
+                    <SolidColorBrush x:Key="ControlActiveBrush" Color="#272930" />
+                    <SolidColorBrush x:Key="SubtleHoverBrush" Color="#0DFFFFFF" />
+
+                    <SolidColorBrush x:Key="HairlineBorderBrush" Color="#14FFFFFF" />
+                    <SolidColorBrush x:Key="ControlBorderBrush" Color="#21FFFFFF" />
+
+                    <SolidColorBrush x:Key="PrimaryTextBrush" Color="#F3F4F6" />
+                    <SolidColorBrush x:Key="SecondaryTextBrush" Color="#9CA3AF" />
+                    <SolidColorBrush x:Key="TertiaryTextBrush" Color="#6B7280" />
+
+                    <SolidColorBrush x:Key="PrimaryCtaBackgroundBrush" Color="#F4F4F5" />
+                    <SolidColorBrush x:Key="PrimaryCtaHoverBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="PrimaryCtaForegroundBrush" Color="#111214" />
+
+                    <SolidColorBrush x:Key="QuietAccentBrush" Color="#60A5FA" />
                     <SolidColorBrush x:Key="BrandAccentBrush" Color="#60A5FA" />
+
                     <SolidColorBrush x:Key="SuccessTextBrush" Color="#4ADE80" />
                     <SolidColorBrush x:Key="SuccessBackgroundBrush" Color="#1A4ADE80" />
-                    <SolidColorBrush x:Key="DangerTextBrush" Color="#F87171" />
-                    <SolidColorBrush x:Key="DangerBackgroundBrush" Color="#1AF87171" />
                     <SolidColorBrush x:Key="WarningTextBrush" Color="#FBBF24" />
                     <SolidColorBrush x:Key="WarningBackgroundBrush" Color="#1AFBBF24" />
-                    <SolidColorBrush x:Key="LogSurfaceBrush" Color="#07070A" />
+                    <SolidColorBrush x:Key="DangerTextBrush" Color="#F87171" />
+                    <SolidColorBrush x:Key="DangerBackgroundBrush" Color="#1AF87171" />
+
+                    <SolidColorBrush x:Key="LogSurfaceBrush" Color="#0E0F12" />
                     <SolidColorBrush x:Key="LogForegroundBrush" Color="#D4D4D8" />
+                </ResourceDictionary>
+
+                <!-- =========================================================
+                     HIGH CONTRAST THEME
+                     ========================================================= -->
+                <ResourceDictionary x:Key="HighContrast">
+                    <SolidColorBrush x:Key="PrimarySurfaceBrush" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="SidebarSurfaceBrush" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="InputSurfaceBrush" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="ControlTrackBrush" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="ControlActiveBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="SubtleHoverBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+
+                    <SolidColorBrush x:Key="HairlineBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="ControlBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+
+                    <SolidColorBrush x:Key="PrimaryTextBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="SecondaryTextBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="TertiaryTextBrush" Color="{ThemeResource SystemColorGrayTextColor}" />
+
+                    <SolidColorBrush x:Key="PrimaryCtaBackgroundBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="PrimaryCtaHoverBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="PrimaryCtaForegroundBrush" Color="{ThemeResource SystemColorHighlightTextColor}" />
+
+                    <SolidColorBrush x:Key="QuietAccentBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="BrandAccentBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+
+                    <SolidColorBrush x:Key="SuccessTextBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="SuccessBackgroundBrush" Color="Transparent" />
+                    <SolidColorBrush x:Key="WarningTextBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="WarningBackgroundBrush" Color="Transparent" />
+                    <SolidColorBrush x:Key="DangerTextBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="DangerBackgroundBrush" Color="Transparent" />
+
+                    <SolidColorBrush x:Key="LogSurfaceBrush" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="LogForegroundBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
 
@@ -41,12 +128,20 @@
             <converters:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibilityConverter" />
             <converters:NullOrEmptyToVisibilityConverter x:Key="NullOrEmptyToVisibilityConverter" />
             <converters:ResolutionLabelConverter x:Key="ResolutionLabelConverter" />
-            <converters:ThemeLabelConverter x:Key="ThemeLabelConverter" />
             <converters:YouTubeModeLabelConverter x:Key="YouTubeModeLabelConverter" />
             <converters:JobStateToBrushConverter x:Key="JobStateToBrushConverter" />
-            <converters:JobStateToBackgroundBrushConverter x:Key="JobStateToBackgroundBrushConverter" />
+            <converters:TransferToneToBrushConverter x:Key="TransferToneToBrushConverter" />
             <converters:SidecarHealthToBrushConverter x:Key="SidecarHealthToBrushConverter" />
-            <converters:TargetToGlyphConverter x:Key="TargetToGlyphConverter" />
+            <converters:SidecarHealthToHeaderBgConverter x:Key="SidecarHealthToHeaderBgConverter" />
+            <converters:SidecarHealthToHeaderTextBrushConverter x:Key="SidecarHealthToHeaderTextBrushConverter" />
+            <converters:BoolToSegmentBackgroundConverter x:Key="BoolToSegmentBackgroundConverter" />
+            <converters:BoolToSegmentForegroundConverter x:Key="BoolToSegmentForegroundConverter" />
+            <converters:BoolToSidebarButtonBgConverter x:Key="BoolToSidebarButtonBgConverter" />
+            <converters:BoolToUnderlineBrushConverter x:Key="BoolToUnderlineBrushConverter" />
+            <converters:BoolToInfoBarSeverityConverter x:Key="BoolToInfoBarSeverityConverter" />
+            <converters:BoolToToolAvailabilityGlyphConverter x:Key="BoolToToolAvailabilityGlyphConverter" />
+            <converters:BoolToToolAvailabilityBrushConverter x:Key="BoolToToolAvailabilityBrushConverter" />
+            <converters:BoolToChevronGlyphConverter x:Key="BoolToChevronGlyphConverter" />
         </ResourceDictionary>
     </Application.Resources>
 </Application>

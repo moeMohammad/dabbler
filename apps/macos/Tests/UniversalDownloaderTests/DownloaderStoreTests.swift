@@ -502,4 +502,240 @@ final class DownloaderStoreTests: XCTestCase {
         XCTAssertTrue(spy.copiedStrings[0].hasPrefix("line 11\n"))
         XCTAssertTrue(spy.copiedStrings[0].hasSuffix("\nline 2010"))
     }
+
+    func testQueueFilterCountsOrderingAndHistoryDeduplication() {
+        let client = MockDownloaderClient()
+        let store = DownloaderStore(client: client, platform: SpyPlatformBridge())
+
+        let doneOlder = JobSnapshot.stub(id: "done-1", title: "Done One", state: .completed)
+        let running = JobSnapshot.stub(id: "run-1", title: "Active Video", state: .downloading, percent: 55.0)
+        let queued = JobSnapshot.stub(id: "queue-1", title: "Queued Video", state: .queued)
+        let doneNewer = JobSnapshot.stub(id: "done-2", title: "Done Two", state: .failed)
+
+        store.handle(.queueChanged(jobs: [doneOlder, running, queued, doneNewer]))
+
+        client.history = [
+            HistoryEntryDto(
+                id: "done-1",
+                target: .youTube,
+                url: doneOlder.url,
+                title: "Duplicate Session Entry",
+                formatSummary: "MP4 1080p",
+                outputDir: "/Users/test/Downloads",
+                outputFiles: [],
+                state: .completed,
+                errorMessage: nil,
+                usedCookies: false,
+                createdAtMs: 1,
+                finishedAtMs: 2
+            ),
+            HistoryEntryDto(
+                id: "hist-1",
+                target: .instagram,
+                url: "https://instagram.com/reel/hist1/",
+                title: "Saved Reel",
+                formatSummary: "Instagram",
+                outputDir: "/Users/test/Downloads",
+                outputFiles: ["/Users/test/Downloads/reel.mp4"],
+                state: .completed,
+                errorMessage: nil,
+                usedCookies: true,
+                createdAtMs: 1,
+                finishedAtMs: 2
+            ),
+        ]
+        store.handle(.historyChanged)
+
+        // Counts across all three filter tabs
+        XCTAssertEqual(store.count(for: .all), 5)
+        XCTAssertEqual(store.count(for: .active), 2)
+        XCTAssertEqual(store.count(for: .history), 3)
+
+        // Default `.all`: active & queued first (FIFO), then terminal newest-first, plus deduplicated history
+        XCTAssertEqual(store.selectedQueueFilter, .all)
+        XCTAssertEqual(store.filteredSessionJobs.map(\.id), ["run-1", "queue-1", "done-2", "done-1"])
+        XCTAssertEqual(store.filteredHistoryEntries.map(\.id), ["hist-1"])
+
+        // `.active`: only active & queued session jobs, no history entries
+        store.selectedQueueFilter = .active
+        XCTAssertEqual(store.filteredSessionJobs.map(\.id), ["run-1", "queue-1"])
+        XCTAssertTrue(store.filteredHistoryEntries.isEmpty)
+
+        // `.history`: terminal session jobs newest-first + deduplicated persisted history
+        store.selectedQueueFilter = .history
+        XCTAssertEqual(store.filteredSessionJobs.map(\.id), ["done-2", "done-1"])
+        XCTAssertEqual(store.filteredHistoryEntries.map(\.id), ["hist-1"])
+    }
+
+    func testSwitchToFirefoxCookiesAndRetryEnablesFirefoxAndReenqueues() {
+        let client = MockDownloaderClient()
+        let spy = SpyPlatformBridge()
+        let store = DownloaderStore(client: client, platform: spy)
+
+        // Start with alternate browser selected (Firefox cookies disabled)
+        store.selectAlternateBrowser(.safari)
+        XCTAssertFalse(store.useFirefoxCookies)
+        XCTAssertEqual(store.advancedCookieMode, .otherBrowser)
+
+        let failedJob = JobSnapshot.stub(
+            id: "failed-ig",
+            target: .instagram,
+            url: "https://www.instagram.com/reel/private123/",
+            formatSummary: "Instagram",
+            outputDir: "/Users/test/Videos",
+            state: .failed,
+            error: "Login required",
+            errorHint: "Try enabling Firefox cookies in Dabbler and retrying."
+        )
+        store.handle(.jobUpdated(job: failedJob))
+
+        XCTAssertTrue(store.canOfferFirefoxCookieRecovery(for: failedJob))
+
+        store.switchToFirefoxCookiesAndRetry(job: failedJob)
+
+        XCTAssertTrue(store.useFirefoxCookies)
+        XCTAssertEqual(store.advancedCookieMode, .none)
+        XCTAssertEqual(store.effectiveCookieConfig, .firefoxDefault)
+        XCTAssertEqual(store.selectedTarget, .instagram)
+        XCTAssertFalse(store.canOfferFirefoxCookieRecovery(for: failedJob))
+
+        XCTAssertEqual(client.enqueueRequests.count, 1)
+        let retriedRequest = client.enqueueRequests[0]
+        XCTAssertEqual(retriedRequest.target, .instagram)
+        XCTAssertEqual(retriedRequest.url, "https://www.instagram.com/reel/private123/")
+        XCTAssertEqual(retriedRequest.outputDir, "/Users/test/Videos")
+        XCTAssertEqual(retriedRequest.cookies, .firefoxDefault)
+        XCTAssertEqual(store.toastMessage, "Retrying with Firefox cookies")
+    }
+
+    func testSwitchToFirefoxCookiesAndRetryInfersYouTubeFormatAndResolution() {
+        let client = MockDownloaderClient()
+        let store = DownloaderStore(client: client, platform: SpyPlatformBridge())
+
+        let failedMp3 = JobSnapshot.stub(
+            id: "failed-mp3",
+            target: .youTube,
+            url: "https://youtube.com/watch?v=abc",
+            formatSummary: "MP3 192k",
+            state: .failed,
+            errorHint: "Sign in to confirm you're not a bot. Try Firefox cookies."
+        )
+        store.switchToFirefoxCookiesAndRetry(job: failedMp3)
+        XCTAssertEqual(client.enqueueRequests.last?.youtubeMode, .audioMp3)
+        XCTAssertEqual(client.enqueueRequests.last?.cookies, .firefoxDefault)
+
+        store.setUseFirefoxCookies(false)
+        let failed720 = JobSnapshot.stub(
+            id: "failed-720",
+            target: .youTube,
+            url: "https://youtube.com/watch?v=def",
+            formatSummary: "MP4 720p",
+            state: .failed,
+            errorHint: "Use Firefox cookies."
+        )
+        store.switchToFirefoxCookiesAndRetry(job: failed720)
+        XCTAssertEqual(client.enqueueRequests.last?.youtubeMode, .video)
+        XCTAssertEqual(client.enqueueRequests.last?.resolution, .p720)
+    }
+
+    func testIdlePresenterPropertiesQuietLabelsAndLogClassification() {
+        let client = MockDownloaderClient()
+        let store = DownloaderStore(client: client, platform: SpyPlatformBridge())
+
+        // Idle deterministic presenter properties
+        XCTAssertNil(store.statusCardJob)
+        XCTAssertEqual(store.heroPercentText, "—")
+        XCTAssertEqual(store.statusPhaseLabel, "Ready when you are.")
+        XCTAssertEqual(store.statusPillLabel, "Idle")
+        XCTAssertEqual(store.statusMetaLineText, "Saving to /Users/test/Downloads")
+
+        // Quiet header status labels vs full chip labels
+        XCTAssertEqual(SidecarHealth.ready.quietHeaderLabel, "Ready")
+        XCTAssertEqual(SidecarHealth.checking.quietHeaderLabel, "Checking")
+        XCTAssertEqual(SidecarHealth.updating.quietHeaderLabel, "Updating…")
+        XCTAssertEqual(SidecarHealth.degraded.quietHeaderLabel, "Tools Issue")
+        XCTAssertEqual(SidecarHealth.missing.quietHeaderLabel, "Tools Issue")
+        XCTAssertEqual(SidecarHealth.ready.chipLabel, "Tools: Ready")
+
+        // Active & terminal row status summaries
+        let downloading = JobSnapshot.stub(state: .downloading, percent: 64.2)
+        XCTAssertEqual(downloading.rowStatusSummary, "Downloading 64%")
+        XCTAssertEqual(JobSnapshot.stub(state: .queued).rowStatusSummary, "Queued")
+        XCTAssertEqual(JobSnapshot.stub(state: .completed).rowStatusSummary, "Completed")
+        XCTAssertEqual(JobSnapshot.stub(state: .failed).rowStatusSummary, "Failed")
+
+        // Restrained log line classification (only ERROR and WARNING highlighted)
+        XCTAssertEqual(TerminalLineKind.classify("ERROR: Video unavailable"), .error)
+        XCTAssertEqual(TerminalLineKind.classify("WARNING: Falling back to standard format"), .warning)
+        XCTAssertEqual(TerminalLineKind.classify("[download]  64.2% of 42.8MiB at 3.4MiB/s ETA 00:12"), .plain)
+        XCTAssertEqual(TerminalLineKind.classify("[Merger] Merging formats into \"out.mp4\""), .plain)
+        XCTAssertEqual(TerminalLineKind.classify("[youtube] Extracting URL"), .plain)
+    }
+
+    func testHeaderToolStatusVisibilityHidesReadyAndChecking() {
+        let client = MockDownloaderClient()
+        let store = DownloaderStore(client: client, platform: SpyPlatformBridge())
+
+        // Ready is hidden in resting header
+        XCTAssertEqual(store.sidecarStatus.health, .ready)
+        XCTAssertFalse(store.isToolStatusVisibleInHeader)
+
+        // Checking is hidden in resting header
+        var status = client.sidecarStatus
+        status.health = .checking
+        store.handle(.sidecarStatusChanged(status: status))
+        XCTAssertFalse(store.isToolStatusVisibleInHeader)
+
+        // Updating is shown
+        status.health = .updating
+        store.handle(.sidecarStatusChanged(status: status))
+        XCTAssertTrue(store.isToolStatusVisibleInHeader)
+        XCTAssertEqual(store.sidecarStatus.health.quietHeaderLabel, "Updating…")
+
+        // Degraded is shown
+        status.health = .degraded
+        store.handle(.sidecarStatusChanged(status: status))
+        XCTAssertTrue(store.isToolStatusVisibleInHeader)
+        XCTAssertEqual(store.sidecarStatus.health.quietHeaderLabel, "Tools Issue")
+
+        // Missing is shown
+        status.health = .missing
+        store.handle(.sidecarStatusChanged(status: status))
+        XCTAssertTrue(store.isToolStatusVisibleInHeader)
+        XCTAssertEqual(store.sidecarStatus.health.quietHeaderLabel, "Tools Issue")
+    }
+
+    func testDownloadsSidebarDefaultsClosedTogglesAndTracksClosedActiveBadge() {
+        let client = MockDownloaderClient()
+        let store = DownloaderStore(client: client, platform: SpyPlatformBridge())
+
+        // Starts closed with no active count badge
+        XCTAssertFalse(store.isDownloadsSidebarOpen)
+        XCTAssertEqual(store.activeAndQueuedCount, 0)
+        XCTAssertFalse(store.showClosedSidebarActiveBadge)
+
+        // Enqueued/running jobs activate the closed-sidebar badge
+        let running = JobSnapshot.stub(id: "r1", state: .downloading, percent: 35.0)
+        let queued = JobSnapshot.stub(id: "q1", state: .queued)
+        store.handle(.queueChanged(jobs: [running, queued]))
+
+        XCTAssertEqual(store.activeAndQueuedCount, 2)
+        XCTAssertTrue(store.showClosedSidebarActiveBadge)
+
+        // Opening the sidebar hides the closed-state badge
+        store.toggleDownloadsSidebar()
+        XCTAssertTrue(store.isDownloadsSidebarOpen)
+        XCTAssertFalse(store.showClosedSidebarActiveBadge)
+
+        // Closing again restores the badge while active work remains
+        store.toggleDownloadsSidebar()
+        XCTAssertFalse(store.isDownloadsSidebarOpen)
+        XCTAssertTrue(store.showClosedSidebarActiveBadge)
+
+        // Once all jobs are terminal, badge clears
+        let done = JobSnapshot.stub(id: "r1", state: .completed, percent: 100)
+        store.handle(.queueChanged(jobs: [done]))
+        XCTAssertEqual(store.activeAndQueuedCount, 0)
+        XCTAssertFalse(store.showClosedSidebarActiveBadge)
+    }
 }

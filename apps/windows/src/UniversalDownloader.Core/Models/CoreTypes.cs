@@ -250,7 +250,7 @@ public abstract record DownloaderEvent
 }
 
 /// <summary>
-/// Advanced cookie mode selection inside the collapsible Advanced Cookies panel.
+/// Advanced cookie mode selection inside the collapsible Advanced Cookies disclosure.
 /// </summary>
 public enum AdvancedCookieSource
 {
@@ -269,6 +269,44 @@ public enum TaskbarProgressState
     Normal,
     Error,
 }
+
+/// <summary>
+/// Presentation-only filter tab for the Downloads sidebar.
+/// </summary>
+public enum QueueFilter
+{
+    All,
+    Active,
+    History,
+}
+
+/// <summary>
+/// Presentation-only flat progress tone mapped onto calm semantic theme brushes.
+/// </summary>
+public enum TransferTone
+{
+    Muted,
+    Accent,
+    Success,
+    Danger,
+}
+
+/// <summary>
+/// Restrained presentation-only log line classification (errors and warnings only).
+/// </summary>
+public enum TerminalLineKind
+{
+    Default,
+    Warning,
+    Error,
+}
+
+/// <summary>
+/// Presentation-only classified log line for the Activity Log monospace pane.
+/// </summary>
+public sealed record TerminalLogLine(
+    string Text,
+    TerminalLineKind Kind);
 
 /// <summary>
 /// Pure state &amp; formatting helpers shared by ViewModels and XAML converters.
@@ -311,6 +349,21 @@ public static class DisplayFormatters
             JobState.Processing => "Running",
             JobState.Completed => "Done",
             JobState.Failed => "Error",
+            JobState.Cancelled => "Cancelled",
+            _ => "Idle",
+        };
+
+    public static string FormatRowStatusText(JobState state, float? percent) =>
+        state switch
+        {
+            JobState.Queued => "Queued",
+            JobState.Preparing => "Preparing",
+            JobState.Downloading when percent is { } p =>
+                $"Downloading {Math.Clamp(p, 0f, 100f):0}%",
+            JobState.Downloading => "Downloading",
+            JobState.Processing => "Processing",
+            JobState.Completed => "Completed",
+            JobState.Failed => "Failed",
             JobState.Cancelled => "Cancelled",
             _ => "Idle",
         };
@@ -382,6 +435,39 @@ public static class DisplayFormatters
         return string.IsNullOrWhiteSpace(dir) ? string.Empty : $"Saving to {dir}";
     }
 
+    public static string FormatCompletedDestinationSummary(JobSnapshot? job, string fallbackOutputDir)
+    {
+        if (job is null)
+        {
+            return FormatMetaLine(null, fallbackOutputDir);
+        }
+
+        var dir = string.IsNullOrWhiteSpace(job.OutputDir) ? fallbackOutputDir : job.OutputDir;
+        if (job.State == JobState.Completed)
+        {
+            if (job.OutputFiles.Count == 1)
+            {
+                var fileName = ExtractFileName(job.OutputFiles[0]);
+                if (!string.IsNullOrWhiteSpace(fileName))
+                {
+                    return string.IsNullOrWhiteSpace(dir)
+                        ? $"Saved {fileName}"
+                        : $"Saved {fileName} to {dir}";
+                }
+            }
+            else if (job.OutputFiles.Count > 1)
+            {
+                return string.IsNullOrWhiteSpace(dir)
+                    ? $"Saved {job.OutputFiles.Count} files"
+                    : $"Saved {job.OutputFiles.Count} files to {dir}";
+            }
+
+            return string.IsNullOrWhiteSpace(dir) ? "Saved" : $"Saved to {dir}";
+        }
+
+        return FormatMetaLine(job, fallbackOutputDir);
+    }
+
     public static string FormatSidecarChipLabel(SidecarHealth health) =>
         health switch
         {
@@ -391,6 +477,17 @@ public static class DisplayFormatters
             SidecarHealth.Degraded => "Tools Issue",
             SidecarHealth.Missing => "Tools Issue",
             _ => "Tools: Checking",
+        };
+
+    public static string FormatCompactSidecarLabel(SidecarHealth health) =>
+        health switch
+        {
+            SidecarHealth.Checking => "Checking",
+            SidecarHealth.Ready => "Ready",
+            SidecarHealth.Updating => "Updating…",
+            SidecarHealth.Degraded => "Tools Issue",
+            SidecarHealth.Missing => "Tools Issue",
+            _ => "Checking",
         };
 
     public static string FormatResolutionLabel(VideoResolution resolution) =>
@@ -410,4 +507,52 @@ public static class DisplayFormatters
             ThemePreference.Dark => "Dark",
             _ => "System",
         };
+
+    public static string ExtractFileName(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return string.Empty;
+        }
+
+        var trimmed = path.TrimEnd('\\', '/');
+        var sepIndex = trimmed.LastIndexOfAny(['\\', '/']);
+        return sepIndex >= 0 ? trimmed[(sepIndex + 1)..] : trimmed;
+    }
+
+    public static TransferTone ResolveProgressTone(JobSnapshot? job)
+    {
+        if (job is null)
+        {
+            return TransferTone.Muted;
+        }
+
+        return job.State switch
+        {
+            JobState.Preparing or JobState.Downloading or JobState.Processing => TransferTone.Accent,
+            JobState.Completed => TransferTone.Success,
+            JobState.Failed => TransferTone.Danger,
+            _ => TransferTone.Muted,
+        };
+    }
+
+    public static TerminalLineKind ClassifyTerminalLine(string line)
+    {
+        if (string.IsNullOrEmpty(line))
+        {
+            return TerminalLineKind.Default;
+        }
+
+        if (line.Contains("ERROR", StringComparison.Ordinal))
+        {
+            return TerminalLineKind.Error;
+        }
+
+        if (line.Contains("WARNING", StringComparison.Ordinal))
+        {
+            return TerminalLineKind.Warning;
+        }
+
+        return TerminalLineKind.Default;
+    }
 }

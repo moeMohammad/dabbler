@@ -4,48 +4,31 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <Border
-        Padding="20"
-        CornerRadius="12"
-        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-        BorderThickness="1">
-        <StackPanel Spacing="12">
-            <!-- Status Header & Semantic Pill -->
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
+    <!-- Minimal Inline Transfer Status (Zero Card Box, Zero Stepper, Zero Chips) -->
+    <Grid>
+        <!-- Idle State: Calm 2-Line Ready Message (Zero Dashed Box, Zero Empty 0% Bar) -->
+        <StackPanel
+            Spacing="3"
+            Visibility="{x:Bind ViewModel.HasFocalJob, Mode=OneWay, Converter={StaticResource InverseBoolToVisibilityConverter}}">
+            <TextBlock
+                Text="Ready · Drop a link or press Ctrl+Shift+V to paste"
+                FontSize="13"
+                Foreground="{ThemeResource SecondaryTextBrush}"
+                TextWrapping="Wrap" />
+            <TextBlock
+                Text="{x:Bind ViewModel.ReadyDestinationText, Mode=OneWay}"
+                FontSize="12"
+                Foreground="{ThemeResource TertiaryTextBrush}"
+                TextTrimming="CharacterEllipsis" />
+        </StackPanel>
 
-                <StackPanel Grid.Column="0" Spacing="2">
-                    <TextBlock
-                        Text="Status"
-                        Style="{StaticResource BodyStrongTextBlockStyle}" />
-                    <TextBlock
-                        Text="{x:Bind ViewModel.StatusPhaseLabel, Mode=OneWay}"
-                        Style="{StaticResource BodyTextBlockStyle}"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        TextTrimming="CharacterEllipsis"
-                        AutomationProperties.LiveSetting="Polite" />
-                </StackPanel>
+        <!-- Active / Completed / Failed / Cancelled State -->
+        <StackPanel
+            Spacing="10"
+            Visibility="{x:Bind ViewModel.HasFocalJob, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
 
-                <Border
-                    Grid.Column="1"
-                    Padding="10,4"
-                    CornerRadius="12"
-                    VerticalAlignment="Top"
-                    Background="{x:Bind ViewModel.DisplayedJobState, Mode=OneWay, Converter={StaticResource JobStateToBackgroundBrushConverter}}">
-                    <TextBlock
-                        Text="{x:Bind ViewModel.StatusPillLabel, Mode=OneWay}"
-                        Style="{StaticResource CaptionTextBlockStyle}"
-                        FontWeight="SemiBold"
-                        Foreground="{x:Bind ViewModel.DisplayedJobState, Mode=OneWay, Converter={StaticResource JobStateToBrushConverter}}" />
-                </Border>
-            </Grid>
-
-            <!-- Hero Percentage (Tabular Numerals) + Contextual Action Buttons -->
-            <Grid>
+            <!-- Header Line: Title + Quiet Contextual Action -->
+            <Grid ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
@@ -53,68 +36,143 @@
 
                 <TextBlock
                     Grid.Column="0"
-                    Text="{x:Bind ViewModel.HeroPercentText, Mode=OneWay}"
-                    FontSize="40"
-                    FontWeight="SemiBold"
-                    Typography.NumeralAlignment="Tabular"
-                    VerticalAlignment="Center" />
+                    Text="{x:Bind ViewModel.DisplayedJobTitle, Mode=OneWay}"
+                    FontSize="13.5"
+                    FontWeight="Medium"
+                    Foreground="{ThemeResource PrimaryTextBrush}"
+                    TextTrimming="CharacterEllipsis"
+                    MaxLines="1"
+                    VerticalAlignment="Center"
+                    ToolTipService.ToolTip="{x:Bind ViewModel.DisplayedJobUrl, Mode=OneWay}" />
 
                 <StackPanel
                     Grid.Column="1"
                     Orientation="Horizontal"
-                    Spacing="8"
+                    Spacing="4"
                     VerticalAlignment="Center">
                     <Button
                         Content="Cancel"
+                        Padding="8,4"
+                        CornerRadius="6"
+                        FontSize="12.5"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Foreground="{ThemeResource SecondaryTextBrush}"
                         Command="{x:Bind ViewModel.CancelDisplayedJobCommand}"
-                        Visibility="{x:Bind ViewModel.CanCancelDisplayedJob, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                        Visibility="{x:Bind ViewModel.CanCancelDisplayedJob, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                        ToolTipService.ToolTip="Cancel transfer (Ctrl+.)"
+                        AutomationProperties.Name="Cancel transfer" />
                     <Button
-                        Content="Reveal File"
-                        Style="{StaticResource AccentButtonStyle}"
+                        Content="Reveal in Explorer"
+                        Padding="8,4"
+                        CornerRadius="6"
+                        FontSize="12.5"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Foreground="{ThemeResource QuietAccentBrush}"
                         Command="{x:Bind ViewModel.RevealDisplayedJobCommand}"
-                        Visibility="{x:Bind ViewModel.CanRevealDisplayedJob, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                        Visibility="{x:Bind ViewModel.CanRevealDisplayedJob, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                        ToolTipService.ToolTip="Reveal downloaded file in Explorer"
+                        AutomationProperties.Name="Reveal in Explorer" />
                     <Button
                         Content="Retry"
+                        Padding="8,4"
+                        CornerRadius="6"
+                        FontSize="12.5"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Foreground="{ThemeResource QuietAccentBrush}"
                         Command="{x:Bind ViewModel.RetryDisplayedJobCommand}"
-                        Visibility="{x:Bind ViewModel.CanRetryDisplayedJob, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                        Visibility="{x:Bind ViewModel.CanRetryDisplayedJob, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                        ToolTipService.ToolTip="Retry download"
+                        AutomationProperties.Name="Retry download" />
                 </StackPanel>
             </Grid>
 
-            <!-- Linear Progress Bar -->
+            <!-- Refined Tabular Percentage (30pt SemiBold) + Phase Text -->
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <TextBlock
+                    Text="{x:Bind ViewModel.HeroPercentText, Mode=OneWay}"
+                    FontSize="30"
+                    FontWeight="SemiBold"
+                    CharacterSpacing="-20"
+                    LineHeight="34"
+                    Typography.NumeralAlignment="Tabular"
+                    Foreground="{ThemeResource PrimaryTextBrush}"
+                    VerticalAlignment="Bottom" />
+
+                <TextBlock
+                    Text="{x:Bind ViewModel.StatusPhaseLabel, Mode=OneWay}"
+                    FontSize="12.5"
+                    Foreground="{ThemeResource SecondaryTextBrush}"
+                    TextTrimming="CharacterEllipsis"
+                    MaxLines="1"
+                    VerticalAlignment="Bottom"
+                    Margin="0,0,0,5"
+                    AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
+
+            <!-- Flat 4dip Solid Progress Bar (Zero Gradient) -->
             <ProgressBar
                 Minimum="0"
                 Maximum="100"
+                Height="4"
+                MinHeight="4"
+                CornerRadius="2"
                 Value="{x:Bind ViewModel.ProgressBarValue, Mode=OneWay}"
-                IsIndeterminate="{x:Bind ViewModel.IsIndeterminateProgress, Mode=OneWay}" />
+                IsIndeterminate="{x:Bind ViewModel.IsIndeterminateProgress, Mode=OneWay}"
+                Foreground="{x:Bind ViewModel.DisplayedProgressTone, Mode=OneWay, Converter={StaticResource TransferToneToBrushConverter}}" />
 
-            <!-- Speed / Size / ETA / Playlist Item Meta Line -->
+            <!-- Single Clean Typographic Metadata Line (Zero Bordered Chips) -->
             <TextBlock
-                Text="{x:Bind ViewModel.MetaLineText, Mode=OneWay}"
-                Style="{StaticResource CaptionTextBlockStyle}"
+                Text="{x:Bind ViewModel.TransferMetadataLine, Mode=OneWay}"
+                FontSize="12"
                 Typography.NumeralAlignment="Tabular"
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Foreground="{ThemeResource SecondaryTextBrush}"
                 TextTrimming="CharacterEllipsis" />
 
-            <!-- Actionable Error Callout (WinUI InfoBar) -->
-            <InfoBar
-                Severity="Error"
-                IsClosable="False"
-                IsOpen="{x:Bind ViewModel.ShowErrorCallout, Mode=OneWay}"
-                Title="{x:Bind ViewModel.ErrorCalloutTitle, Mode=OneWay}"
-                Message="{x:Bind ViewModel.ErrorCalloutHint, Mode=OneWay}"
+            <!-- Clean Flat Subtle Error Notice (Shown Only When Failed) -->
+            <Border
+                Margin="0,4,0,0"
+                Padding="12,10"
+                CornerRadius="8"
+                Background="{ThemeResource DangerBackgroundBrush}"
+                Visibility="{x:Bind ViewModel.ShowErrorCallout, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
                 AutomationProperties.LiveSetting="Assertive">
-                <InfoBar.Content>
-                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,12">
-                        <Button
-                            Content="Switch to Firefox Cookies"
-                            Command="{x:Bind ViewModel.SwitchToFirefoxCookiesAndRetryCommand}"
-                            Visibility="{x:Bind ViewModel.ShowSwitchToFirefoxAction, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                <StackPanel Spacing="6">
+                    <TextBlock
+                        Text="{x:Bind ViewModel.ErrorCalloutTitle, Mode=OneWay}"
+                        FontSize="12.5"
+                        FontWeight="SemiBold"
+                        Foreground="{ThemeResource DangerTextBrush}"
+                        IsTextSelectionEnabled="True"
+                        TextWrapping="Wrap" />
+
+                    <TextBlock
+                        Text="{x:Bind ViewModel.ErrorCalloutHint, Mode=OneWay}"
+                        FontSize="12"
+                        Foreground="{ThemeResource SecondaryTextBrush}"
+                        IsTextSelectionEnabled="True"
+                        TextWrapping="Wrap"
+                        Visibility="{x:Bind ViewModel.ErrorCalloutHint, Mode=OneWay, Converter={StaticResource NullOrEmptyToVisibilityConverter}}" />
+
+                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
                         <Button
                             Content="Retry"
+                            Padding="10,4"
+                            CornerRadius="6"
+                            FontSize="12"
                             Command="{x:Bind ViewModel.RetryDisplayedJobCommand}" />
+                        <Button
+                            Content="Use Firefox Cookies &amp; Retry"
+                            Padding="10,4"
+                            CornerRadius="6"
+                            FontSize="12"
+                            Command="{x:Bind ViewModel.SwitchToFirefoxCookiesAndRetryCommand}"
+                            Visibility="{x:Bind ViewModel.ShowSwitchToFirefoxAction, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
                     </StackPanel>
-                </InfoBar.Content>
-            </InfoBar>
+                </StackPanel>
+            </Border>
         </StackPanel>
-    </Border>
+    </Grid>
 </UserControl>

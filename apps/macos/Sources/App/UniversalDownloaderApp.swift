@@ -17,7 +17,7 @@ struct UniversalDownloaderApp: App {
     var body: some Scene {
         WindowGroup("Dabbler") {
             ContentView(store: store)
-                .frame(minWidth: 540, minHeight: 620)
+                .frame(minWidth: 540, minHeight: 560)
                 .onAppear {
                     appDelegate.bind(store: store)
                     store.reapplyAppearance()
@@ -26,7 +26,7 @@ struct UniversalDownloaderApp: App {
                     store.handleDroppedOrOpenedURL(url.absoluteString)
                 }
         }
-        .defaultSize(width: 760, height: 720)
+        .defaultSize(width: 700, height: 600)
         .windowToolbarStyle(.unified)
         .commands {
             AppCommands(store: store)

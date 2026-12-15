@@ -1,7 +1,9 @@
 using System.ComponentModel;
+using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using UniversalDownloader.Converters;
 using UniversalDownloader.Core.Models;
 using UniversalDownloader.Core.ViewModels;
 using Windows.System;
@@ -16,11 +18,12 @@ public sealed partial class HeroDownloadCard : UserControl
         typeof(HeroDownloadCard),
         new PropertyMetadata(null, OnViewModelChanged));
 
-    private bool _syncingSelectors;
+    private bool _isUrlFocused;
 
     public HeroDownloadCard()
     {
         InitializeComponent();
+        Loaded += (_, _) => RefreshThemeBrushes();
     }
 
     public MainViewModel? ViewModel
@@ -33,6 +36,14 @@ public sealed partial class HeroDownloadCard : UserControl
     {
         UrlTextBox.Focus(FocusState.Programmatic);
         UrlTextBox.SelectAll();
+    }
+
+    public void RefreshThemeBrushes()
+    {
+        Bindings.Update();
+        UpdateUrlWellAppearance();
+        UpdatePrimaryCtaResources();
+        AdvancedCookiesDrawer?.RefreshThemeBrushes();
     }
 
     private static void OnViewModelChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
@@ -50,84 +61,93 @@ public sealed partial class HeroDownloadCard : UserControl
         if (e.NewValue is MainViewModel newVm)
         {
             newVm.PropertyChanged += card.OnViewModelPropertyChanged;
-            card.SyncTargetSelector(newVm.SelectedTarget);
-            card.SyncFormatSelector(newVm.YouTubeMode);
         }
 
-        card.Bindings.Update();
+        card.RefreshThemeBrushes();
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (ViewModel is null)
+        if (e.PropertyName == nameof(MainViewModel.IsDragOver))
         {
-            return;
-        }
-
-        if (e.PropertyName == nameof(MainViewModel.SelectedTarget))
-        {
-            SyncTargetSelector(ViewModel.SelectedTarget);
-        }
-        else if (e.PropertyName == nameof(MainViewModel.YouTubeMode))
-        {
-            SyncFormatSelector(ViewModel.YouTubeMode);
+            UpdateUrlWellAppearance();
         }
     }
 
-    private void SyncTargetSelector(DownloadTarget target)
+    private void UpdateUrlWellAppearance()
     {
-        _syncingSelectors = true;
-        try
-        {
-            TargetSelectorBar.SelectedItem = target == DownloadTarget.Instagram
-                ? InstagramTab
-                : YouTubeTab;
-        }
-        finally
-        {
-            _syncingSelectors = false;
-        }
+        var isHighlighted = _isUrlFocused || ViewModel?.IsDragOver == true;
+        UrlWellBorder.BorderThickness = isHighlighted ? new Thickness(1.5) : new Thickness(1);
+        UrlWellBorder.BorderBrush = isHighlighted
+            ? ThemeBrushHelper.ResolveBrush("QuietAccentBrush", Colors.RoyalBlue)
+            : ThemeBrushHelper.ResolveBrush("ControlBorderBrush", Colors.Gray);
     }
 
-    private void SyncFormatSelector(YouTubeMode mode)
+    private void UpdatePrimaryCtaResources()
     {
-        _syncingSelectors = true;
-        try
-        {
-            FormatSelectorBar.SelectedItem = mode == YouTubeMode.AudioMp3
-                ? AudioFormatItem
-                : VideoFormatItem;
-        }
-        finally
-        {
-            _syncingSelectors = false;
-        }
+        var baseBrush = ThemeBrushHelper.ResolveBrush("PrimaryCtaBackgroundBrush", Colors.Black);
+        var hoverBrush = ThemeBrushHelper.ResolveBrush("PrimaryCtaHoverBrush", Colors.DimGray);
+        var fgBrush = ThemeBrushHelper.ResolveBrush("PrimaryCtaForegroundBrush", Colors.White);
+
+        PrimaryCtaButton.Background = baseBrush;
+        PrimaryCtaButton.Foreground = fgBrush;
+        PrimaryCtaButton.Resources["ButtonBackgroundPointerOver"] = hoverBrush;
+        PrimaryCtaButton.Resources["ButtonBackgroundPressed"] = baseBrush;
+        PrimaryCtaButton.Resources["ButtonForegroundPointerOver"] = fgBrush;
+        PrimaryCtaButton.Resources["ButtonForegroundPressed"] = fgBrush;
     }
 
-    private void OnTargetSelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    private void OnYouTubeTargetClick(object sender, RoutedEventArgs e)
     {
-        if (_syncingSelectors || ViewModel is null || sender.SelectedItem is null)
-        {
-            return;
-        }
-
-        var selected = ReferenceEquals(sender.SelectedItem, InstagramTab)
-            ? DownloadTarget.Instagram
-            : DownloadTarget.YouTube;
-        ViewModel.SelectTarget(selected);
+        ViewModel?.SelectTarget(DownloadTarget.YouTube);
     }
 
-    private void OnFormatSelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    private void OnInstagramTargetClick(object sender, RoutedEventArgs e)
     {
-        if (_syncingSelectors || ViewModel is null || sender.SelectedItem is null)
-        {
-            return;
-        }
+        ViewModel?.SelectTarget(DownloadTarget.Instagram);
+    }
 
-        var selected = ReferenceEquals(sender.SelectedItem, AudioFormatItem)
-            ? YouTubeMode.AudioMp3
-            : YouTubeMode.Video;
-        ViewModel.SelectYouTubeMode(selected);
+    private void OnVideoModeClick(object sender, RoutedEventArgs e)
+    {
+        ViewModel?.SelectYouTubeMode(YouTubeMode.Video);
+    }
+
+    private void OnAudioModeClick(object sender, RoutedEventArgs e)
+    {
+        ViewModel?.SelectYouTubeMode(YouTubeMode.AudioMp3);
+    }
+
+    private void OnRes1080Click(object sender, RoutedEventArgs e)
+    {
+        ViewModel?.SelectResolution(VideoResolution.P1080);
+    }
+
+    private void OnRes720Click(object sender, RoutedEventArgs e)
+    {
+        ViewModel?.SelectResolution(VideoResolution.P720);
+    }
+
+    private void OnRes480Click(object sender, RoutedEventArgs e)
+    {
+        ViewModel?.SelectResolution(VideoResolution.P480);
+    }
+
+    private void OnClearUrlClick(object sender, RoutedEventArgs e)
+    {
+        ViewModel?.ClearUrlCommand.Execute(null);
+        UrlTextBox.Focus(FocusState.Programmatic);
+    }
+
+    private void OnUrlGotFocus(object sender, RoutedEventArgs e)
+    {
+        _isUrlFocused = true;
+        UpdateUrlWellAppearance();
+    }
+
+    private void OnUrlLostFocus(object sender, RoutedEventArgs e)
+    {
+        _isUrlFocused = false;
+        UpdateUrlWellAppearance();
     }
 
     private void OnUrlKeyDown(object sender, KeyRoutedEventArgs e)

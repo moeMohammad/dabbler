@@ -21,8 +21,44 @@ enum AdvancedCookieMode: String, CaseIterable, Identifiable, Sendable {
         case .otherBrowser:
             return "Other Browser"
         case .cookieFile:
-            return "Netscape cookies.txt"
+            return "cookies.txt"
         }
+    }
+}
+
+enum QueueFilter: String, CaseIterable, Identifiable, Sendable {
+    case all
+    case active
+    case history
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .all:
+            return "All"
+        case .active:
+            return "Active"
+        case .history:
+            return "History"
+        }
+    }
+}
+
+/// Restrained Activity Log classification: plain text by default, highlighting only errors and warnings.
+enum TerminalLineKind: Equatable, Sendable {
+    case error
+    case warning
+    case plain
+
+    static func classify(_ line: String) -> TerminalLineKind {
+        if line.contains("ERROR") {
+            return .error
+        }
+        if line.contains("WARNING") {
+            return .warning
+        }
+        return .plain
     }
 }
 
@@ -55,38 +91,40 @@ extension DownloadTarget {
     var inputPromptLabel: String {
         switch self {
         case .youTube:
-            return "PASTE A YOUTUBE LINK"
+            return "Paste a YouTube link"
         case .instagram:
-            return "PASTE AN INSTAGRAM LINK"
+            return "Paste an Instagram link"
         }
     }
 
     var placeholderURL: String {
         switch self {
         case .youTube:
-            return "https://youtube.com/watch?v=..."
+            return "Paste a YouTube link..."
         case .instagram:
-            return "https://instagram.com/reel/..."
-        }
-    }
-
-    var symbolName: String {
-        switch self {
-        case .youTube:
-            return "play.rectangle.fill"
-        case .instagram:
-            return "camera.aperture"
+            return "Paste an Instagram link..."
         }
     }
 }
 
 extension YouTubeMode {
+    static let allChoices: [YouTubeMode] = [.video, .audioMp3]
+
     var displayName: String {
         switch self {
         case .video:
             return "Video"
         case .audioMp3:
             return "Audio MP3"
+        }
+    }
+
+    var settingsDisplayName: String {
+        switch self {
+        case .video:
+            return "Video (MP4)"
+        case .audioMp3:
+            return "Audio MP3 (192 kbps)"
         }
     }
 }
@@ -125,9 +163,9 @@ extension ThemePreference {
         case .system:
             return "circle.lefthalf.filled"
         case .light:
-            return "sun.max.fill"
+            return "sun.max"
         case .dark:
-            return "moon.fill"
+            return "moon"
         }
     }
 
@@ -203,6 +241,25 @@ extension JobState {
             return "Cancelled"
         }
     }
+
+    var quietStatusLabel: String {
+        switch self {
+        case .queued:
+            return "Queued"
+        case .preparing:
+            return "Preparing"
+        case .downloading:
+            return "Downloading"
+        case .processing:
+            return "Processing"
+        case .completed:
+            return "Completed"
+        case .failed:
+            return "Failed"
+        case .cancelled:
+            return "Cancelled"
+        }
+    }
 }
 
 extension SidecarHealth {
@@ -216,6 +273,29 @@ extension SidecarHealth {
             return "Tools: Updating"
         case .degraded, .missing:
             return "Tools Issue"
+        }
+    }
+
+    var quietHeaderLabel: String {
+        switch self {
+        case .checking:
+            return "Checking"
+        case .ready:
+            return "Ready"
+        case .updating:
+            return "Updating…"
+        case .degraded, .missing:
+            return "Tools Issue"
+        }
+    }
+
+    /// Show tool status in the top header only when actively updating or when a tool issue needs attention.
+    var isVisibleInHeader: Bool {
+        switch self {
+        case .updating, .degraded, .missing:
+            return true
+        case .checking, .ready:
+            return false
         }
     }
 
@@ -237,23 +317,55 @@ extension BrowserInfo: @retroactive Identifiable {
 }
 
 extension JobSnapshot {
+    var primaryFileName: String? {
+        guard let first = outputFiles.first, !first.isEmpty else { return nil }
+        return URL(fileURLWithPath: first).lastPathComponent
+    }
+
     var displayTitle: String {
         if let title, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return title
         }
+        if let fileName = primaryFileName, !fileName.isEmpty {
+            return fileName
+        }
         return url
+    }
+
+    var isActiveOrQueued: Bool {
+        state.isActive || state == .queued
     }
 
     var isSafariFullDiskAccessHint: Bool {
         guard let errorHint else { return false }
         return errorHint.localizedCaseInsensitiveContains("Full Disk Access")
     }
+
+    var isFirefoxCookieRecoverySuggested: Bool {
+        guard let errorHint else { return false }
+        return errorHint.localizedCaseInsensitiveContains("Firefox")
+    }
+
+    var rowStatusSummary: String {
+        if state == .downloading, let percent {
+            return String(format: "Downloading %.0f%%", min(max(percent, 0), 100))
+        }
+        return state.quietStatusLabel
+    }
 }
 
 extension HistoryEntryDto {
+    var primaryFileName: String? {
+        guard let first = outputFiles.first, !first.isEmpty else { return nil }
+        return URL(fileURLWithPath: first).lastPathComponent
+    }
+
     var displayTitle: String {
         if let title, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return title
+        }
+        if let fileName = primaryFileName, !fileName.isEmpty {
+            return fileName
         }
         return url
     }

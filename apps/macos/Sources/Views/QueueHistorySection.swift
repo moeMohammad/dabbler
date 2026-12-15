@@ -3,223 +3,439 @@ import SwiftUI
 
 struct QueueHistorySection: View {
     @Bindable var store: DownloaderStore
+    var isSidebarMode: Bool = false
+
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let sessionJobs = Array(store.jobs.reversed())
-        let recentHistory = store.recentHistoryEntries
-        let totalCount = sessionJobs.count + recentHistory.count
+        let palette = StudioPalette(colorScheme: colorScheme, contrast: contrast)
+        let sessionJobs = store.filteredSessionJobs
+        let historyEntries = store.filteredHistoryEntries
+        let visibleCount = sessionJobs.count + historyEntries.count
 
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("Queue & Recent (\(totalCount))")
-                    .font(.headline)
+        VStack(alignment: .leading, spacing: 0) {
+            sidebarHeader(palette: palette)
+                .padding(.horizontal, 20)
+                .padding(.top, 18)
+                .padding(.bottom, 12)
 
-                Spacer()
+            filterUnderlineTabs(palette: palette)
+                .padding(.horizontal, 20)
 
-                if store.hasFinishedJobs {
-                    Button("Clear Done") {
-                        store.clearFinishedJobs()
-                    }
-                    .controlSize(.small)
+            Rectangle()
+                .fill(palette.borderHairline)
+                .frame(height: 1)
+
+            if visibleCount == 0 {
+                emptyState(palette: palette)
+                    .frame(maxWidth: .infinity, maxHeight: isSidebarMode ? .infinity : nil)
+            } else if isSidebarMode {
+                ScrollView {
+                    rowStack(sessionJobs: sessionJobs, historyEntries: historyEntries, palette: palette)
+                        .padding(.vertical, 6)
                 }
-
-                if !recentHistory.isEmpty {
-                    Button("Clear History") {
-                        store.clearHistory()
-                    }
-                    .controlSize(.small)
-                }
-            }
-
-            if totalCount == 0 {
-                Text("No downloads yet. Paste a YouTube or Instagram link above to get started.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.vertical, 6)
+                .frame(maxHeight: .infinity)
             } else {
-                VStack(spacing: 0) {
-                    ForEach(Array(sessionJobs.enumerated()), id: \.element.id) { index, job in
-                        jobRow(job)
-                        if index < sessionJobs.count - 1 || !recentHistory.isEmpty {
-                            Divider()
-                        }
-                    }
-
-                    ForEach(Array(recentHistory.enumerated()), id: \.element.id) { index, entry in
-                        historyRow(entry)
-                        if index < recentHistory.count - 1 {
-                            Divider()
-                        }
-                    }
-                }
+                rowStack(sessionJobs: sessionJobs, historyEntries: historyEntries, palette: palette)
+                    .padding(.vertical, 6)
             }
         }
-        .padding(18)
-        .background(cardBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.08), lineWidth: 1)
-        )
+        .frame(maxWidth: .infinity, maxHeight: isSidebarMode ? .infinity : nil, alignment: .topLeading)
     }
 
-    private func jobRow(_ job: JobSnapshot) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: job.target.symbolName)
-                .foregroundStyle(.secondary)
-                .frame(width: 18)
+    // MARK: - Header & Minimal Underline Tabs
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(job.displayTitle)
-                    .font(.callout.weight(.medium))
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-
-                HStack(spacing: 6) {
-                    formatBadge(job.formatSummary)
-                    if job.state == .downloading, let pct = job.percent {
-                        Text(String(format: "%.0f%%", min(max(pct, 0), 100)))
-                            .font(.caption2)
-                            .monospacedDigit()
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
+    private func sidebarHeader(palette: StudioPalette) -> some View {
+        HStack(alignment: .center, spacing: 8) {
+            Text("Downloads")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(palette.textPrimary)
 
             Spacer(minLength: 8)
 
-            miniStatePill(job.state)
-
-            HStack(spacing: 6) {
-                switch job.state {
-                case .queued, .preparing, .downloading, .processing:
-                    Button("Cancel") {
-                        store.cancelJob(job.id)
-                    }
-                    .controlSize(.small)
-
-                case .completed:
-                    Button("Reveal in Finder") {
-                        store.revealInFinder(paths: job.outputFiles, fallbackDirectory: job.outputDir)
-                    }
-                    .controlSize(.small)
-
-                    Button("Copy URL") {
-                        store.copyURL(job.url)
-                    }
-                    .controlSize(.small)
-
-                case .failed, .cancelled:
-                    Button("Retry") {
-                        store.retryJob(job.id)
-                    }
-                    .controlSize(.small)
-
-                    Button("Remove") {
-                        store.removeJob(job.id)
-                    }
-                    .controlSize(.small)
-                }
-            }
+            clearControl(palette: palette)
         }
-        .padding(.vertical, 8)
     }
 
-    private func historyRow(_ entry: HistoryEntryDto) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: entry.target.symbolName)
-                .foregroundStyle(.secondary)
-                .frame(width: 18)
+    @ViewBuilder
+    private func clearControl(palette: StudioPalette) -> some View {
+        let hasDone = store.hasFinishedJobs
+        let hasHistory = !store.recentHistoryEntries.isEmpty
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(entry.displayTitle)
-                    .font(.callout.weight(.medium))
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-
-                formatBadge(entry.formatSummary)
+        if hasDone && hasHistory {
+            Menu("Clear") {
+                Button("Clear Done") {
+                    store.clearFinishedJobs()
+                }
+                Button("Clear History", role: .destructive) {
+                    store.clearHistory()
+                }
             }
+            .menuStyle(.borderlessButton)
+            .font(.system(size: 12, weight: .regular))
+            .foregroundStyle(palette.textSecondary)
+            .fixedSize()
+            .help("Clear finished downloads or saved history")
+            .accessibilityLabel("Clear downloads or history")
+        } else if hasDone {
+            Button("Clear Done") {
+                store.clearFinishedJobs()
+            }
+            .buttonStyle(QuietTextButtonStyle(palette: palette))
+        } else if hasHistory {
+            Button("Clear History") {
+                store.clearHistory()
+            }
+            .buttonStyle(QuietTextButtonStyle(palette: palette))
+        }
+    }
 
-            Spacer(minLength: 8)
-
-            miniStatePill(entry.state)
-
-            HStack(spacing: 6) {
-                if entry.state == .completed {
-                    Button("Reveal in Finder") {
-                        store.revealInFinder(paths: entry.outputFiles, fallbackDirectory: entry.outputDir)
-                    }
-                    .controlSize(.small)
-                } else {
-                    Button("Retry") {
-                        store.loadURLFromHistory(entry)
-                    }
-                    .controlSize(.small)
-                }
-
-                Button("Copy URL") {
-                    store.copyURL(entry.url)
-                }
-                .controlSize(.small)
+    private func filterUnderlineTabs(palette: StudioPalette) -> some View {
+        HStack(spacing: 18) {
+            ForEach(QueueFilter.allCases) { filter in
+                let isSelected = store.selectedQueueFilter == filter
+                let count = store.count(for: filter)
 
                 Button {
-                    store.deleteHistoryEntry(entry.id)
+                    store.selectedQueueFilter = filter
                 } label: {
+                    VStack(spacing: 8) {
+                        HStack(spacing: 4) {
+                            Text(filter.label)
+                                .font(.system(size: 12, weight: isSelected ? .semibold : .regular))
+                                .foregroundStyle(isSelected ? palette.textPrimary : palette.textSecondary)
+
+                            if count > 0 {
+                                Text("\(count)")
+                                    .font(.system(size: 11.5, weight: .regular))
+                                    .monospacedDigit()
+                                    .foregroundStyle(isSelected ? palette.textSecondary : palette.textTertiary)
+                            }
+                        }
+
+                        Rectangle()
+                            .fill(isSelected ? palette.textPrimary : .clear)
+                            .frame(height: 2)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Filter \(filter.label), \(count) \(count == 1 ? "item" : "items")")
+                .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+            }
+
+            Spacer(minLength: 0)
+        }
+    }
+
+    // MARK: - Airy Hairline-Separated Rows
+
+    private func rowStack(
+        sessionJobs: [JobSnapshot],
+        historyEntries: [HistoryEntryDto],
+        palette: StudioPalette
+    ) -> some View {
+        LazyVStack(spacing: 0) {
+            ForEach(Array(sessionJobs.enumerated()), id: \.element.id) { index, job in
+                QuietSessionRow(
+                    job: job,
+                    palette: palette,
+                    reduceMotion: reduceMotion,
+                    onSelect: { store.focusSessionJob(job.id) },
+                    onCancel: { store.cancelJob(job.id) },
+                    onReveal: { store.revealInFinder(paths: job.outputFiles, fallbackDirectory: job.outputDir) },
+                    onCopyURL: { store.copyURL(job.url) },
+                    onRetry: { store.retryJob(job.id) },
+                    onRemove: { store.removeJob(job.id) }
+                )
+
+                if index < sessionJobs.count - 1 || !historyEntries.isEmpty {
+                    Rectangle()
+                        .fill(palette.borderHairline)
+                        .frame(height: 1)
+                        .padding(.horizontal, 20)
+                }
+            }
+
+            ForEach(Array(historyEntries.enumerated()), id: \.element.id) { index, entry in
+                QuietHistoryRow(
+                    entry: entry,
+                    palette: palette,
+                    onReveal: { store.revealInFinder(paths: entry.outputFiles, fallbackDirectory: entry.outputDir) },
+                    onRetry: { store.loadURLFromHistory(entry) },
+                    onCopyURL: { store.copyURL(entry.url) },
+                    onRemove: { store.deleteHistoryEntry(entry.id) }
+                )
+
+                if index < historyEntries.count - 1 {
+                    Rectangle()
+                        .fill(palette.borderHairline)
+                        .frame(height: 1)
+                        .padding(.horizontal, 20)
+                }
+            }
+        }
+    }
+
+    // MARK: - Quiet Empty State
+
+    private func emptyState(palette: StudioPalette) -> some View {
+        let message: String = {
+            switch store.selectedQueueFilter {
+            case .all:
+                return "No downloads yet"
+            case .active:
+                return "No active downloads"
+            case .history:
+                return "No history yet"
+            }
+        }()
+
+        return Text(message)
+            .font(.system(size: 12.5))
+            .foregroundStyle(palette.textTertiary)
+            .padding(.vertical, 40)
+            .frame(maxWidth: .infinity, alignment: .center)
+    }
+}
+
+// MARK: - Session Row
+
+private struct QuietSessionRow: View {
+    let job: JobSnapshot
+    let palette: StudioPalette
+    let reduceMotion: Bool
+    let onSelect: () -> Void
+    let onCancel: () -> Void
+    let onReveal: () -> Void
+    let onCopyURL: () -> Void
+    let onRetry: () -> Void
+    let onRemove: () -> Void
+
+    @State private var isHovered = false
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 10) {
+            SourceIconView(target: job.target, size: 14.5)
+                .foregroundStyle(palette.textSecondary)
+                .frame(width: 18)
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(job.displayTitle)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(palette.textPrimary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .help(job.url)
+
+                metadataLine(
+                    format: job.formatSummary,
+                    statusText: job.rowStatusSummary,
+                    state: job.state,
+                    palette: palette
+                )
+
+                if job.state.isActive {
+                    flatMicroProgressBar
+                        .padding(.top, 3)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            HStack(spacing: 2) {
+                switch job.state {
+                case .queued, .preparing, .downloading, .processing:
+                    Button(action: onCancel) {
+                        Image(systemName: "xmark")
+                    }
+                    .buttonStyle(QuietIconButtonStyle(palette: palette))
+                    .help("Cancel download")
+                    .accessibilityLabel("Cancel \(job.displayTitle)")
+
+                case .completed:
+                    Button(action: onReveal) {
+                        Image(systemName: "folder")
+                    }
+                    .buttonStyle(QuietIconButtonStyle(palette: palette))
+                    .help("Reveal in Finder")
+                    .accessibilityLabel("Reveal \(job.displayTitle) in Finder")
+
+                    Button(action: onCopyURL) {
+                        Image(systemName: "link")
+                    }
+                    .buttonStyle(QuietIconButtonStyle(palette: palette))
+                    .help("Copy URL")
+                    .accessibilityLabel("Copy URL for \(job.displayTitle)")
+
+                    Button(action: onRemove) {
+                        Image(systemName: "trash")
+                    }
+                    .buttonStyle(QuietIconButtonStyle(palette: palette))
+                    .help("Remove from list")
+                    .accessibilityLabel("Remove \(job.displayTitle)")
+
+                case .failed, .cancelled:
+                    Button(action: onRetry) {
+                        Image(systemName: "arrow.clockwise")
+                    }
+                    .buttonStyle(QuietIconButtonStyle(palette: palette))
+                    .help("Retry download")
+                    .accessibilityLabel("Retry \(job.displayTitle)")
+
+                    Button(action: onCopyURL) {
+                        Image(systemName: "link")
+                    }
+                    .buttonStyle(QuietIconButtonStyle(palette: palette))
+                    .help("Copy URL")
+                    .accessibilityLabel("Copy URL for \(job.displayTitle)")
+
+                    Button(action: onRemove) {
+                        Image(systemName: "trash")
+                    }
+                    .buttonStyle(QuietIconButtonStyle(palette: palette))
+                    .help("Remove from list")
+                    .accessibilityLabel("Remove \(job.displayTitle)")
+                }
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 11)
+        .background(isHovered ? palette.surfaceHover : .clear)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            onSelect()
+        }
+        .onHover { hovering in
+            isHovered = hovering
+        }
+    }
+
+    private var flatMicroProgressBar: some View {
+        let fraction: Double = {
+            if job.state == .downloading, let pct = job.percent {
+                return min(max(Double(pct) / 100.0, 0.04), 1.0)
+            }
+            return 0.32
+        }()
+
+        return GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                RoundedRectangle(cornerRadius: 1, style: .continuous)
+                    .fill(palette.borderHairline)
+                RoundedRectangle(cornerRadius: 1, style: .continuous)
+                    .fill(palette.accentPrimary)
+                    .frame(width: max(geo.size.width * fraction, 6))
+                    .animation(reduceMotion ? nil : .linear(duration: 0.12), value: fraction)
+            }
+        }
+        .frame(height: 2)
+        .accessibilityHidden(true)
+    }
+}
+
+// MARK: - History Row
+
+private struct QuietHistoryRow: View {
+    let entry: HistoryEntryDto
+    let palette: StudioPalette
+    let onReveal: () -> Void
+    let onRetry: () -> Void
+    let onCopyURL: () -> Void
+    let onRemove: () -> Void
+
+    @State private var isHovered = false
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 10) {
+            SourceIconView(target: entry.target, size: 14.5)
+                .foregroundStyle(palette.textSecondary)
+                .frame(width: 18)
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(entry.displayTitle)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(palette.textPrimary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .help(entry.url)
+
+                metadataLine(
+                    format: entry.formatSummary,
+                    statusText: entry.state.quietStatusLabel,
+                    state: entry.state,
+                    palette: palette
+                )
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            HStack(spacing: 2) {
+                if entry.state == .completed {
+                    Button(action: onReveal) {
+                        Image(systemName: "folder")
+                    }
+                    .buttonStyle(QuietIconButtonStyle(palette: palette))
+                    .help("Reveal in Finder")
+                    .accessibilityLabel("Reveal \(entry.displayTitle) in Finder")
+                } else {
+                    Button(action: onRetry) {
+                        Image(systemName: "arrow.clockwise")
+                    }
+                    .buttonStyle(QuietIconButtonStyle(palette: palette))
+                    .help("Load link to retry")
+                    .accessibilityLabel("Load \(entry.displayTitle) to retry")
+                }
+
+                Button(action: onCopyURL) {
+                    Image(systemName: "link")
+                }
+                .buttonStyle(QuietIconButtonStyle(palette: palette))
+                .help("Copy URL")
+                .accessibilityLabel("Copy URL for \(entry.displayTitle)")
+
+                Button(action: onRemove) {
                     Image(systemName: "trash")
                 }
-                .controlSize(.small)
+                .buttonStyle(QuietIconButtonStyle(palette: palette))
                 .help("Remove from history")
                 .accessibilityLabel("Remove \(entry.displayTitle) from history")
             }
         }
-        .padding(.vertical, 8)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 11)
+        .background(isHovered ? palette.surfaceHover : .clear)
+        .onHover { hovering in
+            isHovered = hovering
+        }
     }
+}
 
-    private func formatBadge(_ text: String) -> some View {
-        Text(text)
-            .font(.caption2.weight(.medium))
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 1.5)
-            .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
-    }
+// MARK: - Single Quiet Typographic Metadata Line
 
-    private func miniStatePill(_ state: JobState) -> some View {
-        let fg: Color
-        let bg: Color
-        switch state {
-        case .completed:
-            fg = colorScheme == .dark
-                ? Color(red: 0.290, green: 0.871, blue: 0.502)
-                : Color(red: 0.082, green: 0.502, blue: 0.239)
-            bg = colorScheme == .dark
-                ? Color(red: 0.290, green: 0.871, blue: 0.502).opacity(0.10)
-                : Color(red: 0.941, green: 0.992, blue: 0.957)
-        case .failed:
-            fg = colorScheme == .dark
-                ? Color(red: 0.973, green: 0.443, blue: 0.443)
-                : Color(red: 0.725, green: 0.110, blue: 0.110)
-            bg = colorScheme == .dark
-                ? Color(red: 0.973, green: 0.443, blue: 0.443).opacity(0.10)
-                : Color(red: 0.996, green: 0.949, blue: 0.949)
-        case .preparing, .downloading, .processing:
-            fg = .accentColor
-            bg = Color.accentColor.opacity(0.14)
-        case .queued, .cancelled:
-            fg = .secondary
-            bg = Color.secondary.opacity(0.12)
+private func metadataLine(
+    format: String,
+    statusText: String,
+    state: JobState,
+    palette: StudioPalette
+) -> some View {
+    HStack(spacing: 5) {
+        Text("\(format) ·")
+            .font(.system(size: 12, weight: .regular))
+            .monospacedDigit()
+            .foregroundStyle(palette.textSecondary)
+
+        if state == .failed {
+            Circle()
+                .fill(palette.danger)
+                .frame(width: 5.5, height: 5.5)
+                .accessibilityHidden(true)
         }
 
-        return Text(state.pillLabel)
-            .font(.caption2.weight(.semibold))
-            .foregroundStyle(fg)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(bg, in: Capsule())
+        Text(statusText)
+            .font(.system(size: 12, weight: state.isActive || state == .failed ? .medium : .regular))
+            .monospacedDigit()
+            .foregroundStyle(palette.statusTextColor(for: state))
     }
-
-    private var cardBackground: Color {
-        colorScheme == .dark ? Color(nsColor: .controlBackgroundColor) : Color(nsColor: .windowBackgroundColor)
-    }
+    .lineLimit(1)
 }

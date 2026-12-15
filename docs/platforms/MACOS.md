@@ -1,7 +1,7 @@
 # macOS Platform Architecture & Structure
 
 - **Status**: Active
-- **Last Updated**: 2026-12-13
+- **Last Updated**: 2026-12-16
 - **Scope**: `apps/macos/`
 - **Related Docs**: [ARCHITECTURE.md](../ARCHITECTURE.md), [FFI_CONTRACT.md](../specs/FFI_CONTRACT.md), [UI_UX_SPEC.md](../specs/UI_UX_SPEC.md), [COOKIES_AND_AUTH.md](../specs/COOKIES_AND_AUTH.md), [SIDECAR_BINARIES.md](../specs/SIDECAR_BINARIES.md)
 
@@ -22,8 +22,8 @@
 
 ```text
 apps/macos/
-├── project.yml                              # XcodeGen spec (generates UniversalDownloader.xcodeproj cleanly)
-├── UniversalDownloader.xcodeproj/           # Generated via `xcodegen generate` (gitignored)
+├── project.yml                              # XcodeGen spec (generates Dabbler.xcodeproj cleanly)
+├── Dabbler.xcodeproj/                       # Generated via `xcodegen generate` (gitignored)
 ├── Packages/
 │   └── DownloaderCore/                      # Local SwiftPM package wrapping UniFFI output
 │       ├── Package.swift                    # Declares binaryTarget(DownloaderCoreFFI) + target(DownloaderCore)
@@ -34,25 +34,26 @@ apps/macos/
 │               └── DownloaderCore.swift     # Generated UniFFI Swift bindings (per uniffi.toml module_name)
 ├── Sources/
 │   ├── App/
-│   │   ├── UniversalDownloaderApp.swift     # @main App, WindowGroup, Settings scene, Cmd shortcuts
+│   │   ├── UniversalDownloaderApp.swift     # @main App, WindowGroup (700×600, min 540×560), Settings scene, Cmd shortcuts
 │   │   ├── AppDelegate.swift                # NSApplicationDelegate: graceful client.shutdown() on quit, Dock tile
-│   │   └── AppCommands.swift                # Native macOS menu bar items (File, Download, View, Help)
+│   │   └── AppCommands.swift                # Native macOS menu bar items (File, Download, View incl. ⌘⇧D Downloads Sidebar & ⌘⇧L Log, Help)
 │   ├── State/
-│   │   ├── DownloaderClientProtocol.swift   # Protocol alias & helpers enabling mock-injected XCTests
-│   │   ├── DownloaderStore.swift            # @MainActor @Observable view model owning DownloaderClient
+│   │   ├── DownloaderClientProtocol.swift   # Protocol alias + quiet presentation models (QueueFilter, TerminalLineKind)
+│   │   ├── DownloaderStore.swift            # @MainActor @Observable view model owning DownloaderClient + toggleable sidebar & Firefox retry
 │   │   └── CoreEventBridge.swift            # Implements DownloaderEventListener -> hops to @MainActor
 │   ├── Views/
-│   │   ├── ContentView.swift                # Main window layout & responsive column
-│   │   ├── HeaderStatusView.swift           # Toolbar status chip, theme switcher, settings trigger
-│   │   ├── HeroDownloadCard.swift           # YouTube/Instagram segmented switcher, URL field, options, footer
-│   │   ├── AdvancedCookiesSection.swift     # Collapsible browser picker & cookies.txt selector
-│   │   ├── ActiveStatusCard.swift           # Large tabular-nums %, progress bar, ETA/speed, error hint, Cancel
-│   │   ├── QueueHistorySection.swift        # Active queue + recent history rows with Reveal in Finder / Retry
-│   │   ├── ActivityLogDisclosure.swift      # Collapsible monospace dark log viewer + Copy Log
+│   │   ├── StudioTheme.swift                # Minimal flat WCAG AA Light/Dark tokens (zero gradients/glows), matte CTA, quiet styles & SourceIconView vector glyphs
+│   │   ├── ContentView.swift                # Focused Quiet Workbench with toggleable right Downloads sidebar (inline >= 820 / overlay < 820), native titlebar & drag-and-drop
+│   │   ├── HeaderStatusView.swift           # Logo-free trailing toolbar: conditional Updating/Tools Issue status, Theme, Settings & Downloads Sidebar toggle (sidebar.right)
+│   │   ├── HeroDownloadCard.swift           # Open-surface Capture Area: neutral segmented source/format/resolution, 44pt URL field, Firefox checkbox, matte CTA
+│   │   ├── AdvancedCookiesSection.swift     # Inline hairline-indented browser picker & cookies.txt selector with Safari FDA deep link & strict mutual exclusivity
+│   │   ├── ActiveStatusCard.swift           # Minimal Transfer Status: quiet idle line; active 30pt tabular %, flat 4pt bar, plain meta line, 1-click error recovery
+│   │   ├── QueueHistorySection.swift        # Toggleable Right Downloads Sidebar (300–350pt): All · Active · History underline tabs, airy hairline rows, 2pt active progress
+│   │   ├── ActivityLogDisclosure.swift      # Quiet bottom hairline disclosure + flat monospace pane with restrained error/warning tinting
 │   │   └── Settings/
 │   │       ├── SettingsView.swift           # TabView (General + Tools) inside native macOS Settings window
-│   │       ├── GeneralSettingsTab.swift     # Output dir, theme, defaults, concurrency
-│   │       └── ToolsSettingsTab.swift       # yt-dlp / ffmpeg / deno versions + Update yt-dlp button
+│   │       ├── GeneralSettingsTab.swift     # Output dir, Appearance segmented picker, download defaults, concurrency
+│   │       └── ToolsSettingsTab.swift       # Quiet summary row, sidecar version/path rows, Check for yt-dlp Updates
 │   ├── Platform/
 │   │   ├── FolderPicker.swift               # NSOpenPanel wrapper for directory & cookies.txt selection
 │   │   ├── FinderBridge.swift               # NSWorkspace.shared.activateFileViewerSelecting([url])
@@ -60,9 +61,10 @@ apps/macos/
 │   │   ├── NotificationService.swift        # UNUserNotificationCenter for background download completion
 │   │   └── PrivacySettingsLinks.swift       # Deep link to Full Disk Access for Safari cookie hint
 │   └── Resources/
-│       ├── Assets.xcassets/                 # AppIcon (16..1024px), AccentColor, custom brand glyph
+│       ├── Assets.xcassets/                 # AppIcon (16..1024px), AccentColor
 │       ├── Info.plist                       # Bundle ID, LSMinimumSystemVersion (14.0), Sparkle keys
 │       ├── Entitlements.plist               # Hardened runtime flags (non-sandboxed!)
+│       ├── YtDlpEntitlements.plist          # Hardened runtime entitlements for PyInstaller yt-dlp sidecar
 │       └── bin/                             # Bundled signed sidecars (gitignored; populated by fetch-sidecars.py)
 │           ├── yt-dlp
 │           ├── ffmpeg
@@ -70,7 +72,7 @@ apps/macos/
 │           └── deno
 └── Tests/
     └── UniversalDownloaderTests/
-        ├── DownloaderStoreTests.swift       # Mocked client state transitions, tab auto-switch, form validation
+        ├── DownloaderStoreTests.swift       # Mocked client state transitions, tab auto-switch, QueueFilter, Firefox cookie recovery, log classification
         └── AdvancedCookiesStateTests.swift  # Mutual-exclusivity UI bindings
 ```
 
@@ -108,12 +110,13 @@ to `DownloaderClient(bundledBinDir: bundledBinDir, listener: bridge)`.
 
 ## 4. Native macOS Integrations & HIG
 
-- **Window Chrome**: Unified toolbar style (`.windowToolbarStyle(.unified)`), subtle translucent background material where appropriate, native macOS `Settings` window (`Cmd+,`), and standard macOS menu bar commands (`Cmd+L` focus URL, `Cmd+1`/`Cmd+2` switch source, `Cmd+O` choose folder, `Cmd+.` cancel).
+- **Window Chrome & Toggleable Downloads Sidebar**: Launches at `700 × 600` (minimum `540 × 560`) into a clean, centered capture pane (`maxWidth: 660`) with the right `Downloads` sidebar **collapsed by default**. Uses macOS's native `.navigationTitle("Dabbler")` under `.windowToolbarStyle(.unified)` with **no in-window logo or custom `.navigation` toolbar item** (avoiding macOS 26 Tahoe Liquid Glass capsule clipping; `AppIcon.appiconset` stays strictly for Dock/Finder). Trailing toolbar controls (`StudioToolbarContent`) host conditional tool status (hidden when `Ready`/`Checking`, shown only for `Updating…` or `Tools Issue`), Theme switcher, Settings gear, and the **`sidebar.right` Downloads Sidebar toggle** (which shows a quiet compact active count when closed and active/queued jobs exist). Toggling via the toolbar button or `Cmd+Shift+D` opens the `Downloads` sidebar (`All · Active · History` underline tabs, hairline rows) inline beside the main pane at widths `>= 820pt` (`300–350pt` wide, `1px` vertical hairline) or as a smooth dismissible trailing overlay drawer at `< 820pt` (closing on outside click, `Esc`, or `Cmd+Shift+D`). Custom monochrome `SourceIconView` vectors render authentic rounded-square Instagram and rounded-rect YouTube glyphs cleanly across tabs and sidebar rows.
+- **Minimal Flat Palette & Accessibility**: Uses flat WCAG AA Light/Dark luminance stepping (`StudioTheme.swift`) with zero gradients, zero glows, one matte monochrome primary CTA (`#18181B` Light / `#F4F4F5` Dark), and one calm solid blue accent (`#2563EB` Light / `#60A5FA` Dark). Honors `@Environment(\.colorSchemeContrast)` (strengthening hairlines & control borders in High Contrast) and `@Environment(\.accessibilityReduceMotion)` (disabling slide/pulse animations). Standard macOS menu bar commands remain intact (`Cmd+L` focus URL, `Cmd+Shift+V` paste & focus, `Cmd+1`/`Cmd+2` switch source, `Cmd+O` choose folder, `Cmd+Shift+D` toggle Downloads Sidebar, `Cmd+Shift+L` toggle Activity Log, `Cmd+.` cancel, `Cmd+,` Settings).
 - **Theme Support**: Maps `ThemePreference` (`System`, `Light`, `Dark`) directly to `NSApp.appearance` (`nil`, `.aqua`, `.darkAqua`) and clears any per-window `window.appearance` overrides (re-applied on `applicationDidFinishLaunching` and window appear). Avoids SwiftUI's `.preferredColorScheme(_:)` on macOS windows, which gets stuck on `.light`/`.dark` when reverted back to `nil` (`System`).
 - **Reveal in Finder**: Calls `NSWorkspace.shared.activateFileViewerSelecting([fileURL])`, highlighting the exact saved `.mp4`/`.mp3` file in Finder (falling back to `NSWorkspace.shared.open(outputDirURL)` if moved).
 - **Dock Progress**: Updates `NSApp.dockTile` with a native thin progress bar during active downloads and bounces gently (`NSApp.requestUserAttention(.informationalRequest)`) when a download finishes while the app is unfocused.
 - **Notifications**: Optional macOS Notification Center alerts on download completion/failure when window is not key.
-- **Drag & Drop / Clipboard**: Supports dropping a YouTube/Instagram URL onto the window or Dock icon, plus a one-click Paste button next to the URL field.
+- **Drag & Drop / Clipboard**: Supports dropping a YouTube/Instagram URL onto the window (highlighting the window and URL input cleanly in the calm accent) or Dock icon, plus a quiet borderless `Paste` action inside the URL field.
 
 ---
 

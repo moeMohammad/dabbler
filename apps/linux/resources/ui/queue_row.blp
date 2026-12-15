@@ -4,24 +4,27 @@ using Adw 1;
 Gtk.ListBoxRow queue_row {
   activatable: false;
   selectable: false;
+  styles ["queue-row"]
 
   child: Gtk.Box {
     orientation: horizontal;
-    spacing: 12;
+    spacing: 10;
     margin-top: 10;
     margin-bottom: 10;
-    margin-start: 12;
-    margin-end: 12;
+    margin-start: 20;
+    margin-end: 14;
 
     Gtk.Image row_source_icon {
       icon-name: "ud-youtube-symbolic";
-      valign: center;
-      styles ["dim-label"]
+      pixel-size: 16;
+      valign: start;
+      margin-top: 2;
+      styles ["row-source-icon"]
     }
 
     Gtk.Box {
       orientation: vertical;
-      spacing: 4;
+      spacing: 3;
       hexpand: true;
       valign: center;
 
@@ -29,62 +32,82 @@ Gtk.ListBoxRow queue_row {
         label: "Download item";
         xalign: 0;
         ellipsize: end;
-        styles ["heading"]
+        styles ["row-title"]
       }
 
       Gtk.Box {
         orientation: horizontal;
-        spacing: 8;
+        spacing: 5;
 
         Gtk.Label row_format_label {
           label: "MP4 1080p";
-          styles ["format-badge"]
+          styles ["row-meta", "numeric"]
         }
 
-        Gtk.Label row_status_pill {
-          label: "Queued";
-          styles ["status-pill"]
+        Gtk.Label {
+          label: "·";
+          styles ["row-meta"]
         }
+
+        Gtk.Box row_error_dot {
+          valign: center;
+          visible: false;
+          styles ["row-error-dot"]
+        }
+
+        Gtk.Label row_status_label {
+          label: "Queued";
+          ellipsize: end;
+          styles ["row-meta", "numeric"]
+        }
+      }
+
+      Gtk.ProgressBar row_micro_progress {
+        hexpand: true;
+        visible: false;
+        margin-top: 3;
+        styles ["row-progress"]
       }
     }
 
     Gtk.Box {
       orientation: horizontal;
-      spacing: 4;
+      spacing: 2;
       valign: center;
 
       Gtk.Button row_reveal_btn {
         icon-name: "folder-open-symbolic";
         tooltip-text: "Reveal in Files";
         visible: false;
-        styles ["flat"]
+        styles ["flat", "row-action-btn"]
       }
 
       Gtk.Button row_copy_url_btn {
         icon-name: "edit-copy-symbolic";
         tooltip-text: "Copy URL";
         visible: true;
-        styles ["flat"]
+        styles ["flat", "row-action-btn"]
       }
 
       Gtk.Button row_retry_btn {
         icon-name: "view-refresh-symbolic";
         tooltip-text: "Retry download";
         visible: false;
-        styles ["flat"]
+        styles ["flat", "row-action-btn"]
       }
 
       Gtk.Button row_cancel_btn {
-        label: "Cancel";
+        icon-name: "process-stop-symbolic";
+        tooltip-text: "Cancel download";
         visible: false;
-        styles ["flat", "destructive-action"]
+        styles ["flat", "row-action-btn"]
       }
 
       Gtk.Button row_remove_btn {
         icon-name: "user-trash-symbolic";
         tooltip-text: "Remove";
         visible: false;
-        styles ["flat"]
+        styles ["flat", "row-action-btn"]
       }
     }
   };

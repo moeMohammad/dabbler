@@ -5,48 +5,79 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:models="using:UniversalDownloader.Core.Models">
 
-    <Expander
-        HorizontalAlignment="Stretch"
-        HorizontalContentAlignment="Stretch"
-        IsExpanded="{x:Bind ViewModel.IsAdvancedCookiesExpanded, Mode=TwoWay}"
-        Header="Advanced Cookies (Browser / cookies.txt)">
-        <StackPanel Spacing="12" Padding="0,4,0,4">
-            <TextBlock
-                Text="Firefox cookies are recommended on Windows. Chrome and Edge may lock or encrypt their cookie database while running."
-                Style="{StaticResource CaptionTextBlockStyle}"
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                TextWrapping="Wrap" />
+    <!-- Indented Inline Disclosure (2px Hairline Accent, No Card Box) -->
+    <Border
+        Margin="4,4,0,2"
+        Padding="14,2,0,2"
+        BorderBrush="{ThemeResource HairlineBorderBrush}"
+        BorderThickness="2,0,0,0">
+        <StackPanel Spacing="10">
+            <!-- Flat Neutral Segmented Mode Selector: None | Other Browser | cookies.txt -->
+            <Border
+                Padding="3"
+                CornerRadius="8"
+                Background="{ThemeResource ControlTrackBrush}"
+                HorizontalAlignment="Left">
+                <StackPanel Orientation="Horizontal" Spacing="2">
+                    <Button
+                        Click="OnNoneModeClick"
+                        Padding="10,4"
+                        CornerRadius="6"
+                        BorderThickness="0"
+                        Background="{x:Bind ViewModel.IsAdvancedNone, Mode=OneWay, Converter={StaticResource BoolToSegmentBackgroundConverter}}"
+                        Foreground="{x:Bind ViewModel.IsAdvancedNone, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}"
+                        AutomationProperties.Name="No advanced cookies">
+                        <TextBlock Text="None" FontSize="12" FontWeight="Medium" />
+                    </Button>
 
-            <RadioButtons
-                x:Name="CookieModeRadioButtons"
-                MaxColumns="3"
-                SelectionChanged="OnCookieModeSelectionChanged">
-                <RadioButton x:Name="NoneRadio" Content="None" Tag="None" />
-                <RadioButton x:Name="BrowserRadio" Content="Other Browser" Tag="OtherBrowser" />
-                <RadioButton x:Name="FileRadio" Content="Netscape cookies.txt" Tag="CookieFile" />
-            </RadioButtons>
+                    <Button
+                        Click="OnBrowserModeClick"
+                        Padding="10,4"
+                        CornerRadius="6"
+                        BorderThickness="0"
+                        Background="{x:Bind ViewModel.IsAdvancedBrowser, Mode=OneWay, Converter={StaticResource BoolToSegmentBackgroundConverter}}"
+                        Foreground="{x:Bind ViewModel.IsAdvancedBrowser, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}"
+                        AutomationProperties.Name="Use another browser profile">
+                        <TextBlock Text="Other Browser" FontSize="12" FontWeight="Medium" />
+                    </Button>
 
-            <!-- Other Browser Selector -->
+                    <Button
+                        Click="OnCookieFileModeClick"
+                        Padding="10,4"
+                        CornerRadius="6"
+                        BorderThickness="0"
+                        Background="{x:Bind ViewModel.IsAdvancedCookieFile, Mode=OneWay, Converter={StaticResource BoolToSegmentBackgroundConverter}}"
+                        Foreground="{x:Bind ViewModel.IsAdvancedCookieFile, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}"
+                        AutomationProperties.Name="Use Netscape cookies.txt file">
+                        <TextBlock Text="cookies.txt" FontSize="12" FontWeight="Medium" />
+                    </Button>
+                </StackPanel>
+            </Border>
+
+            <!-- Other Browser Selector + Calm 1-Line Windows Guidance -->
             <StackPanel
                 Spacing="6"
                 Visibility="{x:Bind ViewModel.IsAdvancedBrowser, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
-                <TextBlock
-                    Text="Browser profile source"
-                    Style="{StaticResource CaptionTextBlockStyle}"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 <ComboBox
                     x:Name="BrowserComboBox"
                     HorizontalAlignment="Stretch"
                     PlaceholderText="Select an installed browser"
                     ItemsSource="{x:Bind ViewModel.SupportedBrowsers, Mode=OneWay}"
                     SelectedItem="{x:Bind ViewModel.SelectedBrowser, Mode=OneWay}"
-                    SelectionChanged="OnBrowserSelectionChanged">
+                    SelectionChanged="OnBrowserSelectionChanged"
+                    AutomationProperties.Name="Browser profile source">
                     <ComboBox.ItemTemplate>
                         <DataTemplate x:DataType="models:BrowserInfo">
                             <TextBlock Text="{x:Bind SelectionLabel}" />
                         </DataTemplate>
                     </ComboBox.ItemTemplate>
                 </ComboBox>
+
+                <TextBlock
+                    Text="Firefox is recommended on Windows; Chrome and Edge may lock or encrypt cookies while running."
+                    FontSize="12"
+                    Foreground="{ThemeResource SecondaryTextBrush}"
+                    TextWrapping="Wrap" />
             </StackPanel>
 
             <!-- Netscape cookies.txt File Picker -->
@@ -62,17 +93,23 @@
                 <TextBox
                     Grid.Column="0"
                     IsReadOnly="True"
+                    FontFamily="Cascadia Mono, Consolas, Courier New"
+                    FontSize="12"
                     PlaceholderText="No cookies.txt file selected"
-                    Text="{x:Bind ViewModel.CookieFilePath, Mode=OneWay}" />
+                    Text="{x:Bind ViewModel.CookieFilePath, Mode=OneWay}"
+                    AutomationProperties.Name="Selected cookies.txt file path" />
                 <Button
                     Grid.Column="1"
-                    Content="Browse..."
+                    Content="Choose…"
                     Command="{x:Bind ViewModel.BrowseCookieFileCommand}" />
                 <Button
                     Grid.Column="2"
                     Content="Clear"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Foreground="{ThemeResource SecondaryTextBrush}"
                     Command="{x:Bind ViewModel.ClearCookieFileCommand}" />
             </Grid>
         </StackPanel>
-    </Expander>
+    </Border>
 </UserControl>

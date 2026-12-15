@@ -15,7 +15,7 @@ use downloader_core::{
 
 use crate::state::model::{
     detect_bundled_bin_dir, is_running_in_flatpak, next_theme_preference, AdvancedCookieMode,
-    UiModel,
+    QueueFilter, UiModel,
 };
 
 type StateListener = Box<dyn Fn(&UiModel) -> bool>;
@@ -307,6 +307,46 @@ impl DownloaderStore {
         self.notify_all();
     }
 
+    pub fn set_queue_filter(&self, filter: QueueFilter) {
+        {
+            let mut model = self.model.borrow_mut();
+            if model.queue_filter == filter {
+                return;
+            }
+            model.set_queue_filter(filter);
+        }
+        self.notify_all();
+    }
+
+    pub fn set_downloads_sidebar_open(&self, open: bool) {
+        {
+            let mut model = self.model.borrow_mut();
+            if model.downloads_sidebar_open == open {
+                return;
+            }
+            model.set_downloads_sidebar_open(open);
+        }
+        self.notify_all();
+    }
+
+    pub fn toggle_downloads_sidebar(&self) {
+        {
+            let mut model = self.model.borrow_mut();
+            model.toggle_downloads_sidebar();
+        }
+        self.notify_all();
+    }
+
+    /// Load a historical URL back into the Command Stage for editing or re-downloading.
+    pub fn load_url_from_history(&self, target: DownloadTarget, url: String) {
+        {
+            let mut model = self.model.borrow_mut();
+            model.load_url_from_history(target, url);
+        }
+        self.notify_all();
+        self.emit_toast("Loaded link into capture bar");
+    }
+
     // -------------------------------------------------------------------------
     // Service commands (delegating 100% of domain logic to `downloader-core`)
     // -------------------------------------------------------------------------
@@ -385,6 +425,39 @@ impl DownloaderStore {
         }
     }
 
+    /// 1-click error recovery: enables `Firefox cookies` (resetting Advanced Cookies to `None`)
+    /// and re-enqueues the failed job with `CookieConfig::FirefoxDefault`.
+    pub fn switch_to_firefox_cookies_and_retry(&self, job_id: &str) {
+        let maybe_request = self
+            .model
+            .borrow_mut()
+            .switch_to_firefox_cookies_and_retry(job_id);
+        let Some(request) = maybe_request else {
+            self.notify_all();
+            return;
+        };
+
+        match self.service.enqueue_download(request) {
+            Ok(snapshot) => {
+                {
+                    let mut model = self.model.borrow_mut();
+                    model.form_error = None;
+                    model.upsert_job(snapshot);
+                }
+                self.notify_all();
+                self.emit_toast("Enabled Firefox cookies & retrying");
+            }
+            Err(err) => {
+                {
+                    let mut model = self.model.borrow_mut();
+                    model.form_error = Some(err.to_string());
+                }
+                self.notify_all();
+                self.emit_toast(&err.to_string());
+            }
+        }
+    }
+
     pub fn remove_item(&self, id: &str, is_live_job: bool) {
         let res = if is_live_job {
             self.service.remove_job(id)
@@ -392,6 +465,16 @@ impl DownloaderStore {
             self.service.delete_history_entry(id)
         };
         if let Err(err) = res {
+            self.emit_toast(&err.to_string());
+        }
+    }
+
+    pub fn clear_finished_jobs_only(&self) {
+        self.service.clear_finished_jobs();
+    }
+
+    pub fn clear_history_only(&self) {
+        if let Err(err) = self.service.clear_history() {
             self.emit_toast(&err.to_string());
         }
     }

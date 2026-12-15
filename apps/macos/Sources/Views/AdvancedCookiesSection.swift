@@ -3,55 +3,65 @@ import SwiftUI
 
 struct AdvancedCookiesSection: View {
     @Bindable var store: DownloaderStore
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        DisclosureGroup(
-            isExpanded: $store.isAdvancedCookiesExpanded
-        ) {
+        let palette = StudioPalette(colorScheme: colorScheme, contrast: contrast)
+
+        HStack(alignment: .top, spacing: 12) {
+            Rectangle()
+                .fill(palette.borderHairline)
+                .frame(width: 2)
+
             VStack(alignment: .leading, spacing: 10) {
-                Picker("Cookie Source", selection: advancedModeBinding) {
-                    ForEach(AdvancedCookieMode.allCases) { mode in
-                        Text(mode.label).tag(mode)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
+                modeSelector(palette: palette)
 
                 switch store.advancedCookieMode {
                 case .none:
-                    Text("Use the Firefox cookies toggle above for the smoothest experience, or pick another browser or a Netscape cookies.txt file here.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    Text("Use Firefox cookies above for the smoothest experience, or choose another browser or a Netscape cookies.txt file.")
+                        .font(.system(size: 12))
+                        .foregroundStyle(palette.textSecondary)
 
                 case .otherBrowser:
-                    otherBrowserSection
+                    otherBrowserSection(palette: palette)
 
                 case .cookieFile:
-                    cookieFileSection
+                    cookieFileSection(palette: palette)
                 }
             }
-            .padding(.top, 8)
-        } label: {
-            HStack(spacing: 6) {
-                Text("Advanced Cookies (Browser / cookies.txt)")
-                    .font(.subheadline.weight(.medium))
-                if let activeBadge {
-                    Text(activeBadge)
-                        .font(.caption2.weight(.medium))
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Color.secondary.opacity(0.12), in: Capsule())
-                }
-            }
+            .padding(.vertical, 2)
         }
+        .padding(.leading, 4)
     }
 
-    private var advancedModeBinding: Binding<AdvancedCookieMode> {
-        Binding(
-            get: { store.advancedCookieMode },
-            set: { store.selectAdvancedCookieMode($0) }
-        )
+    private func modeSelector(palette: StudioPalette) -> some View {
+        HStack(spacing: 2) {
+            ForEach(AdvancedCookieMode.allCases) { mode in
+                let isSelected = store.advancedCookieMode == mode
+                Button {
+                    store.selectAdvancedCookieMode(mode)
+                } label: {
+                    Text(mode.label)
+                        .font(.system(size: 12, weight: isSelected ? .medium : .regular))
+                        .foregroundStyle(isSelected ? palette.textPrimary : palette.textSecondary)
+                        .padding(.horizontal, 10)
+                        .frame(height: 24)
+                        .background {
+                            if isSelected {
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .fill(palette.surfaceControlActive)
+                            }
+                        }
+                        .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+            }
+        }
+        .padding(3)
+        .background(palette.surfaceControl, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .fixedSize()
     }
 
     private var browserBinding: Binding<BrowserKind?> {
@@ -61,99 +71,72 @@ struct AdvancedCookiesSection: View {
         )
     }
 
-    private var activeBadge: String? {
-        switch store.advancedCookieMode {
-        case .none:
-            return nil
-        case .otherBrowser:
-            guard let selected = store.selectedAlternateBrowser else { return nil }
-            return store.alternateBrowsers.first(where: { $0.kind == selected })?.displayName
-        case .cookieFile:
-            let trimmed = store.cookieFilePath.trimmingCharacters(in: .whitespacesAndNewlines)
-            return trimmed.isEmpty ? nil : URL(fileURLWithPath: trimmed).lastPathComponent
-        }
-    }
-
     @ViewBuilder
-    private var otherBrowserSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+    private func otherBrowserSection(palette: StudioPalette) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
             if store.alternateBrowsers.isEmpty {
                 Text("No alternate browsers reported.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 12))
+                    .foregroundStyle(palette.textSecondary)
             } else {
                 HStack(spacing: 10) {
-                    Text("Browser")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
-
                     Picker("Other Browser", selection: browserBinding) {
                         ForEach(store.alternateBrowsers) { browser in
-                            HStack {
-                                Text(browser.detected ? "\(browser.displayName) (Detected)" : browser.displayName)
-                            }
-                            .tag(Optional(browser.kind))
+                            Text(browser.detected ? "\(browser.displayName) (Detected)" : browser.displayName)
+                                .tag(Optional(browser.kind))
                         }
                     }
                     .labelsHidden()
-                    .frame(maxWidth: 260)
+                    .frame(maxWidth: 220)
 
                     if let selected = store.selectedAlternateBrowser,
                        let info = store.alternateBrowsers.first(where: { $0.kind == selected }),
                        info.detected {
-                        Label("Detected", systemImage: "checkmark.circle.fill")
-                            .font(.caption)
-                            .foregroundStyle(.green)
+                        Text("Detected")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(palette.success)
                     }
                 }
             }
 
             if store.selectedAlternateBrowser == .safari {
-                HStack(spacing: 8) {
-                    Image(systemName: "lock.shield")
-                        .foregroundStyle(.orange)
-                    Text("Safari cookies require Full Disk Access for Dabbler.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                HStack(spacing: 6) {
+                    Text("Safari cookies require Full Disk Access.")
+                        .font(.system(size: 12))
+                        .foregroundStyle(palette.textSecondary)
                     Button("Open Privacy Settings") {
                         store.openFullDiskAccessSettings()
                     }
                     .buttonStyle(.link)
-                    .font(.caption)
+                    .font(.system(size: 12))
                 }
             } else if store.selectedAlternateBrowser != nil {
-                Text("Chromium browsers may trigger a macOS Keychain access dialog on first use.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Text("Chromium browsers may prompt for macOS Keychain access on first use.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(palette.textSecondary)
             }
         }
     }
 
-    private var cookieFileSection: some View {
+    private func cookieFileSection(palette: StudioPalette) -> some View {
         HStack(spacing: 8) {
-            Image(systemName: "doc.text")
-                .foregroundStyle(.secondary)
-
             Text(store.cookieFilePath.isEmpty ? "No cookies.txt file selected" : store.cookieFilePath)
-                .font(.caption)
-                .foregroundStyle(store.cookieFilePath.isEmpty ? .secondary : .primary)
+                .font(.system(size: 12, design: store.cookieFilePath.isEmpty ? .default : .monospaced))
+                .foregroundStyle(store.cookieFilePath.isEmpty ? palette.textTertiary : palette.textSecondary)
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 5)
-                .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
 
-            Button("Choose File…") {
+            Button("Choose…") {
                 store.chooseCookieFile()
             }
-            .controlSize(.small)
+            .buttonStyle(QuietTextButtonStyle(palette: palette))
 
             if !store.cookieFilePath.isEmpty {
                 Button("Clear") {
                     store.clearCookieFile()
                 }
-                .controlSize(.small)
+                .buttonStyle(QuietTextButtonStyle(palette: palette))
             }
         }
     }

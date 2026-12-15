@@ -11,6 +11,13 @@ public partial class App : Application
 {
     private MainWindow? _mainWindow;
 
+    /// <summary>
+    /// Tracks the active effective theme dictionary key (<c>"Light"</c>, <c>"Dark"</c>,
+    /// or <c>"HighContrast"</c>) so value converters resolve theme-accurate brushes even
+    /// when <c>RootGrid.RequestedTheme</c> overrides the OS theme dynamically.
+    /// </summary>
+    public static string CurrentThemeDictionaryKey { get; internal set; } = "Light";
+
     public App()
     {
         InitializeComponent();

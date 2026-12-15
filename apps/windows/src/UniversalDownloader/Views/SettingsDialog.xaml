@@ -9,230 +9,406 @@
     DefaultButton="Primary"
     PrimaryButtonClick="OnPrimaryButtonClick">
 
-    <StackPanel MinWidth="460" Spacing="16">
-        <!-- Section Switcher: General | Tools -->
-        <SelectorBar
-            x:Name="SectionSelectorBar"
-            SelectionChanged="OnSectionSelectionChanged">
-            <SelectorBarItem x:Name="GeneralSectionItem" Text="General" IsSelected="True">
-                <SelectorBarItem.Icon>
-                    <FontIcon Glyph="&#xE713;" />
-                </SelectorBarItem.Icon>
-            </SelectorBarItem>
-            <SelectorBarItem x:Name="ToolsSectionItem" Text="Tools (Sidecars)">
-                <SelectorBarItem.Icon>
-                    <FontIcon Glyph="&#xE90F;" />
-                </SelectorBarItem.Icon>
-            </SelectorBarItem>
-        </SelectorBar>
+    <ScrollViewer
+        MaxHeight="500"
+        VerticalScrollBarVisibility="Auto"
+        HorizontalScrollBarVisibility="Disabled"
+        HorizontalScrollMode="Disabled">
+        <StackPanel MinWidth="460" Spacing="16" Padding="0,2,4,4">
+            <!-- Section Switcher: General | Tools (Sidecars) -->
+            <SelectorBar
+                x:Name="SectionSelectorBar"
+                SelectionChanged="OnSectionSelectionChanged">
+                <SelectorBarItem x:Name="GeneralSectionItem" Text="General" IsSelected="True">
+                    <SelectorBarItem.Icon>
+                        <FontIcon Glyph="&#xE713;" />
+                    </SelectorBarItem.Icon>
+                </SelectorBarItem>
+                <SelectorBarItem x:Name="ToolsSectionItem" Text="Tools">
+                    <SelectorBarItem.Icon>
+                        <FontIcon Glyph="&#xE90F;" />
+                    </SelectorBarItem.Icon>
+                </SelectorBarItem>
+            </SelectorBar>
 
-        <!-- General Settings Section -->
-        <StackPanel x:Name="GeneralPanel" Spacing="14">
-            <StackPanel Spacing="6">
-                <TextBlock
-                    Text="Default output folder"
-                    Style="{StaticResource BodyStrongTextBlockStyle}" />
-                <Grid ColumnSpacing="8">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBox
-                        Grid.Column="0"
-                        Text="{x:Bind ViewModel.OutputDir, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                    <Button
-                        Grid.Column="1"
-                        Content="Browse..."
-                        Command="{x:Bind ViewModel.BrowseOutputDirCommand}" />
-                </Grid>
-            </StackPanel>
-
-            <Grid ColumnSpacing="12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-
-                <StackPanel Grid.Column="0" Spacing="6">
-                    <TextBlock Text="Appearance" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                    <ComboBox
-                        HorizontalAlignment="Stretch"
-                        ItemsSource="{x:Bind ViewModel.ThemeOptions, Mode=OneWay}"
-                        SelectedIndex="{x:Bind ViewModel.ThemeIndex, Mode=TwoWay}">
-                        <ComboBox.ItemTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding Converter={StaticResource ThemeLabelConverter}}" />
-                            </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                    </ComboBox>
+            <!-- =========================================================
+                 GENERAL TAB — Calm Minimal Preferences
+                 ========================================================= -->
+            <StackPanel x:Name="GeneralPanel" Spacing="16">
+                <!-- Default Output Folder -->
+                <StackPanel Spacing="6">
+                    <TextBlock
+                        Text="Default output folder"
+                        FontSize="13"
+                        FontWeight="SemiBold"
+                        Foreground="{ThemeResource PrimaryTextBrush}" />
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox
+                            Grid.Column="0"
+                            Text="{x:Bind ViewModel.OutputDir, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                            AutomationProperties.Name="Default output folder" />
+                        <Button
+                            Grid.Column="1"
+                            Content="Browse…"
+                            Command="{x:Bind ViewModel.BrowseOutputDirCommand}" />
+                    </Grid>
                 </StackPanel>
 
-                <StackPanel Grid.Column="1" Spacing="6">
-                    <TextBlock Text="Max concurrent downloads" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <!-- Clean Segmented Appearance Selector: System | Light | Dark -->
+                <StackPanel Spacing="6">
+                    <TextBlock
+                        Text="Appearance"
+                        FontSize="13"
+                        FontWeight="SemiBold"
+                        Foreground="{ThemeResource PrimaryTextBrush}" />
+                    <Border
+                        Padding="3"
+                        CornerRadius="8"
+                        Background="{ThemeResource ControlTrackBrush}">
+                        <Grid ColumnSpacing="2">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <Button
+                                Grid.Column="0"
+                                Click="OnSystemThemeClick"
+                                HorizontalAlignment="Stretch"
+                                Padding="8,6"
+                                CornerRadius="6"
+                                BorderThickness="0"
+                                Background="{x:Bind ViewModel.IsSystemThemeSelected, Mode=OneWay, Converter={StaticResource BoolToSegmentBackgroundConverter}}"
+                                Foreground="{x:Bind ViewModel.IsSystemThemeSelected, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}"
+                                AutomationProperties.Name="System appearance">
+                                <TextBlock Text="System" FontSize="12.5" FontWeight="Medium" HorizontalAlignment="Center" />
+                            </Button>
+
+                            <Button
+                                Grid.Column="1"
+                                Click="OnLightThemeClick"
+                                HorizontalAlignment="Stretch"
+                                Padding="8,6"
+                                CornerRadius="6"
+                                BorderThickness="0"
+                                Background="{x:Bind ViewModel.IsLightThemeSelected, Mode=OneWay, Converter={StaticResource BoolToSegmentBackgroundConverter}}"
+                                Foreground="{x:Bind ViewModel.IsLightThemeSelected, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}"
+                                AutomationProperties.Name="Light appearance">
+                                <TextBlock Text="Light" FontSize="12.5" FontWeight="Medium" HorizontalAlignment="Center" />
+                            </Button>
+
+                            <Button
+                                Grid.Column="2"
+                                Click="OnDarkThemeClick"
+                                HorizontalAlignment="Stretch"
+                                Padding="8,6"
+                                CornerRadius="6"
+                                BorderThickness="0"
+                                Background="{x:Bind ViewModel.IsDarkThemeSelected, Mode=OneWay, Converter={StaticResource BoolToSegmentBackgroundConverter}}"
+                                Foreground="{x:Bind ViewModel.IsDarkThemeSelected, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}"
+                                AutomationProperties.Name="Dark appearance">
+                                <TextBlock Text="Dark" FontSize="12.5" FontWeight="Medium" HorizontalAlignment="Center" />
+                            </Button>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+
+                <Border Height="1" Background="{ThemeResource HairlineBorderBrush}" />
+
+                <!-- YouTube Format & Resolution Defaults -->
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0" Spacing="6">
+                        <TextBlock Text="Default YouTube format" FontSize="13" FontWeight="SemiBold" />
+                        <ComboBox
+                            HorizontalAlignment="Stretch"
+                            ItemsSource="{x:Bind ViewModel.YouTubeModeOptions, Mode=OneWay}"
+                            SelectedIndex="{x:Bind ViewModel.DefaultYouTubeModeIndex, Mode=TwoWay}"
+                            AutomationProperties.Name="Default YouTube format">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Converter={StaticResource YouTubeModeLabelConverter}}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1" Spacing="6">
+                        <TextBlock Text="Default YouTube resolution" FontSize="13" FontWeight="SemiBold" />
+                        <ComboBox
+                            HorizontalAlignment="Stretch"
+                            ItemsSource="{x:Bind ViewModel.ResolutionOptions, Mode=OneWay}"
+                            SelectedIndex="{x:Bind ViewModel.DefaultYouTubeResolutionIndex, Mode=TwoWay}"
+                            AutomationProperties.Name="Default YouTube resolution">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Converter={StaticResource ResolutionLabelConverter}}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
+                </Grid>
+
+                <ToggleSwitch
+                    Header="Enable Firefox cookies by default"
+                    IsOn="{x:Bind ViewModel.DefaultUseFirefoxCookies, Mode=TwoWay}" />
+
+                <ToggleSwitch
+                    Header="Auto-switch tab when pasting YouTube or Instagram links"
+                    IsOn="{x:Bind ViewModel.AutoDetectUrlTarget, Mode=TwoWay}" />
+
+                <Border Height="1" Background="{ThemeResource HairlineBorderBrush}" />
+
+                <!-- Queue & Runtime -->
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Max concurrent downloads" FontSize="13" FontWeight="SemiBold" />
                     <NumberBox
                         Minimum="1"
                         Maximum="3"
                         SpinButtonPlacementMode="Inline"
-                        Value="{x:Bind ViewModel.MaxConcurrentDownloadsValue, Mode=TwoWay}" />
-                </StackPanel>
-            </Grid>
-
-            <Grid ColumnSpacing="12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-
-                <StackPanel Grid.Column="0" Spacing="6">
-                    <TextBlock Text="Default YouTube format" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                    <ComboBox
-                        HorizontalAlignment="Stretch"
-                        ItemsSource="{x:Bind ViewModel.YouTubeModeOptions, Mode=OneWay}"
-                        SelectedIndex="{x:Bind ViewModel.DefaultYouTubeModeIndex, Mode=TwoWay}">
-                        <ComboBox.ItemTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding Converter={StaticResource YouTubeModeLabelConverter}}" />
-                            </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                    </ComboBox>
-                </StackPanel>
-
-                <StackPanel Grid.Column="1" Spacing="6">
-                    <TextBlock Text="Default YouTube resolution" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                    <ComboBox
-                        HorizontalAlignment="Stretch"
-                        ItemsSource="{x:Bind ViewModel.ResolutionOptions, Mode=OneWay}"
-                        SelectedIndex="{x:Bind ViewModel.DefaultYouTubeResolutionIndex, Mode=TwoWay}">
-                        <ComboBox.ItemTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding Converter={StaticResource ResolutionLabelConverter}}" />
-                            </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                    </ComboBox>
-                </StackPanel>
-            </Grid>
-
-            <ToggleSwitch
-                Header="Enable Firefox cookies by default"
-                IsOn="{x:Bind ViewModel.DefaultUseFirefoxCookies, Mode=TwoWay}" />
-
-            <ToggleSwitch
-                Header="Auto-switch tab when pasting YouTube or Instagram URLs"
-                IsOn="{x:Bind ViewModel.AutoDetectUrlTarget, Mode=TwoWay}" />
-
-            <ToggleSwitch
-                Header="Allow system PATH binaries as fallback"
-                IsOn="{x:Bind ViewModel.AllowSystemBinaries, Mode=TwoWay}" />
-        </StackPanel>
-
-        <!-- Tools (Sidecars) Section -->
-        <StackPanel x:Name="ToolsPanel" Spacing="12" Visibility="Collapsed">
-            <TextBlock
-                Text="{x:Bind ViewModel.SidecarStatus.SummaryMessage, Mode=OneWay}"
-                Style="{StaticResource BodyTextBlockStyle}"
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                TextWrapping="Wrap" />
-
-            <!-- yt-dlp Status Row -->
-            <Border
-                Padding="12"
-                CornerRadius="8"
-                Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
-                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                BorderThickness="1">
-                <StackPanel Spacing="4">
-                    <Grid>
-                        <TextBlock Text="yt-dlp" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                        <TextBlock
-                            HorizontalAlignment="Right"
-                            Text="{x:Bind ViewModel.YtDlpVersionText, Mode=OneWay}"
-                            Style="{StaticResource CaptionTextBlockStyle}"
-                            FontWeight="SemiBold" />
-                    </Grid>
+                        Value="{x:Bind ViewModel.MaxConcurrentDownloadsValue, Mode=TwoWay}"
+                        AutomationProperties.Name="Max concurrent downloads" />
                     <TextBlock
-                        Text="{x:Bind ViewModel.YtDlpPathText, Mode=OneWay}"
-                        Style="{StaticResource CaptionTextBlockStyle}"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        TextTrimming="CharacterEllipsis" />
+                        Text="1 recommended to prevent YouTube/Instagram rate-limiting."
+                        FontSize="12"
+                        Foreground="{ThemeResource SecondaryTextBrush}" />
                 </StackPanel>
-            </Border>
 
-            <!-- ffmpeg Status Row -->
-            <Border
-                Padding="12"
-                CornerRadius="8"
-                Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
-                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                BorderThickness="1">
-                <StackPanel Spacing="4">
-                    <Grid>
-                        <TextBlock Text="ffmpeg / ffprobe" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                        <TextBlock
-                            HorizontalAlignment="Right"
-                            Text="{x:Bind ViewModel.FfmpegVersionText, Mode=OneWay}"
-                            Style="{StaticResource CaptionTextBlockStyle}"
-                            FontWeight="SemiBold" />
-                    </Grid>
-                    <TextBlock
-                        Text="{x:Bind ViewModel.FfmpegPathText, Mode=OneWay}"
-                        Style="{StaticResource CaptionTextBlockStyle}"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        TextTrimming="CharacterEllipsis" />
-                </StackPanel>
-            </Border>
-
-            <!-- deno Status Row -->
-            <Border
-                Padding="12"
-                CornerRadius="8"
-                Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
-                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                BorderThickness="1">
-                <StackPanel Spacing="4">
-                    <Grid>
-                        <TextBlock Text="deno (YouTube EJS runtime)" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                        <TextBlock
-                            HorizontalAlignment="Right"
-                            Text="{x:Bind ViewModel.DenoVersionText, Mode=OneWay}"
-                            Style="{StaticResource CaptionTextBlockStyle}"
-                            FontWeight="SemiBold" />
-                    </Grid>
-                    <TextBlock
-                        Text="{x:Bind ViewModel.DenoPathText, Mode=OneWay}"
-                        Style="{StaticResource CaptionTextBlockStyle}"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        TextTrimming="CharacterEllipsis" />
-                </StackPanel>
-            </Border>
-
-            <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button
-                    Style="{StaticResource AccentButtonStyle}"
-                    Command="{x:Bind ViewModel.UpdateYtDlpCommand}">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <ProgressRing
-                            Width="14"
-                            Height="14"
-                            IsActive="{x:Bind ViewModel.IsUpdatingYtDlp, Mode=OneWay}"
-                            Visibility="{x:Bind ViewModel.IsUpdatingYtDlp, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
-                        <TextBlock Text="Check for yt-dlp Updates" />
-                    </StackPanel>
-                </Button>
-                <Button
-                    Content="Re-check Tools"
-                    Command="{x:Bind ViewModel.RefreshSidecarsCommand}" />
+                <ToggleSwitch
+                    Header="Allow system PATH fallback for tools"
+                    IsOn="{x:Bind ViewModel.AllowSystemBinaries, Mode=TwoWay}" />
             </StackPanel>
 
-            <ToggleSwitch
-                Header="Check for yt-dlp updates automatically"
-                IsOn="{x:Bind ViewModel.AutoCheckYtDlpUpdates, Mode=TwoWay}" />
-        </StackPanel>
+            <!-- =========================================================
+                 TOOLS TAB — Managed Sidecars (Clean Hairline Rows)
+                 ========================================================= -->
+            <StackPanel x:Name="ToolsPanel" Spacing="14" Visibility="Collapsed">
+                <!-- Health Summary & Update Actions -->
+                <StackPanel Spacing="10">
+                    <Grid ColumnSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
 
-        <!-- Inline Save / Update Feedback -->
-        <InfoBar
-            IsClosable="False"
-            IsOpen="{x:Bind ViewModel.HasFeedback, Mode=OneWay}"
-            Message="{x:Bind ViewModel.FeedbackMessage, Mode=OneWay}"
-            Severity="Informational" />
-    </StackPanel>
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <ProgressRing
+                                Width="12"
+                                Height="12"
+                                IsActive="{x:Bind ViewModel.IsCheckingOrUpdatingSidecars, Mode=OneWay}"
+                                Visibility="{x:Bind ViewModel.IsCheckingOrUpdatingSidecars, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                            <Ellipse
+                                Width="7"
+                                Height="7"
+                                Fill="{x:Bind ViewModel.SidecarHealth, Mode=OneWay, Converter={StaticResource SidecarHealthToBrushConverter}}"
+                                Visibility="{x:Bind ViewModel.IsCheckingOrUpdatingSidecars, Mode=OneWay, Converter={StaticResource InverseBoolToVisibilityConverter}}" />
+                            <TextBlock
+                                Text="{x:Bind ViewModel.SidecarHealthLabel, Mode=OneWay}"
+                                FontSize="13.5"
+                                FontWeight="SemiBold"
+                                Foreground="{ThemeResource PrimaryTextBrush}" />
+                        </StackPanel>
+
+                        <Button
+                            Grid.Column="1"
+                            Content="Re-check"
+                            Padding="8,4"
+                            CornerRadius="6"
+                            FontSize="12"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            Foreground="{ThemeResource SecondaryTextBrush}"
+                            Command="{x:Bind ViewModel.RefreshSidecarsCommand}" />
+                    </Grid>
+
+                    <TextBlock
+                        Text="{x:Bind ViewModel.SidecarStatus.SummaryMessage, Mode=OneWay}"
+                        FontSize="12"
+                        Foreground="{ThemeResource SecondaryTextBrush}"
+                        TextWrapping="Wrap" />
+
+                    <Button
+                        x:Name="UpdateYtDlpButton"
+                        HorizontalAlignment="Left"
+                        Padding="14,7"
+                        CornerRadius="8"
+                        BorderThickness="0"
+                        Background="{ThemeResource PrimaryCtaBackgroundBrush}"
+                        Foreground="{ThemeResource PrimaryCtaForegroundBrush}"
+                        Command="{x:Bind ViewModel.UpdateYtDlpCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <ProgressRing
+                                Width="13"
+                                Height="13"
+                                IsActive="{x:Bind ViewModel.IsUpdatingYtDlp, Mode=OneWay}"
+                                Visibility="{x:Bind ViewModel.IsUpdatingYtDlp, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                            <TextBlock Text="Check for yt-dlp Updates" FontSize="12.5" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+
+                <Border Height="1" Background="{ThemeResource HairlineBorderBrush}" />
+
+                <!-- yt-dlp Row -->
+                <StackPanel Spacing="3">
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <FontIcon
+                            Grid.Column="0"
+                            Glyph="{x:Bind ViewModel.IsYtDlpAvailable, Mode=OneWay, Converter={StaticResource BoolToToolAvailabilityGlyphConverter}}"
+                            FontSize="12"
+                            VerticalAlignment="Center"
+                            Foreground="{x:Bind ViewModel.IsYtDlpAvailable, Mode=OneWay, Converter={StaticResource BoolToToolAvailabilityBrushConverter}}" />
+
+                        <TextBlock
+                            Grid.Column="1"
+                            Text="yt-dlp"
+                            FontSize="13"
+                            FontWeight="Medium"
+                            Foreground="{ThemeResource PrimaryTextBrush}"
+                            VerticalAlignment="Center" />
+
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <TextBlock
+                                Text="Updated"
+                                FontSize="11.5"
+                                Foreground="{ThemeResource QuietAccentBrush}"
+                                Visibility="{x:Bind ViewModel.IsYtDlpUserUpdated, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                            <TextBlock
+                                Text="{x:Bind ViewModel.YtDlpRawVersionText, Mode=OneWay}"
+                                FontFamily="Cascadia Mono, Consolas, Courier New"
+                                FontSize="11.5"
+                                Typography.NumeralAlignment="Tabular"
+                                Foreground="{ThemeResource SecondaryTextBrush}" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock
+                        Margin="20,0,0,0"
+                        Text="{x:Bind ViewModel.YtDlpPathText, Mode=OneWay}"
+                        FontFamily="Cascadia Mono, Consolas, Courier New"
+                        FontSize="11"
+                        Foreground="{ThemeResource TertiaryTextBrush}"
+                        IsTextSelectionEnabled="True"
+                        TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+
+                <Border Height="1" Background="{ThemeResource HairlineBorderBrush}" />
+
+                <!-- FFmpeg / FFprobe Row -->
+                <StackPanel Spacing="3">
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <FontIcon
+                            Grid.Column="0"
+                            Glyph="{x:Bind ViewModel.IsFfmpegAvailable, Mode=OneWay, Converter={StaticResource BoolToToolAvailabilityGlyphConverter}}"
+                            FontSize="12"
+                            VerticalAlignment="Center"
+                            Foreground="{x:Bind ViewModel.IsFfmpegAvailable, Mode=OneWay, Converter={StaticResource BoolToToolAvailabilityBrushConverter}}" />
+
+                        <TextBlock
+                            Grid.Column="1"
+                            Text="FFmpeg / FFprobe"
+                            FontSize="13"
+                            FontWeight="Medium"
+                            Foreground="{ThemeResource PrimaryTextBrush}"
+                            VerticalAlignment="Center" />
+
+                        <TextBlock
+                            Grid.Column="2"
+                            Text="{x:Bind ViewModel.FfmpegRawVersionText, Mode=OneWay}"
+                            FontFamily="Cascadia Mono, Consolas, Courier New"
+                            FontSize="11.5"
+                            Typography.NumeralAlignment="Tabular"
+                            Foreground="{ThemeResource SecondaryTextBrush}"
+                            VerticalAlignment="Center" />
+                    </Grid>
+                    <TextBlock
+                        Margin="20,0,0,0"
+                        Text="{x:Bind ViewModel.FfmpegPathText, Mode=OneWay}"
+                        FontFamily="Cascadia Mono, Consolas, Courier New"
+                        FontSize="11"
+                        Foreground="{ThemeResource TertiaryTextBrush}"
+                        IsTextSelectionEnabled="True"
+                        TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+
+                <Border Height="1" Background="{ThemeResource HairlineBorderBrush}" />
+
+                <!-- Deno Row -->
+                <StackPanel Spacing="3">
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <FontIcon
+                            Grid.Column="0"
+                            Glyph="{x:Bind ViewModel.IsDenoAvailable, Mode=OneWay, Converter={StaticResource BoolToToolAvailabilityGlyphConverter}}"
+                            FontSize="12"
+                            VerticalAlignment="Center"
+                            Foreground="{x:Bind ViewModel.IsDenoAvailable, Mode=OneWay, Converter={StaticResource BoolToToolAvailabilityBrushConverter}}" />
+
+                        <TextBlock
+                            Grid.Column="1"
+                            Text="Deno (YouTube EJS)"
+                            FontSize="13"
+                            FontWeight="Medium"
+                            Foreground="{ThemeResource PrimaryTextBrush}"
+                            VerticalAlignment="Center" />
+
+                        <TextBlock
+                            Grid.Column="2"
+                            Text="{x:Bind ViewModel.DenoRawVersionText, Mode=OneWay}"
+                            FontFamily="Cascadia Mono, Consolas, Courier New"
+                            FontSize="11.5"
+                            Typography.NumeralAlignment="Tabular"
+                            Foreground="{ThemeResource SecondaryTextBrush}"
+                            VerticalAlignment="Center" />
+                    </Grid>
+                    <TextBlock
+                        Margin="20,0,0,0"
+                        Text="{x:Bind ViewModel.DenoPathText, Mode=OneWay}"
+                        FontFamily="Cascadia Mono, Consolas, Courier New"
+                        FontSize="11"
+                        Foreground="{ThemeResource TertiaryTextBrush}"
+                        IsTextSelectionEnabled="True"
+                        TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+
+                <Border Height="1" Background="{ThemeResource HairlineBorderBrush}" />
+
+                <ToggleSwitch
+                    Header="Check for yt-dlp updates automatically"
+                    IsOn="{x:Bind ViewModel.AutoCheckYtDlpUpdates, Mode=TwoWay}" />
+            </StackPanel>
+
+            <!-- Inline Save / Update Feedback -->
+            <InfoBar
+                IsClosable="False"
+                IsOpen="{x:Bind ViewModel.HasFeedback, Mode=OneWay}"
+                Message="{x:Bind ViewModel.FeedbackMessage, Mode=OneWay}"
+                Severity="{x:Bind ViewModel.IsFeedbackError, Mode=OneWay, Converter={StaticResource BoolToInfoBarSeverityConverter}}" />
+        </StackPanel>
+    </ScrollViewer>
 </ContentDialog>

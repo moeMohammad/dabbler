@@ -15,11 +15,14 @@ Adw.PreferencesDialog preferences_dialog {
       Adw.ActionRow pref_output_dir_row {
         title: "Default Output Folder";
         subtitle: "~/Downloads";
+        subtitle-selectable: true;
+        styles ["tool-path-row"]
 
         [suffix]
         Gtk.Button pref_browse_folder_btn {
           label: "Browse…";
           valign: center;
+          styles ["flat", "quiet-text-btn"]
         }
       }
 
@@ -69,6 +72,10 @@ Adw.PreferencesDialog preferences_dialog {
         title: "Auto-Switch Tab on Pasted URL";
         subtitle: "Automatically switch between YouTube and Instagram tabs";
       }
+    }
+
+    Adw.PreferencesGroup {
+      title: "Queue & Runtime";
 
       Adw.SpinRow pref_max_concurrent_row {
         title: "Max Concurrent Downloads";
@@ -82,6 +89,11 @@ Adw.PreferencesDialog preferences_dialog {
           value: 1;
         };
       }
+
+      Adw.SwitchRow pref_allow_system_bins_row {
+        title: "Allow System PATH Binaries";
+        subtitle: "Fall back to system-installed yt-dlp, ffmpeg, or deno if not bundled";
+      }
     }
   }
 
@@ -91,31 +103,18 @@ Adw.PreferencesDialog preferences_dialog {
     icon-name: "applications-utilities-symbolic";
 
     Adw.PreferencesGroup {
-      title: "Managed Sidecar Binaries";
-      description: "Standalone yt-dlp, FFmpeg, and Deno binaries managed without Python.";
-
-      Adw.ActionRow pref_ytdlp_row {
-        title: "yt-dlp";
-        subtitle: "Checking…";
-      }
-
-      Adw.ActionRow pref_ffmpeg_row {
-        title: "FFmpeg / FFprobe";
-        subtitle: "Checking…";
-      }
-
-      Adw.ActionRow pref_deno_row {
-        title: "Deno (YouTube EJS Runtime)";
-        subtitle: "Checking…";
-      }
-    }
-
-    Adw.PreferencesGroup {
-      title: "Updates & Resolution";
+      title: "Managed Sidecars";
 
       Adw.ActionRow pref_tools_summary_row {
-        title: "Tool Status";
+        title: "Status";
         subtitle: "Checking media tools…";
+
+        [suffix]
+        Gtk.Label pref_health_label {
+          label: "Checking";
+          valign: center;
+          styles ["numeric", "pref-version-text"]
+        }
 
         [suffix]
         Gtk.Spinner pref_update_spinner {
@@ -135,7 +134,7 @@ Adw.PreferencesDialog preferences_dialog {
         Gtk.Button pref_update_ytdlp_btn {
           label: "Check for yt-dlp Updates";
           valign: center;
-          styles ["suggested-action"]
+          styles ["matte-cta-sm"]
         }
       }
 
@@ -143,10 +142,73 @@ Adw.PreferencesDialog preferences_dialog {
         title: "Check for yt-dlp Updates Automatically";
         subtitle: "Verify SHA-256 checksums before replacing yt-dlp";
       }
+    }
 
-      Adw.SwitchRow pref_allow_system_bins_row {
-        title: "Allow System PATH Binaries";
-        subtitle: "Fall back to system-installed yt-dlp, ffmpeg, or deno if not bundled";
+    Adw.PreferencesGroup {
+      title: "Binaries";
+      description: "Standalone yt-dlp, FFmpeg, and Deno binaries managed without Python.";
+
+      Adw.ActionRow pref_ytdlp_row {
+        title: "yt-dlp";
+        subtitle: "Checking…";
+        subtitle-selectable: true;
+        styles ["tool-path-row"]
+
+        [prefix]
+        Gtk.Image pref_ytdlp_status_icon {
+          icon-name: "emblem-ok-symbolic";
+          valign: center;
+          styles ["tool-status-icon"]
+        }
+
+        [suffix]
+        Gtk.Label pref_ytdlp_version_label {
+          label: "…";
+          valign: center;
+          styles ["numeric", "pref-version-text"]
+        }
+      }
+
+      Adw.ActionRow pref_ffmpeg_row {
+        title: "FFmpeg / FFprobe";
+        subtitle: "Checking…";
+        subtitle-selectable: true;
+        styles ["tool-path-row"]
+
+        [prefix]
+        Gtk.Image pref_ffmpeg_status_icon {
+          icon-name: "emblem-ok-symbolic";
+          valign: center;
+          styles ["tool-status-icon"]
+        }
+
+        [suffix]
+        Gtk.Label pref_ffmpeg_version_label {
+          label: "…";
+          valign: center;
+          styles ["numeric", "pref-version-text"]
+        }
+      }
+
+      Adw.ActionRow pref_deno_row {
+        title: "Deno (YouTube EJS)";
+        subtitle: "Checking…";
+        subtitle-selectable: true;
+        styles ["tool-path-row"]
+
+        [prefix]
+        Gtk.Image pref_deno_status_icon {
+          icon-name: "emblem-ok-symbolic";
+          valign: center;
+          styles ["tool-status-icon"]
+        }
+
+        [suffix]
+        Gtk.Label pref_deno_version_label {
+          label: "…";
+          valign: center;
+          styles ["numeric", "pref-version-text"]
+        }
       }
     }
   }

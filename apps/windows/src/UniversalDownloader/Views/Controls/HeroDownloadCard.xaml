@@ -5,201 +5,404 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:UniversalDownloader.Views.Controls">
 
-    <Border
-        Padding="20"
-        CornerRadius="12"
-        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-        BorderThickness="1">
-        <StackPanel Spacing="16">
-            <!-- Source Switcher: YouTube / Instagram -->
-            <Grid>
+    <!-- Open Flat Capture Area (Zero Outer Card Frame) -->
+    <StackPanel Spacing="14">
+        <!-- Source Segmented Tabs & Quiet Transient Auto-Switch Note -->
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Border
+                Grid.Column="0"
+                Padding="3"
+                CornerRadius="8"
+                Background="{ThemeResource ControlTrackBrush}">
+                <StackPanel Orientation="Horizontal" Spacing="2">
+                    <Button
+                        Click="OnYouTubeTargetClick"
+                        Padding="12,5"
+                        CornerRadius="6"
+                        BorderThickness="0"
+                        Background="{x:Bind ViewModel.IsYouTubeSelected, Mode=OneWay, Converter={StaticResource BoolToSegmentBackgroundConverter}}"
+                        Foreground="{x:Bind ViewModel.IsYouTubeSelected, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}"
+                        ToolTipService.ToolTip="YouTube (Ctrl+1)"
+                        AutomationProperties.Name="YouTube source">
+                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <controls:SourceIcon
+                                Target="YouTube"
+                                IconSize="14"
+                                Foreground="{x:Bind ViewModel.IsYouTubeSelected, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}" />
+                            <TextBlock Text="YouTube" FontSize="13" FontWeight="Medium" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button
+                        Click="OnInstagramTargetClick"
+                        Padding="12,5"
+                        CornerRadius="6"
+                        BorderThickness="0"
+                        Background="{x:Bind ViewModel.IsInstagramSelected, Mode=OneWay, Converter={StaticResource BoolToSegmentBackgroundConverter}}"
+                        Foreground="{x:Bind ViewModel.IsInstagramSelected, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}"
+                        ToolTipService.ToolTip="Instagram (Ctrl+2)"
+                        AutomationProperties.Name="Instagram source">
+                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <controls:SourceIcon
+                                Target="Instagram"
+                                IconSize="14"
+                                Foreground="{x:Bind ViewModel.IsInstagramSelected, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}" />
+                            <TextBlock Text="Instagram" FontSize="13" FontWeight="Medium" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Border>
+
+            <!-- Quiet Transient Auto-Switch Text (No Pill Frame) -->
+            <TextBlock
+                Grid.Column="1"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Center"
+                Text="{x:Bind ViewModel.AutoSwitchHint, Mode=OneWay}"
+                FontSize="12"
+                Foreground="{ThemeResource SecondaryTextBrush}"
+                Visibility="{x:Bind ViewModel.HasAutoSwitchHint, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                AutomationProperties.LiveSetting="Polite" />
+        </Grid>
+
+        <!-- Calm 44dip Command-Bar URL Input (Borderless Inline Clear & Paste) -->
+        <Border
+            x:Name="UrlWellBorder"
+            MinHeight="44"
+            CornerRadius="10"
+            Padding="12,2,6,2"
+            Background="{ThemeResource InputSurfaceBrush}"
+            BorderBrush="{ThemeResource ControlBorderBrush}"
+            BorderThickness="1">
+            <Grid ColumnSpacing="4">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <SelectorBar
-                    x:Name="TargetSelectorBar"
+                <TextBox
+                    x:Name="UrlTextBox"
                     Grid.Column="0"
-                    SelectionChanged="OnTargetSelectionChanged">
-                    <SelectorBarItem x:Name="YouTubeTab" Text="YouTube" Tag="YouTube" IsSelected="True">
-                        <SelectorBarItem.Icon>
-                            <FontIcon Glyph="&#xE714;" />
-                        </SelectorBarItem.Icon>
-                    </SelectorBarItem>
-                    <SelectorBarItem x:Name="InstagramTab" Text="Instagram" Tag="Instagram">
-                        <SelectorBarItem.Icon>
-                            <FontIcon Glyph="&#xE722;" />
-                        </SelectorBarItem.Icon>
-                    </SelectorBarItem>
-                </SelectorBar>
-
-                <!-- Subtle Auto-Switch Notification Pill -->
-                <Border
-                    Grid.Column="1"
-                    HorizontalAlignment="Right"
+                    BorderThickness="0"
+                    Background="Transparent"
+                    FontSize="14"
                     VerticalAlignment="Center"
-                    Padding="10,4"
-                    CornerRadius="12"
-                    Background="{ThemeResource SubtleFillColorSecondaryBrush}"
-                    Visibility="{x:Bind ViewModel.HasAutoSwitchHint, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                    Padding="0,8,4,8"
+                    PlaceholderText="{x:Bind ViewModel.QuietUrlPlaceholder, Mode=OneWay}"
+                    Text="{x:Bind ViewModel.Url, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                    KeyDown="OnUrlKeyDown"
+                    GotFocus="OnUrlGotFocus"
+                    LostFocus="OnUrlLostFocus"
+                    AutomationProperties.Name="{x:Bind ViewModel.UrlInputLabel, Mode=OneWay}">
+                    <TextBox.Resources>
+                        <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
+                        <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
+                        <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
+                        <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
+                        <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
+                        <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
+                        <Thickness x:Key="TextControlBorderThemeThicknessFocused">0</Thickness>
+                    </TextBox.Resources>
+                </TextBox>
+
+                <!-- Borderless Inline Clear Icon -->
+                <Button
+                    Grid.Column="1"
+                    Click="OnClearUrlClick"
+                    Width="28"
+                    Height="28"
+                    Padding="0"
+                    CornerRadius="6"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    VerticalAlignment="Center"
+                    Visibility="{x:Bind ViewModel.HasUrlText, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                    ToolTipService.ToolTip="Clear URL"
+                    AutomationProperties.Name="Clear URL">
+                    <FontIcon
+                        Glyph="&#xE711;"
+                        FontSize="11"
+                        Foreground="{ThemeResource TertiaryTextBrush}" />
+                </Button>
+
+                <!-- Borderless Quiet Inline Paste Action -->
+                <Button
+                    Grid.Column="2"
+                    Padding="8,5"
+                    CornerRadius="6"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    VerticalAlignment="Center"
+                    Command="{x:Bind ViewModel.PasteUrlCommand}"
+                    ToolTipService.ToolTip="Paste link from clipboard (Ctrl+Shift+V)"
+                    AutomationProperties.Name="Paste URL from clipboard">
                     <TextBlock
-                        Text="{x:Bind ViewModel.AutoSwitchHint, Mode=OneWay}"
-                        Style="{StaticResource CaptionTextBlockStyle}"
-                        Foreground="{ThemeResource BrandAccentBrush}" />
-                </Border>
+                        Text="Paste"
+                        FontSize="12.5"
+                        FontWeight="Medium"
+                        Foreground="{ThemeResource SecondaryTextBrush}" />
+                </Button>
             </Grid>
+        </Border>
 
-            <!-- URL Input Strip -->
-            <StackPanel Spacing="6">
-                <TextBlock
-                    Text="{x:Bind ViewModel.UrlInputLabel, Mode=OneWay}"
-                    Style="{StaticResource CaptionTextBlockStyle}"
-                    FontWeight="SemiBold"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        <!-- Quiet Inline Format & Resolution Segmented Controls (YouTube only, Zero Uppercase Headings) -->
+        <StackPanel
+            Orientation="Horizontal"
+            Spacing="10"
+            Visibility="{x:Bind ViewModel.ShowYouTubeOptions, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
 
-                <Grid ColumnSpacing="8">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-
-                    <TextBox
-                        x:Name="UrlTextBox"
-                        Grid.Column="0"
-                        PlaceholderText="{x:Bind ViewModel.UrlInputPlaceholder, Mode=OneWay}"
-                        Text="{x:Bind ViewModel.Url, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                        KeyDown="OnUrlKeyDown"
-                        AutomationProperties.Name="Media URL" />
+            <!-- Flat Segmented Format: Video | Audio MP3 -->
+            <Border
+                Height="32"
+                Padding="3"
+                CornerRadius="8"
+                Background="{ThemeResource ControlTrackBrush}">
+                <StackPanel Orientation="Horizontal" Spacing="2">
+                    <Button
+                        Click="OnVideoModeClick"
+                        Padding="10,0"
+                        CornerRadius="6"
+                        BorderThickness="0"
+                        VerticalAlignment="Stretch"
+                        Background="{x:Bind ViewModel.IsYouTubeVideoMode, Mode=OneWay, Converter={StaticResource BoolToSegmentBackgroundConverter}}"
+                        Foreground="{x:Bind ViewModel.IsYouTubeVideoMode, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}"
+                        AutomationProperties.Name="Video MP4 format">
+                        <TextBlock Text="Video" FontSize="12" FontWeight="Medium" VerticalAlignment="Center" />
+                    </Button>
 
                     <Button
-                        Grid.Column="1"
-                        Content="Paste"
-                        Command="{x:Bind ViewModel.PasteUrlCommand}"
-                        Visibility="{x:Bind ViewModel.HasUrlText, Mode=OneWay, Converter={StaticResource InverseBoolToVisibilityConverter}}"
-                        AutomationProperties.Name="Paste URL from clipboard" />
+                        Click="OnAudioModeClick"
+                        Padding="10,0"
+                        CornerRadius="6"
+                        BorderThickness="0"
+                        VerticalAlignment="Stretch"
+                        Background="{x:Bind ViewModel.IsYouTubeAudioMode, Mode=OneWay, Converter={StaticResource BoolToSegmentBackgroundConverter}}"
+                        Foreground="{x:Bind ViewModel.IsYouTubeAudioMode, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}"
+                        AutomationProperties.Name="Audio MP3 format">
+                        <TextBlock Text="Audio MP3" FontSize="12" FontWeight="Medium" VerticalAlignment="Center" />
+                    </Button>
+                </StackPanel>
+            </Border>
+
+            <!-- Flat Segmented Resolution: 1080p | 720p | 480p (hidden for MP3 & Instagram) -->
+            <Border
+                Height="32"
+                Padding="3"
+                CornerRadius="8"
+                Background="{ThemeResource ControlTrackBrush}"
+                Visibility="{x:Bind ViewModel.ShowResolutionPicker, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                <StackPanel Orientation="Horizontal" Spacing="2">
+                    <Button
+                        Click="OnRes1080Click"
+                        Padding="10,0"
+                        CornerRadius="6"
+                        BorderThickness="0"
+                        VerticalAlignment="Stretch"
+                        Background="{x:Bind ViewModel.IsP1080Selected, Mode=OneWay, Converter={StaticResource BoolToSegmentBackgroundConverter}}"
+                        Foreground="{x:Bind ViewModel.IsP1080Selected, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}"
+                        AutomationProperties.Name="1080p video resolution">
+                        <TextBlock
+                            Text="1080p"
+                            FontSize="12"
+                            FontWeight="Medium"
+                            Typography.NumeralAlignment="Tabular"
+                            VerticalAlignment="Center" />
+                    </Button>
 
                     <Button
-                        Grid.Column="1"
-                        Content="Clear"
-                        Command="{x:Bind ViewModel.ClearUrlCommand}"
-                        Visibility="{x:Bind ViewModel.HasUrlText, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
-                        AutomationProperties.Name="Clear URL" />
-                </Grid>
+                        Click="OnRes720Click"
+                        Padding="10,0"
+                        CornerRadius="6"
+                        BorderThickness="0"
+                        VerticalAlignment="Stretch"
+                        Background="{x:Bind ViewModel.IsP720Selected, Mode=OneWay, Converter={StaticResource BoolToSegmentBackgroundConverter}}"
+                        Foreground="{x:Bind ViewModel.IsP720Selected, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}"
+                        AutomationProperties.Name="720p video resolution">
+                        <TextBlock
+                            Text="720p"
+                            FontSize="12"
+                            FontWeight="Medium"
+                            Typography.NumeralAlignment="Tabular"
+                            VerticalAlignment="Center" />
+                    </Button>
+
+                    <Button
+                        Click="OnRes480Click"
+                        Padding="10,0"
+                        CornerRadius="6"
+                        BorderThickness="0"
+                        VerticalAlignment="Stretch"
+                        Background="{x:Bind ViewModel.IsP480Selected, Mode=OneWay, Converter={StaticResource BoolToSegmentBackgroundConverter}}"
+                        Foreground="{x:Bind ViewModel.IsP480Selected, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}"
+                        AutomationProperties.Name="480p video resolution">
+                        <TextBlock
+                            Text="480p"
+                            FontSize="12"
+                            FontWeight="Medium"
+                            Typography.NumeralAlignment="Tabular"
+                            VerticalAlignment="Center" />
+                    </Button>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+
+        <!-- Quiet Cookies Row (Native Checkbox + Borderless Advanced Disclosure) -->
+        <StackPanel Spacing="6">
+            <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
+                <CheckBox
+                    Content="Firefox cookies"
+                    MinWidth="0"
+                    IsChecked="{x:Bind ViewModel.UseFirefoxCookies, Mode=TwoWay, Converter={StaticResource BoolToNullableBoolConverter}}"
+                    ToolTipService.ToolTip="Use logged-in Firefox session cookies for age-restricted YouTube videos or private Instagram media" />
+
+                <Button
+                    Padding="4,4"
+                    CornerRadius="6"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    VerticalAlignment="Center"
+                    Command="{x:Bind ViewModel.ToggleAdvancedCookiesCommand}"
+                    ToolTipService.ToolTip="Choose another browser profile or a Netscape cookies.txt file"
+                    AutomationProperties.Name="Advanced cookies">
+                    <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                        <TextBlock
+                            Text="{x:Bind ViewModel.AdvancedCookiesSummaryText, Mode=OneWay}"
+                            FontSize="12.5"
+                            Foreground="{ThemeResource SecondaryTextBrush}" />
+                        <FontIcon
+                            Glyph="{x:Bind ViewModel.IsAdvancedCookiesExpanded, Mode=OneWay, Converter={StaticResource BoolToChevronGlyphConverter}}"
+                            FontSize="10"
+                            Foreground="{ThemeResource TertiaryTextBrush}" />
+                    </StackPanel>
+                </Button>
             </StackPanel>
 
-            <!-- Options Strip: Format, Resolution (hidden for MP3), and Firefox Cookies -->
-            <Grid ColumnSpacing="16" RowSpacing="8">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
+            <!-- Inline Indented Advanced Cookies Disclosure -->
+            <controls:AdvancedCookiesPanel
+                x:Name="AdvancedCookiesDrawer"
+                ViewModel="{x:Bind ViewModel, Mode=OneWay}"
+                Visibility="{x:Bind ViewModel.IsAdvancedCookiesExpanded, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+        </StackPanel>
 
-                <!-- YouTube Format Switcher -->
-                <StackPanel
-                    Grid.Column="0"
-                    Spacing="4"
-                    Visibility="{x:Bind ViewModel.ShowYouTubeOptions, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
-                    <TextBlock
-                        Text="FORMAT"
-                        Style="{StaticResource CaptionTextBlockStyle}"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    <SelectorBar
-                        x:Name="FormatSelectorBar"
-                        SelectionChanged="OnFormatSelectionChanged">
-                        <SelectorBarItem x:Name="VideoFormatItem" Text="Video" Tag="Video" IsSelected="True" />
-                        <SelectorBarItem x:Name="AudioFormatItem" Text="Audio MP3" Tag="AudioMp3" />
-                    </SelectorBar>
-                </StackPanel>
-
-                <!-- YouTube Resolution Picker (automatically hidden when Audio MP3 is selected) -->
-                <StackPanel
-                    Grid.Column="1"
-                    Spacing="4"
-                    Visibility="{x:Bind ViewModel.ShowResolutionPicker, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
-                    <TextBlock
-                        Text="RESOLUTION"
-                        Style="{StaticResource CaptionTextBlockStyle}"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    <ComboBox
-                        MinWidth="112"
-                        ItemsSource="{x:Bind ViewModel.ResolutionOptions, Mode=OneWay}"
-                        SelectedIndex="{x:Bind ViewModel.ResolutionIndex, Mode=TwoWay}"
-                        AutomationProperties.Name="Video Resolution">
-                        <ComboBox.ItemTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding Converter={StaticResource ResolutionLabelConverter}}" />
-                            </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                    </ComboBox>
-                </StackPanel>
-
-                <!-- Primary Cookies Toggle (Available on both YouTube & Instagram) -->
-                <StackPanel
-                    Grid.Column="2"
-                    Spacing="4"
-                    VerticalAlignment="Bottom">
-                    <TextBlock
-                        Text="COOKIES"
-                        Style="{StaticResource CaptionTextBlockStyle}"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    <CheckBox
-                        Content="Firefox cookies"
-                        IsChecked="{x:Bind ViewModel.UseFirefoxCookies, Mode=TwoWay, Converter={StaticResource BoolToNullableBoolConverter}}"
-                        ToolTipService.ToolTip="Use logged-in Firefox session cookies for age-restricted YouTube videos or private Instagram media" />
-                </StackPanel>
-            </Grid>
-
-            <!-- Collapsible Advanced Cookies Disclosure -->
-            <controls:AdvancedCookiesPanel ViewModel="{x:Bind ViewModel, Mode=OneWay}" />
-
-            <!-- Inline Validation Error -->
-            <InfoBar
-                Severity="Error"
-                IsClosable="False"
-                IsOpen="{x:Bind ViewModel.HasFormError, Mode=OneWay}"
-                Message="{x:Bind ViewModel.FormError, Mode=OneWay}"
-                AutomationProperties.LiveSetting="Assertive" />
-
-            <!-- Save Folder Strip + Primary Action CTA -->
+        <!-- Clean Flat Inline Validation Error Strip -->
+        <Border
+            Padding="12,10"
+            CornerRadius="8"
+            Background="{ThemeResource DangerBackgroundBrush}"
+            Visibility="{x:Bind ViewModel.HasFormError, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+            AutomationProperties.LiveSetting="Assertive">
             <Grid ColumnSpacing="8">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <FontIcon
+                    Grid.Column="0"
+                    Glyph="&#xE783;"
+                    FontSize="13"
+                    VerticalAlignment="Top"
+                    Margin="0,2,0,0"
+                    Foreground="{ThemeResource DangerTextBrush}" />
+                <TextBlock
+                    Grid.Column="1"
+                    Text="{x:Bind ViewModel.FormError, Mode=OneWay}"
+                    FontSize="12.5"
+                    Foreground="{ThemeResource DangerTextBrush}"
+                    IsTextSelectionEnabled="True"
+                    TextWrapping="Wrap" />
+            </Grid>
+        </Border>
+
+        <!-- Clean Action Footer: Quiet Folder Path + Change... | Single Matte Primary CTA -->
+        <Grid ColumnSpacing="12" Margin="0,4,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Quiet Unboxed Destination Strip -->
+            <Grid Grid.Column="0" ColumnSpacing="6" VerticalAlignment="Center">
+                <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
                 <FontIcon
                     Grid.Column="0"
                     Glyph="&#xE8B7;"
-                    FontSize="16"
+                    FontSize="13.5"
                     VerticalAlignment="Center"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    Foreground="{ThemeResource TertiaryTextBrush}" />
 
                 <TextBox
                     x:Name="OutputDirTextBox"
                     Grid.Column="1"
+                    BorderThickness="0"
+                    Background="Transparent"
+                    FontSize="12.5"
+                    Foreground="{ThemeResource SecondaryTextBrush}"
+                    VerticalAlignment="Center"
+                    Padding="2,5,2,5"
                     PlaceholderText="Choose save folder..."
                     Text="{x:Bind ViewModel.OutputDir, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                     KeyDown="OnOutputDirKeyDown"
                     LostFocus="OnOutputDirLostFocus"
-                    AutomationProperties.Name="Output directory path" />
+                    AutomationProperties.Name="Output directory path">
+                    <TextBox.Resources>
+                        <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
+                        <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
+                        <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
+                        <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
+                        <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
+                        <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
+                        <Thickness x:Key="TextControlBorderThemeThicknessFocused">0</Thickness>
+                    </TextBox.Resources>
+                </TextBox>
 
                 <Button
                     Grid.Column="2"
-                    Content="Browse..."
-                    Command="{x:Bind ViewModel.BrowseOutputDirCommand}" />
-
-                <Button
-                    Grid.Column="3"
-                    Style="{StaticResource AccentButtonStyle}"
-                    MinWidth="128"
-                    Content="{x:Bind ViewModel.PrimaryActionLabel, Mode=OneWay}"
-                    Command="{x:Bind ViewModel.StartDownloadCommand}" />
+                    Padding="6,4"
+                    CornerRadius="6"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    VerticalAlignment="Center"
+                    Command="{x:Bind ViewModel.BrowseOutputDirCommand}"
+                    ToolTipService.ToolTip="Choose save folder (Ctrl+O)"
+                    AutomationProperties.Name="Change output folder">
+                    <TextBlock
+                        Text="Change…"
+                        FontSize="12.5"
+                        FontWeight="Medium"
+                        Foreground="{ThemeResource SecondaryTextBrush}" />
+                </Button>
             </Grid>
-        </StackPanel>
-    </Border>
+
+            <!-- Single Matte Monochrome Primary CTA (Zero Glow, Zero Gradient) -->
+            <Button
+                x:Name="PrimaryCtaButton"
+                Grid.Column="1"
+                MinHeight="38"
+                MinWidth="116"
+                Padding="18,0"
+                CornerRadius="9"
+                BorderThickness="0"
+                VerticalAlignment="Center"
+                Background="{ThemeResource PrimaryCtaBackgroundBrush}"
+                Foreground="{ThemeResource PrimaryCtaForegroundBrush}"
+                Command="{x:Bind ViewModel.StartDownloadCommand}"
+                AutomationProperties.Name="{x:Bind ViewModel.PrimaryActionLabel, Mode=OneWay}">
+                <TextBlock
+                    Text="{x:Bind ViewModel.PrimaryActionLabel, Mode=OneWay}"
+                    FontSize="13"
+                    FontWeight="SemiBold" />
+            </Button>
+        </Grid>
+    </StackPanel>
 </UserControl>

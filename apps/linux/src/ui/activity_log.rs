@@ -1,11 +1,13 @@
-//! Collapsible Activity Log (`AdwExpanderRow` + dark monospace `GtkTextView` + `Copy Log`).
+//! Quiet Activity Log disclosure (`AdwExpanderRow` + flat monospace `GtkTextView` with
+//! restrained error/warning `GtkTextTag` tinting + plain-text `Copy`).
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use adw::prelude::*;
-use gtk::{gdk, Builder, Button, TextView};
+use gtk::{gdk, Builder, Button, TextBuffer, TextTag, TextView};
 
+use crate::state::model::{classify_terminal_line, format_activity_log_title};
 use crate::state::store::DownloaderStore;
 
 pub struct ActivityLogController {
@@ -25,10 +27,26 @@ impl ActivityLogController {
             .object("log_text_view")
             .expect("window.ui missing `log_text_view`");
 
-        let syncing = Rc::new(Cell::new(false));
-        let last_rendered: Rc<RefCell<String>> = Rc::new(RefCell::new(String::new()));
+        // Install restrained error & warning `TextTag`s adapting to Light/Dark appearance.
+        // Copied clipboard text remains pure plain text.
+        let buffer = log_text_view.buffer();
+        install_log_tags(&buffer);
+        let style_manager = adw::StyleManager::default();
+        sync_log_tag_colors(&buffer, style_manager.is_dark());
+        {
+            let buffer_weak = buffer.downgrade();
+            style_manager.connect_dark_notify(move |mgr| {
+                if let Some(buf) = buffer_weak.upgrade() {
+                    sync_log_tag_colors(&buf, mgr.is_dark());
+                }
+            });
+        }
 
-        // Track user expanding/collapsing the log row.
+        let syncing = Rc::new(Cell::new(false));
+        let last_rendered: Rc<RefCell<Vec<String>>> = Rc::new(RefCell::new(Vec::new()));
+        let has_rendered_once = Rc::new(Cell::new(false));
+
+        // Track user expanding/collapsing the disclosure row.
         {
             let store = Rc::clone(&store);
             let syncing = Rc::clone(&syncing);
@@ -39,56 +57,39 @@ impl ActivityLogController {
             });
         }
 
-        // Copy ANSI-cleaned log text to clipboard.
+        // Copy ANSI-cleaned plain log text to clipboard.
         {
             let store = Rc::clone(&store);
             let text_view = log_text_view.clone();
             copy_log_btn.connect_clicked(move |_| {
-                let buffer = text_view.buffer();
-                let text = buffer.text(&buffer.start_iter(), &buffer.end_iter(), false);
-                if text.is_empty() {
-                    store.emit_toast("Activity log is empty");
-                    return;
-                }
-                if let Some(display) = gdk::Display::default() {
-                    display.clipboard().set_text(text.as_str());
-                    store.emit_toast("Log copied to clipboard");
-                }
+                copy_log_to_clipboard(&store, &text_view);
             });
         }
 
-        // Sync log lines & expansion state.
+        // Sync log lines, quiet title count & expansion state.
         {
             let syncing = Rc::clone(&syncing);
             let expander = expander.clone();
             let copy_log_btn = copy_log_btn.clone();
             let log_text_view = log_text_view.clone();
             let last_rendered = Rc::clone(&last_rendered);
+            let has_rendered_once = Rc::clone(&has_rendered_once);
 
             store.subscribe(move |model| {
                 syncing.set(true);
                 if expander.is_expanded() != model.activity_log_expanded {
                     expander.set_expanded(model.activity_log_expanded);
                 }
-                expander.set_subtitle(if model.activity_log_expanded {
-                    "Hide output"
-                } else {
-                    "Show output"
-                });
 
                 let lines = model.active_log_lines();
+                expander.set_title(&format_activity_log_title(lines.len()));
                 copy_log_btn.set_sensitive(!lines.is_empty());
 
-                let joined = if lines.is_empty() {
-                    "No activity output yet.".to_string()
-                } else {
-                    lines.join("\n")
-                };
-
-                if *last_rendered.borrow() != joined {
-                    *last_rendered.borrow_mut() = joined.clone();
+                if !has_rendered_once.get() || last_rendered.borrow().as_slice() != lines {
+                    has_rendered_once.set(true);
+                    *last_rendered.borrow_mut() = lines.to_vec();
                     let buffer = log_text_view.buffer();
-                    buffer.set_text(&joined);
+                    render_restrained_logs(&buffer, lines);
                     let mut end = buffer.end_iter();
                     log_text_view.scroll_to_iter(&mut end, 0.0, false, 0.0, 1.0);
                 }
@@ -102,5 +103,70 @@ impl ActivityLogController {
     pub fn toggle_expanded(&self) {
         let next = !self.expander.is_expanded();
         self.store.set_activity_log_expanded(next);
+    }
+}
+
+fn install_log_tags(buffer: &TextBuffer) {
+    let tag_table = buffer.tag_table();
+    for (name, hex) in [("log-error", "#DC2626"), ("log-warning", "#B45309")] {
+        if tag_table.lookup(name).is_none() {
+            let tag = TextTag::builder().name(name).foreground(hex).build();
+            let _ = tag_table.add(&tag);
+        }
+    }
+}
+
+fn sync_log_tag_colors(buffer: &TextBuffer, is_dark: bool) {
+    let tag_table = buffer.tag_table();
+    let (err_color, warn_color) = if is_dark {
+        ("#F87171", "#FBBF24")
+    } else {
+        ("#DC2626", "#B45309")
+    };
+    if let Some(tag) = tag_table.lookup("log-error") {
+        tag.set_property("foreground", err_color);
+    }
+    if let Some(tag) = tag_table.lookup("log-warning") {
+        tag.set_property("foreground", warn_color);
+    }
+}
+
+fn render_restrained_logs(buffer: &TextBuffer, lines: &[String]) {
+    buffer.set_text("");
+    let mut end = buffer.end_iter();
+    if lines.is_empty() {
+        buffer.insert(&mut end, "No activity output yet.");
+        return;
+    }
+
+    let tag_table = buffer.tag_table();
+    for (idx, line) in lines.iter().enumerate() {
+        if idx > 0 {
+            buffer.insert(&mut end, "\n");
+        }
+        if let Some(tag_name) = classify_terminal_line(line).tag_name() {
+            if let Some(tag) = tag_table.lookup(tag_name) {
+                buffer.insert_with_tags(&mut end, line, &[&tag]);
+                continue;
+            }
+        }
+        buffer.insert(&mut end, line);
+    }
+}
+
+fn copy_log_to_clipboard(store: &DownloaderStore, text_view: &TextView) {
+    if store.snapshot().active_log_lines().is_empty() {
+        store.emit_toast("Activity log is empty");
+        return;
+    }
+    let buffer = text_view.buffer();
+    let text = buffer.text(&buffer.start_iter(), &buffer.end_iter(), false);
+    if text.is_empty() {
+        store.emit_toast("Activity log is empty");
+        return;
+    }
+    if let Some(display) = gdk::Display::default() {
+        display.clipboard().set_text(text.as_str());
+        store.emit_toast("Log copied to clipboard");
     }
 }

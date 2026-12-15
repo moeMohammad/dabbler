@@ -3,7 +3,8 @@
 //! All domain logic (URL validation, target detection, cookie profile discovery, sidecar
 //! execution, settings/history persistence) remains strictly inside `downloader-core`.
 //! This module only manages presentation state, visual mutual-exclusivity rules, sorting,
-//! and display strings matching `docs/specs/UI_UX_SPEC.md` and `docs/platforms/LINUX.md`.
+//! and display strings matching `docs/specs/UI_UX_SPEC.md` (Quiet Workbench) and
+//! `docs/platforms/LINUX.md`.
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -44,19 +45,60 @@ impl AdvancedCookieMode {
     }
 }
 
-/// Visual state of the header bar Tool Readiness chip.
+/// Pure-UI filter selection for the Downloads sidebar (`All` · `Active` · `History`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum QueueFilter {
+    #[default]
+    All,
+    Active,
+    History,
+}
+
+/// Live item counts displayed on the `All` · `Active` · `History` sidebar tabs.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct QueueFilterCounts {
+    pub all: usize,
+    pub active: usize,
+    pub history: usize,
+}
+
+/// Restrained syntax tint category for ANSI-stripped activity log lines
+/// (errors and warnings only — no multi-color rainbow syntax highlighting).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TerminalLineKind {
+    Default,
+    Warning,
+    Error,
+}
+
+impl TerminalLineKind {
+    /// GTK `TextTag` name associated with this category (`None` uses calm default log text color).
+    pub fn tag_name(self) -> Option<&'static str> {
+        match self {
+            Self::Default => None,
+            Self::Warning => Some("log-warning"),
+            Self::Error => Some("log-error"),
+        }
+    }
+}
+
+/// Visual state of the quiet header Tool Readiness indicator.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ToolChipView {
     pub label: String,
+    pub short_label: &'static str,
     pub tooltip: String,
     pub css_class: &'static str,
     pub spinning: bool,
     pub is_issue: bool,
 }
 
-/// Visual state of the Active Status card.
+/// Visual state of the Minimal Transfer Status section.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StatusCardView {
+    pub is_idle: bool,
+    pub job_title: String,
+    pub job_state: Option<JobState>,
     pub phase_label: String,
     pub pill_label: &'static str,
     pub pill_css_class: &'static str,
@@ -64,9 +106,12 @@ pub struct StatusCardView {
     pub percent_is_active: bool,
     pub progress_fraction: Option<f64>,
     pub progress_pulse: bool,
+    pub progress_css_class: &'static str,
     pub meta_line: String,
     pub show_cancel: bool,
     pub show_reveal: bool,
+    pub show_header_retry: bool,
+    pub show_firefox_cookie_retry: bool,
     pub reveal_file: Option<String>,
     pub reveal_output_dir: Option<String>,
     pub error_summary: Option<String>,
@@ -75,7 +120,7 @@ pub struct StatusCardView {
     pub retry_job_id: Option<String>,
 }
 
-/// Unified row model for the Queue & Recent Downloads list.
+/// Unified row model for the right Downloads sidebar.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct QueueRowItem {
     pub id: String,
@@ -87,6 +132,11 @@ pub struct QueueRowItem {
     pub state: JobState,
     pub pill_label: &'static str,
     pub pill_css_class: &'static str,
+    pub status_text: String,
+    pub status_css_class: &'static str,
+    pub show_error_dot: bool,
+    pub progress_percent: Option<u8>,
+    pub show_micro_progress: bool,
     pub primary_file: Option<String>,
     pub output_dir: String,
     pub created_at_ms: i64,
@@ -115,6 +165,8 @@ pub struct UiModel {
     pub sidecar_status: SidecarStatus,
     pub jobs: Vec<JobSnapshot>,
     pub history: Vec<HistoryEntry>,
+    pub queue_filter: QueueFilter,
+    pub downloads_sidebar_open: bool,
     pub selected_log_job_id: Option<String>,
     pub activity_log_expanded: bool,
     pub is_flatpak: bool,
@@ -151,6 +203,8 @@ impl UiModel {
             sidecar_status,
             jobs,
             history,
+            queue_filter: QueueFilter::All,
+            downloads_sidebar_open: false,
             selected_log_job_id: None,
             activity_log_expanded: false,
             is_flatpak,
@@ -189,6 +243,80 @@ impl UiModel {
         None
     }
 
+    /// Quiet inline muted suffix appended to `Advanced cookies` when an alternate cookie source
+    /// is configured (no bordered badge).
+    pub fn advanced_cookies_suffix(&self) -> Option<String> {
+        if self.firefox_cookies {
+            return None;
+        }
+        match self.advanced_cookie_mode {
+            AdvancedCookieMode::None => None,
+            AdvancedCookieMode::OtherBrowser => self
+                .selected_other_browser
+                .map(|b| format!("· {}", b.display_name())),
+            AdvancedCookieMode::CookieFile => {
+                let trimmed = self.cookie_file_path.trim();
+                let name = if trimmed.is_empty() {
+                    "cookies.txt"
+                } else {
+                    Path::new(trimmed)
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .filter(|s| !s.is_empty())
+                        .unwrap_or("cookies.txt")
+                };
+                Some(format!("· {name}"))
+            }
+        }
+    }
+
+    /// Load a historical URL back into the capture bar for editing or re-downloading.
+    pub fn load_url_from_history(&mut self, target: DownloadTarget, url: String) {
+        self.target = target;
+        self.url_input = url;
+        self.form_error = None;
+    }
+
+    /// 1-click error recovery: enables `Firefox cookies` (resetting Advanced Cookies to `None`
+    /// for visual mutual exclusivity) and builds a re-enqueue `DownloadRequest` using
+    /// `CookieConfig::FirefoxDefault` for the specified failed job.
+    pub fn switch_to_firefox_cookies_and_retry(&mut self, job_id: &str) -> Option<DownloadRequest> {
+        let job = self.jobs.iter().find(|j| j.id == job_id)?.clone();
+        self.set_firefox_cookies(true);
+        self.target = job.target;
+
+        let (youtube_mode, resolution) = infer_youtube_options_from_format_summary(
+            &job.format_summary,
+            self.youtube_mode,
+            self.resolution,
+        );
+        if job.target == DownloadTarget::YouTube {
+            self.youtube_mode = youtube_mode;
+            self.resolution = resolution;
+        }
+
+        let trimmed_out = job.output_dir.trim();
+        let output_dir = if trimmed_out.is_empty() {
+            let fallback = self.output_dir.trim();
+            if fallback.is_empty() {
+                None
+            } else {
+                Some(fallback.to_string())
+            }
+        } else {
+            Some(trimmed_out.to_string())
+        };
+
+        Some(DownloadRequest {
+            target: job.target,
+            url: job.url,
+            output_dir,
+            youtube_mode,
+            resolution,
+            cookies: CookieConfig::FirefoxDefault,
+        })
+    }
+
     pub fn set_youtube_mode(&mut self, mode: YouTubeMode) {
         self.youtube_mode = mode;
         self.form_error = None;
@@ -204,7 +332,7 @@ impl UiModel {
         self.target == DownloadTarget::YouTube
     }
 
-    /// Whether the YouTube Resolution dropdown should be visible.
+    /// Whether the YouTube Resolution control should be visible.
     /// Hidden on Instagram tab and hidden when Audio MP3 mode is selected.
     pub fn show_youtube_resolution(&self) -> bool {
         self.target == DownloadTarget::YouTube && self.youtube_mode == YouTubeMode::Video
@@ -308,19 +436,19 @@ impl UiModel {
             .collect()
     }
 
-    /// Dynamic URL field heading label.
+    /// Accessible URL field label naming the active source.
     pub fn url_heading_label(&self) -> &'static str {
         match self.target {
-            DownloadTarget::YouTube => "PASTE A YOUTUBE LINK",
-            DownloadTarget::Instagram => "PASTE AN INSTAGRAM LINK",
+            DownloadTarget::YouTube => "YouTube link URL",
+            DownloadTarget::Instagram => "Instagram link URL",
         }
     }
 
-    /// Dynamic URL field placeholder text.
+    /// Dynamic URL field placeholder text per `docs/specs/UI_UX_SPEC.md` §3.2.
     pub fn url_placeholder(&self) -> &'static str {
         match self.target {
-            DownloadTarget::YouTube => "https://youtube.com/watch?v=...",
-            DownloadTarget::Instagram => "https://instagram.com/reel/...",
+            DownloadTarget::YouTube => "Paste a YouTube link...",
+            DownloadTarget::Instagram => "Paste an Instagram link...",
         }
     }
 
@@ -380,7 +508,7 @@ impl UiModel {
         }
     }
 
-    /// Pick the focal job shown in the Active Status card:
+    /// Pick the focal job shown in the Transfer Status section:
     /// 1. Currently active (`Preparing` / `Downloading` / `Processing`) job
     /// 2. Next `Queued` job if none active yet
     /// 3. Most recently created live job (Completed / Failed / Cancelled)
@@ -407,26 +535,100 @@ impl UiModel {
         &[]
     }
 
-    /// Compute the header bar Tool Readiness chip view.
+    /// Compute the header bar Tool Readiness indicator view.
     pub fn tool_chip_view(&self) -> ToolChipView {
         format_tool_chip(&self.sidecar_status)
     }
 
-    /// Compute the Active Status card view.
-    pub fn status_card_view(&self) -> StatusCardView {
-        format_status_card(self.focal_job(), &self.output_dir)
+    /// Whether the header tool status indicator should be visible.
+    /// Hidden at rest (`Ready` and initial `Checking`) so the healthy header stays quiet with
+    /// only Theme and Preferences icons; visible only for `Updating`, `Degraded`, and `Missing`.
+    pub fn show_tool_status_in_header(&self) -> bool {
+        should_show_tool_status_in_header(self.sidecar_status.health)
     }
 
-    /// Build sorted rows for the Queue & Recent Downloads section:
+    /// Compute the Minimal Transfer Status section view.
+    pub fn status_card_view(&self) -> StatusCardView {
+        format_status_card_with_cookies(self.focal_job(), &self.output_dir, self.firefox_cookies)
+    }
+
+    /// Build sorted rows for the Downloads sidebar:
     /// - Active jobs first, then Queued (FIFO by `created_at_ms` ascending)
     /// - Followed by finished live jobs and persisted history entries (newest first, deduped by id)
     pub fn queue_and_recent_rows(&self) -> Vec<QueueRowItem> {
         build_queue_and_recent_rows(&self.jobs, &self.history)
     }
 
+    /// Update the active Downloads sidebar filter tab (`All` · `Active` · `History`).
+    pub fn set_queue_filter(&mut self, filter: QueueFilter) {
+        self.queue_filter = filter;
+    }
+
+    /// Explicitly open or close the collapsible right `Downloads` sidebar.
+    pub fn set_downloads_sidebar_open(&mut self, open: bool) {
+        self.downloads_sidebar_open = open;
+    }
+
+    /// Toggle the collapsible right `Downloads` sidebar open/closed.
+    pub fn toggle_downloads_sidebar(&mut self) {
+        self.downloads_sidebar_open = !self.downloads_sidebar_open;
+    }
+
+    /// Count of currently active + queued transfers (used for closed-sidebar header cue).
+    pub fn active_and_queued_count(&self) -> usize {
+        self.queue_filter_counts().active
+    }
+
+    /// Whether to display a quiet active count beside the sidebar toggle button in the header
+    /// (only when the sidebar is closed and at least one download is active or queued).
+    pub fn show_closed_sidebar_active_badge(&self) -> bool {
+        !self.downloads_sidebar_open && self.active_and_queued_count() > 0
+    }
+
+    /// Compute live counts across `All`, `Active`, and `History` tabs.
+    pub fn queue_filter_counts(&self) -> QueueFilterCounts {
+        let rows = self.queue_and_recent_rows();
+        let active = rows.iter().filter(|r| r.can_cancel).count();
+        let history = rows.len().saturating_sub(active);
+        QueueFilterCounts {
+            all: rows.len(),
+            active,
+            history,
+        }
+    }
+
+    /// Filtered rows for the Downloads sidebar according to `self.queue_filter`.
+    pub fn filtered_queue_and_recent_rows(&self) -> Vec<QueueRowItem> {
+        let rows = self.queue_and_recent_rows();
+        match self.queue_filter {
+            QueueFilter::All => rows,
+            QueueFilter::Active => rows.into_iter().filter(|r| r.can_cancel).collect(),
+            QueueFilter::History => rows.into_iter().filter(|r| !r.can_cancel).collect(),
+        }
+    }
+
+    /// Calm single-line empty-state copy for the current sidebar filter tab.
+    pub fn queue_empty_label(&self) -> &'static str {
+        match self.queue_filter {
+            QueueFilter::All => "No downloads yet",
+            QueueFilter::Active => "No active downloads",
+            QueueFilter::History => "No history yet",
+        }
+    }
+
+    /// Whether there are terminal session jobs that `Clear Done` can remove.
+    pub fn has_finished_live_jobs(&self) -> bool {
+        self.jobs.iter().any(|j| j.state.is_terminal())
+    }
+
+    /// Whether there are persisted history entries that `Clear` can remove.
+    pub fn has_history_entries(&self) -> bool {
+        !self.history.is_empty()
+    }
+
     /// Whether there are any finished live jobs or history rows to clear.
     pub fn has_clearable_items(&self) -> bool {
-        self.jobs.iter().any(|j| j.state.is_terminal()) || !self.history.is_empty()
+        self.has_finished_live_jobs() || self.has_history_entries()
     }
 }
 
@@ -518,36 +720,49 @@ pub fn youtube_mode_from_index(index: u32) -> YouTubeMode {
     }
 }
 
+/// Whether the top header bar should surface the tool status control.
+/// Returns `true` ONLY when tools are actively updating or have an issue (`Degraded` / `Missing`).
+pub fn should_show_tool_status_in_header(health: SidecarHealth) -> bool {
+    matches!(
+        health,
+        SidecarHealth::Updating | SidecarHealth::Degraded | SidecarHealth::Missing
+    )
+}
+
 pub fn format_tool_chip(status: &SidecarStatus) -> ToolChipView {
     match status.health {
         SidecarHealth::Checking => ToolChipView {
             label: "Tools: Checking".to_string(),
+            short_label: "Checking",
             tooltip: status.summary_message.clone(),
-            css_class: "tool-chip-checking",
+            css_class: "tool-status-checking",
             spinning: true,
             is_issue: false,
         },
         SidecarHealth::Ready => ToolChipView {
             label: "Tools: Ready".to_string(),
+            short_label: "Ready",
             tooltip: status.summary_message.clone(),
-            css_class: "tool-chip-ready",
+            css_class: "tool-status-ready",
             spinning: false,
             is_issue: false,
         },
         SidecarHealth::Updating => ToolChipView {
             label: "Tools: Updating".to_string(),
+            short_label: "Updating…",
             tooltip: status.summary_message.clone(),
-            css_class: "tool-chip-updating",
+            css_class: "tool-status-updating",
             spinning: true,
             is_issue: false,
         },
         SidecarHealth::Degraded | SidecarHealth::Missing => ToolChipView {
             label: "Tools Issue".to_string(),
+            short_label: "Tools Issue",
             tooltip: format!(
                 "{} — Click to open Preferences > Tools",
                 status.summary_message
             ),
-            css_class: "tool-chip-issue",
+            css_class: "tool-status-issue",
             spinning: false,
             is_issue: true,
         },
@@ -570,6 +785,122 @@ pub fn format_tool_subtitle(info: &ToolVersionInfo) -> String {
     }
 }
 
+/// Plain tabular version text for Preferences > Tools sidecar rows (no bordered pill soup).
+pub fn format_tool_version_text(info: &ToolVersionInfo) -> (&'static str, String) {
+    if !info.available {
+        return ("row-status-error", "Missing".to_string());
+    }
+    let version = info
+        .version
+        .as_deref()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or("Available");
+    if info.is_user_updated {
+        ("row-status-muted", format!("{version} · Updated"))
+    } else {
+        ("row-status-muted", version.to_string())
+    }
+}
+
+/// Resolved monospace binary path shown underneath a Preferences > Tools row.
+pub fn format_tool_path(info: &ToolVersionInfo) -> String {
+    if !info.available {
+        return "Binary not found on disk".to_string();
+    }
+    info.resolved_path
+        .as_deref()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or("Resolved automatically")
+        .to_string()
+}
+
+/// Quiet health text & semantic CSS class for Preferences > Tools summary.
+pub fn format_sidecar_health_text(health: SidecarHealth) -> (&'static str, &'static str) {
+    match health {
+        SidecarHealth::Checking => ("Checking", "row-status-muted"),
+        SidecarHealth::Ready => ("Ready", "row-status-done"),
+        SidecarHealth::Updating => ("Updating", "row-status-active"),
+        SidecarHealth::Degraded => ("Degraded", "row-status-warning"),
+        SidecarHealth::Missing => ("Missing", "row-status-error"),
+    }
+}
+
+/// Restrained syntax classification for ANSI-stripped activity log lines
+/// (errors and warnings only — no rainbow multi-color highlighting).
+pub fn classify_terminal_line(line: &str) -> TerminalLineKind {
+    let trimmed = line.trim_start();
+    if trimmed.contains("ERROR") {
+        TerminalLineKind::Error
+    } else if trimmed.contains("WARNING") {
+        TerminalLineKind::Warning
+    } else {
+        TerminalLineKind::Default
+    }
+}
+
+/// Quiet disclosure row title for the Activity Log (`"Activity Log"` or `"Activity Log (12)"`).
+pub fn format_activity_log_title(count: usize) -> String {
+    if count == 0 {
+        "Activity Log".to_string()
+    } else {
+        format!("Activity Log ({count})")
+    }
+}
+
+/// Extract the first usable URL/text line from a dropped drag-and-drop payload
+/// (handles plain text and RFC 2483 `text/uri-list` payloads with `#` comment lines).
+pub fn extract_dropped_url(raw: &str) -> Option<String> {
+    raw.lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty() && !line.starts_with('#'))
+        .map(ToString::to_string)
+}
+
+/// Whether the Transfer Status error notice should offer `"Use Firefox Cookies & Retry"`.
+pub fn should_offer_firefox_cookie_retry(
+    error_hint: Option<&str>,
+    firefox_cookies_enabled: bool,
+) -> bool {
+    if firefox_cookies_enabled {
+        return false;
+    }
+    error_hint
+        .map(|hint| hint.to_ascii_lowercase().contains("firefox"))
+        .unwrap_or(false)
+}
+
+/// Infer YouTube format & resolution from a job's `format_summary` (e.g. `"MP3 192k"`, `"MP4 720p"`)
+/// so 1-click retries preserve the failed job's requested format without extra core fields.
+pub fn infer_youtube_options_from_format_summary(
+    summary: &str,
+    fallback_mode: YouTubeMode,
+    fallback_resolution: VideoResolution,
+) -> (YouTubeMode, VideoResolution) {
+    let lower = summary.to_ascii_lowercase();
+    if lower.contains("mp3") || lower.contains("audio") {
+        return (YouTubeMode::AudioMp3, fallback_resolution);
+    }
+    if lower.contains("1080") {
+        return (YouTubeMode::Video, VideoResolution::P1080);
+    }
+    if lower.contains("720") {
+        return (YouTubeMode::Video, VideoResolution::P720);
+    }
+    if lower.contains("480") {
+        return (YouTubeMode::Video, VideoResolution::P480);
+    }
+    (fallback_mode, fallback_resolution)
+}
+
+fn progress_bar_css_class(state: JobState) -> &'static str {
+    match state {
+        JobState::Preparing | JobState::Downloading | JobState::Processing => "progress-active",
+        JobState::Completed => "progress-success",
+        JobState::Failed => "progress-error",
+        JobState::Queued | JobState::Cancelled => "progress-muted",
+    }
+}
+
 pub fn job_state_pill(state: JobState) -> (&'static str, &'static str) {
     match state {
         JobState::Queued => ("Queued", "pill-queued"),
@@ -582,9 +913,35 @@ pub fn job_state_pill(state: JobState) -> (&'static str, &'static str) {
     }
 }
 
+fn row_status_text_and_class(
+    state: JobState,
+    progress_percent: Option<u8>,
+) -> (String, &'static str) {
+    match state {
+        JobState::Queued => ("Queued".to_string(), "row-status-muted"),
+        JobState::Preparing => ("Preparing…".to_string(), "row-status-active"),
+        JobState::Downloading => match progress_percent {
+            Some(pct) => (format!("Downloading {pct}%"), "row-status-active"),
+            None => ("Downloading…".to_string(), "row-status-active"),
+        },
+        JobState::Processing => ("Processing…".to_string(), "row-status-active"),
+        JobState::Completed => ("Completed".to_string(), "row-status-done"),
+        JobState::Failed => ("Failed".to_string(), "row-status-error"),
+        JobState::Cancelled => ("Cancelled".to_string(), "row-status-muted"),
+    }
+}
+
 pub fn format_status_card(
     focal: Option<&JobSnapshot>,
     fallback_output_dir: &str,
+) -> StatusCardView {
+    format_status_card_with_cookies(focal, fallback_output_dir, false)
+}
+
+pub fn format_status_card_with_cookies(
+    focal: Option<&JobSnapshot>,
+    fallback_output_dir: &str,
+    firefox_cookies_enabled: bool,
 ) -> StatusCardView {
     let Some(job) = focal else {
         let save_dir = if fallback_output_dir.trim().is_empty() {
@@ -593,6 +950,9 @@ pub fn format_status_card(
             fallback_output_dir.trim()
         };
         return StatusCardView {
+            is_idle: true,
+            job_title: "Ready when you are.".to_string(),
+            job_state: None,
             phase_label: "Ready when you are.".to_string(),
             pill_label: "Idle",
             pill_css_class: "pill-idle",
@@ -600,9 +960,12 @@ pub fn format_status_card(
             percent_is_active: false,
             progress_fraction: Some(0.0),
             progress_pulse: false,
+            progress_css_class: "progress-muted",
             meta_line: format!("Saving to {save_dir}"),
             show_cancel: false,
             show_reveal: false,
+            show_header_retry: false,
+            show_firefox_cookie_retry: false,
             reveal_file: None,
             reveal_output_dir: None,
             error_summary: None,
@@ -613,6 +976,8 @@ pub fn format_status_card(
     };
 
     let (pill_label, pill_css_class) = job_state_pill(job.state);
+    let primary_file = job.output_files.first().map(String::as_str);
+    let job_title = display_title(job.title.as_deref(), primary_file, &job.url);
 
     let phase_base = if !job.status_message.trim().is_empty() {
         job.status_message.clone()
@@ -703,6 +1068,8 @@ pub fn format_status_card(
         format!("Saving to {}", job.output_dir)
     };
 
+    let progress_css_class = progress_bar_css_class(job.state);
+
     let show_cancel = job.state.is_active() || job.state == JobState::Queued;
     let (reveal_file, reveal_output_dir) = if job.state == JobState::Completed {
         (
@@ -735,8 +1102,14 @@ pub fn format_status_card(
     } else {
         None
     };
+    let show_header_retry = retry_job_id.is_some();
+    let show_firefox_cookie_retry = job.state == JobState::Failed
+        && should_offer_firefox_cookie_retry(job.error_hint.as_deref(), firefox_cookies_enabled);
 
     StatusCardView {
+        is_idle: false,
+        job_title,
+        job_state: Some(job.state),
         phase_label,
         pill_label,
         pill_css_class,
@@ -744,9 +1117,12 @@ pub fn format_status_card(
         percent_is_active,
         progress_fraction,
         progress_pulse,
+        progress_css_class,
         meta_line,
         show_cancel,
         show_reveal,
+        show_header_retry,
+        show_firefox_cookie_retry,
         reveal_file,
         reveal_output_dir,
         error_summary,
@@ -769,6 +1145,13 @@ pub fn build_queue_and_recent_rows(
         let (pill_label, pill_css_class) = job_state_pill(job.state);
         let primary_file = job.output_files.first().cloned();
         let title = display_title(job.title.as_deref(), primary_file.as_deref(), &job.url);
+        let progress_percent = if job.state == JobState::Downloading {
+            job.percent.map(|pct| pct.clamp(0.0, 100.0).round() as u8)
+        } else {
+            None
+        };
+        let (status_text, status_css_class) =
+            row_status_text_and_class(job.state, progress_percent);
 
         let item = QueueRowItem {
             id: job.id.clone(),
@@ -780,6 +1163,11 @@ pub fn build_queue_and_recent_rows(
             state: job.state,
             pill_label,
             pill_css_class,
+            status_text,
+            status_css_class,
+            show_error_dot: job.state == JobState::Failed,
+            progress_percent,
+            show_micro_progress: job.state.is_active(),
             primary_file: primary_file.clone(),
             output_dir: job.output_dir.clone(),
             created_at_ms: job.created_at_ms,
@@ -805,6 +1193,7 @@ pub fn build_queue_and_recent_rows(
         let (pill_label, pill_css_class) = job_state_pill(entry.state);
         let primary_file = entry.output_files.first().cloned();
         let title = display_title(entry.title.as_deref(), primary_file.as_deref(), &entry.url);
+        let (status_text, status_css_class) = row_status_text_and_class(entry.state, None);
 
         finished_rows.push(QueueRowItem {
             id: entry.id.clone(),
@@ -816,6 +1205,11 @@ pub fn build_queue_and_recent_rows(
             state: entry.state,
             pill_label,
             pill_css_class,
+            status_text,
+            status_css_class,
+            show_error_dot: entry.state == JobState::Failed,
+            progress_percent: None,
+            show_micro_progress: false,
             primary_file: primary_file.clone(),
             output_dir: entry.output_dir.clone(),
             created_at_ms: entry.finished_at_ms.max(entry.created_at_ms),
@@ -823,7 +1217,7 @@ pub fn build_queue_and_recent_rows(
             can_reveal: entry.state == JobState::Completed
                 && (primary_file.is_some() || !entry.output_dir.is_empty()),
             can_copy_url: true,
-            can_retry: false,
+            can_retry: matches!(entry.state, JobState::Failed | JobState::Cancelled),
             can_remove: true,
         });
     }
@@ -855,8 +1249,8 @@ fn display_title(title: Option<&str>, primary_file: Option<&str>, url: &str) -> 
 /// 1. Flatpak (`/.flatpak-info` exists) -> `/app/bin`
 /// 2. AppImage (`APPDIR` env var set) -> `$APPDIR/usr/bin`
 /// 3. Adjacent to executable -> `<exe_dir>/bin`
-/// 4. Dev source tree fallback -> `<exe_dir>/../../apps/linux/bin` or `./apps/linux/bin`
-/// 5. Distro install -> `/usr/lib/dabbler/bin` (fallback `/usr/lib/snatch/bin` or `/usr/lib/universal-downloader/bin`)
+/// 4. Distro install -> `/usr/lib/dabbler/bin` (fallback `/usr/lib/snatch/bin` or `/usr/lib/universal-downloader/bin`)
+/// 5. Dev source tree fallback -> `./apps/linux/bin`
 pub fn resolve_linux_bundled_bin_dir(
     flatpak_info_exists: bool,
     appdir_env: Option<&str>,
@@ -1133,6 +1527,7 @@ mod tests {
     fn status_card_formats_idle_downloading_playlist_and_error_states() {
         let mut model = make_model();
         let idle = model.status_card_view();
+        assert!(idle.is_idle);
         assert_eq!(idle.pill_label, "Idle");
         assert_eq!(idle.percent_text, "—");
         assert!(!idle.progress_pulse);
@@ -1143,12 +1538,14 @@ mod tests {
         prep.status_message = "Preparing...".to_string();
         model.upsert_job(prep);
         let prep_view = model.status_card_view();
+        assert!(!prep_view.is_idle);
         assert_eq!(prep_view.pill_label, "Running");
         assert_eq!(prep_view.percent_text, "…");
         assert!(prep_view.progress_pulse);
+        assert_eq!(prep_view.progress_css_class, "progress-active");
         assert!(prep_view.show_cancel);
 
-        // Downloading renders tabular percent + playlist meta line.
+        // Downloading renders tabular percent + single plain typographic meta line.
         let mut dl = sample_job("p1", JobState::Downloading, 10);
         dl.status_message = "Downloading video".to_string();
         dl.percent = Some(64.2);
@@ -1168,13 +1565,14 @@ mod tests {
             "42.8 MiB · 3.4 MiB/s · ETA 00:12 · Item 2 of 8"
         );
 
-        // Failed renders actionable error banner + retry id.
+        // Failed renders actionable error notice + retry id.
         let mut fail = sample_job("p1", JobState::Failed, 10);
         fail.error = Some("Login required".to_string());
         fail.error_hint = Some("Enable Firefox cookies and retry.".to_string());
         model.upsert_job(fail);
         let fail_view = model.status_card_view();
         assert_eq!(fail_view.pill_label, "Error");
+        assert_eq!(fail_view.progress_css_class, "progress-error");
         assert_eq!(fail_view.error_summary.as_deref(), Some("Login required"));
         assert_eq!(
             fail_view.error_hint.as_deref(),
@@ -1235,7 +1633,6 @@ mod tests {
 
     #[test]
     fn bundled_sidecar_resolution_precedence() {
-        // 1. Flatpak takes precedence when /.flatpak-info and /app/bin exist.
         let p = resolve_linux_bundled_bin_dir(
             true,
             Some("/tmp/appdir"),
@@ -1244,7 +1641,6 @@ mod tests {
         );
         assert_eq!(p, Some(PathBuf::from("/app/bin")));
 
-        // 2. AppImage APPDIR takes precedence outside Flatpak.
         let p = resolve_linux_bundled_bin_dir(
             false,
             Some("/tmp/.mount_UD"),
@@ -1253,13 +1649,11 @@ mod tests {
         );
         assert_eq!(p, Some(PathBuf::from("/tmp/.mount_UD/usr/bin")));
 
-        // 3. Executable sibling `bin/` before `/usr/lib/universal-downloader/bin`.
         let p = resolve_linux_bundled_bin_dir(false, None, Some(Path::new("/opt/ud")), |dir| {
             dir == Path::new("/opt/ud/bin") || dir == Path::new("/usr/lib/universal-downloader/bin")
         });
         assert_eq!(p, Some(PathBuf::from("/opt/ud/bin")));
 
-        // 4. Distro path fallback.
         let p = resolve_linux_bundled_bin_dir(false, None, Some(Path::new("/usr/bin")), |dir| {
             dir == Path::new("/usr/lib/universal-downloader/bin")
         });
@@ -1283,12 +1677,18 @@ mod tests {
         };
         let chip = format_tool_chip(&ready);
         assert_eq!(chip.label, "Tools: Ready");
+        assert_eq!(chip.short_label, "Ready");
         assert!(!chip.spinning);
         assert!(!chip.is_issue);
         assert_eq!(
             format_tool_subtitle(&ready.yt_dlp),
             "2026.12.06 (user-updated) — /app/bin/yt-dlp"
         );
+        assert_eq!(
+            format_tool_version_text(&ready.yt_dlp).1,
+            "2026.12.06 · Updated"
+        );
+        assert_eq!(format_tool_version_text(&ready.ffmpeg).1, "Missing");
 
         let uri = path_to_file_uri(Path::new("/home/user/My Videos/clip [1].mp4"));
         assert_eq!(uri, "file:///home/user/My%20Videos/clip%20%5B1%5D.mp4");
@@ -1315,25 +1715,222 @@ mod tests {
         let file = Path::new("/home/user/Downloads/video.mp4");
         let dir = Path::new("/home/user/Downloads");
 
-        // File exists -> highlight file.
         assert_eq!(
             resolve_reveal_target(Some(file), dir, |p| p == file),
             Some(RevealTarget::File(file.to_path_buf()))
         );
-
-        // File was moved/deleted -> fall back to output_dir.
         assert_eq!(
             resolve_reveal_target(Some(file), dir, |_| false),
             Some(RevealTarget::Folder(dir.to_path_buf()))
         );
-
-        // No primary file recorded -> open output_dir.
         assert_eq!(
             resolve_reveal_target(None, dir, |_| true),
             Some(RevealTarget::Folder(dir.to_path_buf()))
         );
-
-        // Neither available -> None.
         assert_eq!(resolve_reveal_target(None, Path::new(""), |_| false), None);
+    }
+
+    #[test]
+    fn queue_filter_tabs_counts_status_text_and_empty_states() {
+        let mut model = make_model();
+        assert_eq!(model.queue_filter, QueueFilter::All);
+        assert_eq!(
+            model.queue_filter_counts(),
+            QueueFilterCounts {
+                all: 0,
+                active: 0,
+                history: 0
+            }
+        );
+        assert_eq!(model.queue_empty_label(), "No downloads yet");
+
+        let mut running = sample_job("a1", JobState::Downloading, 200);
+        running.percent = Some(64.4);
+        model.upsert_job(running);
+        model.upsert_job(sample_job("q1", JobState::Queued, 250));
+        model.upsert_job(sample_job("done1", JobState::Completed, 100));
+        model.history.push(HistoryEntry {
+            id: "hist-fail".to_string(),
+            target: DownloadTarget::Instagram,
+            url: "https://instagram.com/reel/fail123/".to_string(),
+            title: Some("Failed Reel".to_string()),
+            format_summary: "Instagram Media".to_string(),
+            output_dir: "/home/user/Downloads".to_string(),
+            output_files: Vec::new(),
+            state: JobState::Failed,
+            error_message: Some("Login required".to_string()),
+            used_cookies: false,
+            created_at_ms: 50,
+            finished_at_ms: 60,
+        });
+
+        assert_eq!(
+            model.queue_filter_counts(),
+            QueueFilterCounts {
+                all: 4,
+                active: 2,
+                history: 2
+            }
+        );
+
+        let all_rows = model.filtered_queue_and_recent_rows();
+        assert_eq!(all_rows.len(), 4);
+        assert_eq!(all_rows[0].status_text, "Downloading 64%");
+        assert_eq!(all_rows[0].status_css_class, "row-status-active");
+        assert!(all_rows[0].show_micro_progress);
+        assert!(!all_rows[0].show_error_dot);
+        assert_eq!(all_rows[3].status_text, "Failed");
+        assert!(all_rows[3].show_error_dot);
+        assert!(all_rows[3].can_retry);
+
+        model.set_queue_filter(QueueFilter::Active);
+        let active_ids: Vec<String> = model
+            .filtered_queue_and_recent_rows()
+            .into_iter()
+            .map(|r| r.id)
+            .collect();
+        assert_eq!(active_ids, vec!["a1", "q1"]);
+        assert_eq!(model.queue_empty_label(), "No active downloads");
+
+        model.set_queue_filter(QueueFilter::History);
+        let history_ids: Vec<String> = model
+            .filtered_queue_and_recent_rows()
+            .into_iter()
+            .map(|r| r.id)
+            .collect();
+        assert_eq!(history_ids, vec!["done1", "hist-fail"]);
+        assert_eq!(model.queue_empty_label(), "No history yet");
+    }
+
+    #[test]
+    fn restrained_log_classifier_and_disclosure_title() {
+        assert_eq!(
+            classify_terminal_line("ERROR: [instagram] Login required"),
+            TerminalLineKind::Error
+        );
+        assert_eq!(
+            classify_terminal_line("WARNING: [youtube] Falling back to web client"),
+            TerminalLineKind::Warning
+        );
+        // Normal download / merger lines remain calm default monochrome text.
+        assert_eq!(
+            classify_terminal_line("[download]  64.2% of 42.8MiB at 3.4MiB/s ETA 00:12"),
+            TerminalLineKind::Default
+        );
+        assert_eq!(
+            classify_terminal_line("[Merger] Merging formats into \"clip.mp4\""),
+            TerminalLineKind::Default
+        );
+
+        assert_eq!(format_activity_log_title(0), "Activity Log");
+        assert_eq!(format_activity_log_title(12), "Activity Log (12)");
+    }
+
+    #[test]
+    fn switch_to_firefox_cookies_and_retry_enables_firefox_and_builds_request() {
+        let mut model = make_model();
+        model.set_advanced_cookie_mode(AdvancedCookieMode::OtherBrowser);
+        assert!(!model.firefox_cookies);
+
+        let mut failed = sample_job("f1", JobState::Failed, 99);
+        failed.target = DownloadTarget::YouTube;
+        failed.format_summary = "MP3 192k".to_string();
+        failed.error = Some("Sign in to confirm you're not a bot".to_string());
+        failed.error_hint = Some("Enable Firefox cookies and retry.".to_string());
+        model.upsert_job(failed);
+
+        let view = model.status_card_view();
+        assert!(view.show_firefox_cookie_retry);
+
+        let req = model
+            .switch_to_firefox_cookies_and_retry("f1")
+            .expect("should build retry request");
+        assert!(model.firefox_cookies);
+        assert_eq!(model.advanced_cookie_mode, AdvancedCookieMode::None);
+        assert_eq!(req.cookies, CookieConfig::FirefoxDefault);
+        assert_eq!(req.youtube_mode, YouTubeMode::AudioMp3);
+        assert_eq!(req.url, "https://youtube.com/watch?v=f1");
+        assert!(!model.status_card_view().show_firefox_cookie_retry);
+    }
+
+    #[test]
+    fn advanced_cookies_suffix_and_dropped_url_extraction() {
+        let mut model = make_model();
+        assert_eq!(model.advanced_cookies_suffix(), None);
+
+        model.set_advanced_cookie_mode(AdvancedCookieMode::OtherBrowser);
+        assert_eq!(model.advanced_cookies_suffix().as_deref(), Some("· Brave"));
+
+        model.set_cookie_file_path("/home/user/ig_cookies.txt".to_string());
+        assert_eq!(
+            model.advanced_cookies_suffix().as_deref(),
+            Some("· ig_cookies.txt")
+        );
+
+        model.set_firefox_cookies(true);
+        assert_eq!(model.advanced_cookies_suffix(), None);
+
+        let dropped =
+            "# browser comment\r\n  https://youtu.be/dQw4w9WgXcQ  \r\nhttps://example.com\r\n";
+        assert_eq!(
+            extract_dropped_url(dropped).as_deref(),
+            Some("https://youtu.be/dQw4w9WgXcQ")
+        );
+        assert_eq!(extract_dropped_url("   \n# only comment\n"), None);
+    }
+
+    #[test]
+    fn tool_status_header_visibility_hides_ready_and_checking() {
+        let mut model = make_model();
+
+        for (health, expected_visible) in [
+            (SidecarHealth::Checking, false),
+            (SidecarHealth::Ready, false),
+            (SidecarHealth::Updating, true),
+            (SidecarHealth::Degraded, true),
+            (SidecarHealth::Missing, true),
+        ] {
+            model.sidecar_status.health = health;
+            assert_eq!(
+                model.show_tool_status_in_header(),
+                expected_visible,
+                "unexpected header visibility for {health:?}"
+            );
+            assert_eq!(should_show_tool_status_in_header(health), expected_visible);
+        }
+
+        model.sidecar_status.health = SidecarHealth::Updating;
+        assert_eq!(model.tool_chip_view().short_label, "Updating…");
+    }
+
+    #[test]
+    fn downloads_sidebar_toggle_and_closed_active_badge() {
+        let mut model = make_model();
+        // Starts collapsed by default with no badge when idle.
+        assert!(!model.downloads_sidebar_open);
+        assert_eq!(model.active_and_queued_count(), 0);
+        assert!(!model.show_closed_sidebar_active_badge());
+
+        // Active / queued jobs surface the quiet count while sidebar is closed.
+        model.upsert_job(sample_job("a1", JobState::Downloading, 100));
+        model.upsert_job(sample_job("q1", JobState::Queued, 150));
+        assert_eq!(model.active_and_queued_count(), 2);
+        assert!(model.show_closed_sidebar_active_badge());
+
+        // Opening the sidebar hides the closed-sidebar badge.
+        model.toggle_downloads_sidebar();
+        assert!(model.downloads_sidebar_open);
+        assert!(!model.show_closed_sidebar_active_badge());
+
+        // Closing again restores the badge while active transfers remain.
+        model.toggle_downloads_sidebar();
+        assert!(!model.downloads_sidebar_open);
+        assert!(model.show_closed_sidebar_active_badge());
+
+        // Once all transfers finish, the badge disappears even when closed.
+        model.upsert_job(sample_job("a1", JobState::Completed, 100));
+        model.upsert_job(sample_job("q1", JobState::Completed, 150));
+        assert_eq!(model.active_and_queued_count(), 0);
+        assert!(!model.show_closed_sidebar_active_badge());
     }
 }

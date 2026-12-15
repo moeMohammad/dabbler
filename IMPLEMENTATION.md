@@ -1,7 +1,7 @@
 # Implementation Plan
 
-- **Status**: Active Roadmap (Phases 0–6 Complete; v1 Ready for Tagged Release)
-- **Last Updated**: 2026-12-13
+- **Status**: Active Roadmap (Phases 0–6 & Quiet Workbench UI Overhaul Complete; v1 Ready for Tagged Release)
+- **Last Updated**: 2026-12-16
 - **Scope**: End-to-end delivery of `downloader-core`, `downloader-ffi`, macOS (SwiftUI), Windows (WinUI 3), and Linux (GTK4/Libadwaita)
 - **Related Docs**: [AGENTS.md](AGENTS.md), [ARCHITECTURE.md](docs/ARCHITECTURE.md), [FFI_CONTRACT.md](docs/specs/FFI_CONTRACT.md)
 
@@ -21,14 +21,14 @@ This table tracks how every feature and hard-won fix from the legacy Python/Fast
 | Instagram media (`%(uploader)s_%(id)s.%(ext)s`, anonymous & cookies) | `DownloadTarget::Instagram` in `downloader-core` | [DOWNLOAD_ENGINE.md](docs/specs/DOWNLOAD_ENGINE.md) |
 | Vimeo ("Other" tab) | **Intentionally dropped from v1** (internal target enum remains extensible) | [ADR-0001](docs/decisions/0001-native-uis-and-rust-core.md) |
 | Collision-free duplicate/playlist filenames (`CollisionFreeYoutubeDL`) | Per-job same-FS staging dir + `after_move` sentinel + exact stem dedup (`same`, `same1`, `same2`) | [DOWNLOAD_ENGINE.md](docs/specs/DOWNLOAD_ENGINE.md) |
-| Cross-platform browser cookie resolution (Firefox, Chromium, Safari, Snap, Flatpak, Windows Opera roaming) | `crates/downloader-core/src/cookies/` + simple `Firefox cookies` checkbox + Advanced Cookies disclosure | [COOKIES_AND_AUTH.md](docs/specs/COOKIES_AND_AUTH.md) |
+| Cross-platform browser cookie resolution (Firefox, Chromium, Safari, Snap, Flatpak, Windows Opera roaming) | `crates/downloader-core/src/cookies/` + native `Firefox cookies` checkbox + inline `Advanced cookies` disclosure + 1-click `Use Firefox Cookies & Retry` recovery | [COOKIES_AND_AUTH.md](docs/specs/COOKIES_AND_AUTH.md) |
 | Locked Chrome DB & Windows DPAPI error hints | `crates/downloader-core/src/engine/hints.rs` (expanded with macOS Safari FDA, Instagram login, YouTube bot hints) | [DOWNLOAD_ENGINE.md](docs/specs/DOWNLOAD_ENGINE.md) |
 | ANSI stripping on logs & errors | `engine/progress.rs` strips ANSI before parsing/emitting | [DOWNLOAD_ENGINE.md](docs/specs/DOWNLOAD_ENGINE.md) |
 | `settings.json` in OS config dir (`output_dir`) | Atomic `settings.json` with schema versioning & legacy `tools` import + SQLite `history.db` | [SETTINGS_AND_STORAGE.md](docs/specs/SETTINGS_AND_STORAGE.md) |
 | Single active job (`409 Conflict`) + 750ms HTTP polling | Multi-item FIFO `QueueManager` + instant Cancellation + push `DownloaderEventListener` | [ARCHITECTURE.md](docs/ARCHITECTURE.md), [FFI_CONTRACT.md](docs/specs/FFI_CONTRACT.md) |
 | Manual output path entry | Native OS folder picker (`NSOpenPanel` / `FolderPicker` / `GtkFileDialog`) + manual edit | [UI_UX_SPEC.md](docs/specs/UI_UX_SPEC.md) |
 | Manual Python + `yt-dlp` + `ffmpeg` setup | Bundled `yt-dlp`, `ffmpeg`/`ffprobe`, `deno` + atomic SHA-256-verified `yt-dlp` self-updater | [SIDECAR_BINARIES.md](docs/specs/SIDECAR_BINARIES.md) |
-| Light/Dark web theme toggle | Native System/Light/Dark appearance across SwiftUI, WinUI 3, and Libadwaita | [UI_UX_SPEC.md](docs/specs/UI_UX_SPEC.md) |
+| Light/Dark web theme toggle | Native System/Light/Dark appearance + flat zero-gradient Quiet Workbench split UI across SwiftUI, WinUI 3, and Libadwaita | [UI_UX_SPEC.md](docs/specs/UI_UX_SPEC.md) |
 
 ---
 
@@ -95,10 +95,10 @@ This table tracks how every feature and hard-won fix from the legacy Python/Fast
 
 - [x] Scaffold `apps/macos/` (`project.yml`, `DownloaderCore` local SwiftPM package, `Sources/App`, `State`, `Views`, `Platform`, `Resources`).
 - [x] Implement `DownloaderStore` (`@MainActor @Observable`) and `CoreEventBridge` with `AppDelegate.applicationWillTerminate` shutdown hook.
-- [x] Build main UI: Header & Tool Status chip, YouTube/Instagram Hero Card (with URL auto-detect & Paste button), Advanced Cookies disclosure, native `NSOpenPanel` Save Strip, Active Status Card (tabular-nums progress, Cancel, actionable error callout + macOS Safari FDA deep link), Queue & History list (Reveal in Finder via `NSWorkspace.activateFileViewerSelecting`), and collapsible Activity Log.
-- [x] Build native macOS `Settings` window (`General` + `Tools` tabs with `Update yt-dlp`).
-- [x] Wire native integrations: keyboard shortcuts (`Cmd+L`, `Cmd+1/2`, `Cmd+O`, `Cmd+,`, `Cmd+.`), `NSDockTile` progress bar, `UNUserNotificationCenter` alerts, drag-and-drop URL handling, Light/Dark/System theme.
-- [x] Write Swift unit tests (`DownloaderStoreTests`, `AdvancedCookiesStateTests` — 15/15 XCTests passing under Swift 6 strict concurrency).
+- [x] Build main UI (**Quiet Workbench**): Minimal logo-free unified toolbar (native `.navigationTitle("Dabbler")`, conditional `Updating…` / `Tools Issue` indicator hidden when healthy, borderless Theme, Settings, and Downloads Sidebar toggle `Cmd+Shift+D`), centered main capture pane (`700×600` default, `maxWidth: 660`, zero gradients/glows/cards-in-cards) with neutral segmented `YouTube | Instagram` using authentic monochrome vector glyphs, `44pt` URL input with borderless inline `×`/`Paste`, inline segmented `Video | Audio MP3` and `1080p | 720p | 480p`, `Firefox cookies` checkbox, hairline-indented `Advanced cookies` disclosure, native `NSOpenPanel` Save Strip, matte monochrome CTA, minimal Transfer Status (quiet idle line; active `30pt` tabular `%`, flat `4pt` solid bar, single metadata line, error notice with `Retry` / `Use Firefox Cookies & Retry` / Safari FDA deep link), quiet bottom `Activity Log` disclosure, and collapsible trailing `Downloads` sidebar (`All · Active · History` underline tabs, closed by default, hairline-separated rows, `2pt` active progress hairline, Reveal in Finder via `NSWorkspace.activateFileViewerSelecting`).
+- [x] Build native macOS `Settings` window (`General` + `Tools` tabs with `Check for yt-dlp Updates`).
+- [x] Wire native integrations: keyboard shortcuts (`Cmd+L`, `Cmd+Shift+V`, `Cmd+1/2`, `Cmd+O`, `Cmd+Shift+D`, `Cmd+Shift+L`, `Cmd+,`, `Cmd+.`), `NSDockTile` progress bar, `UNUserNotificationCenter` alerts, drag-and-drop URL handling, Light/Dark/System theme (`NSApp.appearance`), High Contrast & Reduced Motion compliance.
+- [x] Write Swift unit tests (`DownloaderStoreTests`, `AdvancedCookiesStateTests` — **22/22 XCTests passing** with 0 warnings under Swift 6 strict concurrency).
 
 **Verification Gate**: `xcodebuild test` passes; manual QA verifies YouTube MP4 (1080p/720p/480p), YouTube MP3, duplicate-title playlist, Instagram anonymous + Firefox cookies, cancellation, Reveal in Finder, and `yt-dlp` self-update on macOS.
 
@@ -109,10 +109,10 @@ This table tracks how every feature and hard-won fix from the legacy Python/Fast
 
 - [x] Scaffold `apps/linux/` inside Cargo workspace (`members`, keeping `default-members` macOS/Windows-safe) with `gtk4`, `libadwaita`, `build.rs` Blueprint compiler + GResource bundler, `.desktop`, `.metainfo.xml`, and hicolor SVG icons.
 - [x] Implement `state/model.rs` (GTK-free unit-tested presenter model), `state/bridge.rs` (`async-channel` -> `glib::MainContext::spawn_local`), `state/store.rs`, and clean `Application::shutdown` integration.
-- [x] Build Blueprint (`.blp`) templates & Rust widgets: `AdwApplicationWindow`, `AdwHeaderBar` with Tool Status & Theme controls, Hero Card (linked `GtkToggleButton` `YouTube`/`Instagram` switcher for Libadwaita 1.5, URL entry, options, `GtkFileDialog` folder picker), Advanced Cookies `AdwExpanderRow`, Active Status Card (tabular-nums progress, Cancel, error banner), Queue & History list, and collapsible dark monospace Activity Log.
-- [x] Build `AdwPreferencesDialog` (`General` + `Tools` pages with `Update yt-dlp`).
-- [x] Wire native portals: `GtkFileDialog` (XDG FileChooser Portal), D-Bus `org.freedesktop.FileManager1.ShowItems`/`ShowFolders` via `gio::DBusProxy` + `FileLauncher` fallback (Reveal in Files), `gio::Notification`, `adw::StyleManager` theme sync, keyboard shortcuts.
-- [x] Add headless GTK smoke tests (`apps/linux/tests/gtk_smoke.rs`) ready for `xvfb-run` in `.github/workflows/linux.yml` (GTK-free `state/model.rs` unit tests verified locally on macOS; full GTK4 runtime QA runs on Ubuntu CI).
+- [x] Build Blueprint (`.blp`) templates & Rust widgets (**Quiet Workbench**, strictly GTK 4.14 / Libadwaita 1.5 compatible, zero CSS gradients): `AdwApplicationWindow` (`720×600`, `Adw.OverlaySplitView` `sidebar-position: end`, `show-sidebar: false` by default, `Adw.Breakpoint` `max-width: 819sp` collapsing to overlay), minimal logo-free `AdwHeaderBar` (plain `"Dabbler"` title, conditional `Updating…` / `Tools Issue` indicator hidden when healthy, Theme, Preferences, Downloads Sidebar toggle `Ctrl+Shift+D`), centered (`AdwClamp`) Capture Area (neutral linked `GtkToggleButton` `YouTube | Instagram` with authentic monochrome symbolic SVGs, `Video | Audio MP3`, and `1080p | 720p | 480p` in `GtkRevealer`, `44px` `url_entry` with borderless `×`/`Paste`, `Firefox cookies` `GtkCheckButton`, inline `AdwExpanderRow` Advanced Cookies, `GtkFileDialog` folder picker, matte CTA), minimal Transfer Status (calm idle line; active `28pt` tabular `%`, flat `4px` `status_progress_bar`, single metadata line, error notice with `Retry` & `Use Firefox Cookies & Retry`), collapsible `Downloads` sidebar (`All · Active · History` underline tabs, hairline-separated rows, `2px` active hairline), quiet bottom `Activity Log` (`GtkTextTag` restrained error/warning tinting), and `GtkDropTarget` URL drag-and-drop.
+- [x] Build `AdwPreferencesDialog` (`General` + `Tools` pages with `Check for yt-dlp Updates`).
+- [x] Wire native portals: `GtkFileDialog` (XDG FileChooser Portal), D-Bus `org.freedesktop.FileManager1.ShowItems`/`ShowFolders` via `gio::DBusProxy` + `FileLauncher` fallback (Reveal in Files), `gio::Notification`, `adw::StyleManager` theme/high-contrast sync, reduced-motion safeguards, Orca accessibility announcements, and keyboard shortcuts.
+- [x] Add headless GTK smoke tests (`apps/linux/tests/gtk_smoke.rs`) ready for `xvfb-run` in `.github/workflows/linux.yml` and GTK-free `state/model.rs` presenter unit tests (**15/15 passing** via `cargo test -p universal-downloader-linux --no-default-features` on macOS; full GTK4 runtime QA runs on Ubuntu CI).
 
 **Verification Gate**: `xvfb-run -a cargo test -p universal-downloader-linux` passes; manual QA verifies Wayland & X11 rendering, XDG folder picker, Snap/Flatpak browser cookie discovery, Reveal in Files, playlist dedup, and cancellation.
 
@@ -123,10 +123,10 @@ This table tracks how every feature and hard-won fix from the legacy Python/Fast
 
 - [x] Scaffold `apps/windows/` (`UniversalDownloader.sln`, portable `UniversalDownloader.Core` library, unpackaged self-contained WinUI 3 `.csproj` targeting `net8.0-windows10.0.19041.0`, `app.manifest` with `PerMonitorV2` DPI & `longPathAware`).
 - [x] Wire `UniFfiClientAdapter.cs` (matching `uniffi-bindgen-cs v0.12.1+v0.32.2`) + `CoreEventBridge` (`DispatcherQueue.TryEnqueue`) + `MainWindow.Closed` shutdown hook.
-- [x] Build Fluent UI (`MicaBackdrop`, custom titlebar, `SelectorBar` YouTube/Instagram switcher, URL field, options, `Expander` Advanced Cookies, HWND-initialized `FolderPicker` Save Strip, Active Status Card with `InfoBar` error hints & tabular numerals, Queue & History list, collapsible Cascadia Mono Activity Log, Settings dialog).
-- [x] Wire native Windows integrations: `SHOpenFolderAndSelectItems` Reveal in Explorer, COM `ITaskbarList3` taskbar progress, `AppNotificationManager` toasts, Light/Dark/System `RequestedTheme`, keyboard shortcuts, and Inno Setup installer (`apps/windows/installer/UniversalDownloader.iss`).
+- [x] Build Fluent UI (**Quiet Workbench**): `MicaBackdrop` (`720×600` default, `540×560` min), logo-free drag-only titlebar (`"Dabbler"` only), pinned `44dip` utility strip (conditional `Updating…` / `Tools Issue` indicator hidden when healthy, Theme, Settings, Downloads Sidebar toggle `Ctrl+Shift+D`), native `SplitView` (`PanePlacement="Right"`, `OpenPaneLength="330"`, closed by default; `VisualStateManager` + `AdaptiveTrigger` `>= 820` `Inline` / `< 820` `Overlay`), 24 flat WCAG AA tokens across `Light`/`Dark`/`HighContrast` (zero gradients/glows), centered Capture Area (neutral segmented `YouTube | Instagram` with authentic monochrome vector glyphs, `44dip` URL input with borderless `×`/`Paste`, inline segmented `Video | Audio MP3` and `1080p | 720p | 480p`, `Firefox cookies` `CheckBox`, inline `2px` hairline-indented `AdvancedCookiesPanel`, HWND-initialized `FolderPicker` Save Strip, matte CTA), minimal Transfer Status (calm idle line; active `30pt` tabular `%`, flat `4dip` `ProgressBar`, single metadata line, error notice with `Retry` & `Use Firefox Cookies & Retry`), collapsible `Downloads` sidebar (`All · Active · History` underline tabs, borderless `Clear` menu, hairline-separated rows, `2dip` active progress hairline), quiet `Activity Log` (`RichTextBlock` restrained error/warning tinting), URL drag-and-drop, and calm `SettingsDialog`.
+- [x] Wire native Windows integrations: `SHOpenFolderAndSelectItems` Reveal in Explorer, COM `ITaskbarList3` taskbar progress, `AppNotificationManager` toasts, Light/Dark/System `RequestedTheme` + `ActualThemeChanged` caption sync, keyboard shortcuts, and Inno Setup installer (`apps/windows/installer/UniversalDownloader.iss`).
 - [x] Implement zero flashing console windows (`CREATE_NO_WINDOW`) and clean Win32 Job Object cancellation in `downloader-core` (WinUI XAML compile/publish & runtime QA execute on Windows CI).
-- [x] Write xUnit ViewModel tests (`UniversalDownloader.Tests` — 23/23 passing with 0 warnings/errors).
+- [x] Write xUnit ViewModel tests (`UniversalDownloader.Tests` — **32/32 passing** with 0 warnings/errors).
 
 **Verification Gate**: `dotnet test` passes; `dotnet publish -c Release -r win-x64` runs on a clean Windows VM with zero Python/.NET/WindowsAppSDK pre-installed; manual QA verifies YouTube MP4/MP3, Instagram + Firefox cookies, DPAPI hint handling, playlist dedup, and Reveal in Explorer.
 
@@ -142,6 +142,18 @@ This table tracks how every feature and hard-won fix from the legacy Python/Fast
 - [x] Create unified `.github/workflows/release.yml` triggered on `v*` Git tags publishing all platform artifacts + `SHA256SUMS.txt`.
 
 **Verification Gate**: Tagged pre-release (`v0.1.0-rc.1`) installs cleanly from scratch on fresh macOS, Windows 11, and Ubuntu/Fedora machines with zero prerequisites.
+
+---
+
+### Phase 6.5 — Cross-Platform Quiet Workbench UI Overhaul (2026-12-16)
+**Goal**: Replace the original stacked 4-card form layout across all three native apps with a calm, minimal, zero-gradient **Quiet Workbench** with a logo-free header and collapsible native `Downloads` sidebar without modifying `downloader-core` or `downloader-ffi` contracts.
+
+- [x] Establish the **Quiet Workbench** design system in [UI_UX_SPEC.md](docs/specs/UI_UX_SPEC.md): focused centered main pane (`700–720×600` default, `maxWidth: 660`) with a **collapsible native `Downloads` sidebar** (`All · Active · History`, collapsed by default, toggled via header button or `Cmd+Shift+D` / `Ctrl+Shift+D`, inline `>= 820` / overlay `< 820`), minimal logo-free header hiding resting `Ready`/`Checking` status (showing only `Updating…` or `Tools Issue`), authentic monochrome YouTube/Instagram vector glyphs, flat WCAG AA Light/Dark/High-Contrast tokens (`#FFFFFF`/`#F6F7F9` Light, `#141518`/`#101114` Dark), one matte primary CTA (`#18181B`/`#F4F4F5`) + one calm solid blue accent (`#2563EB`/`#60A5FA`), zero gradients/glows/pill soup, inline Format & Resolution segments, minimal Transfer Status with unified `Use Firefox Cookies & Retry` recovery, and quiet flat `Activity Log`.
+- [x] Roll out Quiet Workbench on **macOS** (`apps/macos/`, native `.navigationTitle("Dabbler")`, collapsible trailing sidebar, **22/22** XCTests passing, zero gradients, `NSApp.appearance` preserved) and sync [MACOS.md](docs/platforms/MACOS.md).
+- [x] Roll out Quiet Workbench on **Windows** (`apps/windows/`, native `SplitView` sidebar, **32/32** xUnit tests passing, flat `Light`/`Dark`/`HighContrast` tokens, `AdaptiveTrigger MinWindowWidth="820"`) and sync [WINDOWS.md](docs/platforms/WINDOWS.md).
+- [x] Roll out Quiet Workbench on **Linux** (`apps/linux/`, native `Adw.OverlaySplitView` sidebar, **15/15** GTK-free presenter tests passing, strictly GTK 4.14 flat CSS & Libadwaita 1.5 widgets, `Adw.Breakpoint max-width: 819sp`, all 10 `gtk_smoke.rs` IDs preserved) and sync [LINUX.md](docs/platforms/LINUX.md).
+
+**Verification Gate**: All automated Rust core/FFI, Linux presenter, Windows xUnit, macOS XCTest, formatting, Clippy, and doc-link checks pass with zero warnings; host macOS Release app rebuilt & reinstalled via `./scripts/install-macos.sh`; full Windows XAML publish and Linux headless `xvfb-run` GTK4 smoke tests verified in CI.
 
 ---
 

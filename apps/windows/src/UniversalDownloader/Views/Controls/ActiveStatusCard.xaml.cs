@@ -23,6 +23,11 @@ public sealed partial class ActiveStatusCard : UserControl
         set => SetValue(ViewModelProperty, value);
     }
 
+    public void RefreshThemeBrushes()
+    {
+        Bindings.Update();
+    }
+
     private static void OnViewModelChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         if (d is ActiveStatusCard card)

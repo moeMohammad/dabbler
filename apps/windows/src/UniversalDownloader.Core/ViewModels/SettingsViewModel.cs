@@ -40,6 +40,9 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ThemeIndex))]
+    [NotifyPropertyChangedFor(nameof(IsSystemThemeSelected))]
+    [NotifyPropertyChangedFor(nameof(IsLightThemeSelected))]
+    [NotifyPropertyChangedFor(nameof(IsDarkThemeSelected))]
     private ThemePreference _theme = ThemePreference.System;
 
     [ObservableProperty]
@@ -67,13 +70,22 @@ public sealed partial class SettingsViewModel : ObservableObject
     private bool _allowSystemBinaries;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SidecarHealth))]
     [NotifyPropertyChangedFor(nameof(SidecarHealthLabel))]
     [NotifyPropertyChangedFor(nameof(IsUpdatingYtDlp))]
+    [NotifyPropertyChangedFor(nameof(IsCheckingOrUpdatingSidecars))]
     [NotifyPropertyChangedFor(nameof(CanTriggerYtDlpUpdate))]
+    [NotifyPropertyChangedFor(nameof(IsYtDlpAvailable))]
+    [NotifyPropertyChangedFor(nameof(IsYtDlpUserUpdated))]
+    [NotifyPropertyChangedFor(nameof(YtDlpRawVersionText))]
     [NotifyPropertyChangedFor(nameof(YtDlpVersionText))]
     [NotifyPropertyChangedFor(nameof(YtDlpPathText))]
+    [NotifyPropertyChangedFor(nameof(IsFfmpegAvailable))]
+    [NotifyPropertyChangedFor(nameof(FfmpegRawVersionText))]
     [NotifyPropertyChangedFor(nameof(FfmpegVersionText))]
     [NotifyPropertyChangedFor(nameof(FfmpegPathText))]
+    [NotifyPropertyChangedFor(nameof(IsDenoAvailable))]
+    [NotifyPropertyChangedFor(nameof(DenoRawVersionText))]
     [NotifyPropertyChangedFor(nameof(DenoVersionText))]
     [NotifyPropertyChangedFor(nameof(DenoPathText))]
     private SidecarStatusDto _sidecarStatus;
@@ -166,20 +178,35 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
     }
 
+    public bool IsSystemThemeSelected => Theme == ThemePreference.System;
+    public bool IsLightThemeSelected => Theme == ThemePreference.Light;
+    public bool IsDarkThemeSelected => Theme == ThemePreference.Dark;
+
+    public SidecarHealth SidecarHealth => SidecarStatus.Health;
+
     public string SidecarHealthLabel => DisplayFormatters.FormatSidecarChipLabel(SidecarStatus.Health);
 
     public bool IsUpdatingYtDlp => SidecarStatus.Health == SidecarHealth.Updating;
+
+    public bool IsCheckingOrUpdatingSidecars => SidecarStatus.Health is SidecarHealth.Checking or SidecarHealth.Updating;
 
     public bool CanTriggerYtDlpUpdate => SidecarStatus.Health != SidecarHealth.Updating;
 
     public bool HasFeedback => !string.IsNullOrWhiteSpace(FeedbackMessage);
 
+    public bool IsYtDlpAvailable => SidecarStatus.YtDlp.Available;
+    public bool IsYtDlpUserUpdated => SidecarStatus.YtDlp.Available && SidecarStatus.YtDlp.IsUserUpdated;
+    public string YtDlpRawVersionText => FormatToolRawVersion(SidecarStatus.YtDlp);
     public string YtDlpVersionText => FormatToolVersion(SidecarStatus.YtDlp);
     public string YtDlpPathText => FormatToolPath(SidecarStatus.YtDlp);
 
+    public bool IsFfmpegAvailable => SidecarStatus.Ffmpeg.Available;
+    public string FfmpegRawVersionText => FormatToolRawVersion(SidecarStatus.Ffmpeg);
     public string FfmpegVersionText => FormatToolVersion(SidecarStatus.Ffmpeg);
     public string FfmpegPathText => FormatToolPath(SidecarStatus.Ffmpeg);
 
+    public bool IsDenoAvailable => SidecarStatus.Deno.Available;
+    public string DenoRawVersionText => FormatToolRawVersion(SidecarStatus.Deno);
     public string DenoVersionText => FormatToolVersion(SidecarStatus.Deno);
     public string DenoPathText => FormatToolPath(SidecarStatus.Deno);
 
@@ -220,6 +247,12 @@ public sealed partial class SettingsViewModel : ObservableObject
             AutoCheckYtDlpUpdates: AutoCheckYtDlpUpdates,
             AutoDetectUrlTarget: AutoDetectUrlTarget,
             AllowSystemBinaries: AllowSystemBinaries);
+
+    [RelayCommand]
+    public void SelectTheme(ThemePreference theme)
+    {
+        Theme = theme;
+    }
 
     [RelayCommand]
     private async Task BrowseOutputDirAsync()
@@ -282,6 +315,16 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         FeedbackMessage = null;
         IsFeedbackError = false;
+    }
+
+    private static string FormatToolRawVersion(ToolVersionInfo tool)
+    {
+        if (!tool.Available)
+        {
+            return "Missing";
+        }
+
+        return string.IsNullOrWhiteSpace(tool.Version) ? "Installed" : tool.Version!;
     }
 
     private static string FormatToolVersion(ToolVersionInfo tool)

@@ -52,6 +52,11 @@ struct AppCommands: Commands {
         }
 
         CommandGroup(after: .toolbar) {
+            Button(store.isDownloadsSidebarOpen ? "Hide Downloads Sidebar" : "Show Downloads Sidebar") {
+                store.toggleDownloadsSidebar()
+            }
+            .keyboardShortcut("d", modifiers: [.command, .shift])
+
             Button(store.isActivityLogExpanded ? "Hide Activity Log" : "Show Activity Log") {
                 store.toggleActivityLog()
             }

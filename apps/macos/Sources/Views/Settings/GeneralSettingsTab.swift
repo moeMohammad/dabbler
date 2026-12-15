@@ -3,13 +3,20 @@ import SwiftUI
 
 struct GeneralSettingsTab: View {
     @Bindable var store: DownloaderStore
+    @FocusState private var isOutputDirFocused: Bool
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
+        let palette = StudioPalette(colorScheme: colorScheme, contrast: contrast)
+
         Form {
             Section("Storage & Appearance") {
                 HStack(spacing: 8) {
                     TextField("Default Output Folder", text: outputDirBinding)
                         .textFieldStyle(.roundedBorder)
+                        .focused($isOutputDirFocused)
                         .onSubmit {
                             store.commitOutputDir(store.outputDirInput)
                         }
@@ -29,8 +36,8 @@ struct GeneralSettingsTab: View {
 
             Section("Download Defaults") {
                 Picker("Default YouTube Format", selection: defaultModeBinding) {
-                    Text(YouTubeMode.video.displayName).tag(YouTubeMode.video)
-                    Text(YouTubeMode.audioMp3.displayName).tag(YouTubeMode.audioMp3)
+                    Text(YouTubeMode.video.settingsDisplayName).tag(YouTubeMode.video)
+                    Text(YouTubeMode.audioMp3.settingsDisplayName).tag(YouTubeMode.audioMp3)
                 }
 
                 Picker("Default Resolution", selection: defaultResolutionBinding) {
@@ -43,7 +50,7 @@ struct GeneralSettingsTab: View {
                 Toggle("Auto-switch tab when pasting a YouTube or Instagram link", isOn: autoDetectBinding)
             }
 
-            Section("Queue & Advanced") {
+            Section {
                 Picker("Max Concurrent Downloads", selection: concurrencyBinding) {
                     Text("1 (Recommended)").tag(UInt8(1))
                     Text("2").tag(UInt8(2))
@@ -51,18 +58,34 @@ struct GeneralSettingsTab: View {
                 }
 
                 Toggle("Allow system PATH fallback for tools", isOn: allowSystemBinariesBinding)
+            } header: {
+                Text("Queue & Runtime")
+            } footer: {
+                Text("Keeping concurrency at 1 minimizes rate-limiting from YouTube and Instagram.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
             if let error = store.settingsError {
                 Section {
-                    Label(error, systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.red)
+                    Label(error, systemImage: "exclamationmark.circle")
+                        .foregroundStyle(palette.danger)
                 }
             }
         }
         .formStyle(.grouped)
         .padding(.vertical, 4)
+        .onChange(of: isOutputDirFocused) { wasFocused, isNowFocused in
+            if wasFocused && !isNowFocused {
+                let trimmed = store.outputDirInput.trimmingCharacters(in: .whitespacesAndNewlines)
+                if trimmed != store.settings.outputDir && !trimmed.isEmpty {
+                    store.commitOutputDir(trimmed)
+                }
+            }
+        }
     }
+
+    // MARK: - Bindings
 
     private var outputDirBinding: Binding<String> {
         Binding(

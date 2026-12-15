@@ -7,6 +7,7 @@ using UniversalDownloader.Core.Models;
 using UniversalDownloader.Core.ViewModels;
 using UniversalDownloader.Services;
 using Windows.Graphics;
+using Windows.UI.ViewManagement;
 using WinRT.Interop;
 
 namespace UniversalDownloader;
@@ -22,8 +23,8 @@ namespace UniversalDownloader;
     Justification = "MainViewModel is disposed deterministically in MainWindow.OnWindowClosed and ShutdownCore.")]
 public sealed partial class MainWindow : Window, IThemeService
 {
-    private const int DefaultWidthDip = 760;
-    private const int DefaultHeightDip = 720;
+    private const int DefaultWidthDip = 720;
+    private const int DefaultHeightDip = 600;
     private const int MinWidthDip = 540;
     private const int MinHeightDip = 560;
 
@@ -121,6 +122,20 @@ public sealed partial class MainWindow : Window, IThemeService
 
     private void UpdateTitleBarCaptionColors()
     {
+        var isDark = RootGrid.RequestedTheme switch
+        {
+            ElementTheme.Dark => true,
+            ElementTheme.Light => false,
+            _ => RootGrid.ActualTheme == ElementTheme.Dark,
+        };
+
+        var isHighContrast = IsHighContrastEnabled();
+        App.CurrentThemeDictionaryKey = isHighContrast
+            ? "HighContrast"
+            : isDark ? "Dark" : "Light";
+
+        MainContentPage?.NotifyThemeChanged();
+
         if (!AppWindowTitleBar.IsCustomizationSupported())
         {
             return;
@@ -129,19 +144,23 @@ public sealed partial class MainWindow : Window, IThemeService
         var titleBar = _appWindow.TitleBar;
         titleBar.ButtonBackgroundColor = Colors.Transparent;
         titleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
-
-        var isDark = RootGrid.RequestedTheme switch
-        {
-            ElementTheme.Dark => true,
-            ElementTheme.Light => false,
-            _ => RootGrid.ActualTheme == ElementTheme.Dark,
-        };
-
         titleBar.ButtonForegroundColor = isDark ? Colors.White : Colors.Black;
         titleBar.ButtonHoverForegroundColor = isDark ? Colors.White : Colors.Black;
         titleBar.ButtonPressedForegroundColor = isDark ? Colors.White : Colors.Black;
         titleBar.ButtonInactiveForegroundColor = isDark
             ? Windows.UI.Color.FromArgb(0x99, 0xFF, 0xFF, 0xFF)
             : Windows.UI.Color.FromArgb(0x99, 0x00, 0x00, 0x00);
+    }
+
+    private static bool IsHighContrastEnabled()
+    {
+        try
+        {
+            return new AccessibilitySettings().HighContrast;
+        }
+        catch
+        {
+            return false;
+        }
     }
 }

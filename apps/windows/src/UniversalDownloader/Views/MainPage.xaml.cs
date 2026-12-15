@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using UniversalDownloader.Core.Models;
 using UniversalDownloader.Core.ViewModels;
+using Windows.ApplicationModel.DataTransfer;
 using Windows.System;
 
 namespace UniversalDownloader.Views;
@@ -15,6 +16,7 @@ public sealed partial class MainPage : Page
     {
         InitializeComponent();
         RegisterOemAccelerators();
+        ActualThemeChanged += OnActualThemeChanged;
     }
 
     public void Initialize(MainViewModel viewModel)
@@ -22,6 +24,86 @@ public sealed partial class MainPage : Page
         ViewModel = viewModel;
         DataContext = viewModel;
         Bindings.Update();
+    }
+
+    public void NotifyThemeChanged()
+    {
+        Bindings.Update();
+        HeroCard?.RefreshThemeBrushes();
+        StatusCard?.RefreshThemeBrushes();
+        QueueRail?.RefreshThemeBrushes();
+        LogExpander?.RefreshThemeBrushes();
+    }
+
+    private void OnActualThemeChanged(FrameworkElement sender, object args)
+    {
+        NotifyThemeChanged();
+    }
+
+    private void OnWorkbenchDragOver(object sender, DragEventArgs e)
+    {
+        if (e.DataView.Contains(StandardDataFormats.WebLink) ||
+            e.DataView.Contains(StandardDataFormats.Uri) ||
+            e.DataView.Contains(StandardDataFormats.Text))
+        {
+            e.AcceptedOperation = DataPackageOperation.Copy;
+            if (e.DragUIOverride is not null)
+            {
+                e.DragUIOverride.Caption = "Drop link to capture";
+                e.DragUIOverride.IsCaptionVisible = true;
+                e.DragUIOverride.IsGlyphVisible = false;
+            }
+
+            if (ViewModel is not null)
+            {
+                ViewModel.IsDragOver = true;
+            }
+        }
+    }
+
+    private void OnWorkbenchDragLeave(object sender, DragEventArgs e)
+    {
+        if (ViewModel is not null)
+        {
+            ViewModel.IsDragOver = false;
+        }
+    }
+
+    private async void OnWorkbenchDrop(object sender, DragEventArgs e)
+    {
+        if (ViewModel is not null)
+        {
+            ViewModel.IsDragOver = false;
+        }
+
+        try
+        {
+            string? dropped = null;
+            if (e.DataView.Contains(StandardDataFormats.WebLink))
+            {
+                var uri = await e.DataView.GetWebLinkAsync();
+                dropped = uri?.AbsoluteUri;
+            }
+            else if (e.DataView.Contains(StandardDataFormats.Uri))
+            {
+                var uri = await e.DataView.GetUriAsync();
+                dropped = uri?.AbsoluteUri;
+            }
+            else if (e.DataView.Contains(StandardDataFormats.Text))
+            {
+                dropped = await e.DataView.GetTextAsync();
+            }
+
+            if (!string.IsNullOrWhiteSpace(dropped))
+            {
+                ViewModel?.AcceptDroppedText(dropped);
+                HeroCard.FocusUrlInput();
+            }
+        }
+        catch
+        {
+            // Ignore unsupported or malformed drag payloads from external apps.
+        }
     }
 
     private void RegisterOemAccelerators()
@@ -114,6 +196,12 @@ public sealed partial class MainPage : Page
     private void OnToggleLogAccelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
         ViewModel?.ToggleLog();
+        args.Handled = true;
+    }
+
+    private void OnToggleSidebarAccelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        ViewModel?.ToggleDownloadsSidebar();
         args.Handled = true;
     }
 
