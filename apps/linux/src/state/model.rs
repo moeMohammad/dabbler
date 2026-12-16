@@ -649,28 +649,32 @@ pub fn format_browser_option(info: BrowserInfo) -> String {
     }
 }
 
-/// Cycle theme preference in deterministic order: System -> Light -> Dark -> System.
-pub fn next_theme_preference(current: ThemePreference) -> ThemePreference {
-    match current {
-        ThemePreference::System => ThemePreference::Light,
-        ThemePreference::Light => ThemePreference::Dark,
-        ThemePreference::Dark => ThemePreference::System,
+/// One-click header theme toggle: always flips the *visible* appearance. `effective_is_dark` is
+/// what the window shows right now (`adw::StyleManager::is_dark()`), so a `System` preference
+/// resolves to the opposite of the current OS appearance instead of needing an extra click.
+/// "Follow system" remains available in Preferences > Appearance.
+pub fn toggle_theme_preference(effective_is_dark: bool) -> ThemePreference {
+    if effective_is_dark {
+        ThemePreference::Light
+    } else {
+        ThemePreference::Dark
     }
 }
 
-pub fn theme_icon_name(theme: ThemePreference) -> &'static str {
-    match theme {
-        ThemePreference::System => "dark-mode-symbolic",
-        ThemePreference::Light => "weather-clear-symbolic",
-        ThemePreference::Dark => "weather-clear-night-symbolic",
+/// Header theme button icon reflects the visible appearance (moon = dark, sun = light).
+pub fn theme_icon_name(effective_is_dark: bool) -> &'static str {
+    if effective_is_dark {
+        "ud-theme-dark-symbolic"
+    } else {
+        "ud-theme-light-symbolic"
     }
 }
 
-pub fn theme_tooltip(theme: ThemePreference) -> &'static str {
-    match theme {
-        ThemePreference::System => "Theme: System (click to switch to Light)",
-        ThemePreference::Light => "Theme: Light (click to switch to Dark)",
-        ThemePreference::Dark => "Theme: Dark (click to switch to System)",
+pub fn theme_tooltip(effective_is_dark: bool) -> &'static str {
+    if effective_is_dark {
+        "Switch to Light Theme"
+    } else {
+        "Switch to Dark Theme"
     }
 }
 
@@ -1695,19 +1699,13 @@ mod tests {
     }
 
     #[test]
-    fn theme_cycle_wraps_cleanly() {
-        assert_eq!(
-            next_theme_preference(ThemePreference::System),
-            ThemePreference::Light
-        );
-        assert_eq!(
-            next_theme_preference(ThemePreference::Light),
-            ThemePreference::Dark
-        );
-        assert_eq!(
-            next_theme_preference(ThemePreference::Dark),
-            ThemePreference::System
-        );
+    fn theme_toggle_flips_visible_appearance_in_one_click() {
+        assert_eq!(toggle_theme_preference(true), ThemePreference::Light);
+        assert_eq!(toggle_theme_preference(false), ThemePreference::Dark);
+        assert_eq!(theme_icon_name(true), "ud-theme-dark-symbolic");
+        assert_eq!(theme_icon_name(false), "ud-theme-light-symbolic");
+        assert_eq!(theme_tooltip(true), "Switch to Light Theme");
+        assert_eq!(theme_tooltip(false), "Switch to Dark Theme");
     }
 
     #[test]

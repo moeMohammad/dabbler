@@ -14,7 +14,7 @@ use downloader_core::{
 };
 
 use crate::state::model::{
-    detect_bundled_bin_dir, is_running_in_flatpak, next_theme_preference, AdvancedCookieMode,
+    detect_bundled_bin_dir, is_running_in_flatpak, toggle_theme_preference, AdvancedCookieMode,
     QueueFilter, UiModel,
 };
 
@@ -486,10 +486,9 @@ impl DownloaderStore {
         }
     }
 
-    pub fn cycle_theme(&self) {
-        let mut settings = self.service.get_settings();
-        settings.theme = next_theme_preference(settings.theme);
-        self.update_settings(settings);
+    /// Header button: flip the visible appearance in one click (see `toggle_theme_preference`).
+    pub fn toggle_theme(&self, effective_is_dark: bool) {
+        self.set_theme(toggle_theme_preference(effective_is_dark));
     }
 
     pub fn set_theme(&self, theme: ThemePreference) {

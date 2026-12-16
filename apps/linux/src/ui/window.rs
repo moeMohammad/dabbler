@@ -83,10 +83,13 @@ impl MainWindowController {
         sync_window_appearance_classes(&window, &style_manager);
         {
             let window_weak = window.downgrade();
+            let theme_button = theme_button.clone();
             style_manager.connect_dark_notify(move |mgr| {
                 if let Some(win) = window_weak.upgrade() {
                     sync_window_appearance_classes(&win, mgr);
                 }
+                // `System` preference follows the OS live, so keep the sun/moon in step.
+                sync_theme_button(&theme_button, mgr.is_dark());
             });
         }
         {
@@ -151,7 +154,7 @@ impl MainWindowController {
         {
             let store = Rc::clone(&store);
             theme_button.connect_clicked(move |_| {
-                store.cycle_theme();
+                store.toggle_theme(adw::StyleManager::default().is_dark());
             });
         }
 
@@ -222,6 +225,13 @@ impl MainWindowController {
     pub fn window(&self) -> &adw::ApplicationWindow {
         &self.window
     }
+}
+
+fn sync_theme_button(theme_button: &Button, effective_is_dark: bool) {
+    let tip = theme_tooltip(effective_is_dark);
+    theme_button.set_icon_name(theme_icon_name(effective_is_dark));
+    theme_button.set_tooltip_text(Some(tip));
+    theme_button.update_property(&[accessible::Property::Label(tip)]);
 }
 
 fn sync_window_appearance_classes(
@@ -317,10 +327,7 @@ fn sync_header_and_theme(
     }
     sync_window_appearance_classes(window, &style_manager);
 
-    let tip = theme_tooltip(model.settings.theme);
-    theme_button.set_icon_name(theme_icon_name(model.settings.theme));
-    theme_button.set_tooltip_text(Some(tip));
-    theme_button.update_property(&[accessible::Property::Label(tip)]);
+    sync_theme_button(theme_button, style_manager.is_dark());
 
     // 2. Toggleable Downloads sidebar + quiet closed-sidebar active count.
     if downloads_split_view.shows_sidebar() != model.downloads_sidebar_open {

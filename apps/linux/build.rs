@@ -18,6 +18,9 @@ const EXTRA_RESOURCE_FILES: &[&str] = &[
     "resources/icons/hicolor/512x512/apps/io.github.moemohammad.Dabbler.png",
     "resources/icons/hicolor/scalable/actions/ud-youtube-symbolic.svg",
     "resources/icons/hicolor/scalable/actions/ud-instagram-symbolic.svg",
+    "resources/icons/hicolor/scalable/actions/ud-theme-light-symbolic.svg",
+    "resources/icons/hicolor/scalable/actions/ud-theme-dark-symbolic.svg",
+    "resources/icons/hicolor/scalable/actions/sidebar-show-right-symbolic.svg",
 ];
 
 fn main() {

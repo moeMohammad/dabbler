@@ -117,7 +117,9 @@ Pinned at the top of the window — never scrolls away:
        - `Degraded` / `Missing` → `"Tools Issue"` with small `6pt` dot in semantic warning/danger color (subtle flat tint allowed only on this issue state)
      - Tooltip shows `sidecarStatus.summaryMessage`.
      - *(Compatibility note: Presenter models and `Settings > Tools` retain full status strings like `"Tools: Ready"` for detailed diagnostics and existing unit tests.)*
-  2. **Theme Switcher**: Borderless icon button cycling `System` → `Light` → `Dark` → `System` (persisted via `settings.theme`; tooltip announces current mode).
+  2. **Theme Switcher**: Borderless icon button (persisted via `settings.theme`).
+     - **Linux**: one-click **Light ↔ Dark toggle** that always flips the *visible* appearance (`adw::StyleManager::is_dark()`): a `System` preference resolves to the opposite of the current OS appearance, so there is never a "no visible change" click. Icon shows the visible appearance (sun = light, moon = dark); tooltip `"Switch to Light Theme"` / `"Switch to Dark Theme"`. "Follow system" stays available in Preferences > Appearance.
+     - **macOS / Windows**: still cycle `System` → `Light` → `Dark` → `System` (tooltip announces current mode); align with the Linux toggle when those apps are next touched.
   3. **Settings Trigger**: Borderless gear icon button opening native Settings (`Cmd+,` on macOS, `Ctrl+,` on Windows/Linux).
   4. **Downloads Sidebar Toggle**: Borderless right-sidebar icon button (`sidebar.right` on macOS, Fluent right-pane icon on Windows, `sidebar-show-right-symbolic` on Linux; tooltip `"Toggle Downloads Sidebar (⌘⇧D)"` / `"Toggle Downloads Sidebar (Ctrl+Shift+D)"`). When the sidebar is **collapsed** and `activeAndQueuedCount > 0`, displays a quiet tabular count right beside the icon so active background queue work remains glanceable.
 

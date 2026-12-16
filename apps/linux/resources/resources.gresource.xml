@@ -11,5 +11,8 @@
     <file>icons/hicolor/512x512/apps/io.github.moemohammad.Dabbler.png</file>
     <file preprocess="xml-stripblanks">icons/hicolor/scalable/actions/ud-youtube-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/hicolor/scalable/actions/ud-instagram-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/hicolor/scalable/actions/ud-theme-light-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/hicolor/scalable/actions/ud-theme-dark-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/hicolor/scalable/actions/sidebar-show-right-symbolic.svg</file>
   </gresource>
 </gresources>

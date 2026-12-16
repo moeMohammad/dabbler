@@ -104,7 +104,9 @@ fn load_styles_and_icons() {
     );
 
     let icon_theme = IconTheme::for_display(&display);
-    icon_theme.add_resource_path(&format!("{RESOURCE_PREFIX}/icons"));
+    // GTK treats resource paths as hicolor roots: they must directly contain the size dirs
+    // (`scalable/actions/...`), so point at `icons/hicolor`, not `icons`.
+    icon_theme.add_resource_path(&format!("{RESOURCE_PREFIX}/icons/hicolor"));
 }
 
 fn install_accelerators(app: &adw::Application) {

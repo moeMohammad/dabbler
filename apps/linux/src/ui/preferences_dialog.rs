@@ -480,7 +480,7 @@ fn sync_tool_row(
     status_icon.remove_css_class("tool-status-ok");
     status_icon.remove_css_class("tool-status-missing");
     if info.available {
-        status_icon.set_icon_name(Some("emblem-ok-symbolic"));
+        status_icon.set_icon_name(Some("object-select-symbolic"));
         status_icon.add_css_class("tool-status-ok");
     } else {
         status_icon.set_icon_name(Some("dialog-warning-symbolic"));
