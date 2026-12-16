@@ -90,8 +90,14 @@
             </Grid>
 
             <!-- Refined Tabular Percentage (30pt SemiBold) + Phase Text -->
-            <StackPanel Orientation="Horizontal" Spacing="12">
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
                 <TextBlock
+                    Grid.Column="0"
                     Text="{x:Bind ViewModel.HeroPercentText, Mode=OneWay}"
                     FontSize="30"
                     FontWeight="SemiBold"
@@ -102,6 +108,7 @@
                     VerticalAlignment="Bottom" />
 
                 <TextBlock
+                    Grid.Column="1"
                     Text="{x:Bind ViewModel.StatusPhaseLabel, Mode=OneWay}"
                     FontSize="12.5"
                     Foreground="{ThemeResource SecondaryTextBrush}"
@@ -110,7 +117,7 @@
                     VerticalAlignment="Bottom"
                     Margin="0,0,0,5"
                     AutomationProperties.LiveSetting="Polite" />
-            </StackPanel>
+            </Grid>
 
             <!-- Flat 4dip Solid Progress Bar (Zero Gradient) -->
             <ProgressBar

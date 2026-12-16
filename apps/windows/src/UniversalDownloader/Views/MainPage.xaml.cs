@@ -1,15 +1,26 @@
+using System.ComponentModel;
+using System.Numerics;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using UniversalDownloader.Core.Models;
 using UniversalDownloader.Core.ViewModels;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.System;
+using Windows.UI;
 
 namespace UniversalDownloader.Views;
 
 public sealed partial class MainPage : Page
 {
+    private const double InlineSidebarBreakpointDip = 820.0;
+    private const double SidebarWidthDip = 330.0;
+    private const double MinOverlaySidebarWidthDip = 260.0;
+    private const double MinOverlayMarginDip = 40.0;
+
+    private readonly ThemeShadow _overlayShadow = new();
+
     public MainViewModel? ViewModel { get; private set; }
 
     public MainPage()
@@ -17,22 +28,133 @@ public sealed partial class MainPage : Page
         InitializeComponent();
         RegisterOemAccelerators();
         ActualThemeChanged += OnActualThemeChanged;
+        Loaded += OnPageLoaded;
+        Unloaded += OnPageUnloaded;
     }
 
     public void Initialize(MainViewModel viewModel)
     {
+        if (ViewModel is not null)
+        {
+            ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        }
+
         ViewModel = viewModel;
+        ViewModel.PropertyChanged += OnViewModelPropertyChanged;
         DataContext = viewModel;
         Bindings.Update();
+        UpdateSidebarLayout();
     }
 
     public void NotifyThemeChanged()
     {
         Bindings.Update();
+        UpdateOverlayBackdropBrush();
         HeroCard?.RefreshThemeBrushes();
         StatusCard?.RefreshThemeBrushes();
         QueueRail?.RefreshThemeBrushes();
         LogExpander?.RefreshThemeBrushes();
+    }
+
+    private void OnPageLoaded(object sender, RoutedEventArgs e)
+    {
+        if (!_overlayShadow.Receivers.Contains(OverlayBackdrop))
+        {
+            _overlayShadow.Receivers.Add(OverlayBackdrop);
+        }
+
+        UpdateOverlayBackdropBrush();
+        UpdateSidebarLayout();
+    }
+
+    private void OnPageUnloaded(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel is not null)
+        {
+            ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        }
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MainViewModel.IsDownloadsSidebarOpen))
+        {
+            UpdateSidebarLayout();
+        }
+    }
+
+    private void OnWorkbenchSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        UpdateSidebarLayout();
+    }
+
+    private void OnOverlayBackdropTapped(object sender, TappedRoutedEventArgs e)
+    {
+        if (ViewModel is { IsDownloadsSidebarOpen: true })
+        {
+            ViewModel.IsDownloadsSidebarOpen = false;
+        }
+    }
+
+    private void OnWorkbenchKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == VirtualKey.Escape &&
+            ViewModel is { IsDownloadsSidebarOpen: true } &&
+            WorkbenchRoot.ActualWidth < InlineSidebarBreakpointDip)
+        {
+            ViewModel.IsDownloadsSidebarOpen = false;
+            e.Handled = true;
+        }
+    }
+
+    private void UpdateOverlayBackdropBrush()
+    {
+        var isLight = string.Equals(App.CurrentThemeDictionaryKey, "Light", StringComparison.Ordinal);
+        OverlayBackdrop.Background = new SolidColorBrush(
+            isLight ? Color.FromArgb(0x2E, 0x00, 0x00, 0x00) : Color.FromArgb(0x5C, 0x00, 0x00, 0x00));
+    }
+
+    private void UpdateSidebarLayout()
+    {
+        var isOpen = ViewModel?.IsDownloadsSidebarOpen == true;
+        if (!isOpen)
+        {
+            InlineSidebarColumn.Width = new GridLength(0);
+            SidebarHost.Visibility = Visibility.Collapsed;
+            OverlayBackdrop.Visibility = Visibility.Collapsed;
+            SidebarHost.Shadow = null;
+            SidebarHost.Translation = Vector3.Zero;
+            return;
+        }
+
+        var availableWidth = WorkbenchRoot.ActualWidth;
+        var isWide = availableWidth >= InlineSidebarBreakpointDip;
+
+        if (isWide)
+        {
+            InlineSidebarColumn.Width = new GridLength(SidebarWidthDip);
+            Grid.SetColumn(SidebarHost, 1);
+            Grid.SetColumnSpan(SidebarHost, 1);
+            SidebarHost.Width = SidebarWidthDip;
+            SidebarHost.Visibility = Visibility.Visible;
+            OverlayBackdrop.Visibility = Visibility.Collapsed;
+            SidebarHost.Shadow = null;
+            SidebarHost.Translation = Vector3.Zero;
+        }
+        else
+        {
+            InlineSidebarColumn.Width = new GridLength(0);
+            Grid.SetColumn(SidebarHost, 0);
+            Grid.SetColumnSpan(SidebarHost, 2);
+            var clampedWidth = availableWidth > 0
+                ? Math.Max(MinOverlaySidebarWidthDip, Math.Min(SidebarWidthDip, availableWidth - MinOverlayMarginDip))
+                : SidebarWidthDip;
+            SidebarHost.Width = clampedWidth;
+            SidebarHost.Visibility = Visibility.Visible;
+            OverlayBackdrop.Visibility = Visibility.Visible;
+            SidebarHost.Shadow = _overlayShadow;
+            SidebarHost.Translation = new Vector3(0, 0, 32);
+        }
     }
 
     private void OnActualThemeChanged(FrameworkElement sender, object args)

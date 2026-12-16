@@ -181,27 +181,42 @@
                                     MaxLines="1"
                                     ToolTipService.ToolTip="{x:Bind Url, Mode=OneWay}" />
 
-                                <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                <Grid VerticalAlignment="Center">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
                                     <TextBlock
+                                        Grid.Column="0"
                                         Text="{x:Bind FormatSummary, Mode=OneWay}"
                                         FontSize="12"
                                         Foreground="{ThemeResource SecondaryTextBrush}" />
                                     <TextBlock
+                                        Grid.Column="1"
+                                        Margin="5,0,0,0"
                                         Text="·"
                                         FontSize="12"
                                         Foreground="{ThemeResource TertiaryTextBrush}" />
                                     <Ellipse
+                                        Grid.Column="2"
+                                        Margin="5,0,0,0"
                                         Width="6"
                                         Height="6"
                                         Fill="{ThemeResource DangerTextBrush}"
                                         VerticalAlignment="Center"
                                         Visibility="{x:Bind IsFailedState, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
                                     <TextBlock
+                                        Grid.Column="3"
+                                        Margin="5,0,0,0"
                                         Text="{x:Bind RowStatusText, Mode=OneWay}"
                                         FontSize="12"
+                                        TextTrimming="CharacterEllipsis"
+                                        MaxLines="1"
                                         Typography.NumeralAlignment="Tabular"
                                         Foreground="{x:Bind State, Mode=OneWay, Converter={StaticResource JobStateToBrushConverter}}" />
-                                </StackPanel>
+                                </Grid>
 
                                 <!-- Thin 2dip Flat Progress Hairline (Active Rows Only) -->
                                 <ProgressBar

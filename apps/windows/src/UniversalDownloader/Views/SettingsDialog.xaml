@@ -14,7 +14,7 @@
         VerticalScrollBarVisibility="Auto"
         HorizontalScrollBarVisibility="Disabled"
         HorizontalScrollMode="Disabled">
-        <StackPanel MinWidth="460" Spacing="16" Padding="0,2,4,4">
+        <StackPanel MinWidth="420" Spacing="16" Padding="0,2,4,4">
             <!-- Section Switcher: General | Tools (Sidecars) -->
             <SelectorBar
                 x:Name="SectionSelectorBar"

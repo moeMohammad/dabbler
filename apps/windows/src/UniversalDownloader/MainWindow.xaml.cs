@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.InteropServices;
 using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -66,7 +67,17 @@ public sealed partial class MainWindow : Window, IThemeService
         _viewModel.Initialize();
 
         RootGrid.ActualThemeChanged += (_, _) => UpdateTitleBarCaptionColors();
+        RootGrid.Loaded += OnRootGridLoaded;
         Closed += OnWindowClosed;
+    }
+
+    private void OnRootGridLoaded(object sender, RoutedEventArgs e)
+    {
+        if (RootGrid.XamlRoot is not null)
+        {
+            RootGrid.XamlRoot.Changed += (_, _) => UpdateMinimumWindowSize(RootGrid.XamlRoot.RasterizationScale);
+            UpdateMinimumWindowSize(RootGrid.XamlRoot.RasterizationScale);
+        }
     }
 
     public void ApplyTheme(ThemePreference preference)
@@ -109,16 +120,50 @@ public sealed partial class MainWindow : Window, IThemeService
         {
             _appWindow.SetIcon(iconPath);
         }
-        _appWindow.Resize(new SizeInt32(DefaultWidthDip, DefaultHeightDip));
+        var scale = GetWindowDpiScale();
+        _appWindow.Resize(new SizeInt32(
+            (int)Math.Round(DefaultWidthDip * scale),
+            (int)Math.Round(DefaultHeightDip * scale)));
 
-        if (_appWindow.Presenter is OverlappedPresenter presenter)
-        {
-            presenter.PreferredMinimumWidth = MinWidthDip;
-            presenter.PreferredMinimumHeight = MinHeightDip;
-        }
+        UpdateMinimumWindowSize(scale);
 
         UpdateTitleBarCaptionColors();
     }
+
+    private void UpdateMinimumWindowSize(double scale)
+    {
+        if (scale <= 0)
+        {
+            scale = 1.0;
+        }
+
+        if (_appWindow.Presenter is OverlappedPresenter presenter)
+        {
+            presenter.PreferredMinimumWidth = (int)Math.Round(MinWidthDip * scale);
+            presenter.PreferredMinimumHeight = (int)Math.Round(MinHeightDip * scale);
+        }
+    }
+
+    private double GetWindowDpiScale()
+    {
+        try
+        {
+            var dpi = GetDpiForWindow(_hwnd);
+            if (dpi > 0)
+            {
+                return dpi / 96.0;
+            }
+        }
+        catch
+        {
+            // Fallback to 1.0 if GetDpiForWindow is unavailable.
+        }
+
+        return 1.0;
+    }
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern uint GetDpiForWindow(IntPtr hwnd);
 
     private void UpdateTitleBarCaptionColors()
     {

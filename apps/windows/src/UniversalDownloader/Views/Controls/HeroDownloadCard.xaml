@@ -254,14 +254,22 @@
 
         <!-- Quiet Cookies Row (Native Checkbox + Borderless Advanced Disclosure) -->
         <StackPanel Spacing="6">
-            <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
+            <Grid ColumnSpacing="16" VerticalAlignment="Center">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
                 <CheckBox
+                    Grid.Column="0"
                     Content="Firefox cookies"
                     MinWidth="0"
                     IsChecked="{x:Bind ViewModel.UseFirefoxCookies, Mode=TwoWay, Converter={StaticResource BoolToNullableBoolConverter}}"
                     ToolTipService.ToolTip="Use logged-in Firefox session cookies for age-restricted YouTube videos or private Instagram media" />
 
                 <Button
+                    Grid.Column="1"
+                    HorizontalAlignment="Left"
                     Padding="4,4"
                     CornerRadius="6"
                     Background="Transparent"
@@ -270,18 +278,27 @@
                     Command="{x:Bind ViewModel.ToggleAdvancedCookiesCommand}"
                     ToolTipService.ToolTip="Choose another browser profile or a Netscape cookies.txt file"
                     AutomationProperties.Name="Advanced cookies">
-                    <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                    <Grid ColumnSpacing="5" VerticalAlignment="Center">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
                         <TextBlock
+                            Grid.Column="0"
                             Text="{x:Bind ViewModel.AdvancedCookiesSummaryText, Mode=OneWay}"
                             FontSize="12.5"
+                            TextTrimming="CharacterEllipsis"
+                            MaxLines="1"
                             Foreground="{ThemeResource SecondaryTextBrush}" />
                         <FontIcon
+                            Grid.Column="1"
                             Glyph="{x:Bind ViewModel.IsAdvancedCookiesExpanded, Mode=OneWay, Converter={StaticResource BoolToChevronGlyphConverter}}"
                             FontSize="10"
+                            VerticalAlignment="Center"
                             Foreground="{ThemeResource TertiaryTextBrush}" />
-                    </StackPanel>
+                    </Grid>
                 </Button>
-            </StackPanel>
+            </Grid>
 
             <!-- Inline Indented Advanced Cookies Disclosure -->
             <controls:AdvancedCookiesPanel
@@ -344,12 +361,14 @@
                 <TextBox
                     x:Name="OutputDirTextBox"
                     Grid.Column="1"
+                    MinWidth="40"
                     BorderThickness="0"
                     Background="Transparent"
                     FontSize="12.5"
                     Foreground="{ThemeResource SecondaryTextBrush}"
                     VerticalAlignment="Center"
                     Padding="2,5,2,5"
+                    TextWrapping="NoWrap"
                     PlaceholderText="Choose save folder..."
                     Text="{x:Bind ViewModel.OutputDir, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                     KeyDown="OnOutputDirKeyDown"

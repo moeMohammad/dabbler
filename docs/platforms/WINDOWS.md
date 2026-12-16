@@ -1,7 +1,7 @@
 # Windows Platform Architecture & Structure
 
 - **Status**: Active
-- **Last Updated**: 2026-12-16
+- **Last Updated**: 2026-12-17
 - **Scope**: `apps/windows/`
 - **Related Docs**: [ARCHITECTURE.md](../ARCHITECTURE.md), [FFI_CONTRACT.md](../specs/FFI_CONTRACT.md), [UI_UX_SPEC.md](../specs/UI_UX_SPEC.md), [COOKIES_AND_AUTH.md](../specs/COOKIES_AND_AUTH.md), [SIDECAR_BINARIES.md](../specs/SIDECAR_BINARIES.md)
 
@@ -56,7 +56,7 @@ apps/windows/
 │       │   ├── ToastNotificationService.cs  # AppNotificationManager completion/failure toasts
 │       │   └── ClipboardService.cs          # WinRT DataPackage clipboard paste/copy helper
 │       ├── Views/
-│       │   ├── MainPage.xaml / .cs          # Pinned minimal header strip (Sidebar toggle + Ctrl+Shift+D) + native SplitView collapsible right Downloads sidebar (Inline >=820 / Overlay <820) + URL drag-and-drop
+│       │   ├── MainPage.xaml / .cs          # Pinned minimal header strip (Sidebar toggle + Ctrl+Shift+D) + deterministic responsive Grid right Downloads sidebar (Inline >=820 / Overlay with dimmed light-dismiss scrim <820) + URL drag-and-drop
 │       │   ├── Controls/
 │       │   │   ├── SourceIcon.xaml          # Minimal monochrome 24x24 vector glyphs (YouTube rounded-rect play & authentic Instagram rounded-square camera)
 │       │   │   ├── HeroDownloadCard.xaml    # Open capture surface: flat segmented YouTube/Instagram, 44dip URL input, inline Format/Resolution segments, Firefox checkbox, Advanced cookies disclosure, quiet folder + matte CTA
@@ -143,11 +143,11 @@ public sealed class CoreEventBridge : DownloaderEventListener
 
 ## 5. Native Windows UX & Fluent Design (Quiet Workbench)
 
-- **Window Geometry, Backdrop & Logo-Free Header**: Launches cleanly at `720 × 600` DIPs (`MinWidth = 540`, `MinHeight = 560`) with the `Downloads` sidebar collapsed by default, using `MicaBackdrop` (`Kind = Base`) and a logo-free drag-only `AppTitleBar` (`ExtendsContentIntoTitleBar = true`) displaying plain `"Dabbler"` title text (while keeping `app-icon.ico` for taskbar/Start Menu/Explorer). A pinned non-scrolling `44dip` header strip (`RowDefinition Height="44"` in `MainPage.xaml`, `1dip` bottom hairline) keeps the healthy resting chrome ultra-clean with borderless Theme, Settings, and Downloads Sidebar toggle buttons (displaying a quiet active count beside the sidebar icon when collapsed and transfers are running) — surfacing the clickable Tool Status button (`Updating…` or tinted `Tools Issue`) only when `SidecarHealth` is `Updating`, `Degraded`, or `Missing`.
-- **Collapsible Right `Downloads` Sidebar (`SplitView` + `AdaptiveTrigger`)**:
-  - Wraps the centered main capture workspace (`MaxWidth="660"`, `PrimarySurfaceBrush`) and right `Downloads` pane (`OpenPaneLength="330"`, `SidebarSurfaceBrush`, `1dip` left hairline) in a native WinUI 3 **`SplitView`** (`PanePlacement="Right"`, `IsPaneOpen` TwoWay-bound to `MainViewModel.IsDownloadsSidebarOpen`, starting `false`), toggled via the top-right sidebar button or **`Ctrl + Shift + D`**.
-  - **Wide (`>= 820` DIPs)**: `VisualStateManager` sets `SplitView.DisplayMode = Inline` so opening the sidebar docks it cleanly beside the main pane.
-  - **Compact (`< 820` DIPs)**: `VisualStateManager` sets `SplitView.DisplayMode = Overlay` with `LightDismissOverlayMode="Auto"` so the sidebar slides smoothly over the main pane without cramping controls or losing URL input focus.
+- **Window Geometry, Backdrop & Logo-Free Header**: Launches cleanly at `720 × 600` DIPs (`MinWidth = 540`, `MinHeight = 560`, DPI-scaled to physical pixels via `GetDpiForWindow` and updated dynamically on `XamlRoot.Changed`) with the `Downloads` sidebar collapsed by default, using `MicaBackdrop` (`Kind = Base`) and a logo-free drag-only `AppTitleBar` (`ExtendsContentIntoTitleBar = true`) displaying plain `"Dabbler"` title text (while keeping `app-icon.ico` for taskbar/Start Menu/Explorer). A pinned non-scrolling `44dip` header strip (`RowDefinition Height="44"` in `MainPage.xaml`, `1dip` bottom hairline) keeps the healthy resting chrome ultra-clean with borderless Theme, Settings, and Downloads Sidebar toggle buttons (displaying a quiet active count beside the sidebar icon when collapsed and transfers are running) — surfacing the clickable Tool Status button (`Updating…` or tinted `Tools Issue`) only when `SidecarHealth` is `Updating`, `Degraded`, or `Missing`.
+- **Collapsible Right `Downloads` Sidebar (Deterministic Responsive `Grid` + Light-Dismiss Overlay)**:
+  - Wraps the centered main capture workspace (`MaxWidth="660"`, `PrimarySurfaceBrush`) and right `Downloads` pane (`330` DIPs, `SidebarSurfaceBrush`, `1dip` left hairline) in a deterministic responsive `WorkspaceHost` `Grid` driven by `WorkbenchRoot.SizeChanged` and `MainViewModel.IsDownloadsSidebarOpen` (avoiding WinUI 3 `SplitView` / `AdaptiveTrigger` layout-overlap bugs when resizing or toggling the pane), toggled via the top-right sidebar button or **`Ctrl + Shift + D`**.
+  - **Wide (`>= 820` DIPs)**: Reserves a dedicated `330dip` trailing grid column (`InlineSidebarColumn`) so the main capture pane always reflows and centers cleanly inside the exact remaining width with zero overlap or clipping.
+  - **Compact (`< 820` DIPs)**: Opens the sidebar as an elevated overlay drawer (`ThemeShadow`, clamped to available width) over a translucent dimmed light-dismiss scrim (`OverlayBackdrop`) that closes on backdrop tap or `Esc` without cramping capture controls.
   - **Drag-and-Drop URL Capture**: Root workbench accepts dragged web links, URIs, and plain text (`AllowDrop="True"`), highlighting the URL input border cleanly in `QuietAccentBrush` while dragging and triggering target auto-detection.
 - **Flat Minimal Theme Dictionaries (`App.xaml`)**:
   - Defines 24 key-parity flat WCAG AA tokens across `Light`, `Dark`, and `HighContrast` `ThemeDictionaries` — zero gradients, zero ambient glows, zero neon source tinting. Uses calm luminance stepping (`#FFFFFF` / `#F6F7F9` Light; `#141518` / `#101114` Dark), one solid matte primary CTA (`#18181B` Light / `#F4F4F5` Dark), and one calm solid accent (`#2563EB` Light / `#60A5FA` Dark).

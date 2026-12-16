@@ -21,29 +21,9 @@
         AllowDrop="True"
         DragOver="OnWorkbenchDragOver"
         DragLeave="OnWorkbenchDragLeave"
-        Drop="OnWorkbenchDrop">
-
-        <VisualStateManager.VisualStateGroups>
-            <VisualStateGroup x:Name="ResponsiveStates">
-                <VisualState x:Name="WideState">
-                    <VisualState.StateTriggers>
-                        <AdaptiveTrigger MinWindowWidth="820" />
-                    </VisualState.StateTriggers>
-                    <VisualState.Setters>
-                        <Setter Target="DownloadsSplitView.DisplayMode" Value="Inline" />
-                    </VisualState.Setters>
-                </VisualState>
-
-                <VisualState x:Name="CompactState">
-                    <VisualState.StateTriggers>
-                        <AdaptiveTrigger MinWindowWidth="0" />
-                    </VisualState.StateTriggers>
-                    <VisualState.Setters>
-                        <Setter Target="DownloadsSplitView.DisplayMode" Value="Overlay" />
-                    </VisualState.Setters>
-                </VisualState>
-            </VisualStateGroup>
-        </VisualStateManager.VisualStateGroups>
+        Drop="OnWorkbenchDrop"
+        SizeChanged="OnWorkbenchSizeChanged"
+        KeyDown="OnWorkbenchKeyDown">
 
         <Grid.RowDefinitions>
             <RowDefinition Height="44" />
@@ -172,65 +152,74 @@
             </StackPanel>
         </Border>
 
-        <!-- Native WinUI 3 SplitView: Centered Capture Pane + Collapsible Right Downloads Sidebar -->
-        <SplitView
-            x:Name="DownloadsSplitView"
-            Grid.Row="1"
-            PanePlacement="Right"
-            OpenPaneLength="330"
-            DisplayMode="Overlay"
-            LightDismissOverlayMode="Auto"
-            PaneBackground="{ThemeResource SidebarSurfaceBrush}"
-            IsPaneOpen="{x:Bind ViewModel.IsDownloadsSidebarOpen, Mode=TwoWay}">
+        <!-- Responsive Workspace: Centered Capture Pane + Collapsible Right Downloads Sidebar -->
+        <Grid x:Name="WorkspaceHost" Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition x:Name="InlineSidebarColumn" Width="0" />
+            </Grid.ColumnDefinitions>
 
-            <SplitView.Content>
-                <ScrollViewer
-                    Background="{ThemeResource PrimarySurfaceBrush}"
-                    HorizontalScrollBarVisibility="Disabled"
-                    HorizontalScrollMode="Disabled"
-                    VerticalScrollBarVisibility="Auto">
-                    <StackPanel
-                        MaxWidth="660"
-                        HorizontalAlignment="Stretch"
-                        Padding="28,24,28,20"
-                        Spacing="0">
-                        <controls:HeroDownloadCard
-                            x:Name="HeroCard"
-                            ViewModel="{x:Bind ViewModel, Mode=OneWay}" />
-
-                        <Border
-                            Height="1"
-                            Margin="0,22,0,18"
-                            Background="{ThemeResource HairlineBorderBrush}" />
-
-                        <controls:ActiveStatusCard
-                            x:Name="StatusCard"
-                            ViewModel="{x:Bind ViewModel, Mode=OneWay}" />
-
-                        <Border
-                            Margin="0,20,0,0"
-                            Padding="0,10,0,0"
-                            BorderBrush="{ThemeResource HairlineBorderBrush}"
-                            BorderThickness="0,1,0,0">
-                            <controls:ActivityLogExpander
-                                x:Name="LogExpander"
-                                ViewModel="{x:Bind ViewModel, Mode=OneWay}" />
-                        </Border>
-                    </StackPanel>
-                </ScrollViewer>
-            </SplitView.Content>
-
-            <SplitView.Pane>
-                <Border
-                    BorderBrush="{ThemeResource HairlineBorderBrush}"
-                    BorderThickness="1,0,0,0"
-                    Background="{ThemeResource SidebarSurfaceBrush}">
-                    <controls:QueueHistoryList
-                        x:Name="QueueRail"
-                        VerticalAlignment="Stretch"
+            <ScrollViewer
+                x:Name="MainScrollViewer"
+                Grid.Column="0"
+                Background="{ThemeResource PrimarySurfaceBrush}"
+                HorizontalScrollBarVisibility="Disabled"
+                HorizontalScrollMode="Disabled"
+                VerticalScrollBarVisibility="Auto">
+                <StackPanel
+                    MaxWidth="660"
+                    HorizontalAlignment="Stretch"
+                    Padding="28,24,28,20"
+                    Spacing="0">
+                    <controls:HeroDownloadCard
+                        x:Name="HeroCard"
                         ViewModel="{x:Bind ViewModel, Mode=OneWay}" />
-                </Border>
-            </SplitView.Pane>
-        </SplitView>
+
+                    <Border
+                        Height="1"
+                        Margin="0,22,0,18"
+                        Background="{ThemeResource HairlineBorderBrush}" />
+
+                    <controls:ActiveStatusCard
+                        x:Name="StatusCard"
+                        ViewModel="{x:Bind ViewModel, Mode=OneWay}" />
+
+                    <Border
+                        Margin="0,20,0,0"
+                        Padding="0,10,0,0"
+                        BorderBrush="{ThemeResource HairlineBorderBrush}"
+                        BorderThickness="0,1,0,0">
+                        <controls:ActivityLogExpander
+                            x:Name="LogExpander"
+                            ViewModel="{x:Bind ViewModel, Mode=OneWay}" />
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- Light-Dismiss Dimmed Scrim (Compact Overlay mode < 820 DIPs only) -->
+            <Border
+                x:Name="OverlayBackdrop"
+                Grid.Column="0"
+                Grid.ColumnSpan="2"
+                Background="#52000000"
+                Visibility="Collapsed"
+                Tapped="OnOverlayBackdropTapped" />
+
+            <!-- Collapsible Right Downloads Sidebar (Inline in Column 1 when >= 820 DIPs; Overlay when < 820 DIPs) -->
+            <Border
+                x:Name="SidebarHost"
+                Grid.Column="1"
+                Width="330"
+                HorizontalAlignment="Right"
+                BorderBrush="{ThemeResource HairlineBorderBrush}"
+                BorderThickness="1,0,0,0"
+                Background="{ThemeResource SidebarSurfaceBrush}"
+                Visibility="Collapsed">
+                <controls:QueueHistoryList
+                    x:Name="QueueRail"
+                    VerticalAlignment="Stretch"
+                    ViewModel="{x:Bind ViewModel, Mode=OneWay}" />
+            </Border>
+        </Grid>
     </Grid>
 </Page>
