@@ -28,7 +28,7 @@
 ```json
 {
   "schema_version": 1,
-  "output_dir": "/Users/mohammad/Downloads",
+  "output_dir": "/Users/you/Downloads",
   "theme": "system",
   "default_youtube_mode": "video",
   "default_youtube_resolution": "1080",
@@ -43,7 +43,7 @@
 ### 2.2 Field Rules & Defaults
 - `schema_version`: Integer (`1`). Unknown future fields are preserved or ignored safely without crashing.
 - `output_dir`: Non-empty path string. Supports `~` expansion (`shellexpand` / home prefix expansion). Resolved via `resolve_output_dir(override, &settings)`:
-  - If missing, blank, or corrupt JSON -> falls back gracefully to OS default Downloads directory (never crashes on startup, matching `/Users/mohammad/coding/tools`).
+  - If missing, blank, or corrupt JSON -> falls back gracefully to OS default Downloads directory (never crashes on startup, matching the legacy prototype).
   - Does **not** eagerly create nonexistent directories on read; creates the directory (`create_dir_all`) when saving settings or starting a download, returning `CoreError::OutputDirectoryUnavailable` if unwritable.
 - `theme`: `"system"` | `"light"` | `"dark"` (default `"system"`).
 - `default_youtube_mode`: `"video"` | `"audio"` (default `"video"`).

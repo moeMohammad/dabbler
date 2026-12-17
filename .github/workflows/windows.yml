@@ -25,6 +25,9 @@ on:
         default: "0.1.0"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 env:
   CARGO_TERM_COLOR: always
 
@@ -39,8 +42,10 @@ jobs:
       - name: Determine version
         id: meta
         shell: pwsh
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
-          $inputVer = "${{ inputs.version }}"
+          $inputVer = $env:INPUT_VERSION
           if (-not [string]::IsNullOrWhiteSpace($inputVer)) {
             $ver = $inputVer
           } elseif ("${{ github.ref_type }}" -eq "tag") {

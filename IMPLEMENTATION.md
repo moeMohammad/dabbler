@@ -9,11 +9,11 @@
 
 ---
 
-## 1. Feature Migration Matrix from `/Users/mohammad/coding/tools`
+## 1. Feature Migration Matrix from the Legacy Python Prototype
 
 This table tracks how every feature and hard-won fix from the legacy Python/FastAPI prototype maps into the new native architecture:
 
-| Legacy Feature in `/Users/mohammad/coding/tools` | New Native Implementation | Spec Reference |
+| Legacy Prototype Feature | New Native Implementation | Spec Reference |
 |---|---|---|
 | YouTube MP4 (`1080p`/`720p`/`480p`) + audio merge | `DownloadTarget::YouTube` + `YouTubeMode::Video` in `downloader-core` | [DOWNLOAD_ENGINE.md](docs/specs/DOWNLOAD_ENGINE.md) |
 | YouTube MP3 (`192K`, `FFmpegExtractAudio`) | `DownloadTarget::YouTube` + `YouTubeMode::AudioMp3` in `downloader-core` | [DOWNLOAD_ENGINE.md](docs/specs/DOWNLOAD_ENGINE.md) |
@@ -52,7 +52,7 @@ This table tracks how every feature and hard-won fix from the legacy Python/Fast
 
 - [x] **Models & Errors** (`models.rs`, `error.rs`): Implement `DownloadTarget`, `YouTubeMode`, `VideoResolution`, `CookieConfig`, `JobSnapshot`, `JobState`, `AppSettings`, `SidecarStatus`, `HistoryEntry`, and `CoreError`.
 - [x] **Settings & History** (`config.rs`, `history.rs`):
-  - OS paths via `directories` crate; legacy `/Users/mohammad/coding/tools` `settings.json` auto-import.
+  - OS paths via `directories` crate; legacy prototype `settings.json` auto-import.
   - Atomic `settings.json` save/load with corrupt-file fallback.
   - Bundled SQLite (`rusqlite`) `history.db` with `PRAGMA user_version` migrations and 500-entry retention pruning.
 - [x] **Cross-Platform Cookie Resolver** (`cookies/`):
@@ -142,6 +142,7 @@ This table tracks how every feature and hard-won fix from the legacy Python/Fast
 - [x] **Linux** (`.github/workflows/linux.yml`): Headless GTK4/Libadwaita `xvfb-run` tests, `.desktop`/AppStream/Flatpak validation, and `x86_64` AppImage packaging alongside Flathub-ready Flatpak manifest (`apps/linux/packaging/flatpak/`).
 - [x] Add `THIRD_PARTY_LICENSES.md` covering `yt-dlp` (Unlicense), `ffmpeg`/`ffprobe` (LGPL-2.1+ BtbN + GPL-3.0 macOS `ffmpeg-static` compliance notice), `deno` (MIT), and Rust/UI dependencies, registered across all doc indices.
 - [x] Create unified `.github/workflows/release.yml` triggered on `v*` Git tags publishing all platform artifacts + `SHA256SUMS.txt`.
+- [x] **Public-repository readiness audit (2026-12-17)**: Added root `LICENSE` (MIT, matching `Cargo.toml` `license = "MIT"`), README *Responsible Use & Disclaimer* and *License* sections, scrubbed developer-local filesystem paths from docs/test fixtures, extended `.gitignore` for signing material (`*.p12`, `*.pem`, …) and exported `cookies.txt` files, and hardened all workflows to a read-only `GITHUB_TOKEN` by default (`contents: write` scoped to the `publish-release` job only) with `workflow_dispatch`/`workflow_call` inputs passed through `env:` instead of interpolated into shell scripts. Full-history secret scan found no committed credentials.
 
 **Verification Gate**: Tagged pre-release (`v0.1.0-rc.1`) installs cleanly from scratch on fresh macOS, Windows 11, and Ubuntu/Fedora machines with zero prerequisites.
 

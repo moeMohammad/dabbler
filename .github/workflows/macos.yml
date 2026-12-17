@@ -25,6 +25,9 @@ on:
         default: "0.1.0"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 env:
   CARGO_TERM_COLOR: always
 
@@ -38,9 +41,11 @@ jobs:
 
       - name: Determine version
         id: meta
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
-          if [[ -n "${{ inputs.version }}" ]]; then
-            VER="${{ inputs.version }}"
+          if [[ -n "${INPUT_VERSION}" ]]; then
+            VER="${INPUT_VERSION}"
           elif [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
             VER="${GITHUB_REF_NAME#v}"
           else

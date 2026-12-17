@@ -212,7 +212,7 @@ stateDiagram-v2
 1. **Never Block UI Main Threads**:
    - All FFI methods exposed by `downloader-ffi` are either fast synchronous calls (in-memory reads, validation, enqueuing) or fire-and-forget triggers that immediately return a `JobId` / snapshot while heavy I/O runs on `downloader-core`'s internal Tokio runtime.
 2. **Push-Based Events (No Polling)**:
-   - Unlike the legacy FastAPI prototype (`/Users/mohammad/coding/tools`) which polled `/api/downloads/current` every 750ms, the native app uses **push events** (`DownloaderEventListener`).
+   - Unlike the legacy FastAPI prototype which polled `/api/downloads/current` every 750ms, the native app uses **push events** (`DownloaderEventListener`).
    - Progress events are throttled inside `downloader-core` (at most **10 updates/sec** per active job, while phase transitions and terminal states are always emitted immediately unthrottled).
    - Each platform UI marshals incoming listener callbacks onto its own main/UI thread:
      - macOS: `Task { @MainActor in ... }`

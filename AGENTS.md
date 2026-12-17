@@ -4,7 +4,7 @@ This file is the authoritative operating manual for all AI coding agents and hum
 
 ## 1. Project Mission & Non-Negotiable Architecture
 
-**Dabbler** (formerly Snatch / Universal Downloader) is a cross-platform native desktop media downloader for **YouTube** (MP4 video at 1080p/720p/480p and MP3 audio at 192 kbps) and **Instagram** (Reels, Posts, Carousels, and cookie-authenticated media), evolved from the local web-UI prototype in `/Users/mohammad/coding/tools`.
+**Dabbler** (formerly Snatch / Universal Downloader) is a cross-platform native desktop media downloader for **YouTube** (MP4 video at 1080p/720p/480p and MP3 audio at 192 kbps) and **Instagram** (Reels, Posts, Carousels, and cookie-authenticated media), evolved from an earlier local web-UI Python prototype (not published in this repository).
 
 Every agent must preserve these core architectural invariants:
 
@@ -88,7 +88,7 @@ After creating a new `.md` file, immediately register it in:
 | [README.md](README.md) | Project overview, quick navigation, repository tree, and developer entrypoints |
 | [AGENTS.md](AGENTS.md) | Canonical agent operating manual, invariants, and living-documentation protocol |
 | [CLAUDE.md](CLAUDE.md) | Claude Code instructions enforcing `AGENTS.md` and documentation sync discipline |
-| [IMPLEMENTATION.md](IMPLEMENTATION.md) | Phased build roadmap (Phases 0–7), migration checklist from `/Users/mohammad/coding/tools`, and verification gates |
+| [IMPLEMENTATION.md](IMPLEMENTATION.md) | Phased build roadmap (Phases 0–7), migration checklist from the legacy Python prototype, and verification gates |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Master system architecture, workspace layout, data flow, state machine, concurrency, and error model |
 | [docs/specs/DOWNLOAD_ENGINE.md](docs/specs/DOWNLOAD_ENGINE.md) | `yt-dlp` command assembly (YouTube MP4/MP3, Instagram), collision-free staging/renaming, queue, cancellation, progress parsing, ANSI stripping, error hints |
 | [docs/specs/COOKIES_AND_AUTH.md](docs/specs/COOKIES_AND_AUTH.md) | Cross-platform browser cookie resolution (Firefox default + Chromium/Safari/Snap/Flatpak + Netscape `cookies.txt`) and OS permission constraints |
@@ -109,7 +109,7 @@ After creating a new `.md` file, immediately register it in:
 
 - **Security & Privacy for Cookies**:
   - Never copy, log, print, or persist raw cookie contents or decrypted cookie values into activity logs, crash dumps, or history files.
-  - Only log the cookie source label (e.g., `Using browser cookies from: firefox` or resolved profile path) just as `/Users/mohammad/coding/tools` does.
+  - Only log the cookie source label (e.g., `Using browser cookies from: firefox` or resolved profile path) just as the legacy Python prototype did.
   - Validate user-supplied `cookie_file` paths exist and are regular readable files before spawning `yt-dlp`.
 - **Safe Subprocess Execution**:
   - Never pass user URLs, paths, or filenames through a shell (`sh -c`, `cmd /C`, `PowerShell`). Always spawn sidecar binaries directly via `argv` arrays (`tokio::process::Command`).

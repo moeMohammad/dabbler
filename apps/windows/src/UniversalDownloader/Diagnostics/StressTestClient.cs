@@ -51,7 +51,7 @@ internal sealed class StressTestDownloaderClient : IDownloaderClient
         History.Clear();
         Settings = Settings with
         {
-            OutputDir = @"C:\Users\mepix\Downloads",
+            OutputDir = @"C:\Users\User\Downloads",
         };
         SidecarStatus = SidecarStatus with
         {

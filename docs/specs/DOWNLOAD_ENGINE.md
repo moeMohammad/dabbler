@@ -11,7 +11,7 @@
 
 This specification defines how `downloader-core` validates requests, schedules queued jobs, invokes `yt-dlp` + `ffmpeg` + `deno`, parses structured progress, prevents filename collisions across playlists and repeat downloads, handles clean process cancellation, and enriches errors with actionable hints.
 
-It preserves and upgrades all core behaviors proven in `/Users/mohammad/coding/tools/universal_downloader/core/downloads.py`, scoped specifically to **YouTube** and **Instagram** for v1.
+It preserves and upgrades all core behaviors proven in the legacy Python prototype's `universal_downloader/core/downloads.py`, scoped specifically to **YouTube** and **Instagram** for v1.
 
 ---
 
@@ -33,7 +33,7 @@ It preserves and upgrades all core behaviors proven in `/Users/mohammad/coding/t
 ### 2.2 `DownloadTarget::Instagram`
 - **Accepted URLs**: `instagram.com`, `www.instagram.com`, `instagr.am` (Reels `/reel/`, Posts `/p/`, TV `/tv/`, Stories `/stories/` when authenticated with cookies).
 - **Modes**: Best available media stream(s) (video or photo/carousel entries).
-- **Target human filename stem**: `%(uploader)s_%(id)s` -> `<uploader>_<id>.<ext>` (preserving `/Users/mohammad/coding/tools` naming convention).
+- **Target human filename stem**: `%(uploader)s_%(id)s` -> `<uploader>_<id>.<ext>` (preserving the legacy prototype's naming convention).
 - **Authentication**: Anonymous downloads are permitted by default; optional Firefox/browser cookies or `cookies.txt` enable private, age-gated, or login-walled content.
 
 ### 2.3 Target Auto-Detection Helper
@@ -63,7 +63,7 @@ Subprocesses are **never** invoked through a system shell. `downloader-core` bui
 Key design rationales:
 - `--no-config`: Prevents unpredictable user `~/.config/yt-dlp/config` files from overriding app format, output template, or cookie flags.
 - `--no-color`: Avoids ANSI escape clutter at the source (we still run ANSI stripping on all stderr/stdout lines defensively).
-- `--no-warnings` is intentionally **omitted** so extractor warnings (e.g., JS challenge or cookie notices) surface in the Activity Log just as in `/Users/mohammad/coding/tools`.
+- `--no-warnings` is intentionally **omitted** so extractor warnings (e.g., JS challenge or cookie notices) surface in the Activity Log just as in the legacy prototype.
 - `--progress-template` and `--print after_move:` emit machine-parseable, sentinel-prefixed lines (`__UD_PROG__`, `__UD_POST__`, `__UD_FILE__`) to stdout.
 
 ### 3.2 YouTube Video (`YouTubeMode::Video`)
@@ -129,7 +129,7 @@ Key design rationales:
 ## 5. Collision-Free Playlist & Duplicate Filename Strategy (`engine/staging.rs`)
 
 ### 5.1 Problem Statement
-In `/Users/mohammad/coding/tools`, a custom Python subclass (`CollisionFreeYoutubeDL`) overrode `YoutubeDL.prepare_filename()` because `yt-dlp` skips any video whose destination filename already exists — causing playlists with repeated titles to drop all but the first video, and preventing re-downloads without overwriting existing files.
+In the legacy Python prototype, a custom Python subclass (`CollisionFreeYoutubeDL`) overrode `YoutubeDL.prepare_filename()` because `yt-dlp` skips any video whose destination filename already exists — causing playlists with repeated titles to drop all but the first video, and preventing re-downloads without overwriting existing files.
 
 When orchestrating the standalone `yt-dlp` binary from Rust, we achieve **identical (and safer) collision-free semantics** via **Same-Filesystem Staging + Atomic Commit**.
 
@@ -148,7 +148,7 @@ When orchestrating the standalone `yt-dlp` binary from Rust, we achieve **identi
      - Start with `candidate = desired_stem`, `suffix = 0`.
      - Check whether `candidate` is in `taken_stems` **OR** any existing file in `output_dir` has stem equal to `candidate` (using **exact string stem comparison**, NOT glob patterns — completely avoiding `[v2]` bracket bugs!).
      - Comparison is **case-insensitive** on macOS and Windows (`candidate.to_lowercase()`) and **case-sensitive** on Linux.
-     - While occupied: `suffix += 1`, `candidate = format!("{desired_stem}{suffix}")` (yielding `same.mp4`, `same1.mp4`, `same2.mp4` — exact parity with `/Users/mohammad/coding/tools`).
+     - While occupied: `suffix += 1`, `candidate = format!("{desired_stem}{suffix}")` (yielding `same.mp4`, `same1.mp4`, `same2.mp4` — exact parity with the legacy prototype).
    - Record `unique_stem` in `taken_stems`.
    - If `unique_stem != desired_stem`, emit log line:
      `A file named "<desired_stem>" already exists; saving as "<unique_stem>" instead.`
@@ -164,7 +164,7 @@ When orchestrating the standalone `yt-dlp` binary from Rust, we achieve **identi
 ## 6. Queue Management & Cancellation (`queue/mod.rs`, `engine/process.rs`)
 
 ### 6.1 Queue Semantics
-- Users can enqueue downloads while another job is running (upgrading from the single-job `409 Conflict` limit of `/Users/mohammad/coding/tools`).
+- Users can enqueue downloads while another job is running (upgrading from the single-job `409 Conflict` limit of the legacy prototype).
 - Default concurrency is **`1` active job at a time** (configurable `1..=3` in settings).
 - Supported operations:
   - `enqueue_download(request) -> Result<JobSnapshot, CoreError>`

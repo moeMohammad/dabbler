@@ -6,7 +6,7 @@
 
 ## Context
 
-The initial prototype in `/Users/mohammad/coding/tools` combined a local Python FastAPI server (`backend.py` + `universal_downloader/`) with a standalone browser UI (`index.html`, `styles.css`, `app.js`). While clean and testable, it required users to maintain a Python environment, manually launch a terminal backend on `127.0.0.1:8000`, open an HTML file in a browser, and manage `ffmpeg` / JS runtimes manually.
+The initial (unpublished) prototype combined a local Python FastAPI server (`backend.py` + `universal_downloader/`) with a standalone browser UI (`index.html`, `styles.css`, `app.js`). While clean and testable, it required users to maintain a Python environment, manually launch a terminal backend on `127.0.0.1:8000`, open an HTML file in a browser, and manage `ffmpeg` / JS runtimes manually.
 
 To turn this into a first-class desktop utility on **macOS**, **Windows**, and **Linux**, we needed an architecture that:
 1. Feels genuinely native on every OS (native typography, window chrome, file dialogs, dark mode, Dock/Taskbar/Portal integration, low RAM footprint, instant startup).

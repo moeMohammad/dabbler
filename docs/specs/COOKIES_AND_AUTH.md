@@ -11,7 +11,7 @@
 
 YouTube (age-restricted / bot-check videos) and Instagram (private posts, Stories, login-walled Reels) frequently require cookies from a logged-in browser session.
 
-Carrying forward the cross-platform design refined in `/Users/mohammad/coding/tools/universal_downloader/core/cookies.py`:
+Carrying forward the cross-platform design refined in the legacy Python prototype's `universal_downloader/core/cookies.py`:
 
 1. **Simple Default Path (Primary UI)**:
    - Each tab exposes a single **`Firefox cookies`** checkbox.
@@ -44,7 +44,7 @@ Carrying forward the cross-platform design refined in `/Users/mohammad/coding/to
 
 ## 3. Cross-Platform Browser Data Directory Discovery
 
-`cookies/discovery.rs` ports the exact symmetric candidate model from `/Users/mohammad/coding/tools/universal_downloader/core/cookies.py`:
+`cookies/discovery.rs` ports the exact symmetric candidate model from the legacy Python prototype's `universal_downloader/core/cookies.py`:
 
 ### 3.1 Linux (`XDG_CONFIG_HOME` fallback `~/.config`)
 - **Firefox**:
@@ -123,7 +123,7 @@ Each platform guide and `engine/hints.rs` must account for real-world OS constra
 
 ## 6. Test Matrix
 
-Unit tests in `crates/downloader-core/src/cookies/` must mirror and expand `/Users/mohammad/coding/tools/tests/test_cookies.py`:
+Unit tests in `crates/downloader-core/src/cookies/` must mirror and expand the legacy Python prototype's `tests/test_cookies.py`:
 - Linux native Chromium install -> returns `None` (let `yt-dlp` use default).
 - Linux Snap & Flatpak Chromium installs when native is missing -> returns exact `<alt-root>/<Profile>` path.
 - Chromium `Network/Cookies` subdir discovery.

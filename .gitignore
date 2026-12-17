@@ -59,3 +59,17 @@ __pycache__/
 *.swo
 .env
 .env.local
+
+# Secrets, signing material & exported browser cookies (never commit)
+.env.*
+!.env.example
+*.p12
+*.pfx
+*.pem
+*.key
+*.mobileprovision
+*.provisionprofile
+cookies.txt
+*cookies*.txt
+.claude/settings.local.json
+*.log

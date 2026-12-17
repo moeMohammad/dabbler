@@ -30,6 +30,8 @@ dabbler/
 ├── AGENTS.md                           # Agent engineering handbook & living-docs mandate
 ├── CLAUDE.md                           # Claude Code instructions
 ├── README.md                           # Project overview (this file)
+├── LICENSE                             # MIT License (Dabbler source code)
+├── THIRD_PARTY_LICENSES.md             # Sidecar & dependency license notices
 ├── IMPLEMENTATION.md                   # Phased implementation roadmap (Phases 0–7)
 ├── Cargo.toml                          # Rust workspace root (downloader-core, downloader-ffi, linux app)
 ├── rust-toolchain.toml                 # Pinned stable Rust toolchain
@@ -66,7 +68,7 @@ dabbler/
 ### Governance & Roadmap
 - [AGENTS.md](AGENTS.md) — Engineering guardrails and mandatory living-documentation workflow.
 - [CLAUDE.md](CLAUDE.md) — Claude Code entrypoint enforcing documentation synchronization.
-- [IMPLEMENTATION.md](IMPLEMENTATION.md) — Complete phased implementation plan and migration checklist from `/Users/mohammad/coding/tools`.
+- [IMPLEMENTATION.md](IMPLEMENTATION.md) — Complete phased implementation plan and migration checklist from the legacy Python prototype.
 - [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) — Attribution and license compliance notices for `yt-dlp`, `ffmpeg`/`ffprobe`, `deno`, and Rust/UI dependencies.
 
 ### Architecture & Decisions
@@ -86,3 +88,15 @@ dabbler/
 - [docs/platforms/MACOS.md](docs/platforms/MACOS.md) — macOS SwiftUI + AppKit structure, XCFramework build, signing/notarization, and distribution.
 - [docs/platforms/WINDOWS.md](docs/platforms/WINDOWS.md) — Windows WinUI 3 + C# structure, UniFFI C# bindings, and unpackaged self-contained installer.
 - [docs/platforms/LINUX.md](docs/platforms/LINUX.md) — Linux GTK4 + Libadwaita structure, Blueprint UI, XDG portals, and Flatpak/AppImage packaging.
+
+## Responsible Use & Disclaimer
+
+Dabbler is a general-purpose desktop front-end for the open-source [`yt-dlp`](https://github.com/yt-dlp/yt-dlp) project. It does **not** circumvent DRM, and it is intended only for downloading media that you own, that is in the public domain or under a permissive license, or that you otherwise have the rights or permission to save.
+
+- You are solely responsible for complying with copyright law and with the Terms of Service of every site you download from.
+- Dabbler is an independent project and is **not affiliated with, endorsed by, or sponsored by** YouTube, Google, Instagram, or Meta. All product names, logos, and brands are the property of their respective owners and are used for identification purposes only.
+- Browser cookies are read locally by `yt-dlp` only to authenticate requests to the site you are downloading from. Dabbler never logs or stores cookie contents and never sends them anywhere else.
+
+## License
+
+Dabbler's source code is released under the [MIT License](LICENSE). Bundled third-party sidecar binaries (`yt-dlp`, FFmpeg/FFprobe, Deno) are distributed under their own licenses; see [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
