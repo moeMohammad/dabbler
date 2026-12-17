@@ -72,6 +72,7 @@ downloader/
 ├── CLAUDE.md
 ├── README.md
 ├── IMPLEMENTATION.md
+├── CHANGELOG.md                       # User-facing change log; source of release notes
 ├── Cargo.toml                         # Cargo workspace: downloader-core, downloader-ffi, apps/linux
 ├── Cargo.lock
 ├── rust-toolchain.toml                # Pinned stable Rust channel & components
@@ -120,6 +121,7 @@ downloader/
 │   ├── gen-csharp-bindings.ps1        # Builds Windows DLL + C# bindings via uniffi-bindgen-cs
 │   ├── ui-stress-test.ps1             # Runs live Windows WinUI 3 UI stress test suite & layout audit
 │   ├── fetch-sidecars.py              # Downloads & verifies yt-dlp, ffmpeg, deno for CI/dev bundling
+│   ├── bump-version.py                # Bumps/verifies the app version in every version-bearing file
 │   └── check-doc-links.py             # Validates relative Markdown links across docs/
 └── .github/
     └── workflows/
@@ -261,5 +263,6 @@ stateDiagram-v2
 - Config & history storage: [docs/specs/SETTINGS_AND_STORAGE.md](specs/SETTINGS_AND_STORAGE.md)
 - UniFFI API contract: [docs/specs/FFI_CONTRACT.md](specs/FFI_CONTRACT.md)
 - Shared UI/UX design system: [docs/specs/UI_UX_SPEC.md](specs/UI_UX_SPEC.md)
+- Versioning, changelog & release pipeline: [docs/specs/RELEASES_AND_VERSIONING.md](specs/RELEASES_AND_VERSIONING.md) · [CHANGELOG.md](../CHANGELOG.md)
 - Platform architectures: [MACOS.md](platforms/MACOS.md) · [WINDOWS.md](platforms/WINDOWS.md) · [LINUX.md](platforms/LINUX.md)
 - Third-party licenses & sidecar compliance: [THIRD_PARTY_LICENSES.md](../THIRD_PARTY_LICENSES.md)

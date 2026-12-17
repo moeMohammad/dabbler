@@ -48,6 +48,8 @@ Use the **Change-to-Doc Sync Matrix** below to determine which files must be upd
 | Windows files, `.csproj` config, WinUI 3 controls, C# bindings, MSIX/Inno Setup/winget, or SmartScreen | `docs/platforms/WINDOWS.md` |
 | Linux files, pure-GTK4 widgets, DE adaptation, Blueprint templates, XDG portals, Flatpak/AppImage/deb/rpm | `docs/platforms/LINUX.md` |
 | Completing a milestone, adding a phase, changing scope, or deviating from planned sequencing | `IMPLEMENTATION.md` |
+| Any user-facing change (feature, fix, removal, behaviour or UI change, bundled sidecar version) | Add a bullet under `## [Unreleased]` in `CHANGELOG.md` |
+| Versioning policy, version-bearing files, release workflows, artifact names, or release steps | `docs/specs/RELEASES_AND_VERSIONING.md` (and `scripts/bump-version.py` `VERSION_FILES` if a file embeds the version) |
 | Adding, renaming, or removing any `.md` document | Update the Documentation Index in `AGENTS.md`, `CLAUDE.md`, `README.md`, and `docs/ARCHITECTURE.md` |
 | Any significant architectural trade-off or technology change | Add a new ADR in `docs/decisions/NNNN-short-title.md` and list it in `docs/decisions/README.md` |
 
@@ -96,12 +98,14 @@ After creating a new `.md` file, immediately register it in:
 | [docs/specs/SETTINGS_AND_STORAGE.md](docs/specs/SETTINGS_AND_STORAGE.md) | OS config/data/cache paths, atomic `settings.json` persistence, download history storage, and schema migrations |
 | [docs/specs/FFI_CONTRACT.md](docs/specs/FFI_CONTRACT.md) | UniFFI surface between `downloader-core` and Swift (macOS) / C# (Windows), version pinning, and threading rules |
 | [docs/specs/UI_UX_SPEC.md](docs/specs/UI_UX_SPEC.md) | Cross-platform UX flows, screens, controls, states, accessibility, keyboard shortcuts, and light/dark design tokens |
+| [docs/specs/RELEASES_AND_VERSIONING.md](docs/specs/RELEASES_AND_VERSIONING.md) | Current version, SemVer rules (which changes bump MAJOR/MINOR/PATCH), version-bearing files, `scripts/bump-version.py`, release-candidate flow, and the tag-driven release pipeline |
 | [docs/platforms/MACOS.md](docs/platforms/MACOS.md) | macOS SwiftUI + AppKit project structure, XCFramework integration, HIG conventions, signing/notarization, DMG/Homebrew/Sparkle |
 | [docs/platforms/WINDOWS.md](docs/platforms/WINDOWS.md) | Windows WinUI 3 + C# (.NET 8/9) project structure, UniFFI C# bindings, Mica/Fluent UX, unpackaged self-contained packaging, Inno Setup/winget |
 | [docs/platforms/LINUX.md](docs/platforms/LINUX.md) | Linux pure-GTK4 DE-adaptive + Blueprint Rust project structure, direct core linking, XDG portals, Flatpak/AppImage/distro packaging |
 | [docs/decisions/README.md](docs/decisions/README.md) | Architecture Decision Records (ADR) index and template |
 | [docs/decisions/0001-native-uis-and-rust-core.md](docs/decisions/0001-native-uis-and-rust-core.md) | ADR-0001: Truly native per-OS UIs with shared Rust core and managed sidecars |
 | [docs/decisions/0002-pure-gtk4-de-adaptive-linux-ui.md](docs/decisions/0002-pure-gtk4-de-adaptive-linux-ui.md) | ADR-0002: Pure GTK4 DE-adaptive Linux UI (dropping Libadwaita for native KDE/GNOME/XFCE/Tiling adaptation) |
+| [CHANGELOG.md](CHANGELOG.md) | User-facing change log (Keep a Changelog); `[Unreleased]` entries become each release's notes |
 | [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) | Licensing & compliance notices for bundled sidecars (`yt-dlp`, `ffmpeg`, `deno`) and Rust/UI dependencies |
 
 ---
@@ -119,6 +123,18 @@ After creating a new `.md` file, immediately register it in:
   - `uniffi` in `Cargo.toml` and `uniffi-bindgen-cs` (`vX.Y.Z+vA.B.C`) MUST stay strictly version-aligned. Never bump `uniffi` without verifying a matching `uniffi-bindgen-cs` tag exists and updating `docs/specs/FFI_CONTRACT.md`.
 - **Cross-Platform Path Hygiene**:
   - Never hardcode `/` or `\` separators or `~/Downloads` assumptions in Rust or platform code. Use `directories` / OS APIs and `std::path::PathBuf`, and respect OS case-sensitivity rules during filename collision checks.
+
+---
+
+## 4a. Versioning & Releases
+
+All versioning and release work follows **[docs/specs/RELEASES_AND_VERSIONING.md](docs/specs/RELEASES_AND_VERSIONING.md)** — read it before bumping a version, tagging, or touching release workflows. In short:
+
+- One SemVer version for the whole product, sourced from `[workspace.package].version` in `Cargo.toml` (`python3 scripts/bump-version.py current`).
+- Never hand-edit version numbers: run `python3 scripts/bump-version.py patch|minor|major`, which updates every version-bearing file, the macOS build number, AppStream metainfo, and `CHANGELOG.md`.
+- Pick the bump level from the spec's rules (pre-1.0: features/breaking → MINOR, fixes → PATCH); state your reasoning.
+- Record every user-facing change under `## [Unreleased]` in `CHANGELOG.md` as you make it.
+- Releases are cut only when the owner asks; pushing a `v*` tag publishes binaries publicly.
 
 ---
 
@@ -144,4 +160,5 @@ Before finishing **any** task in this repository, verify every box:
 - [ ] All affected spec and architecture `.md` files listed in the **Change-to-Doc Sync Matrix** have been updated to match the exact current behavior.
 - [ ] If a new subsystem, contract, or major decision was added, a new `.md` spec or ADR was created and registered in `AGENTS.md`, `CLAUDE.md`, `README.md`, and `docs/ARCHITECTURE.md`.
 - [ ] `IMPLEMENTATION.md` progress checkboxes and notes accurately reflect what was completed or changed.
+- [ ] User-facing changes have a `CHANGELOG.md` `[Unreleased]` entry; version numbers were changed only via `scripts/bump-version.py`.
 - [ ] All relative Markdown links between docs remain valid.

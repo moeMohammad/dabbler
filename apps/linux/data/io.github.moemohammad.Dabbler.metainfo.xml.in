@@ -40,10 +40,11 @@
   </recommends>
 
   <releases>
-    <release version="0.1.0" date="2026-12-13">
+    <release version="0.1.0" date="2026-12-17">
       <description>
-        <p>Initial native Linux GTK4 + Libadwaita release of Dabbler.</p>
+        <p>First public release of Dabbler.</p>
       </description>
+      <url type="details">https://github.com/moeMohammad/dabbler/releases/tag/v0.1.0</url>
     </release>
   </releases>
 </component>

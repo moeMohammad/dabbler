@@ -35,11 +35,10 @@ jobs:
         run: |
           TAG="${INPUT_TAG}"
           VERSION="${TAG#v}"
-          # The Linux binary and the yt-dlp updater User-Agent read the version from
-          # Cargo, so the tag must match [workspace.package].version (pre-release suffix ignored).
-          CARGO_VERSION="$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)"
-          if [[ "${VERSION%%-*}" != "${CARGO_VERSION%%-*}" ]]; then
-            echo "::error::Tag ${TAG} does not match Cargo.toml workspace version ${CARGO_VERSION}. Bump Cargo.toml first."
+          # Every version-bearing file must already carry the tag's X.Y.Z (pre-release suffix
+          # ignored). See docs/specs/RELEASES_AND_VERSIONING.md.
+          if ! python3 scripts/bump-version.py --check "${TAG}"; then
+            echo "::error::Tag ${TAG} does not match the version in the repo. Run scripts/bump-version.py and commit before tagging."
             exit 1
           fi
           if [[ "${VERSION}" == *-* ]]; then
@@ -50,6 +49,14 @@ jobs:
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "prerelease=${PRERELEASE}" >> "$GITHUB_OUTPUT"
+
+  # Core Rust tests (fmt, clippy, cargo test on macOS/Windows/Linux, doc links). The platform
+  # workflows below run their own UI test suites before packaging.
+  core:
+    needs: prepare
+    uses: ./.github/workflows/core-ci.yml
+    with:
+      ref: ${{ needs.prepare.outputs.tag }}
 
   macos:
     needs: prepare
@@ -77,11 +84,16 @@ jobs:
 
   publish-release:
     name: Publish GitHub Release & Checksums
-    needs: [prepare, macos, windows, linux]
+    needs: [prepare, core, macos, windows, linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+
       - name: Download all platform artifacts
         uses: actions/download-artifact@v4
         with:
@@ -95,7 +107,7 @@ jobs:
           sha256sum * > SHA256SUMS
           cat SHA256SUMS
 
-      - name: Write release notes header
+      - name: Write release notes (downloads table + CHANGELOG section)
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
         run: |
@@ -110,7 +122,19 @@ jobs:
           | Linux x86_64 | \`Dabbler-${VERSION}-x86_64.AppImage\` |
 
           Builds are currently unsigned: see the README for the macOS Gatekeeper and Windows SmartScreen steps. Verify downloads against \`SHA256SUMS\`.
+
           EOF
+          # Append this version's CHANGELOG.md section (release candidates use their X.Y.Z section).
+          python3 - "${VERSION%%-*}" >> release-notes.md <<'PY'
+          import re, sys
+          text = open("CHANGELOG.md", encoding="utf-8").read()
+          m = re.search(rf"(?ms)^## \[{re.escape(sys.argv[1])}\][^\n]*\n(.*?)(?=^## \[|^\[[^\]]+\]: |\Z)", text)
+          if m and m.group(1).strip():
+              print("## What's changed\n\n" + m.group(1).strip())
+          else:
+              print(f"::warning::No CHANGELOG.md section for {sys.argv[1]}", file=sys.stderr)
+          PY
+          cat release-notes.md
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2

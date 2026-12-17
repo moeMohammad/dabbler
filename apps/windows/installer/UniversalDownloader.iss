@@ -44,6 +44,9 @@ SolidCompression=yes
 WizardStyle=modern
 UninstallDisplayIcon={app}\{#MyAppExeName}
 UninstallDisplayName={#MyAppName}
+; Click-through license page: Dabbler MIT + pass-through of the Microsoft Windows App SDK terms
+; (required by WASDK license section 3(b)(ii)) + bundled sidecar licenses. Path is relative to this .iss.
+LicenseFile=EULA.txt
 CloseApplications=yes
 RestartApplications=no
 

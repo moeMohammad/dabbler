@@ -16,7 +16,7 @@ To achieve this, `downloader-core` manages three standalone native sidecar tools
 | Tool | Role | Update Cadence |
 |---|---|---|
 | **`yt-dlp`** | Media metadata extraction, stream selection, playlist iteration, browser cookie extraction, and downloading. Standalone official release binaries bundle `yt-dlp-ejs` challenge scripts. | **Frequent (weekly/on-demand)** — YouTube & Instagram break extractors regularly; app supports one-click/auto self-update of `yt-dlp` without full app reinstall. |
-| **`ffmpeg` + `ffprobe`** | Merging separate `bestvideo + bestaudio` streams into MP4, extracting and encoding `192K` MP3 audio, and remuxing container metadata. | **Pinned per app release** (updated with app releases). |
+| **`ffmpeg` + `ffprobe`** | Merging separate `bestvideo + bestaudio` streams into MP4, extracting and encoding `192K` MP3 audio, and remuxing container metadata. | Bundled at build time. macOS is pinned to `ffmpeg-static` `b6.1.1`; Windows/Linux currently take BtbN's moving `latest` `lgpl` build, so the exact version is **not yet pinned** (pinning a dated BtbN autobuild is an open licensing item, see [THIRD_PARTY_LICENSES.md](../../THIRD_PARTY_LICENSES.md)). |
 | **`deno`** (`>= 2.3.0`) | Official recommended JavaScript runtime for `yt-dlp` External JavaScript (EJS) YouTube signature and `n`-parameter challenge solving. | **Pinned per app release** (updated with app releases). |
 
 ---

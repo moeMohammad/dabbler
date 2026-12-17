@@ -35,7 +35,7 @@ Every `v*` tag (e.g. `v0.1.0`, or `v0.1.0-rc.1` for a pre-release) runs `.github
 | Linux x86_64 | `Dabbler-<version>-x86_64.AppImage` |
 | Checksums | `SHA256SUMS` |
 
-To cut a release, bump `[workspace.package].version` in `Cargo.toml` (the workflow fails if the tag doesn't match), commit, then `git tag v<version> && git push origin v<version>`. You can also re-run it for an existing tag from **Actions → Release → Run workflow**.
+To cut a release, run `python3 scripts/bump-version.py patch|minor|major` (updates every version-bearing file and `CHANGELOG.md`), commit, then `git tag v<version> && git push origin v<version>`; the workflow fails if the tag doesn't match the repo version. The full policy (which changes bump what, release candidates, hotfixes) is in [docs/specs/RELEASES_AND_VERSIONING.md](docs/specs/RELEASES_AND_VERSIONING.md).
 
 ## Installing on macOS
 
@@ -61,6 +61,7 @@ dabbler/
 ├── CLAUDE.md                           # Claude Code instructions
 ├── README.md                           # Project overview (this file)
 ├── LICENSE                             # MIT License (Dabbler source code)
+├── CHANGELOG.md                        # User-facing change log (release notes source)
 ├── THIRD_PARTY_LICENSES.md             # Sidecar & dependency license notices
 ├── IMPLEMENTATION.md                   # Phased implementation roadmap (Phases 0–7)
 ├── Cargo.toml                          # Rust workspace root (downloader-core, downloader-ffi, linux app)
@@ -77,7 +78,8 @@ dabbler/
 │   │   ├── SIDECAR_BINARIES.md
 │   │   ├── SETTINGS_AND_STORAGE.md
 │   │   ├── FFI_CONTRACT.md
-│   │   └── UI_UX_SPEC.md
+│   │   ├── UI_UX_SPEC.md
+│   │   └── RELEASES_AND_VERSIONING.md
 │   └── platforms/                      # Per-platform architecture & project structure
 │       ├── MACOS.md
 │       ├── WINDOWS.md
@@ -89,7 +91,7 @@ dabbler/
 │   ├── macos/                          # SwiftUI + AppKit app (SwiftPM / Xcode)
 │   ├── windows/                        # WinUI 3 + C# (.NET 8/9) app
 │   └── linux/                          # Pure-GTK4 DE-adaptive + Blueprint Rust app
-├── scripts/                            # Sidecar fetch, UniFFI binding gen, and packaging scripts
+├── scripts/                            # Sidecar fetch, UniFFI binding gen, version bump, and packaging scripts
 └── .github/
     └── workflows/                      # CI/CD pipelines for core and all 3 platforms
 ```
@@ -100,6 +102,7 @@ dabbler/
 - [AGENTS.md](AGENTS.md) — Engineering guardrails and mandatory living-documentation workflow.
 - [CLAUDE.md](CLAUDE.md) — Claude Code entrypoint enforcing documentation synchronization.
 - [IMPLEMENTATION.md](IMPLEMENTATION.md) — Complete phased implementation plan and migration checklist from the legacy Python prototype.
+- [CHANGELOG.md](CHANGELOG.md) — User-facing changes per release (Keep a Changelog).
 - [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) — Attribution and license compliance notices for `yt-dlp`, `ffmpeg`/`ffprobe`, `deno`, and Rust/UI dependencies.
 
 ### Architecture & Decisions
@@ -115,6 +118,7 @@ dabbler/
 - [docs/specs/SETTINGS_AND_STORAGE.md](docs/specs/SETTINGS_AND_STORAGE.md) — Platform config/data/cache directories, `settings.json`, and download history persistence.
 - [docs/specs/FFI_CONTRACT.md](docs/specs/FFI_CONTRACT.md) — Exact UniFFI API contract between Rust and Swift/C#.
 - [docs/specs/UI_UX_SPEC.md](docs/specs/UI_UX_SPEC.md) — Quiet Workbench UX specification: focused main pane, collapsible native `Downloads` sidebar, flat WCAG AA Light/Dark tokens, states, accessibility, and per-platform native translation rules.
+- [docs/specs/RELEASES_AND_VERSIONING.md](docs/specs/RELEASES_AND_VERSIONING.md) — Current version, SemVer bump rules, version-bearing files, `scripts/bump-version.py`, release candidates, and the tag-driven release pipeline.
 
 ### Platform Guides
 - [docs/platforms/MACOS.md](docs/platforms/MACOS.md) — macOS SwiftUI + AppKit structure, XCFramework build, signing/notarization, and distribution.
@@ -131,4 +135,4 @@ Dabbler is a general-purpose desktop front-end for the open-source [`yt-dlp`](ht
 
 ## License
 
-Dabbler's source code is released under the [MIT License](LICENSE). Bundled third-party sidecar binaries (`yt-dlp`, FFmpeg/FFprobe, Deno) are distributed under their own licenses; see [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+Dabbler's source code is released under the [MIT License](LICENSE). Bundled third-party sidecar binaries (`yt-dlp`, FFmpeg/FFprobe, Deno) are distributed under their own licenses, and the Windows build also bundles the proprietary (redistributable) Microsoft Windows App SDK runtime; see [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md). Windows packages ship these license files in a `licenses` folder.
