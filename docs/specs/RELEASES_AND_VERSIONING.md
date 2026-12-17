@@ -149,10 +149,12 @@ Fix on `main`, add a `Fixed` changelog entry, bump PATCH, tag directly (or via r
 
 Release candidates carry the suffix in file names too (`Dabbler-0.2.0-rc.1-x64.exe`).
 
+> **The in-app updater depends on these names.** Shipped apps read `/releases/latest` and download `Dabbler-X.Y.Z-arm64.dmg`, `Dabbler-X.Y.Z-x64.exe` or `Dabbler-X.Y.Z-x86_64.AppImage`, then verify it against `SHA256SUMS` ([APP_UPDATES.md](APP_UPDATES.md)). Renaming an asset, dropping `SHA256SUMS`, or changing the DMG to hold anything other than `Dabbler.app` breaks updates for every installed copy. A tag only reaches users through the updater once it is published as a **stable** (non-pre-release) release, so release candidates never auto-update anyone. Inno Setup's `AppId` must never change, because silent upgrades rely on it.
+
 Adding a platform or architecture: add the build to the platform workflow, follow the naming pattern `Dabbler-<version>-<arch>.<ext>`, add a row to the downloads table in `release.yml`, this table, and the README, and treat it as a MINOR bump.
 
 ---
 
 ## 8. Not Yet in Place
 
-Windows Authenticode signing is **not planned** (owner decision, 2026-12-17); don't add it unless asked. Tracked so agents don't assume they exist: Developer ID signing/notarization (secrets not configured), Sparkle appcast, Homebrew Cask, winget manifest, Flatpak/Flathub publishing, Linux `aarch64` and Windows `arm64` release builds, in-app "new version available" checks.
+Windows Authenticode signing is **not planned** (owner decision, 2026-12-17); don't add it unless asked. Tracked so agents don't assume they exist: Developer ID signing/notarization (secrets not configured), Sparkle appcast, Homebrew Cask, winget manifest, Flatpak/Flathub publishing, Linux `aarch64` and Windows `arm64` release builds. (In-app update checks and one-click installs shipped; see [APP_UPDATES.md](APP_UPDATES.md).)

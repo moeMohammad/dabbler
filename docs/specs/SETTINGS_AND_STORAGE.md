@@ -1,7 +1,7 @@
 # Settings & Storage Specification
 
 - **Status**: Active
-- **Last Updated**: 2026-12-13
+- **Last Updated**: 2026-12-17
 - **Scope**: `crates/downloader-core/src/config.rs`, `crates/downloader-core/src/history.rs`
 - **Related Docs**: [ARCHITECTURE.md](../ARCHITECTURE.md), [SIDECAR_BINARIES.md](SIDECAR_BINARIES.md), [FFI_CONTRACT.md](FFI_CONTRACT.md)
 
@@ -15,7 +15,7 @@
 |---|---|---|---|
 | **Config (`settings.json`)** | `~/Library/Application Support/Dabbler/` | `%APPDATA%\Dabbler\` | `$XDG_CONFIG_HOME/dabbler/` (default `~/.config/dabbler/`) |
 | **Data (`history.db`, `bin/`)** | `~/Library/Application Support/Dabbler/` | `%LOCALAPPDATA%\Dabbler\` | `$XDG_DATA_HOME/dabbler/` (default `~/.local/share/dabbler/`) |
-| **Cache (fallback staging, update temps, `sidecar-probe-cache.json`)** | `~/Library/Caches/Dabbler/` | `%LOCALAPPDATA%\Dabbler\Cache\` | `$XDG_CACHE_HOME/dabbler/` (default `~/.cache/dabbler/`) |
+| **Cache (fallback staging, update temps, `updates/` app self-update downloads, `sidecar-probe-cache.json`)** | `~/Library/Caches/Dabbler/` | `%LOCALAPPDATA%\Dabbler\Cache\` | `$XDG_CACHE_HOME/dabbler/` (default `~/.cache/dabbler/`) |
 | **Default Output Folder** | `~/Downloads` (fallback `~`) | `%USERPROFILE%\Downloads` (fallback `%USERPROFILE%`) | `XDG_DOWNLOAD_DIR` / `~/Downloads` (fallback `~`) |
 
 > **Compatibility Note**: On first launch across macOS, Windows, and Linux, if `Dabbler`'s `settings.json` does not exist yet, `config.rs` automatically checks the legacy `Snatch` (or `snatch` on Linux) and `Universal Downloader` `settings.json` paths and imports the user's saved `output_dir` seamlessly.
@@ -36,7 +36,9 @@
   "max_concurrent_downloads": 1,
   "auto_check_yt_dlp_updates": true,
   "auto_detect_url_target": true,
-  "allow_system_binaries": false
+  "allow_system_binaries": false,
+  "auto_check_app_updates": true,
+  "skipped_app_version": "0.3.0"
 }
 ```
 
@@ -53,6 +55,8 @@
 - `auto_check_yt_dlp_updates`: Boolean (default `true`; throttled to at most once every 24 hours).
 - `auto_detect_url_target`: Boolean (default `true`; when pasting an Instagram URL on the YouTube tab or vice versa, UI switches tab automatically).
 - `allow_system_binaries`: Boolean (`false` by default in release bundles; `true` in dev/Linux distro builds).
+- `auto_check_app_updates`: Boolean (default `true`). Enables the launch check and the 12-hourly checks for a newer Dabbler release ([APP_UPDATES.md](APP_UPDATES.md)).
+- `skipped_app_version`: Optional plain `X.Y.Z` string, omitted when unset. It is written only by `skip_app_update_version` (the banner's "Skip" button). Automatic checks stay silent about this version, but manual checks still show it. It is not part of the FFI `AppSettingsDto`, and `update_settings` preserves it.
 
 ### 2.3 Atomic Writes
 `save_settings()` writes pretty-printed JSON (`indent = 2`, trailing newline) to `settings.json.tmp.<pid>`, calls `sync_all()`, and atomically renames over `settings.json` so a crash or power failure can never leave a truncated/half-written settings file.

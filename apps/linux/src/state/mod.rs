@@ -1,3 +1,4 @@
+pub mod app_update;
 pub mod desktop;
 pub mod model;
 

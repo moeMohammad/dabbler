@@ -880,6 +880,20 @@ static class _UniFFILib {
     
     
     
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
 
     static _UniFFILib() {
         _UniFFILib.uniffiCheckContractApiVersion();
@@ -940,6 +954,17 @@ static class _UniFFILib {
     [DllImport("downloader_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     void uniffi_downloader_ffi_fn_method_downloaderclient_check_for_app_update(ulong @ptr,sbyte @userInitiated,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("downloader_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("downloader_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      void uniffi_downloader_ffi_fn_method_downloaderclient_clear_finished_jobs(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
     );
 
@@ -952,6 +977,17 @@ static class _UniFFILib {
     public static extern
 #endif
      void uniffi_downloader_ffi_fn_method_downloaderclient_clear_history(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("downloader_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("downloader_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_downloader_ffi_fn_method_downloaderclient_current_app_version(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
     );
 
     #if NET8_0_OR_GREATER
@@ -984,7 +1020,29 @@ static class _UniFFILib {
     [DllImport("downloader_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     void uniffi_downloader_ffi_fn_method_downloaderclient_download_app_update(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("downloader_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("downloader_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      RustBuffer uniffi_downloader_ffi_fn_method_downloaderclient_enqueue_download(ulong @ptr,RustBuffer @request,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("downloader_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("downloader_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_downloader_ffi_fn_method_downloaderclient_get_app_update_state(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
     );
 
     #if NET8_0_OR_GREATER
@@ -1018,6 +1076,17 @@ static class _UniFFILib {
     public static extern
 #endif
      RustBuffer uniffi_downloader_ffi_fn_method_downloaderclient_get_sidecar_status(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("downloader_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("downloader_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_downloader_ffi_fn_method_downloaderclient_install_app_update(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
     );
 
     #if NET8_0_OR_GREATER
@@ -1095,6 +1164,28 @@ static class _UniFFILib {
     public static extern
 #endif
      void uniffi_downloader_ffi_fn_method_downloaderclient_shutdown(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("downloader_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("downloader_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     void uniffi_downloader_ffi_fn_method_downloaderclient_skip_app_update_version(ulong @ptr,RustBuffer @version,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("downloader_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("downloader_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     void uniffi_downloader_ffi_fn_method_downloaderclient_start_automatic_app_update_checks(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
     );
 
     #if NET8_0_OR_GREATER
@@ -1732,6 +1823,17 @@ static class _UniFFILib {
     [DllImport("downloader_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ushort uniffi_downloader_ffi_checksum_method_downloaderclient_check_for_app_update(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("downloader_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("downloader_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ushort uniffi_downloader_ffi_checksum_method_downloaderclient_clear_finished_jobs(
     );
 
@@ -1744,6 +1846,17 @@ static class _UniFFILib {
     public static extern
 #endif
      ushort uniffi_downloader_ffi_checksum_method_downloaderclient_clear_history(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("downloader_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("downloader_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_downloader_ffi_checksum_method_downloaderclient_current_app_version(
     );
 
     #if NET8_0_OR_GREATER
@@ -1776,7 +1889,29 @@ static class _UniFFILib {
     [DllImport("downloader_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ushort uniffi_downloader_ffi_checksum_method_downloaderclient_download_app_update(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("downloader_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("downloader_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ushort uniffi_downloader_ffi_checksum_method_downloaderclient_enqueue_download(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("downloader_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("downloader_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_downloader_ffi_checksum_method_downloaderclient_get_app_update_state(
     );
 
     #if NET8_0_OR_GREATER
@@ -1810,6 +1945,17 @@ static class _UniFFILib {
     public static extern
 #endif
      ushort uniffi_downloader_ffi_checksum_method_downloaderclient_get_sidecar_status(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("downloader_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("downloader_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_downloader_ffi_checksum_method_downloaderclient_install_app_update(
     );
 
     #if NET8_0_OR_GREATER
@@ -1897,6 +2043,28 @@ static class _UniFFILib {
     [DllImport("downloader_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ushort uniffi_downloader_ffi_checksum_method_downloaderclient_skip_app_update_version(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("downloader_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("downloader_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_downloader_ffi_checksum_method_downloaderclient_start_automatic_app_update_checks(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("downloader_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("downloader_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ushort uniffi_downloader_ffi_checksum_method_downloaderclient_supported_browsers(
     );
 
@@ -1971,6 +2139,12 @@ static class _UniFFILib {
             }
         }
         {
+            var checksum = _UniFFILib.uniffi_downloader_ffi_checksum_method_downloaderclient_check_for_app_update();
+            if (checksum != 25853) {
+                throw new UniffiContractChecksumException($"UniversalDownloader.Native: uniffi bindings expected function `uniffi_downloader_ffi_checksum_method_downloaderclient_check_for_app_update` checksum `25853`, library returned `{checksum}`");
+            }
+        }
+        {
             var checksum = _UniFFILib.uniffi_downloader_ffi_checksum_method_downloaderclient_clear_finished_jobs();
             if (checksum != 60549) {
                 throw new UniffiContractChecksumException($"UniversalDownloader.Native: uniffi bindings expected function `uniffi_downloader_ffi_checksum_method_downloaderclient_clear_finished_jobs` checksum `60549`, library returned `{checksum}`");
@@ -1980,6 +2154,12 @@ static class _UniFFILib {
             var checksum = _UniFFILib.uniffi_downloader_ffi_checksum_method_downloaderclient_clear_history();
             if (checksum != 47158) {
                 throw new UniffiContractChecksumException($"UniversalDownloader.Native: uniffi bindings expected function `uniffi_downloader_ffi_checksum_method_downloaderclient_clear_history` checksum `47158`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_downloader_ffi_checksum_method_downloaderclient_current_app_version();
+            if (checksum != 1532) {
+                throw new UniffiContractChecksumException($"UniversalDownloader.Native: uniffi bindings expected function `uniffi_downloader_ffi_checksum_method_downloaderclient_current_app_version` checksum `1532`, library returned `{checksum}`");
             }
         }
         {
@@ -1995,9 +2175,21 @@ static class _UniFFILib {
             }
         }
         {
+            var checksum = _UniFFILib.uniffi_downloader_ffi_checksum_method_downloaderclient_download_app_update();
+            if (checksum != 60817) {
+                throw new UniffiContractChecksumException($"UniversalDownloader.Native: uniffi bindings expected function `uniffi_downloader_ffi_checksum_method_downloaderclient_download_app_update` checksum `60817`, library returned `{checksum}`");
+            }
+        }
+        {
             var checksum = _UniFFILib.uniffi_downloader_ffi_checksum_method_downloaderclient_enqueue_download();
             if (checksum != 4551) {
                 throw new UniffiContractChecksumException($"UniversalDownloader.Native: uniffi bindings expected function `uniffi_downloader_ffi_checksum_method_downloaderclient_enqueue_download` checksum `4551`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_downloader_ffi_checksum_method_downloaderclient_get_app_update_state();
+            if (checksum != 26279) {
+                throw new UniffiContractChecksumException($"UniversalDownloader.Native: uniffi bindings expected function `uniffi_downloader_ffi_checksum_method_downloaderclient_get_app_update_state` checksum `26279`, library returned `{checksum}`");
             }
         }
         {
@@ -2016,6 +2208,12 @@ static class _UniFFILib {
             var checksum = _UniFFILib.uniffi_downloader_ffi_checksum_method_downloaderclient_get_sidecar_status();
             if (checksum != 35620) {
                 throw new UniffiContractChecksumException($"UniversalDownloader.Native: uniffi bindings expected function `uniffi_downloader_ffi_checksum_method_downloaderclient_get_sidecar_status` checksum `35620`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_downloader_ffi_checksum_method_downloaderclient_install_app_update();
+            if (checksum != 26689) {
+                throw new UniffiContractChecksumException($"UniversalDownloader.Native: uniffi bindings expected function `uniffi_downloader_ffi_checksum_method_downloaderclient_install_app_update` checksum `26689`, library returned `{checksum}`");
             }
         }
         {
@@ -2058,6 +2256,18 @@ static class _UniFFILib {
             var checksum = _UniFFILib.uniffi_downloader_ffi_checksum_method_downloaderclient_shutdown();
             if (checksum != 51604) {
                 throw new UniffiContractChecksumException($"UniversalDownloader.Native: uniffi bindings expected function `uniffi_downloader_ffi_checksum_method_downloaderclient_shutdown` checksum `51604`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_downloader_ffi_checksum_method_downloaderclient_skip_app_update_version();
+            if (checksum != 34781) {
+                throw new UniffiContractChecksumException($"UniversalDownloader.Native: uniffi bindings expected function `uniffi_downloader_ffi_checksum_method_downloaderclient_skip_app_update_version` checksum `34781`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_downloader_ffi_checksum_method_downloaderclient_start_automatic_app_update_checks();
+            if (checksum != 64714) {
+                throw new UniffiContractChecksumException($"UniversalDownloader.Native: uniffi bindings expected function `uniffi_downloader_ffi_checksum_method_downloaderclient_start_automatic_app_update_checks` checksum `64714`, library returned `{checksum}`");
             }
         }
         {
@@ -2147,6 +2357,32 @@ class FfiConverterUInt32: FfiConverter<uint, uint> {
 
     public override void Write(uint value, BigEndianStream stream) {
         stream.WriteUInt(value);
+    }
+}
+
+
+
+class FfiConverterUInt64: FfiConverter<ulong, ulong> {
+    public static FfiConverterUInt64 INSTANCE = new FfiConverterUInt64();
+
+    public override ulong Lift(ulong value) {
+        return value;
+    }
+
+    public override ulong Read(BigEndianStream stream) {
+        return stream.ReadULong();
+    }
+
+    public override ulong Lower(ulong value) {
+        return value;
+    }
+
+    public override int AllocationSize(ulong value) {
+        return 8;
+    }
+
+    public override void Write(ulong value, BigEndianStream stream) {
+        stream.WriteULong(value);
     }
 }
 
@@ -2288,17 +2524,28 @@ class FfiConverterString: FfiConverter<string, RustBuffer> {
 internal interface IDownloaderClient {
     /// <exception cref="FfiException"></exception>
     void CancelJob(string @jobId);
+    void CheckForAppUpdate(bool @userInitiated);
     void ClearFinishedJobs();
     /// <exception cref="FfiException"></exception>
     void ClearHistory();
+    string CurrentAppVersion();
     /// <exception cref="FfiException"></exception>
     void DeleteHistoryEntry(string @id);
     DownloadTarget? DetectTarget(string @url);
     /// <exception cref="FfiException"></exception>
+    void DownloadAppUpdate();
+    /// <exception cref="FfiException"></exception>
     JobSnapshot EnqueueDownload(DownloadRequestDto @request);
+    AppUpdateState GetAppUpdateState();
     JobSnapshot? GetJob(string @jobId);
     AppSettingsDto GetSettings();
     SidecarStatusDto GetSidecarStatus();
+    /// <summary>
+    /// Blocking: call off the UI thread. On success shut down, relaunch `relaunch_path`
+    /// (if any) and quit.
+    /// </summary>
+    /// <exception cref="FfiException"></exception>
+    AppUpdateInstallResult InstallAppUpdate();
     /// <exception cref="FfiException"></exception>
     HistoryEntryDto[] ListHistory(uint @limit);
     JobSnapshot[] ListJobs();
@@ -2310,6 +2557,13 @@ internal interface IDownloaderClient {
     /// <exception cref="FfiException"></exception>
     string SetOutputDir(string @outputDir);
     void Shutdown();
+    /// <exception cref="FfiException"></exception>
+    void SkipAppUpdateVersion(string @version);
+    /// <summary>
+    /// Call once after the main window is shown: launch check (after a short delay) plus
+    /// periodic re-checks, honoring `auto_check_app_updates`.
+    /// </summary>
+    void StartAutomaticAppUpdateChecks();
     BrowserInfo[] SupportedBrowsers();
     /// <exception cref="FfiException"></exception>
     void TriggerYtDlpUpdate();
@@ -2420,6 +2674,15 @@ internal class DownloaderClient : IDownloaderClient, IDisposable {
     
     
     
+    public void CheckForAppUpdate(bool @userInitiated) {
+        CallWithPointer(thisPtr =>
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_downloader_ffi_fn_method_downloaderclient_check_for_app_update(thisPtr, FfiConverterBoolean.INSTANCE.Lower(@userInitiated), ref _status)
+));
+    }
+    
+    
+    
     public void ClearFinishedJobs() {
         CallWithPointer(thisPtr =>
     _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
@@ -2437,6 +2700,14 @@ internal class DownloaderClient : IDownloaderClient, IDisposable {
 ));
     }
     
+    
+    
+    public string CurrentAppVersion() {
+        return CallWithPointer(thisPtr => FfiConverterString.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_downloader_ffi_fn_method_downloaderclient_current_app_version(thisPtr,  ref _status)
+)));
+    }
     
     
     /// <exception cref="FfiException"></exception>
@@ -2458,10 +2729,28 @@ internal class DownloaderClient : IDownloaderClient, IDisposable {
     
     
     /// <exception cref="FfiException"></exception>
+    public void DownloadAppUpdate() {
+        CallWithPointer(thisPtr =>
+    _UniffiHelpers.RustCallWithError(FfiConverterTypeFfiError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_downloader_ffi_fn_method_downloaderclient_download_app_update(thisPtr,  ref _status)
+));
+    }
+    
+    
+    
+    /// <exception cref="FfiException"></exception>
     public JobSnapshot EnqueueDownload(DownloadRequestDto @request) {
         return CallWithPointer(thisPtr => FfiConverterTypeJobSnapshot.INSTANCE.Lift(
     _UniffiHelpers.RustCallWithError(FfiConverterTypeFfiError.INSTANCE, (ref UniffiRustCallStatus _status) =>
     _UniFFILib.uniffi_downloader_ffi_fn_method_downloaderclient_enqueue_download(thisPtr, FfiConverterTypeDownloadRequestDto.INSTANCE.Lower(@request), ref _status)
+)));
+    }
+    
+    
+    public AppUpdateState GetAppUpdateState() {
+        return CallWithPointer(thisPtr => FfiConverterTypeAppUpdateState.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_downloader_ffi_fn_method_downloaderclient_get_app_update_state(thisPtr,  ref _status)
 )));
     }
     
@@ -2486,6 +2775,19 @@ internal class DownloaderClient : IDownloaderClient, IDisposable {
         return CallWithPointer(thisPtr => FfiConverterTypeSidecarStatusDto.INSTANCE.Lift(
     _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
     _UniFFILib.uniffi_downloader_ffi_fn_method_downloaderclient_get_sidecar_status(thisPtr,  ref _status)
+)));
+    }
+    
+    
+    /// <summary>
+    /// Blocking: call off the UI thread. On success shut down, relaunch `relaunch_path`
+    /// (if any) and quit.
+    /// </summary>
+    /// <exception cref="FfiException"></exception>
+    public AppUpdateInstallResult InstallAppUpdate() {
+        return CallWithPointer(thisPtr => FfiConverterTypeAppUpdateInstallResult.INSTANCE.Lift(
+    _UniffiHelpers.RustCallWithError(FfiConverterTypeFfiError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_downloader_ffi_fn_method_downloaderclient_install_app_update(thisPtr,  ref _status)
 )));
     }
     
@@ -2548,6 +2850,29 @@ internal class DownloaderClient : IDownloaderClient, IDisposable {
         CallWithPointer(thisPtr =>
     _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
     _UniFFILib.uniffi_downloader_ffi_fn_method_downloaderclient_shutdown(thisPtr,  ref _status)
+));
+    }
+    
+    
+    
+    /// <exception cref="FfiException"></exception>
+    public void SkipAppUpdateVersion(string @version) {
+        CallWithPointer(thisPtr =>
+    _UniffiHelpers.RustCallWithError(FfiConverterTypeFfiError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_downloader_ffi_fn_method_downloaderclient_skip_app_update_version(thisPtr, FfiConverterString.INSTANCE.Lower(@version), ref _status)
+));
+    }
+    
+    
+    
+    /// <summary>
+    /// Call once after the main window is shown: launch check (after a short delay) plus
+    /// periodic re-checks, honoring `auto_check_app_updates`.
+    /// </summary>
+    public void StartAutomaticAppUpdateChecks() {
+        CallWithPointer(thisPtr =>
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_downloader_ffi_fn_method_downloaderclient_start_automatic_app_update_checks(thisPtr,  ref _status)
 ));
     }
     
@@ -2619,7 +2944,8 @@ internal record AppSettingsDto (
     byte MaxConcurrentDownloads, 
     bool AutoCheckYtDlpUpdates, 
     bool AutoDetectUrlTarget, 
-    bool AllowSystemBinaries
+    bool AllowSystemBinaries, 
+    bool AutoCheckAppUpdates
 ) {
 }
 
@@ -2636,7 +2962,8 @@ class FfiConverterTypeAppSettingsDto: FfiConverterRustBuffer<AppSettingsDto> {
             MaxConcurrentDownloads: FfiConverterUInt8.INSTANCE.Read(stream),
             AutoCheckYtDlpUpdates: FfiConverterBoolean.INSTANCE.Read(stream),
             AutoDetectUrlTarget: FfiConverterBoolean.INSTANCE.Read(stream),
-            AllowSystemBinaries: FfiConverterBoolean.INSTANCE.Read(stream)
+            AllowSystemBinaries: FfiConverterBoolean.INSTANCE.Read(stream),
+            AutoCheckAppUpdates: FfiConverterBoolean.INSTANCE.Read(stream)
         );
     }
 
@@ -2650,7 +2977,8 @@ class FfiConverterTypeAppSettingsDto: FfiConverterRustBuffer<AppSettingsDto> {
             + FfiConverterUInt8.INSTANCE.AllocationSize(value.MaxConcurrentDownloads)
             + FfiConverterBoolean.INSTANCE.AllocationSize(value.AutoCheckYtDlpUpdates)
             + FfiConverterBoolean.INSTANCE.AllocationSize(value.AutoDetectUrlTarget)
-            + FfiConverterBoolean.INSTANCE.AllocationSize(value.AllowSystemBinaries);
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.AllowSystemBinaries)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.AutoCheckAppUpdates);
     }
 
     public override void Write(AppSettingsDto value, BigEndianStream stream) {
@@ -2663,6 +2991,90 @@ class FfiConverterTypeAppSettingsDto: FfiConverterRustBuffer<AppSettingsDto> {
             FfiConverterBoolean.INSTANCE.Write(value.AutoCheckYtDlpUpdates, stream);
             FfiConverterBoolean.INSTANCE.Write(value.AutoDetectUrlTarget, stream);
             FfiConverterBoolean.INSTANCE.Write(value.AllowSystemBinaries, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.AutoCheckAppUpdates, stream);
+    }
+}
+
+
+
+/// <summary>
+/// Mirrors `downloader_core::AppUpdateInfo` (see docs/specs/APP_UPDATES.md).
+/// </summary>
+internal record AppUpdateInfo (
+    string CurrentVersion, 
+    string LatestVersion, 
+    string ReleaseNotes, 
+    string ReleaseUrl, 
+    string? PublishedAt, 
+    ulong? AssetSize, 
+    bool CanAutoInstall
+) {
+}
+
+class FfiConverterTypeAppUpdateInfo: FfiConverterRustBuffer<AppUpdateInfo> {
+    public static FfiConverterTypeAppUpdateInfo INSTANCE = new FfiConverterTypeAppUpdateInfo();
+
+    public override AppUpdateInfo Read(BigEndianStream stream) {
+        return new AppUpdateInfo(
+            CurrentVersion: FfiConverterString.INSTANCE.Read(stream),
+            LatestVersion: FfiConverterString.INSTANCE.Read(stream),
+            ReleaseNotes: FfiConverterString.INSTANCE.Read(stream),
+            ReleaseUrl: FfiConverterString.INSTANCE.Read(stream),
+            PublishedAt: FfiConverterOptionalString.INSTANCE.Read(stream),
+            AssetSize: FfiConverterOptionalUInt64.INSTANCE.Read(stream),
+            CanAutoInstall: FfiConverterBoolean.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(AppUpdateInfo value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.CurrentVersion)
+            + FfiConverterString.INSTANCE.AllocationSize(value.LatestVersion)
+            + FfiConverterString.INSTANCE.AllocationSize(value.ReleaseNotes)
+            + FfiConverterString.INSTANCE.AllocationSize(value.ReleaseUrl)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.PublishedAt)
+            + FfiConverterOptionalUInt64.INSTANCE.AllocationSize(value.AssetSize)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.CanAutoInstall);
+    }
+
+    public override void Write(AppUpdateInfo value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.CurrentVersion, stream);
+            FfiConverterString.INSTANCE.Write(value.LatestVersion, stream);
+            FfiConverterString.INSTANCE.Write(value.ReleaseNotes, stream);
+            FfiConverterString.INSTANCE.Write(value.ReleaseUrl, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.PublishedAt, stream);
+            FfiConverterOptionalUInt64.INSTANCE.Write(value.AssetSize, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.CanAutoInstall, stream);
+    }
+}
+
+
+
+/// <summary>
+/// After a successful `install_app_update` the UI must quit; when `relaunch_path` is set it
+/// launches that path first (macOS `.app` / Linux AppImage). Windows' installer relaunches itself.
+/// </summary>
+internal record AppUpdateInstallResult (
+    string? RelaunchPath
+) {
+}
+
+class FfiConverterTypeAppUpdateInstallResult: FfiConverterRustBuffer<AppUpdateInstallResult> {
+    public static FfiConverterTypeAppUpdateInstallResult INSTANCE = new FfiConverterTypeAppUpdateInstallResult();
+
+    public override AppUpdateInstallResult Read(BigEndianStream stream) {
+        return new AppUpdateInstallResult(
+            RelaunchPath: FfiConverterOptionalString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(AppUpdateInstallResult value) {
+        return 0
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.RelaunchPath);
+    }
+
+    public override void Write(AppUpdateInstallResult value, BigEndianStream stream) {
+            FfiConverterOptionalString.INSTANCE.Write(value.RelaunchPath, stream);
     }
 }
 
@@ -3002,6 +3414,168 @@ class FfiConverterTypeToolVersionInfo: FfiConverterRustBuffer<ToolVersionInfo> {
 
 
 
+internal record AppUpdateState {
+    
+    public record Idle: AppUpdateState {}
+    
+    
+    public record Checking: AppUpdateState {}
+    
+    
+    public record UpToDate (
+        string CurrentVersion
+    ) : AppUpdateState {}
+    
+    public record Available (
+        AppUpdateInfo Info
+    ) : AppUpdateState {}
+    
+    public record Downloading (
+        AppUpdateInfo Info,
+        ulong DownloadedBytes,
+        ulong? TotalBytes
+    ) : AppUpdateState {}
+    
+    public record ReadyToInstall (
+        AppUpdateInfo Info
+    ) : AppUpdateState {}
+    
+    public record Installing (
+        AppUpdateInfo Info
+    ) : AppUpdateState {}
+    
+    public record Failed (
+        string Message,
+        AppUpdateInfo? Info
+    ) : AppUpdateState {}
+    
+
+    
+}
+
+class FfiConverterTypeAppUpdateState : FfiConverterRustBuffer<AppUpdateState>{
+    public static FfiConverterRustBuffer<AppUpdateState> INSTANCE = new FfiConverterTypeAppUpdateState();
+
+    public override AppUpdateState Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1:
+                return new AppUpdateState.Idle(
+                );
+            case 2:
+                return new AppUpdateState.Checking(
+                );
+            case 3:
+                return new AppUpdateState.UpToDate(
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            case 4:
+                return new AppUpdateState.Available(
+                    FfiConverterTypeAppUpdateInfo.INSTANCE.Read(stream)
+                );
+            case 5:
+                return new AppUpdateState.Downloading(
+                    FfiConverterTypeAppUpdateInfo.INSTANCE.Read(stream),
+                    FfiConverterUInt64.INSTANCE.Read(stream),
+                    FfiConverterOptionalUInt64.INSTANCE.Read(stream)
+                );
+            case 6:
+                return new AppUpdateState.ReadyToInstall(
+                    FfiConverterTypeAppUpdateInfo.INSTANCE.Read(stream)
+                );
+            case 7:
+                return new AppUpdateState.Installing(
+                    FfiConverterTypeAppUpdateInfo.INSTANCE.Read(stream)
+                );
+            case 8:
+                return new AppUpdateState.Failed(
+                    FfiConverterString.INSTANCE.Read(stream),
+                    FfiConverterOptionalTypeAppUpdateInfo.INSTANCE.Read(stream)
+                );
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeAppUpdateState.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(AppUpdateState value) {
+        switch (value) {
+            case AppUpdateState.Idle variant_value:
+                return 4;
+            case AppUpdateState.Checking variant_value:
+                return 4;
+            case AppUpdateState.UpToDate variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.CurrentVersion);
+            case AppUpdateState.Available variant_value:
+                return 4
+                    + FfiConverterTypeAppUpdateInfo.INSTANCE.AllocationSize(variant_value.Info);
+            case AppUpdateState.Downloading variant_value:
+                return 4
+                    + FfiConverterTypeAppUpdateInfo.INSTANCE.AllocationSize(variant_value.Info)
+                    + FfiConverterUInt64.INSTANCE.AllocationSize(variant_value.DownloadedBytes)
+                    + FfiConverterOptionalUInt64.INSTANCE.AllocationSize(variant_value.TotalBytes);
+            case AppUpdateState.ReadyToInstall variant_value:
+                return 4
+                    + FfiConverterTypeAppUpdateInfo.INSTANCE.AllocationSize(variant_value.Info);
+            case AppUpdateState.Installing variant_value:
+                return 4
+                    + FfiConverterTypeAppUpdateInfo.INSTANCE.AllocationSize(variant_value.Info);
+            case AppUpdateState.Failed variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Message)
+                    + FfiConverterOptionalTypeAppUpdateInfo.INSTANCE.AllocationSize(variant_value.Info);
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeAppUpdateState.AllocationSize()", value));
+        }
+    }
+
+    public override void Write(AppUpdateState value, BigEndianStream stream) {
+        switch (value) {
+            case AppUpdateState.Idle variant_value:
+                stream.WriteInt(1);
+                break;
+            case AppUpdateState.Checking variant_value:
+                stream.WriteInt(2);
+                break;
+            case AppUpdateState.UpToDate variant_value:
+                stream.WriteInt(3);
+                FfiConverterString.INSTANCE.Write(variant_value.CurrentVersion, stream);
+                break;
+            case AppUpdateState.Available variant_value:
+                stream.WriteInt(4);
+                FfiConverterTypeAppUpdateInfo.INSTANCE.Write(variant_value.Info, stream);
+                break;
+            case AppUpdateState.Downloading variant_value:
+                stream.WriteInt(5);
+                FfiConverterTypeAppUpdateInfo.INSTANCE.Write(variant_value.Info, stream);
+                FfiConverterUInt64.INSTANCE.Write(variant_value.DownloadedBytes, stream);
+                FfiConverterOptionalUInt64.INSTANCE.Write(variant_value.TotalBytes, stream);
+                break;
+            case AppUpdateState.ReadyToInstall variant_value:
+                stream.WriteInt(6);
+                FfiConverterTypeAppUpdateInfo.INSTANCE.Write(variant_value.Info, stream);
+                break;
+            case AppUpdateState.Installing variant_value:
+                stream.WriteInt(7);
+                FfiConverterTypeAppUpdateInfo.INSTANCE.Write(variant_value.Info, stream);
+                break;
+            case AppUpdateState.Failed variant_value:
+                stream.WriteInt(8);
+                FfiConverterString.INSTANCE.Write(variant_value.Message, stream);
+                FfiConverterOptionalTypeAppUpdateInfo.INSTANCE.Write(variant_value.Info, stream);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeAppUpdateState.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
 internal enum BrowserKind: int {
     Firefox,
     Chrome,
@@ -3213,6 +3787,10 @@ internal record DownloaderEvent {
     public record HistoryChanged: DownloaderEvent {}
     
     
+    public record AppUpdateStateChanged (
+        AppUpdateState State
+    ) : DownloaderEvent {}
+    
 
     
 }
@@ -3252,6 +3830,10 @@ class FfiConverterTypeDownloaderEvent : FfiConverterRustBuffer<DownloaderEvent>{
             case 7:
                 return new DownloaderEvent.HistoryChanged(
                 );
+            case 8:
+                return new DownloaderEvent.AppUpdateStateChanged(
+                    FfiConverterTypeAppUpdateState.INSTANCE.Read(stream)
+                );
             default:
                 throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeDownloaderEvent.Read()", value));
         }
@@ -3281,6 +3863,9 @@ class FfiConverterTypeDownloaderEvent : FfiConverterRustBuffer<DownloaderEvent>{
                     + FfiConverterTypeAppSettingsDto.INSTANCE.AllocationSize(variant_value.Settings);
             case DownloaderEvent.HistoryChanged variant_value:
                 return 4;
+            case DownloaderEvent.AppUpdateStateChanged variant_value:
+                return 4
+                    + FfiConverterTypeAppUpdateState.INSTANCE.AllocationSize(variant_value.State);
             default:
                 throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeDownloaderEvent.AllocationSize()", value));
         }
@@ -3316,6 +3901,10 @@ class FfiConverterTypeDownloaderEvent : FfiConverterRustBuffer<DownloaderEvent>{
                 break;
             case DownloaderEvent.HistoryChanged variant_value:
                 stream.WriteInt(7);
+                break;
+            case DownloaderEvent.AppUpdateStateChanged variant_value:
+                stream.WriteInt(8);
+                FfiConverterTypeAppUpdateState.INSTANCE.Write(variant_value.State, stream);
                 break;
             default:
                 throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeDownloaderEvent.Write()", value));
@@ -3924,6 +4513,37 @@ class FfiConverterOptionalUInt32: FfiConverterRustBuffer<uint?> {
 
 
 
+class FfiConverterOptionalUInt64: FfiConverterRustBuffer<ulong?> {
+    public static FfiConverterOptionalUInt64 INSTANCE = new FfiConverterOptionalUInt64();
+
+    public override ulong? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterUInt64.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(ulong? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterUInt64.INSTANCE.AllocationSize((ulong)value);
+        }
+    }
+
+    public override void Write(ulong? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterUInt64.INSTANCE.Write((ulong)value, stream);
+        }
+    }
+}
+
+
+
+
 class FfiConverterOptionalFloat: FfiConverterRustBuffer<float?> {
     public static FfiConverterOptionalFloat INSTANCE = new FfiConverterOptionalFloat();
 
@@ -3979,6 +4599,37 @@ class FfiConverterOptionalString: FfiConverterRustBuffer<string?> {
         } else {
             stream.WriteByte(1);
             FfiConverterString.INSTANCE.Write((string)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalTypeAppUpdateInfo: FfiConverterRustBuffer<AppUpdateInfo?> {
+    public static FfiConverterOptionalTypeAppUpdateInfo INSTANCE = new FfiConverterOptionalTypeAppUpdateInfo();
+
+    public override AppUpdateInfo? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeAppUpdateInfo.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(AppUpdateInfo? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeAppUpdateInfo.INSTANCE.AllocationSize((AppUpdateInfo)value);
+        }
+    }
+
+    public override void Write(AppUpdateInfo? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeAppUpdateInfo.INSTANCE.Write((AppUpdateInfo)value, stream);
         }
     }
 }

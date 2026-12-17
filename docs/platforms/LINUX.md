@@ -32,9 +32,10 @@ apps/linux/
 ├── src/
 │   ├── lib.rs                               # Crate root (exports GTK-free state::{desktop,model} for cross-OS unit testing)
 │   ├── main.rs                              # gtk::Application init, GResource registration
-│   ├── app.rs                               # UniversalDownloaderApp shell (AppearanceMonitor, actions, shortcuts, shutdown hook)
+│   ├── app.rs                               # UniversalDownloaderApp shell (AppearanceMonitor, actions, shortcuts, shutdown hook, post-update AppImage relaunch)
 │   ├── state/
 │   │   ├── mod.rs
+│   │   ├── app_update.rs                    # GTK-free self-update presenter: banner message/actions, Preferences status line
 │   │   ├── desktop.rs                       # GTK-free DE detection (`DesktopEnvironment`), chrome policy & WCAG AA portal accent math
 │   │   ├── model.rs                         # GTK-free presenter model (QueueFilter, restrained log classifier, Firefox retry, reveal fallback)
 │   │   ├── bridge.rs                        # Subscribes to DownloaderService events -> async-channel -> glib MainContext
@@ -47,8 +48,9 @@ apps/linux/
 │   │   ├── advanced_cookies.rs              # Quiet inline GtkExpander + GtkDropDowns for alternate browser & cookies.txt with mutual exclusivity
 │   │   ├── status_card.rs                   # Minimal Transfer Status: quiet Idle line / active 28pt tabular %, flat 4px bar, 1 meta line, error notice
 │   │   ├── queue_section.rs                 # Collapsible Downloads sidebar: underline All · Active · History tabs, Clear, airy hairline-separated rows
+│   │   ├── update_banner.rs                 # Self-update banner (Revealer + accent-tinted card, progress bar, action buttons)
 │   │   ├── activity_log.rs                  # Quiet bottom GtkExpander + flat monospace GtkTextView with error/warning TextTags + Copy overlay button
-│   │   └── preferences_dialog.rs            # DE-adaptive GtkWindow Preferences (General + Tools, GNOME CSD vs SSD native titlebar)
+│   │   └── preferences_dialog.rs            # DE-adaptive GtkWindow Preferences (General + Tools incl. App Updates group, GNOME CSD vs SSD native titlebar)
 │   └── platform/
 │       ├── mod.rs
 │       ├── desktop.rs                       # Live XDG Desktop Portal `org.freedesktop.portal.Settings` monitor (`color-scheme`, `accent-color`, `contrast`, `reduced-motion`)
@@ -163,6 +165,8 @@ Linux users expect clean distribution options. Each format has distinct trade-of
 | **`.deb` / `.rpm` (Optional v1.1)** | Native distro package managers | Bundles `yt-dlp` + `deno` in `/usr/lib/dabbler/bin` and declares `libgtk-4-1 (>= 4.14)` & `ffmpeg` dependency (zero Libadwaita dependency) | **Full native access** to all browser profiles. |
 
 > **Current GitHub Releases**: `.github/workflows/release.yml` ships `Dabbler-<version>-x86_64.AppImage` (built by `.github/workflows/linux.yml` via `apps/linux/packaging/appimage/build-appimage.sh`). `aarch64` AppImages and Flatpak are not published yet.
+
+> **App self-update** ([APP_UPDATES.md](../specs/APP_UPDATES.md)): only the AppImage updates itself. When `$APPIMAGE` points at a file in a writable folder, **Update** downloads the new `Dabbler-<version>-x86_64.AppImage`, checks it against `SHA256SUMS`, and renames it over `$APPIMAGE`. **Restart to update** then quits GTK, and `UniversalDownloaderApp::run` launches the replaced file once `app.run()` returns. That ordering is needed because GApplication uniqueness would otherwise hand activation back to the dying instance. Entries under the old `$APPDIR` are removed from `PATH` and `XDG_DATA_DIRS` first. Source, `cargo install`, `.deb` and Flatpak builds are notify-only: the banner's **Download** button opens the release page. Debug builds honor `DABBLER_UPDATE_FEED_URL` to test against a local fake feed.
 
 > **Recommendation for v1 Release**: Ship **AppImage** (zero sandbox friction for Firefox/Chromium cookies across every distro) **and** **Flatpak** (with read-only Firefox profile permission + GTK4 theme passthrough + documented Flatseal instructions for Chromium browsers in the UI help note).
 

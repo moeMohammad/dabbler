@@ -1,6 +1,6 @@
 use downloader_core::{self as core, EventListener};
 
-use crate::types::{AppSettingsDto, JobSnapshot, SidecarStatusDto};
+use crate::types::{AppSettingsDto, AppUpdateState, JobSnapshot, SidecarStatusDto};
 
 #[derive(Clone, Debug, PartialEq, uniffi::Enum)]
 pub enum DownloaderEvent {
@@ -11,6 +11,7 @@ pub enum DownloaderEvent {
     SidecarStatusChanged { status: SidecarStatusDto },
     SettingsChanged { settings: AppSettingsDto },
     HistoryChanged,
+    AppUpdateStateChanged { state: AppUpdateState },
 }
 
 impl From<core::DownloaderEvent> for DownloaderEvent {
@@ -33,6 +34,9 @@ impl From<core::DownloaderEvent> for DownloaderEvent {
                 settings: settings.into(),
             },
             core::DownloaderEvent::HistoryChanged => Self::HistoryChanged,
+            core::DownloaderEvent::AppUpdateStateChanged { state } => Self::AppUpdateStateChanged {
+                state: state.into(),
+            },
         }
     }
 }

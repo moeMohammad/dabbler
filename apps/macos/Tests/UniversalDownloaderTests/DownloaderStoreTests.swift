@@ -21,6 +21,17 @@ final class MockDownloaderClient: DownloaderCore.DownloaderClientProtocol, @unch
     var shutdownCalls = 0
     var setOutputDirError: FfiError?
 
+    // App self-update
+    var appVersion = "1.2.0"
+    var appUpdateState: AppUpdateState = .idle
+    var startAutomaticAppUpdateChecksCalls = 0
+    var checkForAppUpdateCalls: [Bool] = []
+    var downloadAppUpdateCalls = 0
+    var downloadAppUpdateError: FfiError?
+    var installAppUpdateCalls = 0
+    var installAppUpdateResult: Result<AppUpdateInstallResult, FfiError> = .success(AppUpdateInstallResult(relaunchPath: nil))
+    var skippedAppVersions: [String] = []
+
     init(
         settings: AppSettingsDto = AppSettingsDto(
             outputDir: "/Users/test/Downloads",
@@ -31,7 +42,8 @@ final class MockDownloaderClient: DownloaderCore.DownloaderClientProtocol, @unch
             maxConcurrentDownloads: 1,
             autoCheckYtDlpUpdates: true,
             autoDetectUrlTarget: true,
-            allowSystemBinaries: false
+            allowSystemBinaries: false,
+            autoCheckAppUpdates: true
         ),
         browsers: [BrowserInfo] = [
             BrowserInfo(kind: .firefox, displayName: "Firefox", detected: true),
@@ -53,6 +65,42 @@ final class MockDownloaderClient: DownloaderCore.DownloaderClientProtocol, @unch
 
     func cancelJob(jobId: String) throws {
         cancelledJobIds.append(jobId)
+    }
+
+    func checkForAppUpdate(userInitiated: Bool) {
+        checkForAppUpdateCalls.append(userInitiated)
+    }
+
+    func currentAppVersion() -> String {
+        appVersion
+    }
+
+    func downloadAppUpdate() throws {
+        downloadAppUpdateCalls += 1
+        if let downloadAppUpdateError {
+            throw downloadAppUpdateError
+        }
+        if let info = appUpdateState.updateInfo {
+            appUpdateState = .downloading(info: info, downloadedBytes: 0, totalBytes: info.assetSize)
+        }
+    }
+
+    func getAppUpdateState() -> AppUpdateState {
+        appUpdateState
+    }
+
+    func installAppUpdate() throws -> AppUpdateInstallResult {
+        installAppUpdateCalls += 1
+        return try installAppUpdateResult.get()
+    }
+
+    func skipAppUpdateVersion(version: String) throws {
+        skippedAppVersions.append(version)
+        appUpdateState = .idle
+    }
+
+    func startAutomaticAppUpdateChecks() {
+        startAutomaticAppUpdateChecksCalls += 1
     }
 
     func clearFinishedJobs() {
@@ -174,6 +222,9 @@ final class SpyPlatformBridge: PlatformBridge {
     var appliedThemes: [ThemePreference] = []
     var announcements: [String] = []
     var openedFDACount = 0
+    var openedURLs: [URL] = []
+    var infoAlerts: [(title: String, message: String)] = []
+    var relaunchRequests: [String?] = []
 
     func pickOutputDirectory(initialPath: String?) -> String? { pickedOutputDir }
     func pickCookieFile(initialPath: String?) -> String? { pickedCookieFile }
@@ -192,6 +243,9 @@ final class SpyPlatformBridge: PlatformBridge {
     func copyToClipboard(_ text: String) { copiedStrings.append(text) }
     func applyAppearance(_ theme: ThemePreference) { appliedThemes.append(theme) }
     func announceAccessibility(_ message: String) { announcements.append(message) }
+    func openExternalURL(_ url: URL) { openedURLs.append(url) }
+    func presentInfoAlert(title: String, message: String) { infoAlerts.append((title, message)) }
+    func relaunchAndTerminate(relaunchPath: String?) { relaunchRequests.append(relaunchPath) }
 }
 
 extension JobSnapshot {

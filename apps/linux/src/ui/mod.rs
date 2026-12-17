@@ -5,4 +5,5 @@ pub mod hero_card;
 pub mod preferences_dialog;
 pub mod queue_section;
 pub mod status_card;
+pub mod update_banner;
 pub mod window;

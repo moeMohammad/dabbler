@@ -5,6 +5,13 @@ struct AppCommands: Commands {
     @Bindable var store: DownloaderStore
 
     var body: some Commands {
+        CommandGroup(after: .appInfo) {
+            Button("Check for Updates…") {
+                store.checkForAppUpdates(userInitiated: true, reportResultInAlert: true)
+            }
+            .disabled(!store.canCheckForAppUpdates)
+        }
+
         CommandGroup(after: .newItem) {
             Button("Choose Output Folder…") {
                 store.chooseOutputFolder()

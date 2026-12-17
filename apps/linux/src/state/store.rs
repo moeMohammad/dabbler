@@ -9,10 +9,12 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use downloader_core::{
-    AppSettings, BrowserKind, DownloadTarget, DownloaderEvent, DownloaderService, JobSnapshot,
-    JobState, SidecarHealth, ThemePreference, VideoResolution, YouTubeMode,
+    AppSettings, AppUpdateState, BrowserKind, CoreError, DownloadTarget, DownloaderEvent,
+    DownloaderService, JobSnapshot, JobState, SidecarHealth, ThemePreference, VideoResolution,
+    YouTubeMode,
 };
 
+use crate::state::app_update::state_info;
 use crate::state::model::{
     detect_bundled_bin_dir, is_running_in_flatpak, toggle_theme_preference, AdvancedCookieMode,
     QueueFilter, UiModel,
@@ -21,6 +23,8 @@ use crate::state::model::{
 type StateListener = Box<dyn Fn(&UiModel) -> bool>;
 type ToastHandler = Box<dyn Fn(&str)>;
 type NotificationHandler = Box<dyn Fn(&JobSnapshot)>;
+/// Quits the app after a successful self-update install, relaunching the given path afterwards.
+type QuitForUpdateHandler = Box<dyn Fn(Option<String>)>;
 
 pub struct DownloaderStore {
     service: Arc<DownloaderService>,
@@ -28,6 +32,7 @@ pub struct DownloaderStore {
     listeners: RefCell<Vec<StateListener>>,
     toast_handler: RefCell<Option<ToastHandler>>,
     notification_handler: RefCell<Option<NotificationHandler>>,
+    quit_for_update_handler: RefCell<Option<QuitForUpdateHandler>>,
     notified_terminal_jobs: RefCell<HashSet<String>>,
     was_updating_sidecars: Cell<bool>,
 }
@@ -69,6 +74,7 @@ impl DownloaderStore {
             listeners: RefCell::new(Vec::new()),
             toast_handler: RefCell::new(None),
             notification_handler: RefCell::new(None),
+            quit_for_update_handler: RefCell::new(None),
             notified_terminal_jobs: RefCell::new(HashSet::new()),
             was_updating_sidecars: Cell::new(false),
         })
@@ -111,6 +117,13 @@ impl DownloaderStore {
         F: Fn(&JobSnapshot) + 'static,
     {
         *self.notification_handler.borrow_mut() = Some(Box::new(handler));
+    }
+
+    pub fn set_quit_for_update_handler<F>(&self, handler: F)
+    where
+        F: Fn(Option<String>) + 'static,
+    {
+        *self.quit_for_update_handler.borrow_mut() = Some(Box::new(handler));
     }
 
     pub fn snapshot(&self) -> UiModel {
@@ -174,6 +187,13 @@ impl DownloaderStore {
                 if let Ok(entries) = self.service.list_history(200) {
                     self.model.borrow_mut().history = entries;
                 }
+            }
+            DownloaderEvent::AppUpdateStateChanged { state } => {
+                let mut model = self.model.borrow_mut();
+                if !matches!(state, AppUpdateState::ReadyToInstall { .. }) {
+                    model.update_inline_error = None;
+                }
+                model.app_update = state;
             }
         }
 
@@ -520,6 +540,73 @@ impl DownloaderStore {
 
     pub fn refresh_sidecars(&self) {
         self.service.refresh_sidecars();
+    }
+
+    // -------------------------------------------------------------------------
+    // App self-update (docs/specs/APP_UPDATES.md)
+    // -------------------------------------------------------------------------
+
+    /// Launch + periodic automatic checks; idempotent in the core.
+    pub fn start_app_update_checks(&self) {
+        self.service.start_automatic_app_update_checks();
+    }
+
+    pub fn check_for_app_update(&self) {
+        self.model.borrow_mut().update_dismissed_version = None;
+        self.service.check_for_app_update(true);
+    }
+
+    pub fn download_app_update(&self) {
+        self.model.borrow_mut().update_inline_error = None;
+        if let Err(err) = self.service.download_app_update() {
+            self.emit_toast(&err.to_string());
+        }
+    }
+
+    pub fn skip_app_update_version(&self) {
+        let version = state_info(&self.model.borrow().app_update).map(|i| i.latest_version.clone());
+        if let Some(version) = version {
+            if let Err(err) = self.service.skip_app_update_version(version) {
+                self.emit_toast(&err.to_string());
+            }
+        }
+    }
+
+    pub fn dismiss_update_banner(&self) {
+        {
+            let mut model = self.model.borrow_mut();
+            model.update_dismissed_version =
+                state_info(&model.app_update).map(|i| i.latest_version.clone());
+        }
+        self.notify_all();
+    }
+
+    pub fn update_release_url(&self) -> Option<String> {
+        state_info(&self.model.borrow().app_update).map(|i| i.release_url.clone())
+    }
+
+    /// Install the verified update off the main thread; on success quit (and relaunch).
+    pub fn install_app_update(self: &Rc<Self>) {
+        let service = Arc::clone(&self.service);
+        let store = Rc::clone(self);
+        gtk::glib::spawn_future_local(async move {
+            let result = gtk::gio::spawn_blocking(move || service.install_app_update()).await;
+            match result {
+                Ok(Ok(outcome)) => {
+                    if let Some(handler) = store.quit_for_update_handler.borrow().as_ref() {
+                        handler(outcome.relaunch_path);
+                    }
+                }
+                Ok(Err(CoreError::AppUpdateBlocked(message))) => {
+                    store.model.borrow_mut().update_inline_error = Some(message);
+                    store.notify_all();
+                }
+                Ok(Err(_)) => {
+                    // The core already pushed `AppUpdateState::Failed` with the message.
+                }
+                Err(_) => store.emit_toast("Update install crashed unexpectedly."),
+            }
+        });
     }
 
     pub fn shutdown(&self) {

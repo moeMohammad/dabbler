@@ -406,6 +406,59 @@
                 <ToggleSwitch
                     Header="Check for yt-dlp updates automatically"
                     IsOn="{x:Bind ViewModel.AutoCheckYtDlpUpdates, Mode=TwoWay}" />
+
+                <Border Height="1" Background="{ThemeResource HairlineBorderBrush}" />
+
+                <!-- App Updates: Dabbler's own self-update (docs/specs/APP_UPDATES.md §5) -->
+                <StackPanel Spacing="8">
+                    <TextBlock
+                        Text="App Updates"
+                        FontSize="13"
+                        FontWeight="SemiBold"
+                        Foreground="{ThemeResource PrimaryTextBrush}" />
+
+                    <Grid ColumnSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock
+                            Grid.Column="0"
+                            Text="{x:Bind ViewModel.AppUpdate.VersionText, Mode=OneWay}"
+                            FontSize="13"
+                            Foreground="{ThemeResource PrimaryTextBrush}"
+                            IsTextSelectionEnabled="True"
+                            VerticalAlignment="Center" />
+
+                        <Button
+                            Grid.Column="1"
+                            Padding="10,5"
+                            CornerRadius="6"
+                            Command="{x:Bind ViewModel.AppUpdate.CheckForUpdatesCommand}"
+                            AutomationProperties.Name="Check for Dabbler updates">
+                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <ProgressRing
+                                    Width="12"
+                                    Height="12"
+                                    IsActive="{x:Bind ViewModel.AppUpdate.IsChecking, Mode=OneWay}"
+                                    Visibility="{x:Bind ViewModel.AppUpdate.IsChecking, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                <TextBlock Text="Check for Updates" FontSize="12.5" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+
+                    <TextBlock
+                        Text="{x:Bind ViewModel.AppUpdate.SettingsStatusText, Mode=OneWay}"
+                        FontSize="12"
+                        TextWrapping="Wrap"
+                        Foreground="{ThemeResource SecondaryTextBrush}"
+                        Visibility="{x:Bind ViewModel.AppUpdate.HasSettingsStatus, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+
+                    <ToggleSwitch
+                        Header="Check for Dabbler updates automatically"
+                        IsOn="{x:Bind ViewModel.AutoCheckAppUpdates, Mode=TwoWay}" />
+                </StackPanel>
             </StackPanel>
 
             <!-- Inline Save / Update Feedback -->

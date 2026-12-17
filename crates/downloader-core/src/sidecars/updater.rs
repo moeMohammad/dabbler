@@ -20,7 +20,16 @@ const DOWNLOAD_HTTP_TIMEOUT: Duration = Duration::from_secs(120);
 const USER_AGENT: &str = concat!("Dabbler/", env!("CARGO_PKG_VERSION"));
 
 fn build_http_client(timeout: Duration) -> Result<Client, CoreError> {
-    let mut builder = Client::builder().user_agent(USER_AGENT).timeout(timeout);
+    http_client_builder()
+        .timeout(timeout)
+        .build()
+        .map_err(|err| CoreError::SidecarUpdateFailed(format!("HTTP client error: {err}")))
+}
+
+/// Shared `reqwest` builder: Dabbler User-Agent plus any custom PEM CA bundle from
+/// `SSL_CERT_FILE` / `REQUESTS_CA_BUNDLE` / `CURL_CA_BUNDLE`. Callers add their own timeouts.
+pub(crate) fn http_client_builder() -> reqwest::ClientBuilder {
+    let mut builder = Client::builder().user_agent(USER_AGENT);
 
     // Explicitly load custom PEM CA bundles if configured via standard env vars
     // (covers corporate/developer HTTPS proxies on macOS, Windows, and Linux in addition to
@@ -42,11 +51,9 @@ fn build_http_client(timeout: Duration) -> Result<Client, CoreError> {
     }
 
     builder
-        .build()
-        .map_err(|err| CoreError::SidecarUpdateFailed(format!("HTTP client error: {err}")))
 }
 
-fn format_error_chain(err: &dyn std::error::Error) -> String {
+pub(crate) fn format_error_chain(err: &dyn std::error::Error) -> String {
     let mut parts = vec![err.to_string()];
     let mut current = err.source();
     while let Some(source) = current {

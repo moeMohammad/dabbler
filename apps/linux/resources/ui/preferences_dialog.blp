@@ -457,6 +457,95 @@ Gtk.Window preferences_dialog {
             margin-start: 24;
             margin-end: 24;
 
+            /* Group 0: Dabbler app self-updates (docs/specs/APP_UPDATES.md §5) */
+            Gtk.Box {
+              orientation: vertical;
+              spacing: 8;
+
+              Gtk.Label {
+                label: "App Updates";
+                xalign: 0;
+                styles ["prefs-group-title"]
+              }
+
+              Gtk.ListBox {
+                selection-mode: none;
+                styles ["prefs-group"]
+
+                Gtk.ListBoxRow {
+                  activatable: false;
+                  selectable: false;
+                  styles ["prefs-row"]
+
+                  child: Gtk.Box {
+                    orientation: horizontal;
+                    spacing: 8;
+
+                    Gtk.Box {
+                      orientation: vertical;
+                      spacing: 2;
+                      hexpand: true;
+                      valign: center;
+
+                      Gtk.Label pref_app_version_label {
+                        label: "Version";
+                        xalign: 0;
+                        styles ["prefs-row-title"]
+                      }
+
+                      Gtk.Label pref_app_update_status {
+                        label: "";
+                        xalign: 0;
+                        wrap: true;
+                        visible: false;
+                        styles ["prefs-row-subtitle"]
+                      }
+                    }
+
+                    Gtk.Button pref_check_app_update_btn {
+                      label: "Check for Updates";
+                      valign: center;
+                      styles ["matte-cta-sm"]
+                    }
+                  };
+                }
+
+                Gtk.ListBoxRow {
+                  activatable: false;
+                  selectable: false;
+                  styles ["prefs-row"]
+
+                  child: Gtk.Box {
+                    orientation: horizontal;
+                    spacing: 12;
+
+                    Gtk.Box {
+                      orientation: vertical;
+                      spacing: 2;
+                      hexpand: true;
+                      valign: center;
+
+                      Gtk.Label {
+                        label: "Check for Dabbler Updates Automatically";
+                        xalign: 0;
+                        styles ["prefs-row-title"]
+                      }
+
+                      Gtk.Label {
+                        label: "Get notified when a new version is released on GitHub";
+                        xalign: 0;
+                        styles ["prefs-row-subtitle"]
+                      }
+                    }
+
+                    Gtk.Switch pref_auto_check_app_updates_row {
+                      valign: center;
+                    }
+                  };
+                }
+              }
+            }
+
             /* Group 1: Managed Sidecars */
             Gtk.Box {
               orientation: vertical;

@@ -110,6 +110,53 @@ pub struct AppSettingsDto {
     pub auto_check_yt_dlp_updates: bool,
     pub auto_detect_url_target: bool,
     pub allow_system_binaries: bool,
+    pub auto_check_app_updates: bool,
+}
+
+/// Mirrors `downloader_core::AppUpdateInfo` (see docs/specs/APP_UPDATES.md).
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AppUpdateInfo {
+    pub current_version: String,
+    pub latest_version: String,
+    pub release_notes: String,
+    pub release_url: String,
+    pub published_at: Option<String>,
+    pub asset_size: Option<u64>,
+    pub can_auto_install: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum AppUpdateState {
+    Idle,
+    Checking,
+    UpToDate {
+        current_version: String,
+    },
+    Available {
+        info: AppUpdateInfo,
+    },
+    Downloading {
+        info: AppUpdateInfo,
+        downloaded_bytes: u64,
+        total_bytes: Option<u64>,
+    },
+    ReadyToInstall {
+        info: AppUpdateInfo,
+    },
+    Installing {
+        info: AppUpdateInfo,
+    },
+    Failed {
+        message: String,
+        info: Option<AppUpdateInfo>,
+    },
+}
+
+/// After a successful `install_app_update` the UI must quit; when `relaunch_path` is set it
+/// launches that path first (macOS `.app` / Linux AppImage). Windows' installer relaunches itself.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct AppUpdateInstallResult {
+    pub relaunch_path: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -453,6 +500,7 @@ impl From<core::AppSettings> for AppSettingsDto {
             auto_check_yt_dlp_updates: value.auto_check_yt_dlp_updates,
             auto_detect_url_target: value.auto_detect_url_target,
             allow_system_binaries: value.allow_system_binaries,
+            auto_check_app_updates: value.auto_check_app_updates,
         }
     }
 }
@@ -470,6 +518,61 @@ impl From<AppSettingsDto> for core::AppSettings {
             auto_check_yt_dlp_updates: value.auto_check_yt_dlp_updates,
             auto_detect_url_target: value.auto_detect_url_target,
             allow_system_binaries: value.allow_system_binaries,
+            auto_check_app_updates: value.auto_check_app_updates,
+            // Core-managed; `DownloaderService::update_settings` preserves the stored value.
+            skipped_app_version: None,
+        }
+    }
+}
+
+impl From<core::AppUpdateInfo> for AppUpdateInfo {
+    fn from(v: core::AppUpdateInfo) -> Self {
+        Self {
+            current_version: v.current_version,
+            latest_version: v.latest_version,
+            release_notes: v.release_notes,
+            release_url: v.release_url,
+            published_at: v.published_at,
+            asset_size: v.asset_size,
+            can_auto_install: v.can_auto_install,
+        }
+    }
+}
+
+impl From<core::AppUpdateState> for AppUpdateState {
+    fn from(v: core::AppUpdateState) -> Self {
+        match v {
+            core::AppUpdateState::Idle => Self::Idle,
+            core::AppUpdateState::Checking => Self::Checking,
+            core::AppUpdateState::UpToDate { current_version } => {
+                Self::UpToDate { current_version }
+            }
+            core::AppUpdateState::Available { info } => Self::Available { info: info.into() },
+            core::AppUpdateState::Downloading {
+                info,
+                downloaded_bytes,
+                total_bytes,
+            } => Self::Downloading {
+                info: info.into(),
+                downloaded_bytes,
+                total_bytes,
+            },
+            core::AppUpdateState::ReadyToInstall { info } => {
+                Self::ReadyToInstall { info: info.into() }
+            }
+            core::AppUpdateState::Installing { info } => Self::Installing { info: info.into() },
+            core::AppUpdateState::Failed { message, info } => Self::Failed {
+                message,
+                info: info.map(Into::into),
+            },
+        }
+    }
+}
+
+impl From<core::AppUpdateInstallResult> for AppUpdateInstallResult {
+    fn from(v: core::AppUpdateInstallResult) -> Self {
+        Self {
+            relaunch_path: v.relaunch_path,
         }
     }
 }
@@ -598,7 +701,10 @@ impl From<CoreError> for FfiError {
             | CoreError::SidecarCorrupt(message)
             | CoreError::SidecarUpdateFailed(message) => Self::SidecarUnavailable { message },
             CoreError::JobNotFound(message) => Self::JobNotFound { message },
-            CoreError::SidecarUpdateBlocked(message) => Self::UpdateBlocked { message },
+            CoreError::SidecarUpdateBlocked(message) | CoreError::AppUpdateBlocked(message) => {
+                Self::UpdateBlocked { message }
+            }
+            CoreError::AppUpdateFailed(message) => Self::Internal { message },
             CoreError::ExtractorFailed { message, hint } => {
                 let full_message = match hint {
                     Some(h) if !h.trim().is_empty() => format!("{message} ({h})"),

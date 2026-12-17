@@ -295,6 +295,13 @@ pub struct AppSettings {
     pub auto_detect_url_target: bool,
     #[serde(default)]
     pub allow_system_binaries: bool,
+    /// Check GitHub Releases for a newer Dabbler build on launch and periodically.
+    #[serde(default = "default_true")]
+    pub auto_check_app_updates: bool,
+    /// Version the user chose to skip; automatic checks stay quiet about it.
+    /// Core-managed (set via `skip_app_update_version`), not exposed through the FFI DTO.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skipped_app_version: Option<String>,
 }
 
 impl Default for AppSettings {
@@ -310,6 +317,8 @@ impl Default for AppSettings {
             auto_check_yt_dlp_updates: true,
             auto_detect_url_target: true,
             allow_system_binaries: false,
+            auto_check_app_updates: true,
+            skipped_app_version: None,
         }
     }
 }
@@ -403,6 +412,61 @@ pub enum DownloaderEvent {
     SidecarStatusChanged { status: SidecarStatus },
     SettingsChanged { settings: AppSettings },
     HistoryChanged,
+    AppUpdateStateChanged { state: AppUpdateState },
+}
+
+/// Details of a newer Dabbler release published on GitHub Releases.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AppUpdateInfo {
+    pub current_version: String,
+    pub latest_version: String,
+    /// Release body (Markdown) from GitHub.
+    pub release_notes: String,
+    /// Human-facing release page (`html_url`).
+    pub release_url: String,
+    pub published_at: Option<String>,
+    /// Size in bytes of the platform installer asset, when one exists.
+    pub asset_size: Option<u64>,
+    /// `true` when this build can download and install the update itself
+    /// (macOS `.app` in a writable folder, Windows Inno Setup install, Linux AppImage).
+    /// `false` means the UI should send the user to `release_url` instead.
+    pub can_auto_install: bool,
+}
+
+/// App self-update lifecycle, pushed to UIs via `DownloaderEvent::AppUpdateStateChanged`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum AppUpdateState {
+    Idle,
+    Checking,
+    UpToDate {
+        current_version: String,
+    },
+    Available {
+        info: AppUpdateInfo,
+    },
+    Downloading {
+        info: AppUpdateInfo,
+        downloaded_bytes: u64,
+        total_bytes: Option<u64>,
+    },
+    ReadyToInstall {
+        info: AppUpdateInfo,
+    },
+    Installing {
+        info: AppUpdateInfo,
+    },
+    Failed {
+        message: String,
+        info: Option<AppUpdateInfo>,
+    },
+}
+
+/// What the UI must do after `install_app_update` succeeds. The UI must always quit.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AppUpdateInstallResult {
+    /// Path to launch after this process exits (macOS `.app` bundle or Linux AppImage).
+    /// `None` on Windows: the silent installer relaunches Dabbler itself.
+    pub relaunch_path: Option<String>,
 }
 
 /// Push event callback implemented by platform UI bridges (Swift, C#, GTK4).

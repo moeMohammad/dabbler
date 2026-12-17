@@ -10,9 +10,9 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use downloader_core::{
-    AppSettings, BrowserInfo, BrowserKind, CookieConfig, DownloadRequest, DownloadTarget,
-    HistoryEntry, JobSnapshot, JobState, SidecarHealth, SidecarStatus, ThemePreference,
-    ToolVersionInfo, VideoResolution, YouTubeMode,
+    AppSettings, AppUpdateState, BrowserInfo, BrowserKind, CookieConfig, DownloadRequest,
+    DownloadTarget, HistoryEntry, JobSnapshot, JobState, SidecarHealth, SidecarStatus,
+    ThemePreference, ToolVersionInfo, VideoResolution, YouTubeMode,
 };
 
 pub const APP_ID: &str = "io.github.moemohammad.Dabbler";
@@ -170,6 +170,13 @@ pub struct UiModel {
     pub selected_log_job_id: Option<String>,
     pub activity_log_expanded: bool,
     pub is_flatpak: bool,
+    /// Self-update state from `DownloaderEvent::AppUpdateStateChanged` (`docs/specs/APP_UPDATES.md`).
+    pub app_update: AppUpdateState,
+    pub current_app_version: String,
+    /// Version whose banner the user closed this session.
+    pub update_dismissed_version: Option<String>,
+    /// Install refusal (e.g. active downloads) shown inside the banner.
+    pub update_inline_error: Option<String>,
 }
 
 impl UiModel {
@@ -208,6 +215,10 @@ impl UiModel {
             selected_log_job_id: None,
             activity_log_expanded: false,
             is_flatpak,
+            app_update: AppUpdateState::Idle,
+            current_app_version: downloader_core::CURRENT_APP_VERSION.to_string(),
+            update_dismissed_version: None,
+            update_inline_error: None,
         }
     }
 

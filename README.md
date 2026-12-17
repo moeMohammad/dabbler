@@ -35,6 +35,8 @@ Every `v*` tag (e.g. `v0.1.0`, or `v0.1.0-rc.1` for a pre-release) runs `.github
 | Linux x86_64 | `Dabbler-<version>-x86_64.AppImage` |
 | Checksums | `SHA256SUMS` |
 
+Once installed, Dabbler keeps itself current. It checks this page for new stable releases, shows a banner when one is out, and **Update → Restart to update** downloads, checksum-verifies and installs it in place. This covers the macOS app, the Windows installer and the Linux AppImage; the portable ZIP gets a link instead. See [docs/specs/APP_UPDATES.md](docs/specs/APP_UPDATES.md).
+
 To cut a release, run `python3 scripts/bump-version.py patch|minor|major` (updates every version-bearing file and `CHANGELOG.md`), commit, then `git tag v<version> && git push origin v<version>`; the workflow fails if the tag doesn't match the repo version. The full policy (which changes bump what, release candidates, hotfixes) is in [docs/specs/RELEASES_AND_VERSIONING.md](docs/specs/RELEASES_AND_VERSIONING.md).
 
 ## Installing on macOS
@@ -71,7 +73,8 @@ dabbler/
 │   ├── decisions/                      # Architecture Decision Records (ADRs)
 │   │   ├── README.md
 │   │   ├── 0001-native-uis-and-rust-core.md
-│   │   └── 0002-pure-gtk4-de-adaptive-linux-ui.md
+│   │   ├── 0002-pure-gtk4-de-adaptive-linux-ui.md
+│   │   └── 0003-core-owned-app-self-update.md
 │   ├── specs/                          # Core technical specifications
 │   │   ├── DOWNLOAD_ENGINE.md
 │   │   ├── COOKIES_AND_AUTH.md
@@ -79,6 +82,7 @@ dabbler/
 │   │   ├── SETTINGS_AND_STORAGE.md
 │   │   ├── FFI_CONTRACT.md
 │   │   ├── UI_UX_SPEC.md
+│   │   ├── APP_UPDATES.md
 │   │   └── RELEASES_AND_VERSIONING.md
 │   └── platforms/                      # Per-platform architecture & project structure
 │       ├── MACOS.md
@@ -110,6 +114,7 @@ dabbler/
 - [docs/decisions/README.md](docs/decisions/README.md) — ADR index and template.
 - [docs/decisions/0001-native-uis-and-rust-core.md](docs/decisions/0001-native-uis-and-rust-core.md) — Why truly native UIs + shared Rust core + managed sidecars.
 - [docs/decisions/0002-pure-gtk4-de-adaptive-linux-ui.md](docs/decisions/0002-pure-gtk4-de-adaptive-linux-ui.md) — Why pure GTK4 with DE detection & XDG Portal appearance sync instead of Libadwaita.
+- [docs/decisions/0003-core-owned-app-self-update.md](docs/decisions/0003-core-owned-app-self-update.md) — Why one Rust-core updater (GitHub Releases + `SHA256SUMS`) instead of Sparkle/WinSparkle/AppImageUpdate.
 
 ### Technical Specifications
 - [docs/specs/DOWNLOAD_ENGINE.md](docs/specs/DOWNLOAD_ENGINE.md) — Download orchestration, `yt-dlp` command assembly, collision-free staging, queue, cancellation, progress parsing, and error hints.
@@ -118,6 +123,7 @@ dabbler/
 - [docs/specs/SETTINGS_AND_STORAGE.md](docs/specs/SETTINGS_AND_STORAGE.md) — Platform config/data/cache directories, `settings.json`, and download history persistence.
 - [docs/specs/FFI_CONTRACT.md](docs/specs/FFI_CONTRACT.md) — Exact UniFFI API contract between Rust and Swift/C#.
 - [docs/specs/UI_UX_SPEC.md](docs/specs/UI_UX_SPEC.md) — Quiet Workbench UX specification: focused main pane, collapsible native `Downloads` sidebar, flat WCAG AA Light/Dark tokens, states, accessibility, and per-platform native translation rules.
+- [docs/specs/APP_UPDATES.md](docs/specs/APP_UPDATES.md) — In-app self-update: GitHub Releases check, SHA-256-verified download, per-platform install, and the update banner/settings UX.
 - [docs/specs/RELEASES_AND_VERSIONING.md](docs/specs/RELEASES_AND_VERSIONING.md) — Current version, SemVer bump rules, version-bearing files, `scripts/bump-version.py`, release candidates, and the tag-driven release pipeline.
 
 ### Platform Guides

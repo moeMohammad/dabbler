@@ -3,10 +3,10 @@ use std::time::{Duration, Instant};
 
 use downloader_core::{self as core, AppPaths, CoreError};
 use downloader_ffi::{
-    AppSettingsDto, BrowserInfo, BrowserKind, CookieConfig, DownloadRequestDto, DownloadTarget,
-    DownloaderClient, DownloaderEvent, DownloaderEventListener, FfiError, HistoryEntryDto,
-    JobSnapshot, JobState, SidecarHealth, SidecarStatusDto, ThemePreference, ToolVersionInfo,
-    VideoResolution, YouTubeMode,
+    AppSettingsDto, AppUpdateState, BrowserInfo, BrowserKind, CookieConfig, DownloadRequestDto,
+    DownloadTarget, DownloaderClient, DownloaderEvent, DownloaderEventListener, FfiError,
+    HistoryEntryDto, JobSnapshot, JobState, SidecarHealth, SidecarStatusDto, ThemePreference,
+    ToolVersionInfo, VideoResolution, YouTubeMode,
 };
 use tempfile::TempDir;
 
@@ -200,6 +200,7 @@ fn record_and_event_conversions_are_lossless() {
         auto_check_yt_dlp_updates: false,
         auto_detect_url_target: true,
         allow_system_binaries: true,
+        auto_check_app_updates: false,
     };
     let core_settings: core::AppSettings = settings.clone().into();
     assert_eq!(
@@ -559,4 +560,45 @@ fn client_lifecycle_events_settings_validation_and_shutdown() {
         .trigger_yt_dlp_update()
         .expect_err("update after shutdown should be blocked");
     assert!(matches!(post_shutdown_err, FfiError::UpdateBlocked { .. }));
+}
+
+#[test]
+fn app_update_api_defaults_and_skip_version_survives_settings_updates() {
+    let temp = TempDir::new().expect("tempdir");
+    let paths = AppPaths::from_test_root(temp.path());
+    let settings_path = paths.settings_path();
+    let (listener, events) = RecordingListener::create();
+    let client =
+        DownloaderClient::new_with_paths(paths, None, listener).expect("create DownloaderClient");
+
+    assert_eq!(client.current_app_version(), env!("CARGO_PKG_VERSION"));
+    assert_eq!(client.get_app_update_state(), AppUpdateState::Idle);
+    assert!(client.get_settings().auto_check_app_updates);
+
+    // Nothing offered yet: download/install are refused with UpdateBlocked.
+    assert!(matches!(
+        client.download_app_update(),
+        Err(FfiError::UpdateBlocked { .. })
+    ));
+    assert!(matches!(
+        client.install_app_update(),
+        Err(FfiError::UpdateBlocked { .. })
+    ));
+
+    client
+        .skip_app_update_version("v9.9.9".to_string())
+        .expect("skip version");
+    let mut settings = client.get_settings();
+    settings.auto_check_app_updates = false;
+    let updated = client.update_settings(settings).expect("update settings");
+    assert!(!updated.auto_check_app_updates);
+
+    let stored: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&settings_path).expect("settings.json"))
+            .expect("valid json");
+    assert_eq!(stored["skipped_app_version"], "9.9.9");
+    assert_eq!(stored["auto_check_app_updates"], false);
+
+    let _ = events;
+    client.shutdown();
 }

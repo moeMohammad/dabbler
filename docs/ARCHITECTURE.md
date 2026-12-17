@@ -3,7 +3,7 @@
 - **Status**: Active
 - **Last Updated**: 2026-12-17
 - **Scope**: Entire repository (`crates/downloader-core`, `crates/downloader-ffi`, `apps/macos`, `apps/windows`, `apps/linux`)
-- **Related Docs**: [README.md](../README.md), [AGENTS.md](../AGENTS.md), [IMPLEMENTATION.md](../IMPLEMENTATION.md), [ADR-0001](decisions/0001-native-uis-and-rust-core.md), [ADR-0002](decisions/0002-pure-gtk4-de-adaptive-linux-ui.md)
+- **Related Docs**: [README.md](../README.md), [AGENTS.md](../AGENTS.md), [IMPLEMENTATION.md](../IMPLEMENTATION.md), [ADR-0001](decisions/0001-native-uis-and-rust-core.md), [ADR-0002](decisions/0002-pure-gtk4-de-adaptive-linux-ui.md), [ADR-0003](decisions/0003-core-owned-app-self-update.md)
 
 ---
 
@@ -90,6 +90,10 @@ downloader/
 │   │       │   ├── mod.rs             # CookieSource, build_cookie_source, supported_browsers
 │   │       │   ├── specs.rs           # BrowserSpec registry (Firefox, Chromium family, Safari)
 │   │       │   └── discovery.rs       # Profile discovery (native, Snap, Flatpak, newest mtime)
+│   │       ├── app_update/
+│   │       │   ├── mod.rs             # AppUpdater: GitHub release check, verified download, state machine
+│   │       │   ├── install.rs         # Install-target detection + macOS bundle swap / Windows Inno / Linux AppImage
+│   │       │   └── tests.rs           # Incl. end-to-end local-HTTP check → download → verify → install
 │   │       ├── sidecars/
 │   │       │   ├── mod.rs             # SidecarManager, readiness probe, resolved paths
 │   │       │   ├── manifest.rs        # Known release channels, asset names, SHA-256 verification
@@ -263,6 +267,7 @@ stateDiagram-v2
 - Config & history storage: [docs/specs/SETTINGS_AND_STORAGE.md](specs/SETTINGS_AND_STORAGE.md)
 - UniFFI API contract: [docs/specs/FFI_CONTRACT.md](specs/FFI_CONTRACT.md)
 - Shared UI/UX design system: [docs/specs/UI_UX_SPEC.md](specs/UI_UX_SPEC.md)
+- In-app self-update (release check, verified download, per-platform install): [docs/specs/APP_UPDATES.md](specs/APP_UPDATES.md) · [ADR-0003](decisions/0003-core-owned-app-self-update.md)
 - Versioning, changelog & release pipeline: [docs/specs/RELEASES_AND_VERSIONING.md](specs/RELEASES_AND_VERSIONING.md) · [CHANGELOG.md](../CHANGELOG.md)
 - Platform architectures: [MACOS.md](platforms/MACOS.md) · [WINDOWS.md](platforms/WINDOWS.md) · [LINUX.md](platforms/LINUX.md)
 - Third-party licenses & sidecar compliance: [THIRD_PARTY_LICENSES.md](../THIRD_PARTY_LICENSES.md)

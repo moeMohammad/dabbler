@@ -28,6 +28,7 @@ This project maintains a living documentation architecture. **You are required t
 - Changed macOS, Windows, or Linux structure, dependencies, or packaging -> update [docs/platforms/MACOS.md](docs/platforms/MACOS.md), [docs/platforms/WINDOWS.md](docs/platforms/WINDOWS.md), or [docs/platforms/LINUX.md](docs/platforms/LINUX.md).
 - Changed high-level architecture or workspace structure -> update [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [README.md](README.md).
 - Made any user-facing change -> add a bullet under `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md).
+- Changed app self-update logic, update banner/settings, or the Inno `IsSelfUpdate` hook -> update [docs/specs/APP_UPDATES.md](docs/specs/APP_UPDATES.md).
 - Bumping a version, cutting a release, or changing release workflows/artifact names -> follow and update [docs/specs/RELEASES_AND_VERSIONING.md](docs/specs/RELEASES_AND_VERSIONING.md); change versions only with `python3 scripts/bump-version.py`.
 
 ## Project Snapshot & Architectural Rules
@@ -55,6 +56,7 @@ This project maintains a living documentation architecture. **You are required t
 - [docs/specs/SETTINGS_AND_STORAGE.md](docs/specs/SETTINGS_AND_STORAGE.md) — Config, output directory, and history persistence
 - [docs/specs/FFI_CONTRACT.md](docs/specs/FFI_CONTRACT.md) — UniFFI contract for Swift & C#
 - [docs/specs/UI_UX_SPEC.md](docs/specs/UI_UX_SPEC.md) — Shared UI/UX flows, states, and design tokens
+- [docs/specs/APP_UPDATES.md](docs/specs/APP_UPDATES.md) — In-app self-update: release check, verified download, per-platform install, banner UX
 - [docs/specs/RELEASES_AND_VERSIONING.md](docs/specs/RELEASES_AND_VERSIONING.md) — Current version, SemVer bump rules, `bump-version.py`, and release procedure
 - [docs/platforms/MACOS.md](docs/platforms/MACOS.md) — macOS (SwiftUI) architecture & structure
 - [docs/platforms/WINDOWS.md](docs/platforms/WINDOWS.md) — Windows (WinUI 3) architecture & structure
@@ -62,5 +64,6 @@ This project maintains a living documentation architecture. **You are required t
 - [docs/decisions/README.md](docs/decisions/README.md) — ADR index and template
 - [docs/decisions/0001-native-uis-and-rust-core.md](docs/decisions/0001-native-uis-and-rust-core.md) — ADR-0001: Native UIs + Rust core
 - [docs/decisions/0002-pure-gtk4-de-adaptive-linux-ui.md](docs/decisions/0002-pure-gtk4-de-adaptive-linux-ui.md) — ADR-0002: Pure GTK4 DE-adaptive Linux UI (dropping Libadwaita)
+- [docs/decisions/0003-core-owned-app-self-update.md](docs/decisions/0003-core-owned-app-self-update.md) — ADR-0003: Core-owned app self-update from GitHub Releases
 - [CHANGELOG.md](CHANGELOG.md) — User-facing change log; `[Unreleased]` becomes the next release notes
 - [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) — Sidecar & open-source dependency license compliance notices

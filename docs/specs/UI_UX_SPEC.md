@@ -249,6 +249,15 @@ Clean native grouped preferences across two tabs/pages (no heavy visual chrome):
    - Clean summary row showing health status, summary message, **`Refresh`** / **`Re-check`**, and matte **`Check for yt-dlp Updates`** button (with inline spinner while updating).
    - Clean rows for **`yt-dlp`**, **`FFmpeg / FFprobe`**, and **`Deno (YouTube EJS)`**: availability check/warning icon, tabular version string (`Updated` muted label when `is_user_updated`), and selectable monospace resolved path.
    - Toggle: `"Check for yt-dlp updates automatically"` (SHA-256 verified).
+   - **App Updates** group (Dabbler itself): `Version X.Y.Z` row with a **`Check for Updates`** button and a one-line status (`Checking…`, `Dabbler is up to date.`, `Version X is available.`, progress or the error). Toggle: `"Check for Dabbler updates automatically"`. See [APP_UPDATES.md §5](APP_UPDATES.md).
+
+### 3.7 App Update Banner
+A flat, accent-tinted banner (red-tinted for errors, no outline) at the very top of the left main pane, above the capture area. It is a **single slim row (about 36 pt)**: a one-line truncating message (details in its tooltip), one small matte primary button, plain text secondary buttons, and a small ✕. It is never a multi-row card. It is hidden unless an update needs attention. The full state → message → actions table is in [APP_UPDATES.md §5](APP_UPDATES.md):
+- **Available**: "Dabbler X is available" with **Update** (or **Download** for builds that can't update themselves), Release notes, Skip, and ✕ to hide it until the next launch.
+- **Downloading**: "Downloading X… n%" plus a thin progress bar (MB in the tooltip).
+- **Ready**: "Dabbler X is ready" with **Restart to update**.
+- **Installing**: spinner.
+- **Failed**: **Retry** and Download.
 
 ---
 

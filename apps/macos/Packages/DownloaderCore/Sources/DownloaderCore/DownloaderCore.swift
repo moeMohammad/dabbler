@@ -503,6 +503,22 @@ fileprivate struct FfiConverterUInt32: FfiConverterPrimitive {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterUInt64: FfiConverterPrimitive {
+    typealias FfiType = UInt64
+    typealias SwiftType = UInt64
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> UInt64 {
+        return try lift(readInt(&buf))
+    }
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterInt64: FfiConverterPrimitive {
     typealias FfiType = Int64
     typealias SwiftType = Int64
@@ -609,21 +625,35 @@ public protocol DownloaderClientProtocol: AnyObject, Sendable {
     
     func cancelJob(jobId: String) throws 
     
+    func checkForAppUpdate(userInitiated: Bool) 
+    
     func clearFinishedJobs() 
     
     func clearHistory() throws 
+    
+    func currentAppVersion()  -> String
     
     func deleteHistoryEntry(id: String) throws 
     
     func detectTarget(url: String)  -> DownloadTarget?
     
+    func downloadAppUpdate() throws 
+    
     func enqueueDownload(request: DownloadRequestDto) throws  -> JobSnapshot
+    
+    func getAppUpdateState()  -> AppUpdateState
     
     func getJob(jobId: String)  -> JobSnapshot?
     
     func getSettings()  -> AppSettingsDto
     
     func getSidecarStatus()  -> SidecarStatusDto
+    
+    /**
+     * Blocking: call off the UI thread. On success shut down, relaunch `relaunch_path`
+     * (if any) and quit.
+     */
+    func installAppUpdate() throws  -> AppUpdateInstallResult
     
     func listHistory(limit: UInt32) throws  -> [HistoryEntryDto]
     
@@ -638,6 +668,14 @@ public protocol DownloaderClientProtocol: AnyObject, Sendable {
     func setOutputDir(outputDir: String) throws  -> String
     
     func shutdown() 
+    
+    func skipAppUpdateVersion(version: String) throws 
+    
+    /**
+     * Call once after the main window is shown: launch check (after a short delay) plus
+     * periodic re-checks, honoring `auto_check_app_updates`.
+     */
+    func startAutomaticAppUpdateChecks() 
     
     func supportedBrowsers()  -> [BrowserInfo]
     
@@ -718,6 +756,15 @@ open func cancelJob(jobId: String)throws   {try rustCallWithError(FfiConverterTy
 }
 }
     
+open func checkForAppUpdate(userInitiated: Bool)  {try! rustCall() {
+        uniffiCallStatus in
+    uniffi_downloader_ffi_fn_method_downloaderclient_check_for_app_update(
+            self.uniffiCloneHandle(),
+        FfiConverterBool.lower(userInitiated),uniffiCallStatus
+    )
+}
+}
+    
 open func clearFinishedJobs()  {try! rustCall() {
         uniffiCallStatus in
     uniffi_downloader_ffi_fn_method_downloaderclient_clear_finished_jobs(
@@ -732,6 +779,15 @@ open func clearHistory()throws   {try rustCallWithError(FfiConverterTypeFfiError
             self.uniffiCloneHandle(),uniffiCallStatus
     )
 }
+}
+    
+open func currentAppVersion() -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_downloader_ffi_fn_method_downloaderclient_current_app_version(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
 }
     
 open func deleteHistoryEntry(id: String)throws   {try rustCallWithError(FfiConverterTypeFfiError_lift) {
@@ -753,12 +809,29 @@ open func detectTarget(url: String) -> DownloadTarget?  {
 })
 }
     
+open func downloadAppUpdate()throws   {try rustCallWithError(FfiConverterTypeFfiError_lift) {
+        uniffiCallStatus in
+    uniffi_downloader_ffi_fn_method_downloaderclient_download_app_update(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+}
+}
+    
 open func enqueueDownload(request: DownloadRequestDto)throws  -> JobSnapshot  {
     return try  FfiConverterTypeJobSnapshot_lift(try rustCallWithError(FfiConverterTypeFfiError_lift) {
         uniffiCallStatus in
     uniffi_downloader_ffi_fn_method_downloaderclient_enqueue_download(
             self.uniffiCloneHandle(),
         FfiConverterTypeDownloadRequestDto_lower(request),uniffiCallStatus
+    )
+})
+}
+    
+open func getAppUpdateState() -> AppUpdateState  {
+    return try!  FfiConverterTypeAppUpdateState_lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_downloader_ffi_fn_method_downloaderclient_get_app_update_state(
+            self.uniffiCloneHandle(),uniffiCallStatus
     )
 })
 }
@@ -786,6 +859,19 @@ open func getSidecarStatus() -> SidecarStatusDto  {
     return try!  FfiConverterTypeSidecarStatusDto_lift(try! rustCall() {
         uniffiCallStatus in
     uniffi_downloader_ffi_fn_method_downloaderclient_get_sidecar_status(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Blocking: call off the UI thread. On success shut down, relaunch `relaunch_path`
+     * (if any) and quit.
+     */
+open func installAppUpdate()throws  -> AppUpdateInstallResult  {
+    return try  FfiConverterTypeAppUpdateInstallResult_lift(try rustCallWithError(FfiConverterTypeFfiError_lift) {
+        uniffiCallStatus in
+    uniffi_downloader_ffi_fn_method_downloaderclient_install_app_update(
             self.uniffiCloneHandle(),uniffiCallStatus
     )
 })
@@ -850,6 +936,27 @@ open func setOutputDir(outputDir: String)throws  -> String  {
 open func shutdown()  {try! rustCall() {
         uniffiCallStatus in
     uniffi_downloader_ffi_fn_method_downloaderclient_shutdown(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+}
+}
+    
+open func skipAppUpdateVersion(version: String)throws   {try rustCallWithError(FfiConverterTypeFfiError_lift) {
+        uniffiCallStatus in
+    uniffi_downloader_ffi_fn_method_downloaderclient_skip_app_update_version(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(version),uniffiCallStatus
+    )
+}
+}
+    
+    /**
+     * Call once after the main window is shown: launch check (after a short delay) plus
+     * periodic re-checks, honoring `auto_check_app_updates`.
+     */
+open func startAutomaticAppUpdateChecks()  {try! rustCall() {
+        uniffiCallStatus in
+    uniffi_downloader_ffi_fn_method_downloaderclient_start_automatic_app_update_checks(
             self.uniffiCloneHandle(),uniffiCallStatus
     )
 }
@@ -940,10 +1047,11 @@ public struct AppSettingsDto: Equatable, Hashable {
     public var autoCheckYtDlpUpdates: Bool
     public var autoDetectUrlTarget: Bool
     public var allowSystemBinaries: Bool
+    public var autoCheckAppUpdates: Bool
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(outputDir: String, theme: ThemePreference, defaultYoutubeMode: YouTubeMode, defaultYoutubeResolution: VideoResolution, defaultUseFirefoxCookies: Bool, maxConcurrentDownloads: UInt8, autoCheckYtDlpUpdates: Bool, autoDetectUrlTarget: Bool, allowSystemBinaries: Bool) {
+    public init(outputDir: String, theme: ThemePreference, defaultYoutubeMode: YouTubeMode, defaultYoutubeResolution: VideoResolution, defaultUseFirefoxCookies: Bool, maxConcurrentDownloads: UInt8, autoCheckYtDlpUpdates: Bool, autoDetectUrlTarget: Bool, allowSystemBinaries: Bool, autoCheckAppUpdates: Bool) {
         self.outputDir = outputDir
         self.theme = theme
         self.defaultYoutubeMode = defaultYoutubeMode
@@ -953,6 +1061,7 @@ public struct AppSettingsDto: Equatable, Hashable {
         self.autoCheckYtDlpUpdates = autoCheckYtDlpUpdates
         self.autoDetectUrlTarget = autoDetectUrlTarget
         self.allowSystemBinaries = allowSystemBinaries
+        self.autoCheckAppUpdates = autoCheckAppUpdates
     }
 
     
@@ -979,7 +1088,8 @@ public struct FfiConverterTypeAppSettingsDto: FfiConverterRustBuffer {
                 maxConcurrentDownloads: FfiConverterUInt8.read(from: &buf), 
                 autoCheckYtDlpUpdates: FfiConverterBool.read(from: &buf), 
                 autoDetectUrlTarget: FfiConverterBool.read(from: &buf), 
-                allowSystemBinaries: FfiConverterBool.read(from: &buf)
+                allowSystemBinaries: FfiConverterBool.read(from: &buf), 
+                autoCheckAppUpdates: FfiConverterBool.read(from: &buf)
         )
     }
 
@@ -993,6 +1103,7 @@ public struct FfiConverterTypeAppSettingsDto: FfiConverterRustBuffer {
         FfiConverterBool.write(value.autoCheckYtDlpUpdates, into: &buf)
         FfiConverterBool.write(value.autoDetectUrlTarget, into: &buf)
         FfiConverterBool.write(value.allowSystemBinaries, into: &buf)
+        FfiConverterBool.write(value.autoCheckAppUpdates, into: &buf)
     }
 }
 
@@ -1009,6 +1120,137 @@ public func FfiConverterTypeAppSettingsDto_lift(_ buf: RustBuffer) throws -> App
 #endif
 public func FfiConverterTypeAppSettingsDto_lower(_ value: AppSettingsDto) -> RustBuffer {
     return FfiConverterTypeAppSettingsDto.lower(value)
+}
+
+
+/**
+ * Mirrors `downloader_core::AppUpdateInfo` (see docs/specs/APP_UPDATES.md).
+ */
+public struct AppUpdateInfo: Equatable, Hashable {
+    public var currentVersion: String
+    public var latestVersion: String
+    public var releaseNotes: String
+    public var releaseUrl: String
+    public var publishedAt: String?
+    public var assetSize: UInt64?
+    public var canAutoInstall: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(currentVersion: String, latestVersion: String, releaseNotes: String, releaseUrl: String, publishedAt: String?, assetSize: UInt64?, canAutoInstall: Bool) {
+        self.currentVersion = currentVersion
+        self.latestVersion = latestVersion
+        self.releaseNotes = releaseNotes
+        self.releaseUrl = releaseUrl
+        self.publishedAt = publishedAt
+        self.assetSize = assetSize
+        self.canAutoInstall = canAutoInstall
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension AppUpdateInfo: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeAppUpdateInfo: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AppUpdateInfo {
+        return
+            try AppUpdateInfo(
+                currentVersion: FfiConverterString.read(from: &buf), 
+                latestVersion: FfiConverterString.read(from: &buf), 
+                releaseNotes: FfiConverterString.read(from: &buf), 
+                releaseUrl: FfiConverterString.read(from: &buf), 
+                publishedAt: FfiConverterOptionString.read(from: &buf), 
+                assetSize: FfiConverterOptionUInt64.read(from: &buf), 
+                canAutoInstall: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: AppUpdateInfo, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.currentVersion, into: &buf)
+        FfiConverterString.write(value.latestVersion, into: &buf)
+        FfiConverterString.write(value.releaseNotes, into: &buf)
+        FfiConverterString.write(value.releaseUrl, into: &buf)
+        FfiConverterOptionString.write(value.publishedAt, into: &buf)
+        FfiConverterOptionUInt64.write(value.assetSize, into: &buf)
+        FfiConverterBool.write(value.canAutoInstall, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAppUpdateInfo_lift(_ buf: RustBuffer) throws -> AppUpdateInfo {
+    return try FfiConverterTypeAppUpdateInfo.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAppUpdateInfo_lower(_ value: AppUpdateInfo) -> RustBuffer {
+    return FfiConverterTypeAppUpdateInfo.lower(value)
+}
+
+
+/**
+ * After a successful `install_app_update` the UI must quit; when `relaunch_path` is set it
+ * launches that path first (macOS `.app` / Linux AppImage). Windows' installer relaunches itself.
+ */
+public struct AppUpdateInstallResult: Equatable, Hashable {
+    public var relaunchPath: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(relaunchPath: String?) {
+        self.relaunchPath = relaunchPath
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension AppUpdateInstallResult: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeAppUpdateInstallResult: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AppUpdateInstallResult {
+        return
+            try AppUpdateInstallResult(
+                relaunchPath: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: AppUpdateInstallResult, into buf: inout [UInt8]) {
+        FfiConverterOptionString.write(value.relaunchPath, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAppUpdateInstallResult_lift(_ buf: RustBuffer) throws -> AppUpdateInstallResult {
+    return try FfiConverterTypeAppUpdateInstallResult.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAppUpdateInstallResult_lower(_ value: AppUpdateInstallResult) -> RustBuffer {
+    return FfiConverterTypeAppUpdateInstallResult.lower(value)
 }
 
 
@@ -1489,6 +1731,135 @@ public func FfiConverterTypeToolVersionInfo_lower(_ value: ToolVersionInfo) -> R
 
 
 
+public enum AppUpdateState: Equatable, Hashable {
+    
+    case idle
+    case checking
+    case upToDate(currentVersion: String
+    )
+    case available(info: AppUpdateInfo
+    )
+    case downloading(info: AppUpdateInfo, downloadedBytes: UInt64, totalBytes: UInt64?
+    )
+    case readyToInstall(info: AppUpdateInfo
+    )
+    case installing(info: AppUpdateInfo
+    )
+    case failed(message: String, info: AppUpdateInfo?
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension AppUpdateState: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeAppUpdateState: FfiConverterRustBuffer {
+    typealias SwiftType = AppUpdateState
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> AppUpdateState {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .idle
+        
+        case 2: return .checking
+        
+        case 3: return .upToDate(currentVersion: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 4: return .available(info: try FfiConverterTypeAppUpdateInfo.read(from: &buf)
+        )
+        
+        case 5: return .downloading(info: try FfiConverterTypeAppUpdateInfo.read(from: &buf), downloadedBytes: try FfiConverterUInt64.read(from: &buf), totalBytes: try FfiConverterOptionUInt64.read(from: &buf)
+        )
+        
+        case 6: return .readyToInstall(info: try FfiConverterTypeAppUpdateInfo.read(from: &buf)
+        )
+        
+        case 7: return .installing(info: try FfiConverterTypeAppUpdateInfo.read(from: &buf)
+        )
+        
+        case 8: return .failed(message: try FfiConverterString.read(from: &buf), info: try FfiConverterOptionTypeAppUpdateInfo.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: AppUpdateState, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .idle:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .checking:
+            writeInt(&buf, Int32(2))
+        
+        
+        case let .upToDate(currentVersion):
+            writeInt(&buf, Int32(3))
+            FfiConverterString.write(currentVersion, into: &buf)
+            
+        
+        case let .available(info):
+            writeInt(&buf, Int32(4))
+            FfiConverterTypeAppUpdateInfo.write(info, into: &buf)
+            
+        
+        case let .downloading(info,downloadedBytes,totalBytes):
+            writeInt(&buf, Int32(5))
+            FfiConverterTypeAppUpdateInfo.write(info, into: &buf)
+            FfiConverterUInt64.write(downloadedBytes, into: &buf)
+            FfiConverterOptionUInt64.write(totalBytes, into: &buf)
+            
+        
+        case let .readyToInstall(info):
+            writeInt(&buf, Int32(6))
+            FfiConverterTypeAppUpdateInfo.write(info, into: &buf)
+            
+        
+        case let .installing(info):
+            writeInt(&buf, Int32(7))
+            FfiConverterTypeAppUpdateInfo.write(info, into: &buf)
+            
+        
+        case let .failed(message,info):
+            writeInt(&buf, Int32(8))
+            FfiConverterString.write(message, into: &buf)
+            FfiConverterOptionTypeAppUpdateInfo.write(info, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAppUpdateState_lift(_ buf: RustBuffer) throws -> AppUpdateState {
+    return try FfiConverterTypeAppUpdateState.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeAppUpdateState_lower(_ value: AppUpdateState) -> RustBuffer {
+    return FfiConverterTypeAppUpdateState.lower(value)
+}
+
+
+
+
 public enum BrowserKind: Equatable, Hashable {
     
     case firefox
@@ -1764,6 +2135,8 @@ public enum DownloaderEvent: Equatable, Hashable {
     case settingsChanged(settings: AppSettingsDto
     )
     case historyChanged
+    case appUpdateStateChanged(state: AppUpdateState
+    )
 
 
 
@@ -1804,6 +2177,9 @@ public struct FfiConverterTypeDownloaderEvent: FfiConverterRustBuffer {
         )
         
         case 7: return .historyChanged
+        
+        case 8: return .appUpdateStateChanged(state: try FfiConverterTypeAppUpdateState.read(from: &buf)
+        )
         
         default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -1848,6 +2224,11 @@ public struct FfiConverterTypeDownloaderEvent: FfiConverterRustBuffer {
         case .historyChanged:
             writeInt(&buf, Int32(7))
         
+        
+        case let .appUpdateStateChanged(state):
+            writeInt(&buf, Int32(8))
+            FfiConverterTypeAppUpdateState.write(state, into: &buf)
+            
         }
     }
 }
@@ -2565,6 +2946,30 @@ fileprivate struct FfiConverterOptionUInt32: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionUInt64: FfiConverterRustBuffer {
+    typealias SwiftType = UInt64?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterUInt64.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterUInt64.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionFloat: FfiConverterRustBuffer {
     typealias SwiftType = Float?
 
@@ -2605,6 +3010,30 @@ fileprivate struct FfiConverterOptionString: FfiConverterRustBuffer {
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterString.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeAppUpdateInfo: FfiConverterRustBuffer {
+    typealias SwiftType = AppUpdateInfo?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeAppUpdateInfo.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeAppUpdateInfo.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -2776,10 +3205,16 @@ private let initializationResult: InitializationResult = {
     if (uniffi_downloader_ffi_checksum_method_downloaderclient_cancel_job() != 58294) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_downloader_ffi_checksum_method_downloaderclient_check_for_app_update() != 25853) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_downloader_ffi_checksum_method_downloaderclient_clear_finished_jobs() != 60549) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_downloader_ffi_checksum_method_downloaderclient_clear_history() != 47158) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_downloader_ffi_checksum_method_downloaderclient_current_app_version() != 1532) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_downloader_ffi_checksum_method_downloaderclient_delete_history_entry() != 21682) {
@@ -2788,7 +3223,13 @@ private let initializationResult: InitializationResult = {
     if (uniffi_downloader_ffi_checksum_method_downloaderclient_detect_target() != 12438) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_downloader_ffi_checksum_method_downloaderclient_download_app_update() != 60817) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_downloader_ffi_checksum_method_downloaderclient_enqueue_download() != 4551) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_downloader_ffi_checksum_method_downloaderclient_get_app_update_state() != 26279) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_downloader_ffi_checksum_method_downloaderclient_get_job() != 39124) {
@@ -2798,6 +3239,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_downloader_ffi_checksum_method_downloaderclient_get_sidecar_status() != 35620) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_downloader_ffi_checksum_method_downloaderclient_install_app_update() != 26689) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_downloader_ffi_checksum_method_downloaderclient_list_history() != 111) {
@@ -2819,6 +3263,12 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_downloader_ffi_checksum_method_downloaderclient_shutdown() != 51604) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_downloader_ffi_checksum_method_downloaderclient_skip_app_update_version() != 34781) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_downloader_ffi_checksum_method_downloaderclient_start_automatic_app_update_checks() != 64714) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_downloader_ffi_checksum_method_downloaderclient_supported_browsers() != 28408) {

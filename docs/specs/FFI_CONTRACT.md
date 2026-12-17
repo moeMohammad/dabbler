@@ -1,7 +1,7 @@
 # FFI & Core API Contract Specification
 
 - **Status**: Active
-- **Last Updated**: 2026-12-12
+- **Last Updated**: 2026-12-17
 - **Scope**: `crates/downloader-ffi/`, `apps/macos/` (Swift bindings), `apps/windows/` (C# bindings), `apps/linux/` (direct Rust usage)
 - **Related Docs**: [ARCHITECTURE.md](../ARCHITECTURE.md), [DOWNLOAD_ENGINE.md](DOWNLOAD_ENGINE.md), [COOKIES_AND_AUTH.md](COOKIES_AND_AUTH.md), [SETTINGS_AND_STORAGE.md](SETTINGS_AND_STORAGE.md)
 
@@ -142,6 +142,9 @@ pub struct AppSettingsDto {
     pub auto_check_yt_dlp_updates: bool,
     pub auto_detect_url_target: bool,
     pub allow_system_binaries: bool,
+    pub auto_check_app_updates: bool,   // Dabbler self-update checks (docs/specs/APP_UPDATES.md)
+    // `skipped_app_version` is core-managed and intentionally NOT in the DTO;
+    // `update_settings` preserves the stored value.
 }
 
 #[derive(Clone, Debug, uniffi::Record)]
@@ -184,6 +187,35 @@ pub struct HistoryEntryDto {
     pub created_at_ms: i64,
     pub finished_at_ms: i64,
 }
+
+// App self-update (docs/specs/APP_UPDATES.md)
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct AppUpdateInfo {
+    pub current_version: String,
+    pub latest_version: String,
+    pub release_notes: String,          // GitHub release body (Markdown)
+    pub release_url: String,            // Release page (html_url)
+    pub published_at: Option<String>,
+    pub asset_size: Option<u64>,
+    pub can_auto_install: bool,         // false => UI opens release_url instead of downloading
+}
+
+#[derive(Clone, Debug, uniffi::Enum)]
+pub enum AppUpdateState {
+    Idle,
+    Checking,
+    UpToDate { current_version: String },
+    Available { info: AppUpdateInfo },
+    Downloading { info: AppUpdateInfo, downloaded_bytes: u64, total_bytes: Option<u64> },
+    ReadyToInstall { info: AppUpdateInfo },
+    Installing { info: AppUpdateInfo },
+    Failed { message: String, info: Option<AppUpdateInfo> },
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct AppUpdateInstallResult {
+    pub relaunch_path: Option<String>,  // macOS .app / Linux AppImage; None on Windows
+}
 ```
 
 ### 2.3 Errors
@@ -207,6 +239,8 @@ pub enum FfiError {
 }
 ```
 
+`UpdateBlocked` covers both yt-dlp update refusals and app self-update refusals (`CoreError::AppUpdateBlocked`, e.g. "nothing to install" or "downloads are active"). App update failures (`CoreError::AppUpdateFailed`) map to `Internal`.
+
 ---
 
 ## 3. Event Callback Interface (`crates/downloader-ffi/src/callback.rs`)
@@ -223,6 +257,7 @@ pub enum DownloaderEvent {
     SidecarStatusChanged { status: SidecarStatusDto },
     SettingsChanged { settings: AppSettingsDto },
     HistoryChanged,
+    AppUpdateStateChanged { state: AppUpdateState },
 }
 
 #[uniffi::export(callback_interface)]
@@ -278,6 +313,15 @@ impl DownloaderClient {
     pub fn get_sidecar_status(&self) -> SidecarStatusDto;
     pub fn refresh_sidecars(&self);
     pub fn trigger_yt_dlp_update(&self) -> Result<(), FfiError>;
+
+    // App self-update (docs/specs/APP_UPDATES.md §4)
+    pub fn current_app_version(&self) -> String;
+    pub fn get_app_update_state(&self) -> AppUpdateState;
+    pub fn start_automatic_app_update_checks(&self);       // once, after the main window shows
+    pub fn check_for_app_update(&self, user_initiated: bool);
+    pub fn download_app_update(&self) -> Result<(), FfiError>;
+    pub fn install_app_update(&self) -> Result<AppUpdateInstallResult, FfiError>; // BLOCKING
+    pub fn skip_app_update_version(&self, version: String) -> Result<(), FfiError>;
 
     // Lifecycle
     pub fn shutdown(&self);

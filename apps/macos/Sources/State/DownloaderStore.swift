@@ -20,6 +20,10 @@ protocol PlatformBridge: AnyObject {
     func copyToClipboard(_ text: String)
     func applyAppearance(_ theme: ThemePreference)
     func announceAccessibility(_ message: String)
+    func openExternalURL(_ url: URL)
+    func presentInfoAlert(title: String, message: String)
+    /// Launches `relaunchPath` as a new instance (when set), then terminates this app.
+    func relaunchAndTerminate(relaunchPath: String?)
 }
 
 @MainActor
@@ -95,6 +99,46 @@ final class LivePlatformBridge: PlatformBridge {
             ]
         )
     }
+
+    func openExternalURL(_ url: URL) {
+        NSWorkspace.shared.open(url)
+    }
+
+    func presentInfoAlert(title: String, message: String) {
+        guard !isRunningUnderTests else { return }
+        let alert = NSAlert()
+        alert.alertStyle = .informational
+        alert.messageText = title
+        alert.informativeText = message
+        alert.addButton(withTitle: "OK")
+        // Prefer a non-blocking sheet so Core events keep flowing to the main actor.
+        if let window = NSApp?.keyWindow ?? NSApp?.mainWindow {
+            alert.beginSheetModal(for: window, completionHandler: nil)
+        } else {
+            alert.runModal()
+        }
+    }
+
+    func relaunchAndTerminate(relaunchPath: String?) {
+        guard let relaunchPath, !relaunchPath.isEmpty else {
+            NSApp?.terminate(nil)
+            return
+        }
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.createsNewApplicationInstance = true
+        configuration.activates = true
+        NSWorkspace.shared.openApplication(
+            at: URL(fileURLWithPath: relaunchPath),
+            configuration: configuration
+        ) { @Sendable _, _ in
+            // Terminate even if the relaunch failed: the bundle on disk was already replaced,
+            // so continuing to run the old in-memory build is worse than asking for a manual launch.
+            // `applicationWillTerminate` still runs `store.shutdown()` -> `client.shutdown()`.
+            Task { @MainActor in
+                NSApp?.terminate(nil)
+            }
+        }
+    }
 }
 
 enum SettingsTab: String, Hashable, Sendable {
@@ -116,6 +160,9 @@ final class DownloaderStore {
     private var featuredJobId: String?
     private var toastDismissTask: Task<Void, Never>?
     private var hasShutDown = false
+    private var hasStartedAutomaticAppUpdateChecks = false
+    /// Set by the app menu's "Check for Updates…" so an `UpToDate` / `Failed` result gets an alert.
+    private var isAwaitingMenuUpdateCheckResult = false
 
     // MARK: - Core-backed State
 
@@ -124,6 +171,17 @@ final class DownloaderStore {
     var supportedBrowsers: [BrowserInfo]
     var jobs: [JobSnapshot]
     var history: [HistoryEntryDto]
+
+    // MARK: - App Self-Update State (docs/specs/APP_UPDATES.md)
+
+    var appUpdateState: AppUpdateState
+    let currentAppVersion: String
+    /// Version whose banner the user closed with ✕; hidden until next launch (or a manual check).
+    private(set) var dismissedAppUpdateVersion: String?
+    /// Inline banner error from a refused action (e.g. `UpdateBlocked` while downloads are active).
+    private(set) var appUpdateActionError: String?
+    /// True while the blocking `installAppUpdate()` call runs off the main actor.
+    private(set) var isInstallingAppUpdate = false
 
     // MARK: - Form State
 
@@ -170,6 +228,8 @@ final class DownloaderStore {
         let loadedSidecars = client.getSidecarStatus()
         let loadedJobs = client.listJobs()
         let loadedHistory = (try? client.listHistory(limit: Self.historyFetchLimit)) ?? []
+        self.appUpdateState = client.getAppUpdateState()
+        self.currentAppVersion = client.currentAppVersion()
 
         self.settings = loadedSettings
         self.supportedBrowsers = loadedBrowsers
@@ -467,6 +527,24 @@ final class DownloaderStore {
 
     var isToolStatusVisibleInHeader: Bool {
         sidecarStatus.health.isVisibleInHeader
+    }
+
+    /// The update state to render in the main-window banner, or `nil` when the banner is hidden
+    /// (`Idle`, `Checking`, `UpToDate`, `Failed` without info, or dismissed for this version).
+    var visibleAppUpdateBannerState: AppUpdateState? {
+        guard appUpdateState.hasBanner, let info = appUpdateState.updateInfo else { return nil }
+        if let dismissedAppUpdateVersion, dismissedAppUpdateVersion == info.latestVersion {
+            return nil
+        }
+        return appUpdateState
+    }
+
+    var isAppUpdateBannerVisible: Bool {
+        visibleAppUpdateBannerState != nil
+    }
+
+    var canCheckForAppUpdates: Bool {
+        !appUpdateState.blocksNewCheck && !isInstallingAppUpdate
     }
 
     // MARK: - Form & Cookie Controls
@@ -834,6 +912,100 @@ final class DownloaderStore {
         }
     }
 
+    // MARK: - App Self-Update Actions
+
+    /// Call once after the main window is shown; idempotent here and in the core.
+    func startAutomaticAppUpdateChecks() {
+        guard !hasStartedAutomaticAppUpdateChecks else { return }
+        hasStartedAutomaticAppUpdateChecks = true
+        client.startAutomaticAppUpdateChecks()
+    }
+
+    /// `reportResultInAlert` is used by the app menu: an `UpToDate` / `Failed` result shows an alert.
+    func checkForAppUpdates(userInitiated: Bool = true, reportResultInAlert: Bool = false) {
+        guard canCheckForAppUpdates else { return }
+        appUpdateActionError = nil
+        if userInitiated {
+            // An explicit check re-surfaces a banner the user closed earlier this session.
+            dismissedAppUpdateVersion = nil
+        }
+        isAwaitingMenuUpdateCheckResult = reportResultInAlert
+        client.checkForAppUpdate(userInitiated: userInitiated)
+    }
+
+    func downloadAppUpdate() {
+        appUpdateActionError = nil
+        do {
+            try client.downloadAppUpdate()
+            appUpdateState = client.getAppUpdateState()
+        } catch let error as FfiError {
+            appUpdateActionError = error.userMessage
+        } catch {
+            appUpdateActionError = error.localizedDescription
+        }
+    }
+
+    /// Runs the blocking `installAppUpdate()` off the main actor. On success relaunches the new
+    /// bundle and quits; on failure shows the message inline in the banner.
+    /// Returns the background task so tests can await it.
+    @discardableResult
+    func installAppUpdate() -> Task<Void, Never>? {
+        guard !isInstallingAppUpdate else { return nil }
+        appUpdateActionError = nil
+        isInstallingAppUpdate = true
+        let client = self.client
+        return Task { [weak self] in
+            let result: Result<AppUpdateInstallResult, any Error> = await Task.detached(priority: .userInitiated) {
+                Result { try client.installAppUpdate() }
+            }.value
+            guard let self else { return }
+            self.isInstallingAppUpdate = false
+            switch result {
+            case let .success(installResult):
+                self.platform.relaunchAndTerminate(relaunchPath: installResult.relaunchPath)
+            case let .failure(error):
+                let message = (error as? FfiError)?.userMessage ?? error.localizedDescription
+                // A failed install moves the core to `Failed { info }`, which the banner already
+                // shows; refusals (`UpdateBlocked`) leave the state alone, so show those inline.
+                let snapshot = client.getAppUpdateState()
+                self.appUpdateState = snapshot
+                if case .failed = snapshot {
+                    self.appUpdateActionError = nil
+                } else {
+                    self.appUpdateActionError = message
+                }
+                self.platform.announceAccessibility(message)
+            }
+        }
+    }
+
+    func skipAppUpdateVersion() {
+        guard let info = appUpdateState.updateInfo else { return }
+        appUpdateActionError = nil
+        do {
+            try client.skipAppUpdateVersion(version: info.latestVersion)
+            appUpdateState = client.getAppUpdateState()
+        } catch let error as FfiError {
+            appUpdateActionError = error.userMessage
+        } catch {
+            appUpdateActionError = error.localizedDescription
+        }
+    }
+
+    /// ✕ on the banner: hide it for this version until next launch.
+    func dismissAppUpdateBanner() {
+        guard let info = appUpdateState.updateInfo else { return }
+        dismissedAppUpdateVersion = info.latestVersion
+        appUpdateActionError = nil
+    }
+
+    /// Opens the release page (Release Notes / Download / Download Manually).
+    func openAppUpdateReleasePage() {
+        guard let info = appUpdateState.updateInfo,
+              let url = URL(string: info.releaseUrl) else { return }
+        platform.openExternalURL(url)
+    }
+
     // MARK: - Native Helpers
 
     func toggleActivityLog() {
@@ -929,6 +1101,9 @@ final class DownloaderStore {
 
         case .historyChanged:
             reloadHistory()
+
+        case let .appUpdateStateChanged(state):
+            handleAppUpdateStateChange(state)
         }
     }
 
@@ -943,6 +1118,36 @@ final class DownloaderStore {
     }
 
     // MARK: - Private Helpers
+
+    private func handleAppUpdateStateChange(_ state: AppUpdateState) {
+        appUpdateState = state
+
+        switch state {
+        case .readyToInstall, .failed:
+            // Keep an inline action error (e.g. UpdateBlocked from Restart to Update) visible.
+            break
+        case .idle, .checking, .upToDate, .available, .downloading, .installing:
+            appUpdateActionError = nil
+        }
+
+        guard isAwaitingMenuUpdateCheckResult else { return }
+        switch state {
+        case .checking:
+            return
+        case let .upToDate(currentVersion):
+            isAwaitingMenuUpdateCheckResult = false
+            platform.presentInfoAlert(
+                title: "You’re up to date",
+                message: "Dabbler \(currentVersion) is the latest version."
+            )
+        case let .failed(message, info) where info == nil:
+            isAwaitingMenuUpdateCheckResult = false
+            platform.presentInfoAlert(title: "Couldn’t check for updates", message: message)
+        default:
+            // Any other result (e.g. Available) is shown by the banner.
+            isAwaitingMenuUpdateCheckResult = false
+        }
+    }
 
     private func upsertJob(_ snapshot: JobSnapshot) {
         previousJobStates[snapshot.id] = snapshot.state
@@ -997,6 +1202,9 @@ final class NoOpPlatformBridge: PlatformBridge {
     func copyToClipboard(_ text: String) {}
     func applyAppearance(_ theme: ThemePreference) {}
     func announceAccessibility(_ message: String) {}
+    func openExternalURL(_ url: URL) {}
+    func presentInfoAlert(title: String, message: String) {}
+    func relaunchAndTerminate(relaunchPath: String?) {}
 }
 
 private final class FallbackOfflineClient: DownloaderCore.DownloaderClientProtocol, @unchecked Sendable {
@@ -1007,13 +1215,21 @@ private final class FallbackOfflineClient: DownloaderCore.DownloaderClientProtoc
     }
 
     func cancelJob(jobId: String) throws {}
+    func checkForAppUpdate(userInitiated: Bool) {}
     func clearFinishedJobs() {}
     func clearHistory() throws {}
+    func currentAppVersion() -> String {
+        (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "—"
+    }
     func deleteHistoryEntry(id: String) throws {}
     func detectTarget(url: String) -> DownloadTarget? { nil }
+    func downloadAppUpdate() throws {
+        throw FfiError.UpdateBlocked(message: errorMessage)
+    }
     func enqueueDownload(request: DownloadRequestDto) throws -> JobSnapshot {
         throw FfiError.Internal(message: errorMessage)
     }
+    func getAppUpdateState() -> AppUpdateState { .idle }
     func getJob(jobId: String) -> JobSnapshot? { nil }
     func getSettings() -> AppSettingsDto {
         AppSettingsDto(
@@ -1025,7 +1241,8 @@ private final class FallbackOfflineClient: DownloaderCore.DownloaderClientProtoc
             maxConcurrentDownloads: 1,
             autoCheckYtDlpUpdates: true,
             autoDetectUrlTarget: true,
-            allowSystemBinaries: false
+            allowSystemBinaries: false,
+            autoCheckAppUpdates: true
         )
     }
     func getSidecarStatus() -> SidecarStatusDto {
@@ -1040,6 +1257,9 @@ private final class FallbackOfflineClient: DownloaderCore.DownloaderClientProtoc
             summaryMessage: errorMessage
         )
     }
+    func installAppUpdate() throws -> AppUpdateInstallResult {
+        throw FfiError.UpdateBlocked(message: errorMessage)
+    }
     func listHistory(limit: UInt32) throws -> [HistoryEntryDto] { [] }
     func listJobs() -> [JobSnapshot] { [] }
     func refreshSidecars() {}
@@ -1049,6 +1269,8 @@ private final class FallbackOfflineClient: DownloaderCore.DownloaderClientProtoc
     }
     func setOutputDir(outputDir: String) throws -> String { outputDir }
     func shutdown() {}
+    func skipAppUpdateVersion(version: String) throws {}
+    func startAutomaticAppUpdateChecks() {}
     func supportedBrowsers() -> [BrowserInfo] { [] }
     func triggerYtDlpUpdate() throws {
         throw FfiError.Internal(message: errorMessage)

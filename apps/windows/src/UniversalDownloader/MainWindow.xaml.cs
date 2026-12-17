@@ -37,6 +37,7 @@ public sealed partial class MainWindow : Window, IThemeService
     private readonly StressTestDownloaderClient? _stressClient;
     private bool _stressRunStarted;
     private bool _coreShutdownDone;
+    private bool _appUpdateChecksStarted;
 
     public MainWindow(string? stressOutputDir = null)
     {
@@ -55,6 +56,7 @@ public sealed partial class MainWindow : Window, IThemeService
         ITaskbarProgressService taskbar;
         INotificationService notifications;
         IClipboardService clipboard;
+        IAppUpdateHost? appUpdateHost = null;
 
         if (_stressOutputDir is not null)
         {
@@ -76,6 +78,7 @@ public sealed partial class MainWindow : Window, IThemeService
             taskbar = new TaskbarProgressService(_hwnd);
             notifications = new ToastNotificationService();
             clipboard = new ClipboardService();
+            appUpdateHost = new AppUpdateHostService(ShutdownCore);
         }
 
         _viewModel = new MainViewModel(
@@ -85,7 +88,8 @@ public sealed partial class MainWindow : Window, IThemeService
             taskbar,
             notifications,
             clipboard,
-            themeService: this);
+            themeService: this,
+            appUpdateHost: appUpdateHost);
 
         MainContentPage.Initialize(_viewModel);
         _viewModel.Initialize();
@@ -115,6 +119,14 @@ public sealed partial class MainWindow : Window, IThemeService
             var scale = RootGrid.XamlRoot?.RasterizationScale ?? GetWindowDpiScale();
             UpdateTitleBarRightInset(scale);
         };
+
+        // App self-update (docs/specs/APP_UPDATES.md §4): start background checks once the window is shown.
+        // Never in --ui-stress-test runs, which use an isolated in-memory client.
+        if (_stressOutputDir is null && !_appUpdateChecksStarted)
+        {
+            _appUpdateChecksStarted = true;
+            _viewModel.StartAutomaticAppUpdateChecks();
+        }
 
         if (_stressOutputDir is not null && _stressClient is not null && !_stressRunStarted)
         {

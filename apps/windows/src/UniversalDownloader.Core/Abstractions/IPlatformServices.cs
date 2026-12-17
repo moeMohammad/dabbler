@@ -47,6 +47,22 @@ public interface IClipboardService
 }
 
 /// <summary>
+/// Host-side actions for the app self-update flow (<c>docs/specs/APP_UPDATES.md</c> §5):
+/// opening the release page and quitting after <c>install_app_update</c> succeeds.
+/// </summary>
+public interface IAppUpdateHost
+{
+    /// <summary>Opens an http(s) release URL in the default browser.</summary>
+    void OpenUrl(string url);
+
+    /// <summary>
+    /// Shuts down the Rust core and exits the application so the installer can replace it.
+    /// Launches <paramref name="relaunchPath"/> first when it is not <c>null</c> (never on Windows).
+    /// </summary>
+    void ExitForUpdate(string? relaunchPath);
+}
+
+/// <summary>
 /// Applies the chosen theme preference onto the WinUI root element and titlebar caption buttons.
 /// </summary>
 public interface IThemeService

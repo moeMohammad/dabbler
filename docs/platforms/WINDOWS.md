@@ -3,7 +3,7 @@
 - **Status**: Active
 - **Last Updated**: 2026-12-17
 - **Scope**: `apps/windows/`
-- **Related Docs**: [ARCHITECTURE.md](../ARCHITECTURE.md), [FFI_CONTRACT.md](../specs/FFI_CONTRACT.md), [UI_UX_SPEC.md](../specs/UI_UX_SPEC.md), [COOKIES_AND_AUTH.md](../specs/COOKIES_AND_AUTH.md), [SIDECAR_BINARIES.md](../specs/SIDECAR_BINARIES.md)
+- **Related Docs**: [ARCHITECTURE.md](../ARCHITECTURE.md), [FFI_CONTRACT.md](../specs/FFI_CONTRACT.md), [UI_UX_SPEC.md](../specs/UI_UX_SPEC.md), [COOKIES_AND_AUTH.md](../specs/COOKIES_AND_AUTH.md), [SIDECAR_BINARIES.md](../specs/SIDECAR_BINARIES.md), [APP_UPDATES.md](../specs/APP_UPDATES.md)
 
 ---
 
@@ -31,21 +31,22 @@ apps/windows/
 │   ├── UniversalDownloader.Core/            # Portable net8.0 library (cross-OS unit-testable ViewModels & DTOs)
 │   │   ├── UniversalDownloader.Core.csproj
 │   │   ├── Models/
-│   │   │   └── CoreTypes.cs                 # C# mirrors of FFI_CONTRACT.md enums/DTOs, QueueFilter, TransferTone, TerminalLogLine & DisplayFormatters
+│   │   │   └── CoreTypes.cs                 # C# mirrors of FFI_CONTRACT.md enums/DTOs (incl. AppUpdateInfo/AppUpdateState/AppUpdateInstallResult), QueueFilter, TransferTone, TerminalLogLine & DisplayFormatters
 │   │   ├── Abstractions/
-│   │   │   ├── IDownloaderClient.cs         # UI-framework-agnostic core facade abstraction
-│   │   │   └── IPlatformServices.cs         # Folder/file picker, Explorer, taskbar, toast & clipboard interfaces
+│   │   │   ├── IDownloaderClient.cs         # UI-framework-agnostic core facade abstraction (incl. app self-update API)
+│   │   │   └── IPlatformServices.cs         # Folder/file picker, Explorer, taskbar, toast, clipboard & IAppUpdateHost interfaces
 │   │   └── ViewModels/
 │   │       ├── MainViewModel.cs             # ObservableObject driving Quiet Workbench, Downloads filters, transfer status & logs
+│   │       ├── AppUpdateViewModel.cs        # App self-update banner + Settings "App Updates" state/commands (shared by Main & Settings VMs)
 │   │       ├── QueueItemViewModel.cs        # Per-job observable wrapper for Downloads sidebar rows + 2dip hairline progress
-│   │       └── SettingsViewModel.cs         # General preferences (segmented appearance selector) + Sidecar tools commands
+│   │       └── SettingsViewModel.cs         # General preferences (segmented appearance selector) + Sidecar tools commands + auto-check app updates toggle
 │   └── UniversalDownloader/
 │       ├── UniversalDownloader.csproj       # Unpackaged self-contained WinUI 3 .csproj
 │       ├── app.manifest                     # PerMonitorV2 DPI awareness, longPathAware, Windows 10/11 compatibility
 │       ├── App.xaml / App.xaml.cs           # Flat Light/Dark/HighContrast WCAG AA theme dictionaries, converters, AppNotificationManager & shutdown guard
 │       ├── MainWindow.xaml / .cs            # MicaBackdrop (720x600 default, 540x560 min), HWND setup, RightInset caption sync & theme sync
 │       ├── Diagnostics/
-│       │   ├── StressTestClient.cs          # Isolated in-memory IDownloaderClient & no-op services for --ui-stress-test
+│       │   ├── StressTestClient.cs          # Isolated in-memory IDownloaderClient & no-op services for --ui-stress-test (app updates stay Idle)
 │       │   ├── UiLayoutAuditor.cs           # Live WinUI 3 VisualTree layout, overlap, clipping, scrollbar & dialog invariant auditor
 │       │   └── UiStressTestRunner.cs        # 34-scenario window-size/ratio/sidebar/theme/dialog stress runner with PNG capture & report generation
 │       ├── Native/
@@ -54,13 +55,14 @@ apps/windows/
 │       │   └── downloader_ffi.dll           # Copied to output dir (gitignored)
 │       ├── Services/
 │       │   ├── CoreEventBridge.cs           # Implements DownloaderEventListener -> DispatcherQueue.TryEnqueue
+│       │   ├── AppUpdateHostService.cs      # IAppUpdateHost: Launcher.LaunchUriAsync for release pages; ShutdownCore + Application.Current.Exit after install
 │       │   ├── FolderPickerService.cs       # WinRT FolderPicker + FileOpenPicker bound to HWND via WinRT.Interop
 │       │   ├── ExplorerService.cs           # Reveals exact file via SHOpenFolderAndSelectItems P/Invoke (+ fallback)
 │       │   ├── TaskbarProgressService.cs    # COM ITaskbarList3 progress indicator on Windows taskbar icon
 │       │   ├── ToastNotificationService.cs  # AppNotificationManager completion/failure toasts
 │       │   └── ClipboardService.cs          # WinRT DataPackage clipboard paste/copy helper
 │       ├── Views/
-│       │   ├── MainPage.xaml / .cs          # Single unified 44dip titlebar/header strip (plain "Dabbler" drag region + trailing actions left of caption RightInset + Ctrl+Shift+D) + deterministic responsive Grid right Downloads sidebar (Inline >=820 adaptive 316/330dip; Overlay with dimmed light-dismiss scrim <820) + URL drag-and-drop
+│       │   ├── MainPage.xaml / .cs          # App self-update banner (slim single-row Grid) above the hero card + single unified 44dip titlebar/header strip (plain "Dabbler" drag region + trailing actions left of caption RightInset + Ctrl+Shift+D) + deterministic responsive Grid right Downloads sidebar (Inline >=820 adaptive 316/330dip; Overlay with dimmed light-dismiss scrim <820) + URL drag-and-drop
 │       │   ├── Controls/
 │       │   │   ├── SourceIcon.xaml          # Minimal monochrome 24x24 vector glyphs (YouTube rounded-rect play & authentic Instagram rounded-square camera)
 │       │   │   ├── HeroDownloadCard.xaml    # Open capture surface: flat segmented YouTube/Instagram, 44dip URL input, inline Format/Resolution segments, Firefox checkbox, Advanced cookies disclosure, quiet folder + matte CTA
@@ -68,7 +70,7 @@ apps/windows/
 │       │   │   ├── ActiveStatusCard.xaml    # Minimal transfer status below 1dip hairline: quiet idle line, 30pt tabular readout, flat 4dip ProgressBar, single metadata line & flat error notice
 │       │   │   ├── QueueHistoryList.xaml    # Flush Downloads sidebar (All · Active · History underline tabs, 14dip monochrome source icons, single metadata line, 2dip active hairline & borderless icon actions)
 │       │   │   └── ActivityLogExpander.xaml # Quiet inline Activity Log (N) disclosure + borderless Copy expanding into flat monospace RichTextBlock (error/warning tinting only)
-│       │   └── SettingsDialog.xaml / .cs    # Calm ContentDialog (General + Tools) with segmented System/Light/Dark appearance & hairline sidecar rows
+│       │   └── SettingsDialog.xaml / .cs    # Calm ContentDialog (General + Tools) with segmented System/Light/Dark appearance, hairline sidecar rows & App Updates group
 │       ├── Converters/
 │       │   └── ValueConverters.cs           # ThemeBrushHelper + flat segment, underline, transfer-tone, sidecar-header & visibility converters
 │       ├── Assets/                          # App icon SVG & asset guidance
@@ -82,12 +84,13 @@ apps/windows/
 │       ├── UniversalDownloader.Tests.csproj # xUnit test suite (net8.0 + RollForward=Major for .NET 8/9 SDKs)
 │       ├── TestDoubles.cs                   # Mock IDownloaderClient & IPlatformServices doubles
 │       ├── MainViewModelTests.cs            # Validation, tab switching, cookie mutual exclusivity, queue updates
+│       ├── AppUpdateViewModelTests.cs       # Update banner visibility per state, dismiss-for-session, skip, download/install, exit hook, settings toggle
 │       └── SettingsViewModelTests.cs        # Preferences save, concurrency clamping, yt-dlp update flows
 ├── licenses/                                # FFmpeg's COPYING.LGPLv3 / COPYING.GPLv3, copied to <OutputDir>\licenses\ (see §6.1)
 │   ├── FFmpeg-COPYING-LGPLv3.txt
 │   └── FFmpeg-COPYING-GPLv3.txt
 └── installer/
-    ├── UniversalDownloader.iss              # Inno Setup script (per-user install, shortcuts, VC++ check, uninstaller, LicenseFile=EULA.txt)
+    ├── UniversalDownloader.iss              # Inno Setup script (per-user install, shortcuts, VC++ check, uninstaller, LicenseFile=EULA.txt, IsSelfUpdate relaunch for /update=1)
     └── EULA.txt                             # Click-through license page: Dabbler MIT + Windows App SDK pass-through + sidecar licenses
 ```
 
@@ -142,6 +145,7 @@ public sealed class CoreEventBridge : DownloaderEventListener
 ```
 - `AppContext.BaseDirectory + "bin"` is passed as `bundledBinDir` to `DownloaderClient`.
 - On `MainWindow.Closed`, the app invokes `client.Shutdown()` to terminate the Win32 Job Object holding `yt-dlp.exe`/`ffmpeg.exe`/`deno.exe` and clean staging folders before exit.
+- `AppUpdateStateChanged` events take the same `DispatcherQueue` path into `MainViewModel.HandleEvent`, which forwards them to `AppUpdateViewModel.ApplyState`.
 
 ### 4.2 WinUI 3 Interop Essentials
 - **Folder & File Pickers**: In unpackaged WinUI 3 apps, `FolderPicker` and `FileOpenPicker` MUST be initialized with the window HWND via `WinRT.Interop.InitializeWithWindow.Initialize(picker, hwnd)`.
@@ -167,7 +171,8 @@ public sealed class CoreEventBridge : DownloaderEventListener
   - **Minimal Transfer Status (`ActiveStatusCard`)**: Sits beneath a `1dip` horizontal hairline; renders a calm 2-line idle message (`Ready · Drop a link or press Ctrl+Shift+V to paste` + `Saving to …`) when idle, and switches during active/terminal transfers to a clean title + borderless contextual action (`Cancel` / `Reveal in Explorer` / `Retry`), refined `30pt` semibold tabular `%` + phase text, flat `4dip` solid `ProgressBar`, one plain tabular metadata line (`42.8 MiB · 3.4 MiB/s · ETA 00:12`), and a flat subtle error notice (`Retry`, `Use Firefox Cookies & Retry`).
   - **Right Downloads Sidebar (`QueueHistoryList`)**: Flush `SidebarSurfaceBrush` with `"Downloads"` + borderless `Clear` menu (`Clear Done`, `Clear History`, `Clear All`), minimal underline `All · Active · History` tabs, airy hairline-separated rows (`14dip` monochrome `SourceIcon` vector glyphs for YouTube rounded-rect play and authentic Instagram rounded-square camera, title, single muted `MP4 1080p · Downloading 64%` line with semantic tint on the status word only, `2dip` flat progress hairline on active rows, quiet borderless icon quick-actions with tooltips and `AutomationProperties.Name`), and calm centered empty states.
   - **Quiet Activity Log (`ActivityLogExpander`)**: `▸ Activity Log (N)` hairline row + borderless `Copy` expanding into a flat `LogSurfaceBrush` `RichTextBlock` (`Cascadia Mono`) with incremental O(1) rendering and restrained error/warning highlighting only (plain-text clipboard copy).
-  - **Settings (`SettingsDialog`)**: Calm flat `General` (segmented `System | Light | Dark` appearance, defaults, concurrency) and `Tools` (health summary, matte `Check for yt-dlp Updates` CTA, hairline-separated `yt-dlp`, `FFmpeg / FFprobe`, and `Deno` rows with selectable monospace paths).
+  - **Settings (`SettingsDialog`)**: Calm flat `General` (segmented `System | Light | Dark` appearance, defaults, concurrency) and `Tools` (health summary, matte `Check for yt-dlp Updates` CTA, hairline-separated `yt-dlp`, `FFmpeg / FFprobe`, and `Deno` rows with selectable monospace paths, then an **App Updates** group: `Version X`, `Check for Updates`, a status line, and the `Check for Dabbler updates automatically` toggle saved through the normal Save path).
+  - **App Update Banner**: a slim single-row `Grid` (accent-tinted, not an `InfoBar`, which forces actions onto a second row) at the top of `MainContentStack`, above the hero card. See §6.2.
   - **Typography**: Segoe UI Variable with `Typography.NumeralAlignment="Tabular"` on numeric metrics; Cascadia Mono for logs and paths; Segoe MDL2 / Fluent Icons glyphs compatible with Windows 10 1809+ and Windows 11.
 
 ---
@@ -212,6 +217,24 @@ Reviewed 2026-12-17 against `Microsoft.WindowsAppSDK` `1.7.260224002`. This is a
 - **FFmpeg exact source isn't pinned**. `fetch-sidecars.py` takes BtbN's moving `latest` build (even though [SIDECAR_BINARIES.md](../specs/SIDECAR_BINARIES.md) describes FFmpeg as "pinned per app release"), and BtbN prunes old builds. LGPLv3 / GPLv3 §6 expect the corresponding source to stay available, so pin a dated `autobuild-…` tag and attach or mirror the matching FFmpeg source and BtbN scripts with each release.
 - **Not bundled yet**: yt-dlp's `THIRD_PARTY_LICENSES.txt` (linked, not shipped), full license texts for the Rust crates statically linked into `downloader_ffi.dll` (consider generating them with `cargo-about`), Deno's own notice file, and the Windows SDK projection's license.
 - **Verify after the first CI build**: `dotnet publish` couldn't be run on the Linux host where this was written. Check that `dist/publish-win-x64/licenses/` holds the expected files, and that the installer shows the license page.
+
+### 6.2 App self-update
+
+Full behaviour is in [APP_UPDATES.md](../specs/APP_UPDATES.md). The Windows UI only presents state and forwards commands; checking, downloading, SHA-256 verification and launching the installer all happen in `downloader-core`.
+
+- **Startup**: `MainViewModel.Initialize()` reads `CurrentAppVersion()` and `GetAppUpdateState()`. `MainWindow.OnRootGridLoaded` calls `StartAutomaticAppUpdateChecks()` once. Stress-test runs skip this.
+- **Banner** (`MainPage.xaml`, `AppUpdateBanner`): follows the spec §5 table.
+  - `Available`: **Update** (or **Download** for notify-only builds), Release notes and Skip.
+  - `Downloading`: thin `ProgressBar` plus "Downloading X… n%" (MB in the tooltip and in Settings).
+  - `ReadyToInstall`: **Restart to update**.
+  - `Installing`: spinner, no actions.
+  - `Failed { info }`: **Retry** and Download.
+  - ✕ hides the banner for that version until the next launch. A manual **Check for Updates** shows it again.
+- **Restart to update**: `InstallAppUpdate()` is blocking, so `AppUpdateViewModel` runs it with `Task.Run`.
+  - On success `AppUpdateHostService.ExitForUpdate` calls `MainWindow.ShutdownCore()` (core `shutdown()`), then `Application.Current.Exit()`.
+  - `UpdateBlocked` (active downloads) is shown inline in the banner.
+- **Installer builds** (`unins000.exe` beside `Dabbler.exe`) auto-install. Core runs the downloaded `Dabbler-X.Y.Z-x64.exe` with `/SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /update=1`. The `IsSelfUpdate` `[Run]` entry in `UniversalDownloader.iss` relaunches Dabbler afterwards.
+- **Portable ZIP** builds are notify-only. The banner's **Download** button opens the GitHub release page.
 
 ---
 

@@ -1,3 +1,4 @@
+pub mod app_update;
 pub mod config;
 pub mod cookies;
 pub mod engine;
@@ -8,6 +9,7 @@ pub mod queue;
 pub mod service;
 pub mod sidecars;
 
+pub use app_update::{AppUpdater, CURRENT_APP_VERSION};
 pub use config::{
     default_output_dir, ensure_dir_writable, expand_tilde, load_settings, resolve_output_dir,
     save_settings, AppPaths,
@@ -24,9 +26,10 @@ pub use engine::staging::{
 pub use error::CoreError;
 pub use history::HistoryStore;
 pub use models::{
-    AppSettings, BrowserInfo, BrowserKind, CookieConfig, CookieSource, DownloadRequest,
-    DownloadTarget, DownloaderEvent, EventListener, HistoryEntry, JobSnapshot, JobState,
-    SidecarHealth, SidecarStatus, ThemePreference, ToolVersionInfo, VideoResolution, YouTubeMode,
+    AppSettings, AppUpdateInfo, AppUpdateInstallResult, AppUpdateState, BrowserInfo, BrowserKind,
+    CookieConfig, CookieSource, DownloadRequest, DownloadTarget, DownloaderEvent, EventListener,
+    HistoryEntry, JobSnapshot, JobState, SidecarHealth, SidecarStatus, ThemePreference,
+    ToolVersionInfo, VideoResolution, YouTubeMode,
 };
 pub use service::DownloaderService;
 pub use sidecars::SidecarManager;

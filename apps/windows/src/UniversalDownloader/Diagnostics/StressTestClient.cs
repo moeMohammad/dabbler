@@ -21,7 +21,8 @@ internal sealed class StressTestDownloaderClient : IDownloaderClient
         MaxConcurrentDownloads: 1,
         AutoCheckYtDlpUpdates: true,
         AutoDetectUrlTarget: true,
-        AllowSystemBinaries: false);
+        AllowSystemBinaries: false,
+        AutoCheckAppUpdates: true);
 
     public List<BrowserInfo> Browsers { get; } =
     [
@@ -42,6 +43,11 @@ internal sealed class StressTestDownloaderClient : IDownloaderClient
     public List<JobSnapshot> Jobs { get; } = [];
 
     public List<HistoryEntryDto> History { get; } = [];
+
+    /// <summary>
+    /// App self-update state served to the banner; stays <c>Idle</c> unless a stress scenario sets it.
+    /// </summary>
+    public AppUpdateState UpdateState { get; set; } = new AppUpdateState.Idle();
 
     public void Emit(DownloaderEvent ev) => EventReceived?.Invoke(ev);
 
@@ -311,6 +317,29 @@ internal sealed class StressTestDownloaderClient : IDownloaderClient
     }
 
     public void TriggerYtDlpUpdate()
+    {
+    }
+
+    public string CurrentAppVersion() => "0.1.0";
+
+    public AppUpdateState GetAppUpdateState() => UpdateState;
+
+    public void StartAutomaticAppUpdateChecks()
+    {
+    }
+
+    public void CheckForAppUpdate(bool userInitiated)
+    {
+    }
+
+    public void DownloadAppUpdate()
+    {
+    }
+
+    public AppUpdateInstallResult InstallAppUpdate() =>
+        throw new DownloaderException(DownloaderErrorKind.UpdateBlocked, "Updates are disabled during UI stress tests.");
+
+    public void SkipAppUpdateVersion(string version)
     {
     }
 

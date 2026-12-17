@@ -92,6 +92,30 @@ internal sealed class UniFfiClientAdapter : CoreAbstractions.IDownloaderClient
     public void TriggerYtDlpUpdate() =>
         Execute(() => _nativeClient.TriggerYtDlpUpdate());
 
+    public string CurrentAppVersion() =>
+        _nativeClient.CurrentAppVersion();
+
+    public CoreModels.AppUpdateState GetAppUpdateState() =>
+        ToCore(_nativeClient.GetAppUpdateState());
+
+    public void StartAutomaticAppUpdateChecks() =>
+        _nativeClient.StartAutomaticAppUpdateChecks();
+
+    public void CheckForAppUpdate(bool userInitiated) =>
+        _nativeClient.CheckForAppUpdate(userInitiated);
+
+    public void DownloadAppUpdate() =>
+        Execute(() => _nativeClient.DownloadAppUpdate());
+
+    /// <summary>
+    /// Blocking (see <c>docs/specs/APP_UPDATES.md</c> §4); callers run it on a worker thread.
+    /// </summary>
+    public CoreModels.AppUpdateInstallResult InstallAppUpdate() =>
+        Execute(() => new CoreModels.AppUpdateInstallResult(_nativeClient.InstallAppUpdate().RelaunchPath));
+
+    public void SkipAppUpdateVersion(string version) =>
+        Execute(() => _nativeClient.SkipAppUpdateVersion(version));
+
     public void Shutdown()
     {
         if (_disposed)
@@ -128,8 +152,33 @@ internal sealed class UniFfiClientAdapter : CoreAbstractions.IDownloaderClient
             DownloaderEvent.SidecarStatusChanged s => new CoreModels.DownloaderEvent.SidecarStatusChanged(ToCore(s.Status)),
             DownloaderEvent.SettingsChanged st => new CoreModels.DownloaderEvent.SettingsChanged(ToCore(st.Settings)),
             DownloaderEvent.HistoryChanged => new CoreModels.DownloaderEvent.HistoryChanged(),
+            DownloaderEvent.AppUpdateStateChanged a => new CoreModels.DownloaderEvent.AppUpdateStateChanged(ToCore(a.State)),
             _ => new CoreModels.DownloaderEvent.HistoryChanged(),
         };
+
+    private static CoreModels.AppUpdateState ToCore(AppUpdateState state) =>
+        state switch
+        {
+            AppUpdateState.Idle => new CoreModels.AppUpdateState.Idle(),
+            AppUpdateState.Checking => new CoreModels.AppUpdateState.Checking(),
+            AppUpdateState.UpToDate u => new CoreModels.AppUpdateState.UpToDate(u.CurrentVersion),
+            AppUpdateState.Available a => new CoreModels.AppUpdateState.Available(ToCore(a.Info)),
+            AppUpdateState.Downloading d => new CoreModels.AppUpdateState.Downloading(ToCore(d.Info), d.DownloadedBytes, d.TotalBytes),
+            AppUpdateState.ReadyToInstall r => new CoreModels.AppUpdateState.ReadyToInstall(ToCore(r.Info)),
+            AppUpdateState.Installing i => new CoreModels.AppUpdateState.Installing(ToCore(i.Info)),
+            AppUpdateState.Failed f => new CoreModels.AppUpdateState.Failed(f.Message, f.Info is null ? null : ToCore(f.Info)),
+            _ => new CoreModels.AppUpdateState.Idle(),
+        };
+
+    private static CoreModels.AppUpdateInfo ToCore(AppUpdateInfo info) =>
+        new(
+            CurrentVersion: info.CurrentVersion,
+            LatestVersion: info.LatestVersion,
+            ReleaseNotes: info.ReleaseNotes,
+            ReleaseUrl: info.ReleaseUrl,
+            PublishedAt: info.PublishedAt,
+            AssetSize: info.AssetSize,
+            CanAutoInstall: info.CanAutoInstall);
 
     private static CoreModels.DownloadTarget ToCore(DownloadTarget value) =>
         value switch
@@ -280,7 +329,8 @@ internal sealed class UniFfiClientAdapter : CoreAbstractions.IDownloaderClient
             MaxConcurrentDownloads: dto.MaxConcurrentDownloads,
             AutoCheckYtDlpUpdates: dto.AutoCheckYtDlpUpdates,
             AutoDetectUrlTarget: dto.AutoDetectUrlTarget,
-            AllowSystemBinaries: dto.AllowSystemBinaries);
+            AllowSystemBinaries: dto.AllowSystemBinaries,
+            AutoCheckAppUpdates: dto.AutoCheckAppUpdates);
 
     private static CoreModels.AppSettingsDto ToCore(AppSettingsDto dto) =>
         new(
@@ -292,7 +342,8 @@ internal sealed class UniFfiClientAdapter : CoreAbstractions.IDownloaderClient
             MaxConcurrentDownloads: dto.MaxConcurrentDownloads,
             AutoCheckYtDlpUpdates: dto.AutoCheckYtDlpUpdates,
             AutoDetectUrlTarget: dto.AutoDetectUrlTarget,
-            AllowSystemBinaries: dto.AllowSystemBinaries);
+            AllowSystemBinaries: dto.AllowSystemBinaries,
+            AutoCheckAppUpdates: dto.AutoCheckAppUpdates);
 
     private static CoreModels.BrowserInfo ToCore(BrowserInfo info) =>
         new(

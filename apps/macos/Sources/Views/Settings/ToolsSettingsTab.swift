@@ -23,6 +23,17 @@ struct ToolsSettingsTab: View {
             }
 
             Section {
+                Toggle("Check for Dabbler updates automatically", isOn: autoCheckAppUpdatesBinding)
+                appVersionRow(palette: palette)
+            } header: {
+                Text("App Updates")
+            } footer: {
+                Text("Updates come from the official GitHub Releases and are verified against SHA-256 checksums before installing.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
                 Toggle("Check for yt-dlp updates automatically", isOn: autoCheckUpdatesBinding)
             } header: {
                 Text("Updates")
@@ -103,6 +114,57 @@ struct ToolsSettingsTab: View {
         .padding(.vertical, 2)
     }
 
+    // MARK: - App Updates Row
+
+    private func appVersionRow(palette: StudioPalette) -> some View {
+        let state = store.appUpdateState
+        let statusColor: Color = {
+            switch state {
+            case .failed: return palette.danger
+            case .available, .readyToInstall: return palette.accentPrimary
+            case .idle, .checking, .upToDate, .downloading, .installing: return palette.textSecondary
+            }
+        }()
+        let isBusy: Bool = {
+            switch state {
+            case .checking, .downloading, .installing: return true
+            case .idle, .upToDate, .available, .readyToInstall, .failed: return false
+            }
+        }()
+
+        return HStack(alignment: .center, spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Version \(store.currentAppVersion)")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(palette.textPrimary)
+                    .textSelection(.enabled)
+
+                if let status = state.settingsStatusLine {
+                    HStack(spacing: 6) {
+                        if isBusy && !reduceMotion {
+                            ProgressView()
+                                .controlSize(.mini)
+                        }
+                        Text(status)
+                            .font(.system(size: 12))
+                            .monospacedDigit()
+                            .foregroundStyle(statusColor)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+
+            Spacer(minLength: 8)
+
+            Button("Check for Updates") {
+                store.checkForAppUpdates(userInitiated: true)
+            }
+            .controlSize(.small)
+            .disabled(!store.canCheckForAppUpdates)
+        }
+        .padding(.vertical, 2)
+    }
+
     // MARK: - Sidecar Row
 
     private func toolRow(_ tool: ToolVersionInfo, displayTitle: String, palette: StudioPalette) -> some View {
@@ -141,6 +203,17 @@ struct ToolsSettingsTab: View {
             }
         }
         .padding(.vertical, 2)
+    }
+
+    private var autoCheckAppUpdatesBinding: Binding<Bool> {
+        Binding(
+            get: { store.settings.autoCheckAppUpdates },
+            set: { newValue in
+                var updated = store.settings
+                updated.autoCheckAppUpdates = newValue
+                store.updateSettings(updated)
+            }
+        )
     }
 
     private var autoCheckUpdatesBinding: Binding<Bool> {

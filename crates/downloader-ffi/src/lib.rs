@@ -12,9 +12,10 @@ pub mod types;
 
 pub use callback::{DownloaderEvent, DownloaderEventListener};
 pub use types::{
-    AppSettingsDto, BrowserInfo, BrowserKind, CookieConfig, DownloadRequestDto, DownloadTarget,
-    FfiError, HistoryEntryDto, JobSnapshot, JobState, SidecarHealth, SidecarStatusDto,
-    ThemePreference, ToolVersionInfo, VideoResolution, YouTubeMode,
+    AppSettingsDto, AppUpdateInfo, AppUpdateInstallResult, AppUpdateState, BrowserInfo,
+    BrowserKind, CookieConfig, DownloadRequestDto, DownloadTarget, FfiError, HistoryEntryDto,
+    JobSnapshot, JobState, SidecarHealth, SidecarStatusDto, ThemePreference, ToolVersionInfo,
+    VideoResolution, YouTubeMode,
 };
 
 use callback::CoreEventListenerAdapter;
@@ -148,6 +149,44 @@ impl DownloaderClient {
 
     pub fn trigger_yt_dlp_update(&self) -> Result<(), FfiError> {
         self.service.trigger_yt_dlp_update().map_err(Into::into)
+    }
+
+    // App self-update (docs/specs/APP_UPDATES.md)
+    pub fn current_app_version(&self) -> String {
+        self.service.current_app_version()
+    }
+
+    pub fn get_app_update_state(&self) -> AppUpdateState {
+        self.service.get_app_update_state().into()
+    }
+
+    /// Call once after the main window is shown: launch check (after a short delay) plus
+    /// periodic re-checks, honoring `auto_check_app_updates`.
+    pub fn start_automatic_app_update_checks(&self) {
+        self.service.start_automatic_app_update_checks();
+    }
+
+    pub fn check_for_app_update(&self, user_initiated: bool) {
+        self.service.check_for_app_update(user_initiated);
+    }
+
+    pub fn download_app_update(&self) -> Result<(), FfiError> {
+        self.service.download_app_update().map_err(Into::into)
+    }
+
+    /// Blocking: call off the UI thread. On success shut down, relaunch `relaunch_path`
+    /// (if any) and quit.
+    pub fn install_app_update(&self) -> Result<AppUpdateInstallResult, FfiError> {
+        self.service
+            .install_app_update()
+            .map(Into::into)
+            .map_err(Into::into)
+    }
+
+    pub fn skip_app_update_version(&self, version: String) -> Result<(), FfiError> {
+        self.service
+            .skip_app_update_version(version)
+            .map_err(Into::into)
     }
 
     // Lifecycle

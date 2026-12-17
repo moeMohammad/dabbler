@@ -16,6 +16,9 @@ use crate::ui::window::MainWindowController;
 
 pub struct UniversalDownloaderApp {
     app: Application,
+    /// Set after a successful self-update install; launched by `run` once GTK has exited, so
+    /// the old instance has released its D-Bus name (GApplication uniqueness).
+    relaunch_path: Rc<RefCell<Option<String>>>,
 }
 
 impl UniversalDownloaderApp {
@@ -27,6 +30,7 @@ impl UniversalDownloaderApp {
             Rc::new(RefCell::new(None));
         let window_holder: Rc<RefCell<Option<Rc<MainWindowController>>>> =
             Rc::new(RefCell::new(None));
+        let relaunch_path: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
 
         // Load CSS, symbolic icon paths, and global keyboard accelerators on startup.
         app.connect_startup(|app| {
@@ -39,6 +43,7 @@ impl UniversalDownloaderApp {
             let store_holder = Rc::clone(&store_holder);
             let appearance_holder = Rc::clone(&appearance_holder);
             let window_holder = Rc::clone(&window_holder);
+            let relaunch_path = Rc::clone(&relaunch_path);
             app.connect_activate(move |app| {
                 if let Some(existing) = window_holder.borrow().as_ref() {
                     existing.present();
@@ -70,6 +75,14 @@ impl UniversalDownloaderApp {
                         spawn_event_loop(rx, move |event| {
                             store_for_loop.handle_event(event);
                         });
+                        {
+                            let app = app.clone();
+                            let relaunch_path = Rc::clone(&relaunch_path);
+                            store.set_quit_for_update_handler(move |path| {
+                                *relaunch_path.borrow_mut() = path;
+                                app.quit();
+                            });
+                        }
                         *guard = Some(Rc::clone(&store));
                         store
                     }
@@ -78,6 +91,8 @@ impl UniversalDownloaderApp {
                 let controller = MainWindowController::new(app, Rc::clone(&store), appearance);
                 controller.present();
                 *window_holder.borrow_mut() = Some(controller);
+                // Launch + periodic Dabbler update checks (docs/specs/APP_UPDATES.md).
+                store.start_app_update_checks();
             });
         }
 
@@ -91,11 +106,36 @@ impl UniversalDownloaderApp {
             });
         }
 
-        Self { app }
+        Self { app, relaunch_path }
     }
 
     pub fn run(&self) -> glib::ExitCode {
-        self.app.run()
+        let code = self.app.run();
+        if let Some(path) = self.relaunch_path.borrow_mut().take() {
+            // Explicit argv, no shell. The replaced AppImage starts as a fresh process; drop the
+            // old mount's entries from the env its AppRun prepended (see build-appimage.sh).
+            let mut cmd = std::process::Command::new(&path);
+            if let Some(appdir) = std::env::var_os("APPDIR") {
+                let appdir = std::path::PathBuf::from(appdir);
+                for key in ["PATH", "XDG_DATA_DIRS"] {
+                    if let Some(value) = std::env::var_os(key) {
+                        let kept: Vec<_> = std::env::split_paths(&value)
+                            .filter(|p| !p.starts_with(&appdir))
+                            .collect();
+                        if let Ok(joined) = std::env::join_paths(kept) {
+                            cmd.env(key, joined);
+                        }
+                    }
+                }
+                for key in ["APPDIR", "APPIMAGE", "ARGV0", "OWD"] {
+                    cmd.env_remove(key);
+                }
+            }
+            if let Err(err) = cmd.spawn() {
+                tracing::error!("Could not relaunch updated Dabbler at {path}: {err}");
+            }
+        }
+        code
     }
 }
 

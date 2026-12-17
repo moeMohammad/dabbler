@@ -144,7 +144,8 @@ public sealed record AppSettingsDto(
     byte MaxConcurrentDownloads,
     bool AutoCheckYtDlpUpdates,
     bool AutoDetectUrlTarget,
-    bool AllowSystemBinaries);
+    bool AllowSystemBinaries,
+    bool AutoCheckAppUpdates);
 
 /// <summary>
 /// Mirrors <c>BrowserInfo</c> from <c>docs/specs/FFI_CONTRACT.md</c>.
@@ -198,6 +199,50 @@ public sealed record HistoryEntryDto(
     long FinishedAtMs);
 
 /// <summary>
+/// Mirrors <c>AppUpdateInfo</c> from <c>docs/specs/APP_UPDATES.md</c>: a newer stable Dabbler release.
+/// </summary>
+public sealed record AppUpdateInfo(
+    string CurrentVersion,
+    string LatestVersion,
+    string ReleaseNotes,
+    string ReleaseUrl,
+    string? PublishedAt,
+    ulong? AssetSize,
+    bool CanAutoInstall);
+
+/// <summary>
+/// Mirrors the <c>AppUpdateState</c> tagged enum from <c>docs/specs/APP_UPDATES.md</c> §3.
+/// </summary>
+public abstract record AppUpdateState
+{
+    private AppUpdateState()
+    {
+    }
+
+    public sealed record Idle : AppUpdateState;
+
+    public sealed record Checking : AppUpdateState;
+
+    public sealed record UpToDate(string CurrentVersion) : AppUpdateState;
+
+    public sealed record Available(AppUpdateInfo Info) : AppUpdateState;
+
+    public sealed record Downloading(AppUpdateInfo Info, ulong DownloadedBytes, ulong? TotalBytes) : AppUpdateState;
+
+    public sealed record ReadyToInstall(AppUpdateInfo Info) : AppUpdateState;
+
+    public sealed record Installing(AppUpdateInfo Info) : AppUpdateState;
+
+    public sealed record Failed(string Message, AppUpdateInfo? Info) : AppUpdateState;
+}
+
+/// <summary>
+/// Mirrors <c>AppUpdateInstallResult</c> from <c>docs/specs/APP_UPDATES.md</c>. On Windows
+/// <see cref="RelaunchPath"/> is always <c>null</c> because the Inno Setup installer relaunches Dabbler.
+/// </summary>
+public sealed record AppUpdateInstallResult(string? RelaunchPath);
+
+/// <summary>
 /// Mirrors <c>FfiError</c> variants from <c>docs/specs/FFI_CONTRACT.md</c>.
 /// </summary>
 public enum DownloaderErrorKind
@@ -247,6 +292,8 @@ public abstract record DownloaderEvent
     public sealed record SettingsChanged(AppSettingsDto Settings) : DownloaderEvent;
 
     public sealed record HistoryChanged : DownloaderEvent;
+
+    public sealed record AppUpdateStateChanged(AppUpdateState State) : DownloaderEvent;
 }
 
 /// <summary>

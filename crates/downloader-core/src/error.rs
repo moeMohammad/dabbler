@@ -25,6 +25,12 @@ pub enum CoreError {
     SidecarUpdateFailed(String),
 
     #[error("{0}")]
+    AppUpdateBlocked(String),
+
+    #[error("{0}")]
+    AppUpdateFailed(String),
+
+    #[error("{0}")]
     JobNotFound(String),
 
     #[error("{0}")]

@@ -199,6 +199,134 @@
                     HorizontalAlignment="Stretch"
                     Padding="28,22,28,20"
                     Spacing="0">
+                    <!-- App Self-Update Banner (docs/specs/APP_UPDATES.md §5): one slim row
+                         (message · compact actions · ✕), thin progress bar only while downloading. -->
+                    <Grid
+                        x:Name="AppUpdateBanner"
+                        Margin="0,0,0,16"
+                        MinHeight="36"
+                        CornerRadius="8"
+                        Visibility="{x:Bind ViewModel.AppUpdate.IsBannerVisible, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                        AutomationProperties.Name="Dabbler update">
+                        <!-- Accent tint normally, danger tint for failures / inline errors. -->
+                        <Border
+                            Background="{ThemeResource QuietAccentBrush}"
+                            Opacity="0.12"
+                            Visibility="{x:Bind ViewModel.AppUpdate.IsBannerError, Mode=OneWay, Converter={StaticResource InverseBoolToVisibilityConverter}}" />
+                        <Border
+                            Background="{ThemeResource DangerBackgroundBrush}"
+                            Visibility="{x:Bind ViewModel.AppUpdate.IsBannerError, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+
+                        <Grid Padding="12,4,4,4" ColumnSpacing="4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="4">
+                                <TextBlock
+                                    Text="{x:Bind ViewModel.AppUpdate.BannerMessage, Mode=OneWay}"
+                                    ToolTipService.ToolTip="{x:Bind ViewModel.AppUpdate.BannerTooltip, Mode=OneWay}"
+                                    FontSize="12.5"
+                                    FontWeight="Medium"
+                                    TextTrimming="CharacterEllipsis"
+                                    Foreground="{ThemeResource PrimaryTextBrush}" />
+                                <TextBlock
+                                    Text="{x:Bind ViewModel.AppUpdate.BannerInlineError, Mode=OneWay}"
+                                    FontSize="12"
+                                    TextTrimming="CharacterEllipsis"
+                                    Foreground="{ThemeResource DangerTextBrush}"
+                                    Visibility="{x:Bind ViewModel.AppUpdate.HasBannerInlineError, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                <ProgressBar
+                                    Maximum="100"
+                                    MinHeight="3"
+                                    Value="{x:Bind ViewModel.AppUpdate.DownloadProgressPercent, Mode=OneWay}"
+                                    IsIndeterminate="{x:Bind ViewModel.AppUpdate.IsDownloadProgressIndeterminate, Mode=OneWay}"
+                                    Visibility="{x:Bind ViewModel.AppUpdate.ShowDownloadProgress, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                                    AutomationProperties.Name="Update download progress" />
+                            </StackPanel>
+
+                            <ProgressRing
+                                Grid.Column="1"
+                                Width="16"
+                                Height="16"
+                                Margin="0,0,8,0"
+                                VerticalAlignment="Center"
+                                IsActive="{x:Bind ViewModel.AppUpdate.ShowInstallingSpinner, Mode=OneWay}"
+                                Visibility="{x:Bind ViewModel.AppUpdate.ShowInstallingSpinner, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                                AutomationProperties.Name="Installing update" />
+
+                            <StackPanel
+                                Grid.Column="2"
+                                Orientation="Horizontal"
+                                VerticalAlignment="Center"
+                                Spacing="2"
+                                Visibility="{x:Bind ViewModel.AppUpdate.ShowBannerActions, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                <Button
+                                    Padding="10,3"
+                                    MinHeight="26"
+                                    CornerRadius="6"
+                                    BorderThickness="0"
+                                    Background="{ThemeResource PrimaryCtaBackgroundBrush}"
+                                    Foreground="{ThemeResource PrimaryCtaForegroundBrush}"
+                                    Command="{x:Bind ViewModel.AppUpdate.PrimaryBannerActionCommand}"
+                                    AutomationProperties.Name="{x:Bind ViewModel.AppUpdate.PrimaryBannerActionLabel, Mode=OneWay}">
+                                    <TextBlock
+                                        Text="{x:Bind ViewModel.AppUpdate.PrimaryBannerActionLabel, Mode=OneWay}"
+                                        FontSize="12"
+                                        FontWeight="SemiBold" />
+                                </Button>
+                                <Button
+                                    Padding="8,3"
+                                    MinHeight="26"
+                                    BorderThickness="0"
+                                    Background="Transparent"
+                                    Command="{x:Bind ViewModel.AppUpdate.OpenReleaseNotesCommand}"
+                                    Visibility="{x:Bind ViewModel.AppUpdate.ShowReleaseNotesAction, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                                    AutomationProperties.Name="Release notes">
+                                    <TextBlock Text="Release notes" FontSize="12" Foreground="{ThemeResource SecondaryTextBrush}" />
+                                </Button>
+                                <Button
+                                    Padding="8,3"
+                                    MinHeight="26"
+                                    BorderThickness="0"
+                                    Background="Transparent"
+                                    Command="{x:Bind ViewModel.AppUpdate.OpenReleaseNotesCommand}"
+                                    Visibility="{x:Bind ViewModel.AppUpdate.ShowDownloadManuallyAction, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                                    AutomationProperties.Name="Download manually">
+                                    <TextBlock Text="Download" FontSize="12" Foreground="{ThemeResource SecondaryTextBrush}" />
+                                </Button>
+                                <Button
+                                    Padding="8,3"
+                                    MinHeight="26"
+                                    BorderThickness="0"
+                                    Background="Transparent"
+                                    Command="{x:Bind ViewModel.AppUpdate.SkipThisVersionCommand}"
+                                    Visibility="{x:Bind ViewModel.AppUpdate.ShowSkipAction, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                                    AutomationProperties.Name="Skip this version">
+                                    <TextBlock Text="Skip" FontSize="12" Foreground="{ThemeResource SecondaryTextBrush}" />
+                                </Button>
+                            </StackPanel>
+
+                            <Button
+                                Grid.Column="3"
+                                Width="26"
+                                Height="26"
+                                Padding="0"
+                                VerticalAlignment="Center"
+                                BorderThickness="0"
+                                Background="Transparent"
+                                Command="{x:Bind ViewModel.AppUpdate.DismissBannerCommand}"
+                                Visibility="{x:Bind ViewModel.AppUpdate.CanDismissBanner, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                                ToolTipService.ToolTip="Hide until next launch"
+                                AutomationProperties.Name="Dismiss update banner">
+                                <FontIcon Glyph="&#xE711;" FontSize="10" Foreground="{ThemeResource SecondaryTextBrush}" />
+                            </Button>
+                        </Grid>
+                    </Grid>
+
                     <controls:HeroDownloadCard
                         x:Name="HeroCard"
                         ViewModel="{x:Bind ViewModel, Mode=OneWay}" />

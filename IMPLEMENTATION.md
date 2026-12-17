@@ -162,6 +162,29 @@ This table tracks how every feature and hard-won fix from the legacy Python/Fast
 
 ---
 
+### Phase 6.6 — In-App Self-Update (2026-12-17)
+**Goal**: Users get alerted to new releases and install them in one click, without re-downloading binaries by hand. Spec: [APP_UPDATES.md](docs/specs/APP_UPDATES.md), [ADR-0003](docs/decisions/0003-core-owned-app-self-update.md).
+
+- [x] Core `app_update` module covers:
+  - the GitHub `/releases/latest` check, which ignores pre-releases and `-rc` tags;
+  - per-platform asset selection;
+  - a streamed download with `SHA256SUMS` and size verification;
+  - macOS `hdiutil`/`ditto` bundle swap, Windows silent Inno `/update=1`, Linux atomic AppImage replace;
+  - install-target detection, with portable, package-managed and translocated builds as notify-only;
+  - skip-version and the 8 s launch / 12 h periodic automatic checks.
+- [x] FFI: `AppUpdateState`/`AppUpdateInfo`/`AppUpdateInstallResult`, `DownloaderEvent::AppUpdateStateChanged`, seven `DownloaderClient` methods, and `AppSettingsDto.auto_check_app_updates`. Swift and C# bindings regenerated.
+- [x] Inno Setup `IsSelfUpdate` `[Run]` entry relaunches Dabbler after a silent update.
+- [x] **Linux**:
+  - update banner, Preferences "App Updates" group, and AppImage relaunch after `app.run()` returns (GApplication uniqueness);
+  - GTK-free presenter tests;
+  - verified end-to-end in the real GTK app against a fake feed (2026-12-17).
+- [x] macOS and Windows UI (banner, settings group, macOS menu item). *Not compiled locally (Linux host); verified by CI.*
+- [x] Tests: 8 core tests (including an end-to-end HTTP check → download → verify → AppImage install and a checksum mismatch) and 1 FFI test (skip version survives `update_settings`).
+
+**Verification Gate**: Core/FFI/Linux tests pass locally. macOS and Windows CI build and run their tests. After the next stable tag, the previous release's DMG, `.exe` and AppImage each update themselves in place.
+
+---
+
 ### Phase 7 — Post-v1 Polish & Optional Enhancements (Backlog)
 *(Create a dedicated spec under `docs/specs/` before implementing any backlog item!)*
 

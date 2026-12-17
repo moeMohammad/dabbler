@@ -32,6 +32,7 @@ use crate::ui::hero_card::HeroCardController;
 use crate::ui::preferences_dialog::present_preferences_dialog;
 use crate::ui::queue_section::QueueSectionController;
 use crate::ui::status_card::StatusCardController;
+use crate::ui::update_banner::UpdateBannerController;
 
 pub struct MainWindowController {
     window: ApplicationWindow,
@@ -40,6 +41,7 @@ pub struct MainWindowController {
     _status: Rc<StatusCardController>,
     _queue: Rc<QueueSectionController>,
     _activity_log: Rc<ActivityLogController>,
+    _update_banner: Rc<UpdateBannerController>,
 }
 
 /// Manages the responsive pure-GTK4 Downloads sidebar: inline side-by-side at widths `>= 820px`,
@@ -439,6 +441,9 @@ impl MainWindowController {
         let status = StatusCardController::new(&builder, &window, Rc::clone(&store));
         let queue = QueueSectionController::new(&builder, &window, Rc::clone(&store));
         let activity_log = ActivityLogController::new(&builder, Rc::clone(&store), &appearance);
+        // Self-update banner above the capture area (docs/specs/APP_UPDATES.md §5).
+        let update_banner = UpdateBannerController::new(&window, Rc::clone(&store));
+        left_stage.prepend(update_banner.widget());
 
         // Drag-and-drop URL capture anywhere on the main window.
         install_url_drop_target(&window, Rc::clone(&store), Rc::clone(&hero));
@@ -494,6 +499,7 @@ impl MainWindowController {
             _status: status,
             _queue: queue,
             _activity_log: activity_log,
+            _update_banner: update_banner,
         })
     }
 

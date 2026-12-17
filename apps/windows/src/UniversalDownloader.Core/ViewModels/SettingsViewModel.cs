@@ -70,6 +70,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     private bool _allowSystemBinaries;
 
     [ObservableProperty]
+    private bool _autoCheckAppUpdates = true;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SidecarHealth))]
     [NotifyPropertyChangedFor(nameof(SidecarHealthLabel))]
     [NotifyPropertyChangedFor(nameof(IsUpdatingYtDlp))]
@@ -103,13 +106,20 @@ public sealed partial class SettingsViewModel : ObservableObject
     public SettingsViewModel(
         IDownloaderClient client,
         IFilePickerService filePicker,
-        IThemeService themeService)
+        IThemeService themeService,
+        AppUpdateViewModel? appUpdate = null)
     {
         _client = client;
         _filePicker = filePicker;
         _themeService = themeService;
         _sidecarStatus = CreateCheckingStatus();
+        AppUpdate = appUpdate ?? new AppUpdateViewModel(client);
     }
+
+    /// <summary>
+    /// Shared app self-update state for the "App Updates" group (version, Check for Updates, status line).
+    /// </summary>
+    public AppUpdateViewModel AppUpdate { get; }
 
     public int ThemeIndex
     {
@@ -228,6 +238,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         AutoCheckYtDlpUpdates = settings.AutoCheckYtDlpUpdates;
         AutoDetectUrlTarget = settings.AutoDetectUrlTarget;
         AllowSystemBinaries = settings.AllowSystemBinaries;
+        AutoCheckAppUpdates = settings.AutoCheckAppUpdates;
     }
 
     public void ApplySidecarStatus(SidecarStatusDto status)
@@ -246,7 +257,8 @@ public sealed partial class SettingsViewModel : ObservableObject
             MaxConcurrentDownloads: (byte)Math.Clamp(MaxConcurrentDownloads, 1, 3),
             AutoCheckYtDlpUpdates: AutoCheckYtDlpUpdates,
             AutoDetectUrlTarget: AutoDetectUrlTarget,
-            AllowSystemBinaries: AllowSystemBinaries);
+            AllowSystemBinaries: AllowSystemBinaries,
+            AutoCheckAppUpdates: AutoCheckAppUpdates);
 
     [RelayCommand]
     public void SelectTheme(ThemePreference theme)

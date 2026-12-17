@@ -16,7 +16,8 @@ internal sealed class FakeDownloaderClient : IDownloaderClient
         MaxConcurrentDownloads: 1,
         AutoCheckYtDlpUpdates: true,
         AutoDetectUrlTarget: true,
-        AllowSystemBinaries: false);
+        AllowSystemBinaries: false,
+        AutoCheckAppUpdates: true);
 
     public List<BrowserInfo> Browsers { get; set; } =
     [
@@ -44,6 +45,17 @@ internal sealed class FakeDownloaderClient : IDownloaderClient
     public Exception? UpdateSettingsException { get; set; }
     public Exception? SetOutputDirException { get; set; }
     public Exception? UpdateYtDlpException { get; set; }
+
+    public string AppVersion { get; set; } = "0.1.0";
+    public AppUpdateState UpdateState { get; set; } = new AppUpdateState.Idle();
+    public Exception? DownloadAppUpdateException { get; set; }
+    public Exception? InstallAppUpdateException { get; set; }
+    public AppUpdateInstallResult InstallResult { get; set; } = new(RelaunchPath: null);
+    public List<bool> AppUpdateChecks { get; } = [];
+    public List<string> SkippedAppVersions { get; } = [];
+    public int StartAutomaticAppUpdateChecksCalls { get; private set; }
+    public int DownloadAppUpdateCalls { get; private set; }
+    public int InstallAppUpdateCalls { get; private set; }
 
     public int RefreshSidecarsCalls { get; private set; }
     public int TriggerYtDlpUpdateCalls { get; private set; }
@@ -194,6 +206,36 @@ internal sealed class FakeDownloaderClient : IDownloaderClient
         }
     }
 
+    public string CurrentAppVersion() => AppVersion;
+
+    public AppUpdateState GetAppUpdateState() => UpdateState;
+
+    public void StartAutomaticAppUpdateChecks() => StartAutomaticAppUpdateChecksCalls++;
+
+    public void CheckForAppUpdate(bool userInitiated) => AppUpdateChecks.Add(userInitiated);
+
+    public void DownloadAppUpdate()
+    {
+        DownloadAppUpdateCalls++;
+        if (DownloadAppUpdateException is not null)
+        {
+            throw DownloadAppUpdateException;
+        }
+    }
+
+    public AppUpdateInstallResult InstallAppUpdate()
+    {
+        InstallAppUpdateCalls++;
+        if (InstallAppUpdateException is not null)
+        {
+            throw InstallAppUpdateException;
+        }
+
+        return InstallResult;
+    }
+
+    public void SkipAppUpdateVersion(string version) => SkippedAppVersions.Add(version);
+
     public void Shutdown() => ShutdownCalls++;
 
     public void Dispose() => Shutdown();
@@ -253,6 +295,16 @@ internal sealed class FakeClipboardService : IClipboardService
     public Task<string?> GetTextAsync() => Task.FromResult(Text);
 
     public void SetText(string text) => Text = text;
+}
+
+internal sealed class FakeAppUpdateHost : IAppUpdateHost
+{
+    public List<string> OpenedUrls { get; } = [];
+    public List<string?> ExitRequests { get; } = [];
+
+    public void OpenUrl(string url) => OpenedUrls.Add(url);
+
+    public void ExitForUpdate(string? relaunchPath) => ExitRequests.Add(relaunchPath);
 }
 
 internal sealed class FakeThemeService : IThemeService

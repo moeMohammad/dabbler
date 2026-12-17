@@ -14,6 +14,7 @@ use gtk::{
 
 use crate::platform::desktop::{apply_appearance_classes, AppearanceMonitor};
 use crate::platform::file_dialogs::pick_output_folder;
+use crate::state::app_update::{can_check_now, update_status_line};
 use crate::state::model::{
     format_sidecar_health_text, format_tool_path, format_tool_version_text, resolution_from_index,
     resolution_to_index, theme_from_index, theme_to_index, youtube_mode_from_index,
@@ -36,6 +37,10 @@ struct PrefWidgets {
     update_ytdlp_btn: Button,
     update_spinner: Spinner,
     auto_check_updates_row: Switch,
+    app_version_label: Label,
+    app_update_status: Label,
+    check_app_update_btn: Button,
+    auto_check_app_updates_row: Switch,
     ytdlp_path_label: Label,
     ytdlp_status_icon: Image,
     ytdlp_version_label: Label,
@@ -62,6 +67,10 @@ struct PrefWeakWidgets {
     update_ytdlp_btn: glib::WeakRef<Button>,
     update_spinner: glib::WeakRef<Spinner>,
     auto_check_updates_row: glib::WeakRef<Switch>,
+    app_version_label: glib::WeakRef<Label>,
+    app_update_status: glib::WeakRef<Label>,
+    check_app_update_btn: glib::WeakRef<Button>,
+    auto_check_app_updates_row: glib::WeakRef<Switch>,
     ytdlp_path_label: glib::WeakRef<Label>,
     ytdlp_status_icon: glib::WeakRef<Image>,
     ytdlp_version_label: glib::WeakRef<Label>,
@@ -90,6 +99,10 @@ impl PrefWidgets {
             update_ytdlp_btn: self.update_ytdlp_btn.downgrade(),
             update_spinner: self.update_spinner.downgrade(),
             auto_check_updates_row: self.auto_check_updates_row.downgrade(),
+            app_version_label: self.app_version_label.downgrade(),
+            app_update_status: self.app_update_status.downgrade(),
+            check_app_update_btn: self.check_app_update_btn.downgrade(),
+            auto_check_app_updates_row: self.auto_check_app_updates_row.downgrade(),
             ytdlp_path_label: self.ytdlp_path_label.downgrade(),
             ytdlp_status_icon: self.ytdlp_status_icon.downgrade(),
             ytdlp_version_label: self.ytdlp_version_label.downgrade(),
@@ -120,6 +133,10 @@ impl PrefWeakWidgets {
             update_ytdlp_btn: self.update_ytdlp_btn.upgrade()?,
             update_spinner: self.update_spinner.upgrade()?,
             auto_check_updates_row: self.auto_check_updates_row.upgrade()?,
+            app_version_label: self.app_version_label.upgrade()?,
+            app_update_status: self.app_update_status.upgrade()?,
+            check_app_update_btn: self.check_app_update_btn.upgrade()?,
+            auto_check_app_updates_row: self.auto_check_app_updates_row.upgrade()?,
             ytdlp_path_label: self.ytdlp_path_label.upgrade()?,
             ytdlp_status_icon: self.ytdlp_status_icon.upgrade()?,
             ytdlp_version_label: self.ytdlp_version_label.upgrade()?,
@@ -208,6 +225,18 @@ pub fn present_preferences_dialog(
         auto_check_updates_row: builder
             .object("pref_auto_check_updates_row")
             .expect("preferences_dialog.ui missing `pref_auto_check_updates_row`"),
+        app_version_label: builder
+            .object("pref_app_version_label")
+            .expect("preferences_dialog.ui missing `pref_app_version_label`"),
+        app_update_status: builder
+            .object("pref_app_update_status")
+            .expect("preferences_dialog.ui missing `pref_app_update_status`"),
+        check_app_update_btn: builder
+            .object("pref_check_app_update_btn")
+            .expect("preferences_dialog.ui missing `pref_check_app_update_btn`"),
+        auto_check_app_updates_row: builder
+            .object("pref_auto_check_app_updates_row")
+            .expect("preferences_dialog.ui missing `pref_auto_check_app_updates_row`"),
         ytdlp_path_label: builder
             .object("pref_ytdlp_path_label")
             .expect("preferences_dialog.ui missing `pref_ytdlp_path_label`"),
@@ -413,6 +442,27 @@ pub fn present_preferences_dialog(
             });
     }
 
+    // Dabbler self-update: manual check + auto-check switch (docs/specs/APP_UPDATES.md).
+    {
+        let store = Rc::clone(&store);
+        widgets.check_app_update_btn.connect_clicked(move |_| {
+            store.check_for_app_update();
+        });
+    }
+    {
+        let store = Rc::clone(&store);
+        let syncing = Rc::clone(&syncing);
+        widgets
+            .auto_check_app_updates_row
+            .connect_active_notify(move |sw| {
+                if !syncing.get() {
+                    let mut settings = store.snapshot().settings;
+                    settings.auto_check_app_updates = sw.is_active();
+                    store.update_settings(settings);
+                }
+            });
+    }
+
     // Allow system PATH binaries switch.
     {
         let store = Rc::clone(&store);
@@ -534,6 +584,19 @@ fn sync_preferences_dialog(model: &UiModel, w: &PrefWidgets) {
     } else {
         "Check for yt-dlp Updates"
     });
+
+    // App Updates group.
+    w.app_version_label
+        .set_label(&format!("Dabbler {}", model.current_app_version));
+    let update_status = update_status_line(&model.app_update);
+    w.app_update_status.set_visible(!update_status.is_empty());
+    w.app_update_status.set_label(&update_status);
+    w.check_app_update_btn
+        .set_sensitive(can_check_now(&model.app_update));
+    if w.auto_check_app_updates_row.is_active() != model.settings.auto_check_app_updates {
+        w.auto_check_app_updates_row
+            .set_active(model.settings.auto_check_app_updates);
+    }
 
     if w.auto_check_updates_row.is_active() != model.settings.auto_check_yt_dlp_updates {
         w.auto_check_updates_row

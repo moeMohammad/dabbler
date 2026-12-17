@@ -433,6 +433,7 @@ name = "downloader-ffi"
 version = "0.1.0"
 dependencies = [
  "downloader-core",
+ "serde_json",
  "tempfile",
  "thiserror 2.0.21",
  "uniffi",

@@ -6,6 +6,7 @@ use std::time::Duration;
 use tokio::runtime::{Builder, Handle, Runtime};
 use tokio::sync::mpsc;
 
+use crate::app_update::{AppUpdater, AUTO_CHECK_INITIAL_DELAY, AUTO_CHECK_INTERVAL};
 use crate::config::{
     ensure_dir_writable, expand_tilde, load_settings, resolve_output_dir, save_settings, AppPaths,
 };
@@ -20,8 +21,8 @@ use crate::engine::DownloadEngine;
 use crate::error::CoreError;
 use crate::history::HistoryStore;
 use crate::models::{
-    AppSettings, BrowserInfo, DownloadRequest, DownloadTarget, DownloaderEvent, EventListener,
-    HistoryEntry, JobSnapshot, SidecarStatus,
+    AppSettings, AppUpdateInstallResult, AppUpdateState, BrowserInfo, DownloadRequest,
+    DownloadTarget, DownloaderEvent, EventListener, HistoryEntry, JobSnapshot, SidecarStatus,
 };
 use crate::queue::QueueManager;
 use crate::sidecars::updater::{update_yt_dlp, UpdateOutcome};
@@ -43,6 +44,8 @@ pub struct DownloaderService {
     rt_handle: Handle,
     is_shutdown: AtomicBool,
     update_in_progress: Arc<AtomicBool>,
+    app_updater: Arc<AppUpdater>,
+    auto_update_checks_started: AtomicBool,
 }
 
 impl DownloaderService {
@@ -111,6 +114,8 @@ impl DownloaderService {
             event_tx.clone(),
         );
 
+        let app_updater = Arc::new(AppUpdater::new(&paths.cache_dir));
+
         let service = Arc::new(Self {
             paths,
             settings: RwLock::new(settings.clone()),
@@ -122,6 +127,8 @@ impl DownloaderService {
             rt_handle,
             is_shutdown: AtomicBool::new(false),
             update_in_progress: Arc::new(AtomicBool::new(false)),
+            app_updater,
+            auto_update_checks_started: AtomicBool::new(false),
         });
 
         // Startup orphan staging sweep (>24h old) on background thread.
@@ -165,6 +172,8 @@ impl DownloaderService {
 
         let mut persisted = normalized;
         persisted.output_dir = resolved_out.to_string_lossy().into_owned();
+        // `skipped_app_version` is core-managed (see `skip_app_update_version`); FFI DTOs don't carry it.
+        persisted.skipped_app_version = self.get_settings().skipped_app_version;
 
         save_settings(&persisted, &self.paths.settings_path())?;
 
@@ -413,6 +422,127 @@ impl DownloaderService {
         });
 
         Ok(())
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // App self-update (docs/specs/APP_UPDATES.md)
+    // ---------------------------------------------------------------------------------------
+
+    pub fn current_app_version(&self) -> String {
+        self.app_updater.current_version().to_string()
+    }
+
+    pub fn get_app_update_state(&self) -> AppUpdateState {
+        self.app_updater.state()
+    }
+
+    /// Start the launch + periodic automatic update checks (idempotent). UIs call this once
+    /// after their first window is up. Each tick re-reads `auto_check_app_updates`.
+    pub fn start_automatic_app_update_checks(self: &Arc<Self>) {
+        if self.auto_update_checks_started.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        self.app_updater.clean_stale_downloads();
+        let weak = Arc::downgrade(self);
+        self.rt_handle.spawn(async move {
+            tokio::time::sleep(AUTO_CHECK_INITIAL_DELAY).await;
+            loop {
+                let Some(service) = weak.upgrade() else { break };
+                if service.is_shutdown.load(Ordering::Acquire) {
+                    break;
+                }
+                let settings = service.get_settings();
+                if settings.auto_check_app_updates {
+                    let updater = Arc::clone(&service.app_updater);
+                    let tx = service.clone_event_tx();
+                    drop(service);
+                    let emit = move |state: AppUpdateState| {
+                        if let Some(sender) = &tx {
+                            let _ = sender.send(DownloaderEvent::AppUpdateStateChanged { state });
+                        }
+                    };
+                    updater
+                        .check(false, settings.skipped_app_version.as_deref(), &emit)
+                        .await;
+                } else {
+                    drop(service);
+                }
+                tokio::time::sleep(AUTO_CHECK_INTERVAL).await;
+            }
+        });
+    }
+
+    /// Check GitHub Releases now. A user-initiated check always reports its result
+    /// (Checking -> UpToDate / Available / Failed) and ignores the skipped version.
+    pub fn check_for_app_update(&self, user_initiated: bool) {
+        if self.is_shutdown.load(Ordering::Acquire) {
+            return;
+        }
+        let updater = Arc::clone(&self.app_updater);
+        let emit = self.update_emitter();
+        let skipped = self.get_settings().skipped_app_version;
+        self.rt_handle.spawn(async move {
+            updater
+                .check(user_initiated, skipped.as_deref(), &emit)
+                .await;
+        });
+    }
+
+    /// Download and SHA-256-verify the offered update in the background
+    /// (Downloading progress -> ReadyToInstall, or Failed).
+    pub fn download_app_update(&self) -> Result<(), CoreError> {
+        if self.is_shutdown.load(Ordering::Acquire) {
+            return Err(CoreError::AppUpdateBlocked(
+                "Downloader service is shutting down.".to_string(),
+            ));
+        }
+        let info = self.app_updater.begin_download()?;
+        let updater = Arc::clone(&self.app_updater);
+        let emit = self.update_emitter();
+        self.rt_handle.spawn(async move {
+            updater.run_download(info, &emit).await;
+        });
+        Ok(())
+    }
+
+    /// Install the downloaded update. Blocking; call off the UI thread. Refused while downloads
+    /// are active. On success the UI must shut down and quit, relaunching `relaunch_path` if set.
+    pub fn install_app_update(&self) -> Result<AppUpdateInstallResult, CoreError> {
+        if self.queue.has_active_downloads() {
+            return Err(CoreError::AppUpdateBlocked(
+                "Finish or cancel active downloads before installing the update.".to_string(),
+            ));
+        }
+        let emit = self.update_emitter();
+        self.app_updater.install(&emit)
+    }
+
+    /// Stop offering `version` in automatic checks (persisted in `settings.json`).
+    pub fn skip_app_update_version(&self, version: String) -> Result<(), CoreError> {
+        let trimmed = version.trim().trim_start_matches('v').to_string();
+        if trimmed.is_empty() {
+            return Err(CoreError::InvalidOptions(
+                "Version cannot be empty.".to_string(),
+            ));
+        }
+        let updated = {
+            let mut guard = self.settings.write().expect("settings lock poisoned");
+            guard.skipped_app_version = Some(trimmed);
+            guard.clone()
+        };
+        save_settings(&updated, &self.paths.settings_path())?;
+        let emit = self.update_emitter();
+        self.app_updater.dismiss(&emit);
+        Ok(())
+    }
+
+    fn update_emitter(&self) -> impl Fn(AppUpdateState) + Send + Sync + 'static {
+        let tx = self.clone_event_tx();
+        move |state: AppUpdateState| {
+            if let Some(sender) = &tx {
+                let _ = sender.send(DownloaderEvent::AppUpdateStateChanged { state });
+            }
+        }
     }
 
     /// Cleanly cancel all downloads, remove active staging dirs, flush SQLite WAL,

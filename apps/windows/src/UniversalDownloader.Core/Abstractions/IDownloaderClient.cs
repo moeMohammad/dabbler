@@ -42,6 +42,27 @@ public interface IDownloaderClient : IDisposable
     void RefreshSidecars();
     void TriggerYtDlpUpdate();
 
+    // App Self-Update (docs/specs/APP_UPDATES.md §4)
+    string CurrentAppVersion();
+    AppUpdateState GetAppUpdateState();
+
+    /// <summary>Idempotent; call once after the main window is shown.</summary>
+    void StartAutomaticAppUpdateChecks();
+
+    /// <summary>Non-blocking; the result arrives as <see cref="DownloaderEvent.AppUpdateStateChanged"/>.</summary>
+    void CheckForAppUpdate(bool userInitiated);
+
+    /// <summary>Non-blocking. Throws <see cref="DownloaderException"/> (<see cref="DownloaderErrorKind.UpdateBlocked"/>) when not allowed.</summary>
+    void DownloadAppUpdate();
+
+    /// <summary>
+    /// BLOCKING — never call on the UI thread. On success the app must shut down the core and exit.
+    /// Throws <see cref="DownloaderException"/> (<see cref="DownloaderErrorKind.UpdateBlocked"/>) while downloads are active.
+    /// </summary>
+    AppUpdateInstallResult InstallAppUpdate();
+
+    void SkipAppUpdateVersion(string version);
+
     // Lifecycle
     void Shutdown();
 }

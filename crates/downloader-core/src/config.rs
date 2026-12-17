@@ -360,6 +360,8 @@ mod tests {
             auto_check_yt_dlp_updates: false,
             auto_detect_url_target: false,
             allow_system_binaries: true,
+            auto_check_app_updates: false,
+            skipped_app_version: Some("0.2.0".to_string()),
         };
 
         save_settings(&expected, &settings_path).unwrap();

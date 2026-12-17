@@ -309,6 +309,133 @@ extension SidecarHealth {
     }
 }
 
+// MARK: - App Self-Update Presentation (docs/specs/APP_UPDATES.md §5)
+
+extension AppUpdateState {
+    /// The offered release, for every state that carries one.
+    var updateInfo: AppUpdateInfo? {
+        switch self {
+        case .idle, .checking, .upToDate:
+            return nil
+        case let .available(info),
+             let .downloading(info, _, _),
+             let .readyToInstall(info),
+             let .installing(info):
+            return info
+        case let .failed(_, info):
+            return info
+        }
+    }
+
+    /// States in which the core ignores a new check, so the UI disables "Check for Updates".
+    var blocksNewCheck: Bool {
+        switch self {
+        case .checking, .downloading, .readyToInstall, .installing:
+            return true
+        case .idle, .upToDate, .available, .failed:
+            return false
+        }
+    }
+
+    /// Whether this state is ever represented by the update banner (before session dismissal).
+    var hasBanner: Bool {
+        switch self {
+        case .available, .downloading, .readyToInstall, .installing:
+            return true
+        case let .failed(_, info):
+            return info != nil
+        case .idle, .checking, .upToDate:
+            return false
+        }
+    }
+
+    /// "{n}% ({x} MB of {y} MB)" while downloading; `nil` in any other state.
+    var downloadProgressDetail: String? {
+        guard case let .downloading(info, downloadedBytes, totalBytes) = self else { return nil }
+        let total = totalBytes ?? info.assetSize
+        let downloadedText = Self.formatMegabytes(downloadedBytes)
+        guard let total, total > 0 else {
+            return "(\(downloadedText))"
+        }
+        let percent = Int((min(Double(downloadedBytes) / Double(total), 1.0) * 100).rounded(.down))
+        return "\(percent)% (\(downloadedText) of \(Self.formatMegabytes(total)))"
+    }
+
+    /// Fraction in `0...1` for the banner progress bar, or `nil` when the size is unknown.
+    var downloadFraction: Double? {
+        guard case let .downloading(info, downloadedBytes, totalBytes) = self,
+              let total = totalBytes ?? info.assetSize,
+              total > 0 else { return nil }
+        return min(max(Double(downloadedBytes) / Double(total), 0), 1)
+    }
+
+    /// Main banner sentence per spec §5.
+    var bannerMessage: String? {
+        switch self {
+        case let .available(info):
+            return "Dabbler \(info.latestVersion) is available"
+        case let .downloading(info, _, _):
+            if let fraction = downloadFraction {
+                return "Downloading \(info.latestVersion)… \(Int((fraction * 100).rounded(.down)))%"
+            }
+            return "Downloading \(info.latestVersion)…"
+        case let .readyToInstall(info):
+            return "Dabbler \(info.latestVersion) is ready"
+        case .installing:
+            return "Installing update…"
+        case let .failed(message, info):
+            return info == nil ? nil : "Update failed: \(message)"
+        case .idle, .checking, .upToDate:
+            return nil
+        }
+    }
+
+    /// Hover detail for the compact banner message (installed version, MB progress, full error).
+    var bannerTooltip: String? {
+        switch self {
+        case let .available(info):
+            return "You have \(info.currentVersion)"
+        case .downloading:
+            return downloadProgressDetail
+        case let .failed(message, _):
+            return message
+        default:
+            return nil
+        }
+    }
+
+    /// Status line under "Version X" in Settings → Tools → App Updates.
+    var settingsStatusLine: String? {
+        switch self {
+        case .idle:
+            return nil
+        case .checking:
+            return "Checking…"
+        case .upToDate:
+            return "Dabbler is up to date."
+        case let .available(info):
+            return "Version \(info.latestVersion) is available."
+        case let .downloading(info, _, _):
+            let detail = downloadProgressDetail.map { " \($0)" } ?? ""
+            return "Downloading \(info.latestVersion)…\(detail)"
+        case let .readyToInstall(info):
+            return "Version \(info.latestVersion) is ready to install."
+        case .installing:
+            return "Installing update…"
+        case let .failed(message, _):
+            return message
+        }
+    }
+
+    private static func formatMegabytes(_ bytes: UInt64) -> String {
+        let formatter = ByteCountFormatter()
+        formatter.allowedUnits = [.useMB]
+        formatter.countStyle = .file
+        formatter.includesUnit = true
+        return formatter.string(fromByteCount: Int64(clamping: bytes))
+    }
+}
+
 extension JobSnapshot: @retroactive Identifiable {}
 extension HistoryEntryDto: @retroactive Identifiable {}
 

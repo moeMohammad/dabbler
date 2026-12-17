@@ -640,6 +640,59 @@ window.theme-dark button.matte-cta-sm {
   color: @qw_cta_fg_dark;
 }
 
+/* Self-update banner (docs/specs/APP_UPDATES.md §5): accent-tinted, flat, no outline */
+.update-banner {
+  padding: 4px 4px 4px 12px;
+  min-height: 36px;
+  border-radius: 8px;
+  background-color: alpha(@qw_accent_light, 0.08);
+  color: @qw_text_primary_light;
+}
+
+window.theme-dark .update-banner {
+  background-color: alpha(@qw_accent_dark, 0.14);
+  color: @qw_text_primary_dark;
+}
+
+.update-banner.update-banner-error {
+  background-color: @qw_danger_bg_light;
+  color: @qw_danger_light;
+}
+
+window.theme-dark .update-banner.update-banner-error {
+  background-color: rgba(248, 113, 113, 0.10);
+  color: @qw_danger_dark;
+}
+
+.update-banner-message {
+  font-weight: 500;
+  font-size: 0.92em;
+}
+
+/* Compact banner controls: smaller than the page-level CTA / text buttons. */
+.update-banner button.matte-cta-sm {
+  min-height: 26px;
+  padding: 2px 10px;
+  font-size: 0.85em;
+}
+
+.update-banner button.quiet-text-btn {
+  min-height: 26px;
+  padding: 2px 8px;
+  font-size: 0.85em;
+}
+
+.update-banner button.update-banner-close {
+  min-height: 26px;
+  min-width: 26px;
+  padding: 0;
+}
+
+.update-banner progressbar.update-banner-progress trough,
+.update-banner progressbar.update-banner-progress progress {
+  min-height: 3px;
+}
+
 /* Flat Subtle Error Notice (no harsh outline) */
 .quiet-error-notice {
   padding: 10px 12px;

@@ -49,6 +49,7 @@ Use the **Change-to-Doc Sync Matrix** below to determine which files must be upd
 | Linux files, pure-GTK4 widgets, DE adaptation, Blueprint templates, XDG portals, Flatpak/AppImage/deb/rpm | `docs/platforms/LINUX.md` |
 | Completing a milestone, adding a phase, changing scope, or deviating from planned sequencing | `IMPLEMENTATION.md` |
 | Any user-facing change (feature, fix, removal, behaviour or UI change, bundled sidecar version) | Add a bullet under `## [Unreleased]` in `CHANGELOG.md` |
+| App self-update logic, update banner/settings UX, update feed, or the Inno `IsSelfUpdate` hook | `docs/specs/APP_UPDATES.md` |
 | Versioning policy, version-bearing files, release workflows, artifact names, or release steps | `docs/specs/RELEASES_AND_VERSIONING.md` (and `scripts/bump-version.py` `VERSION_FILES` if a file embeds the version) |
 | Adding, renaming, or removing any `.md` document | Update the Documentation Index in `AGENTS.md`, `CLAUDE.md`, `README.md`, and `docs/ARCHITECTURE.md` |
 | Any significant architectural trade-off or technology change | Add a new ADR in `docs/decisions/NNNN-short-title.md` and list it in `docs/decisions/README.md` |
@@ -98,6 +99,7 @@ After creating a new `.md` file, immediately register it in:
 | [docs/specs/SETTINGS_AND_STORAGE.md](docs/specs/SETTINGS_AND_STORAGE.md) | OS config/data/cache paths, atomic `settings.json` persistence, download history storage, and schema migrations |
 | [docs/specs/FFI_CONTRACT.md](docs/specs/FFI_CONTRACT.md) | UniFFI surface between `downloader-core` and Swift (macOS) / C# (Windows), version pinning, and threading rules |
 | [docs/specs/UI_UX_SPEC.md](docs/specs/UI_UX_SPEC.md) | Cross-platform UX flows, screens, controls, states, accessibility, keyboard shortcuts, and light/dark design tokens |
+| [docs/specs/APP_UPDATES.md](docs/specs/APP_UPDATES.md) | In-app self-update: GitHub Releases check, SHA-256-verified download, per-platform install (macOS bundle swap, Windows silent Inno, Linux AppImage), state machine, banner/settings UX |
 | [docs/specs/RELEASES_AND_VERSIONING.md](docs/specs/RELEASES_AND_VERSIONING.md) | Current version, SemVer rules (which changes bump MAJOR/MINOR/PATCH), version-bearing files, `scripts/bump-version.py`, release-candidate flow, and the tag-driven release pipeline |
 | [docs/platforms/MACOS.md](docs/platforms/MACOS.md) | macOS SwiftUI + AppKit project structure, XCFramework integration, HIG conventions, signing/notarization, DMG/Homebrew/Sparkle |
 | [docs/platforms/WINDOWS.md](docs/platforms/WINDOWS.md) | Windows WinUI 3 + C# (.NET 8/9) project structure, UniFFI C# bindings, Mica/Fluent UX, unpackaged self-contained packaging, Inno Setup/winget |
@@ -105,6 +107,7 @@ After creating a new `.md` file, immediately register it in:
 | [docs/decisions/README.md](docs/decisions/README.md) | Architecture Decision Records (ADR) index and template |
 | [docs/decisions/0001-native-uis-and-rust-core.md](docs/decisions/0001-native-uis-and-rust-core.md) | ADR-0001: Truly native per-OS UIs with shared Rust core and managed sidecars |
 | [docs/decisions/0002-pure-gtk4-de-adaptive-linux-ui.md](docs/decisions/0002-pure-gtk4-de-adaptive-linux-ui.md) | ADR-0002: Pure GTK4 DE-adaptive Linux UI (dropping Libadwaita for native KDE/GNOME/XFCE/Tiling adaptation) |
+| [docs/decisions/0003-core-owned-app-self-update.md](docs/decisions/0003-core-owned-app-self-update.md) | ADR-0003: Core-owned app self-update from GitHub Releases (instead of Sparkle/WinSparkle/AppImageUpdate) |
 | [CHANGELOG.md](CHANGELOG.md) | User-facing change log (Keep a Changelog); `[Unreleased]` entries become each release's notes |
 | [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) | Licensing & compliance notices for bundled sidecars (`yt-dlp`, `ffmpeg`, `deno`) and Rust/UI dependencies |
 

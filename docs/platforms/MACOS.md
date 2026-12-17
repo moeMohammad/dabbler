@@ -1,9 +1,9 @@
 # macOS Platform Architecture & Structure
 
 - **Status**: Active
-- **Last Updated**: 2026-12-16
+- **Last Updated**: 2026-12-17
 - **Scope**: `apps/macos/`
-- **Related Docs**: [ARCHITECTURE.md](../ARCHITECTURE.md), [FFI_CONTRACT.md](../specs/FFI_CONTRACT.md), [UI_UX_SPEC.md](../specs/UI_UX_SPEC.md), [COOKIES_AND_AUTH.md](../specs/COOKIES_AND_AUTH.md), [SIDECAR_BINARIES.md](../specs/SIDECAR_BINARIES.md)
+- **Related Docs**: [ARCHITECTURE.md](../ARCHITECTURE.md), [FFI_CONTRACT.md](../specs/FFI_CONTRACT.md), [UI_UX_SPEC.md](../specs/UI_UX_SPEC.md), [COOKIES_AND_AUTH.md](../specs/COOKIES_AND_AUTH.md), [SIDECAR_BINARIES.md](../specs/SIDECAR_BINARIES.md), [APP_UPDATES.md](../specs/APP_UPDATES.md)
 
 ---
 
@@ -34,16 +34,17 @@ apps/macos/
 │               └── DownloaderCore.swift     # Generated UniFFI Swift bindings (per uniffi.toml module_name)
 ├── Sources/
 │   ├── App/
-│   │   ├── UniversalDownloaderApp.swift     # @main App, WindowGroup (700×600, min 540×560), Settings scene, Cmd shortcuts
+│   │   ├── UniversalDownloaderApp.swift     # @main App, WindowGroup (700×600, min 540×560), Settings scene, Cmd shortcuts; starts automatic app-update checks on first window appear
 │   │   ├── AppDelegate.swift                # NSApplicationDelegate: graceful client.shutdown() on quit, Dock tile
-│   │   └── AppCommands.swift                # Native macOS menu bar items (File, Download, View incl. ⌘⇧D Downloads Sidebar & ⌘⇧L Log, Help)
+│   │   └── AppCommands.swift                # Native macOS menu bar items (App menu "Check for Updates…" after About, File, Download, View incl. ⌘⇧D Downloads Sidebar & ⌘⇧L Log, Help)
 │   ├── State/
-│   │   ├── DownloaderClientProtocol.swift   # Protocol alias + quiet presentation models (QueueFilter, TerminalLineKind)
-│   │   ├── DownloaderStore.swift            # @MainActor @Observable view model owning DownloaderClient + toggleable sidebar & Firefox retry
+│   │   ├── DownloaderClientProtocol.swift   # Protocol alias + quiet presentation models (QueueFilter, TerminalLineKind, AppUpdateState banner/status copy)
+│   │   ├── DownloaderStore.swift            # @MainActor @Observable view model owning DownloaderClient + toggleable sidebar, Firefox retry & app self-update state/actions
 │   │   └── CoreEventBridge.swift            # Implements DownloaderEventListener -> hops to @MainActor
 │   ├── Views/
 │   │   ├── StudioTheme.swift                # Minimal flat WCAG AA Light/Dark tokens (zero gradients/glows), matte CTA, quiet styles & SourceIconView vector glyphs
 │   │   ├── ContentView.swift                # Focused Quiet Workbench with toggleable right Downloads sidebar (inline >= 820 / overlay < 820), native titlebar & drag-and-drop
+│   │   ├── UpdateBannerView.swift           # App self-update banner above the hero card (Available / Downloading / Ready / Installing / Failed)
 │   │   ├── HeaderStatusView.swift           # Logo-free trailing toolbar: conditional Updating/Tools Issue status, Theme, Settings & Downloads Sidebar toggle (sidebar.right)
 │   │   ├── HeroDownloadCard.swift           # Open-surface Capture Area: neutral segmented source/format/resolution, 44pt URL field, Firefox checkbox, matte CTA
 │   │   ├── AdvancedCookiesSection.swift     # Inline hairline-indented browser picker & cookies.txt selector with Safari FDA deep link & strict mutual exclusivity
@@ -53,7 +54,7 @@ apps/macos/
 │   │   └── Settings/
 │   │       ├── SettingsView.swift           # TabView (General + Tools) inside native macOS Settings window
 │   │       ├── GeneralSettingsTab.swift     # Output dir, Appearance segmented picker, download defaults, concurrency
-│   │       └── ToolsSettingsTab.swift       # Quiet summary row, sidecar version/path rows, Check for yt-dlp Updates
+│   │       └── ToolsSettingsTab.swift       # Quiet summary row, sidecar version/path rows, App Updates group (auto-check toggle, Version, Check for Updates), Check for yt-dlp Updates
 │   ├── Platform/
 │   │   ├── FolderPicker.swift               # NSOpenPanel wrapper for directory & cookies.txt selection
 │   │   ├── FinderBridge.swift               # NSWorkspace.shared.activateFileViewerSelecting([url])
@@ -62,7 +63,7 @@ apps/macos/
 │   │   └── PrivacySettingsLinks.swift       # Deep link to Full Disk Access for Safari cookie hint
 │   └── Resources/
 │       ├── Assets.xcassets/                 # AppIcon (16..1024px), AccentColor
-│       ├── Info.plist                       # Bundle ID, LSMinimumSystemVersion (14.0), Sparkle keys
+│       ├── Info.plist                       # Bundle ID, LSMinimumSystemVersion (14.0)
 │       ├── Entitlements.plist               # Hardened runtime flags (non-sandboxed!)
 │       ├── YtDlpEntitlements.plist          # Hardened runtime entitlements for PyInstaller yt-dlp sidecar
 │       └── bin/                             # Bundled signed sidecars (gitignored; populated by fetch-sidecars.py)
@@ -73,6 +74,7 @@ apps/macos/
 └── Tests/
     └── UniversalDownloaderTests/
         ├── DownloaderStoreTests.swift       # Mocked client state transitions, tab auto-switch, QueueFilter, Firefox cookie recovery, log classification
+        ├── AppUpdateStoreTests.swift        # App self-update banner visibility, session dismiss, skip, install/relaunch, menu-check alerts
         └── AdvancedCookiesStateTests.swift  # Mutual-exclusivity UI bindings
 ```
 
@@ -106,6 +108,15 @@ to `DownloaderClient(bundledBinDir: bundledBinDir, listener: bridge)`.
 ### 3.3 Clean Shutdown
 `AppDelegate.applicationWillTerminate(_:)` calls `store.shutdown()` synchronously before macOS terminates the process so `downloader-core` sends `SIGTERM`/`SIGKILL` to active `yt-dlp`/`ffmpeg` process groups and removes staging directories.
 
+### 3.4 App Self-Update
+The full behavior (feed, install strategy, state machine, copy) is defined in [APP_UPDATES.md](../specs/APP_UPDATES.md). All update logic lives in `downloader-core`; the macOS app only renders state and forwards actions:
+- **State**: `DownloaderStore` holds `appUpdateState` (seeded from `getAppUpdateState()`, then updated by `DownloaderEvent.appUpdateStateChanged` via `CoreEventBridge`), `currentAppVersion`, the session-dismissed version, and an inline action error. Banner/status copy lives in the `AppUpdateState` extension in `DownloaderClientProtocol.swift`.
+- **Automatic checks**: `UniversalDownloaderApp` calls `store.startAutomaticAppUpdateChecks()` from the main window's `onAppear` (idempotent in the store and in the core).
+- **Banner** (`UpdateBannerView`): shown above the hero card for `Available`, `Downloading`, `ReadyToInstall`, `Installing` and `Failed { info: Some }`. ✕ hides it for that version until next launch; a user-initiated check (Settings or menu) clears the dismissal. Notify-only builds (run from the DMG, translocated, or read-only folder) get **Download**, which opens `release_url`.
+- **Settings**: Tools tab → **App Updates** group with the `autoCheckAppUpdates` toggle (persisted through `store.updateSettings`), **Version X**, **Check for Updates**, and a status line.
+- **Menu**: App menu → **Check for Updates…** (right after About). If that check ends `UpToDate` or `Failed`, a small `NSAlert` (sheet on the key window) reports it.
+- **Install & restart**: **Restart to update** runs the blocking `installAppUpdate()` in a detached task. On success `PlatformBridge.relaunchAndTerminate` opens `relaunchPath` with `NSWorkspace.openApplication` (`createsNewApplicationInstance = true`), then calls `NSApp.terminate(nil)`. `applicationWillTerminate` still runs `store.shutdown()`. `UpdateBlocked` (e.g. active downloads) is shown inline in the banner.
+
 ---
 
 ## 4. Native macOS Integrations & HIG
@@ -129,7 +140,7 @@ to `DownloaderClient(bundledBinDir: bundledBinDir, listener: bridge)`.
 ### 5.2 Signing Order (Critical for Notarization)
 Sign inside-out before creating the `.dmg`:
 1. Sign every sidecar binary in `Contents/Resources/bin/` (`yt-dlp` with `--entitlements Sources/Resources/YtDlpEntitlements.plist`, plus `ffmpeg`, `ffprobe`, `deno`) with `--force --options runtime --timestamp --sign "Developer ID Application: ..."`.
-2. Sign embedded frameworks (e.g., `Sparkle.framework` if enabled).
+2. Sign any embedded frameworks (none today).
 3. Sign the outer `Dabbler.app` bundle.
 4. Package into a stylized `.dmg` (`create-dmg` / `hdiutil`) and sign the `.dmg`.
 5. Submit via `xcrun notarytool submit ... --wait` and run `xcrun stapler staple`.
@@ -137,7 +148,7 @@ Sign inside-out before creating the `.dmg`:
 ### 5.3 App Updates & Packaging
 - **Primary Distribution**: Apple Silicon `Dabbler-<version>-arm64.dmg` attached to GitHub Releases (built on the arm64 `macos-15` runner with `ARCHS=arm64` and arm64-only sidecars from `fetch-sidecars.py --arch arm64`). `.github/workflows/macos.yml` performs Developer ID signing & notarization only when the `MACOS_SIGNING_*` / `APPLE_*` secrets are configured; until then the `.dmg` ships ad-hoc signed and un-notarized.
 - **Homebrew Cask**: `universal-downloader.rb` formula pointing to GitHub Release `.dmg` + SHA-256.
-- **In-App App Updates**: **Sparkle 2** (`appcast.xml` hosted on GitHub Releases) for main app UI/core updates — separate from `downloader-core`'s independent `yt-dlp` self-updater.
+- **In-App App Updates**: Built into `downloader-core` (no Sparkle): it checks GitHub Releases, downloads `Dabbler-X.Y.Z-arm64.dmg`, verifies it against `SHA256SUMS`, swaps the `.app` bundle in place and relaunches (see §3.4 and [APP_UPDATES.md](../specs/APP_UPDATES.md)). This is separate from the core's `yt-dlp` self-updater.
 
 ---
 

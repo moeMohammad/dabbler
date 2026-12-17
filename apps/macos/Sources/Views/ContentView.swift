@@ -129,6 +129,11 @@ struct ContentView: View {
                         startupErrorBanner(startupError, palette: palette)
                     }
 
+                    if store.isAppUpdateBannerVisible {
+                        UpdateBannerView(store: store)
+                            .transition(.opacity)
+                    }
+
                     HeroDownloadCard(store: store, isDropTargeted: isDropTargeted)
 
                     Rectangle()
@@ -137,6 +142,7 @@ struct ContentView: View {
 
                     ActiveStatusCard(store: store)
                 }
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: store.isAppUpdateBannerVisible)
                 .padding(.horizontal, 28)
                 .padding(.vertical, 24)
                 .frame(maxWidth: Self.maxCenteredContentWidth, alignment: .leading)

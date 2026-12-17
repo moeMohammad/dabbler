@@ -79,6 +79,10 @@ final class DownloaderCoreSmokeTests: XCTestCase {
         let settings = client.getSettings()
         XCTAssertFalse(settings.outputDir.isEmpty)
 
+        // App self-update API (docs/specs/APP_UPDATES.md §4): version is set and no check has run yet.
+        XCTAssertFalse(client.currentAppVersion().isEmpty)
+        XCTAssertEqual(client.getAppUpdateState(), .idle)
+
         let sidecarStatus = client.getSidecarStatus()
         XCTAssertEqual(sidecarStatus.ytDlp.name, "yt-dlp")
         XCTAssertEqual(sidecarStatus.ffmpeg.name, "ffmpeg")

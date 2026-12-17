@@ -35,6 +35,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public SettingsViewModel Settings { get; }
 
+    /// <summary>
+    /// App self-update banner &amp; settings state (<c>docs/specs/APP_UPDATES.md</c> §5).
+    /// </summary>
+    public AppUpdateViewModel AppUpdate { get; }
+
     public ObservableCollection<BrowserInfo> SupportedBrowsers { get; } = [];
 
     public ObservableCollection<QueueItemViewModel> QueueAndHistoryItems { get; } = [];
@@ -249,7 +254,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         ITaskbarProgressService taskbar,
         INotificationService notifications,
         IClipboardService clipboard,
-        IThemeService themeService)
+        IThemeService themeService,
+        IAppUpdateHost? appUpdateHost = null)
     {
         _client = client;
         _filePicker = filePicker;
@@ -259,7 +265,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _clipboard = clipboard;
         _themeService = themeService;
 
-        Settings = new SettingsViewModel(client, filePicker, themeService);
+        AppUpdate = new AppUpdateViewModel(client, appUpdateHost);
+        Settings = new SettingsViewModel(client, filePicker, themeService, AppUpdate);
 
         _settings = new AppSettingsDto(
             OutputDir: string.Empty,
@@ -270,7 +277,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             MaxConcurrentDownloads: 1,
             AutoCheckYtDlpUpdates: true,
             AutoDetectUrlTarget: true,
-            AllowSystemBinaries: false);
+            AllowSystemBinaries: false,
+            AutoCheckAppUpdates: true);
 
         _sidecarStatus = new SidecarStatusDto(
             Health: SidecarHealth.Checking,
@@ -565,6 +573,16 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         SyncJobs(_client.ListJobs());
         ReloadHistory();
+
+        AppUpdate.Initialize();
+    }
+
+    /// <summary>
+    /// Starts core background app-update checks. Call once after the main window is shown.
+    /// </summary>
+    public void StartAutomaticAppUpdateChecks()
+    {
+        AppUpdate.StartAutomaticChecks();
     }
 
     public void Shutdown()
@@ -1146,6 +1164,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
             case DownloaderEvent.HistoryChanged:
                 ReloadHistory();
+                break;
+
+            case DownloaderEvent.AppUpdateStateChanged appUpdateChanged:
+                AppUpdate.ApplyState(appUpdateChanged.State);
                 break;
         }
     }

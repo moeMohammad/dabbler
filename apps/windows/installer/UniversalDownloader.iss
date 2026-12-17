@@ -66,12 +66,20 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+; In-app self-update (docs/specs/APP_UPDATES.md): Dabbler runs this installer with
+; /SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /update=1, then exits. Relaunch it afterwards.
+Filename: "{app}\{#MyAppExeName}"; Flags: nowait; Check: IsSelfUpdate
 
 [UninstallDelete]
 ; Clean app-local cache/logs if any were generated inside the install dir; never touch user Downloads.
 Type: filesandordirs; Name: "{app}\bin"
 
 [Code]
+function IsSelfUpdate(): Boolean;
+begin
+  Result := ExpandConstant('{param:update|0}') = '1';
+end;
+
 function IsVCRedistInstalled(): Boolean;
 var
   Installed: Cardinal;

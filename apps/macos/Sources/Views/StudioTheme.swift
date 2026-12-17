@@ -204,14 +204,16 @@ struct StudioPalette: Sendable {
 struct QuietPrimaryButtonStyle: ButtonStyle {
     let palette: StudioPalette
     let reduceMotion: Bool
+    /// `true` renders a 26pt-tall variant for inline banners; the default is the 38pt hero CTA.
+    var isCompact: Bool = false
     @State private var isHovered = false
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 13.5, weight: .semibold))
+            .font(.system(size: isCompact ? 12.5 : 13.5, weight: .semibold))
             .foregroundStyle(palette.ctaFg)
-            .padding(.horizontal, 18)
-            .frame(height: 38)
+            .padding(.horizontal, isCompact ? 12 : 18)
+            .frame(height: isCompact ? 26 : 38)
             .background(
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
                     .fill(configuration.isPressed ? palette.ctaHover : (isHovered ? palette.ctaHover : palette.ctaBg))
