@@ -5,9 +5,11 @@ Priority: optional
 Architecture: amd64
 Maintainer: Dabbler Contributors <maintainers@example.com>
 Homepage: https://github.com/moeMohammad/dabbler
-Depends: libc6 (>= 2.38), libgtk-4-1 (>= 4.14), libadwaita-1-0 (>= 1.5), libglib2.0-0 (>= 2.78)
+Depends: libc6 (>= 2.38), libgtk-4-1 (>= 4.14), libglib2.0-0 (>= 2.78)
 Recommends: ffmpeg
-Description: Native GTK4 and Libadwaita media downloader for YouTube and Instagram
- Dabbler provides a native Linux desktop interface built with GTK4 and
- Libadwaita backed by a shared Rust core and managed standalone yt-dlp,
- FFmpeg, and Deno sidecars with zero Python runtime dependency.
+Description: Native pure-GTK4 DE-adaptive media downloader for YouTube and Instagram
+ Dabbler provides a native Linux desktop interface built with pure GTK4
+ that adapts its chrome, colors, and accent to GNOME, KDE Plasma, XFCE,
+ Cinnamon, and tiling compositors, backed by a shared Rust core and
+ managed standalone yt-dlp, FFmpeg, and Deno sidecars with zero Python
+ runtime dependency.

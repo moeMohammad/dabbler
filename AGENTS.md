@@ -12,7 +12,7 @@ Every agent must preserve these core architectural invariants:
 2. **Thin Truly Native Platform UIs**:
    - **macOS (`apps/macos`)**: SwiftUI + AppKit bridges, consuming `crates/downloader-ffi` via UniFFI (`DownloaderCoreFFI.xcframework` + generated Swift package).
    - **Windows (`apps/windows`)**: WinUI 3 (Windows App SDK, unpackaged self-contained .NET 8/9 C#), consuming `crates/downloader-ffi` via `uniffi-bindgen-cs` (`downloader_ffi.dll` + generated C# bindings).
-   - **Linux (`apps/linux`)**: GTK4 + Libadwaita + Blueprint (`.blp`) written in Rust, linking `crates/downloader-core` directly as a Cargo workspace dependency (zero FFI overhead).
+   - **Linux (`apps/linux`)**: Pure GTK4 DE-adaptive + Blueprint (`.blp`) written in Rust, linking `crates/downloader-core` directly as a Cargo workspace dependency (zero FFI overhead, zero Libadwaita dependency).
 3. **Zero Python Dependency for End Users**: Never introduce a Python runtime requirement. Media extraction runs through managed standalone `yt-dlp`, `ffmpeg`/`ffprobe`, and `deno` binaries overseen by `downloader-core`.
 4. **No Duplicated Domain Logic in UIs**: Swift, C#, and GTK4 layers must **never** construct `yt-dlp` arguments, discover browser cookie paths, resolve filename collisions, parse `yt-dlp` progress strings, or read/write `settings.json` directly. They call `downloader-core` / `downloader-ffi` exclusively.
 5. **v1 Source Scope**: YouTube and Instagram only. Keep the internal source enum/registry clean and extensible, but do **not** add extra sites (e.g., Vimeo, TikTok, VK) unless explicitly requested and specified first in `docs/specs/DOWNLOAD_ENGINE.md`.
@@ -46,7 +46,7 @@ Use the **Change-to-Doc Sync Matrix** below to determine which files must be upd
 | Shared screens, tabs, controls, states, copy, design tokens, keyboard shortcuts, or accessibility requirements | `docs/specs/UI_UX_SPEC.md` and affected `docs/platforms/*.md` |
 | macOS files, SwiftPM/Xcode targets, entitlements, notarization, DMG/Homebrew, or Sparkle updates | `docs/platforms/MACOS.md` |
 | Windows files, `.csproj` config, WinUI 3 controls, C# bindings, MSIX/Inno Setup/winget, or SmartScreen | `docs/platforms/WINDOWS.md` |
-| Linux files, GTK4/Libadwaita widgets, Blueprint templates, XDG portals, Flatpak/AppImage/deb/rpm | `docs/platforms/LINUX.md` |
+| Linux files, pure-GTK4 widgets, DE adaptation, Blueprint templates, XDG portals, Flatpak/AppImage/deb/rpm | `docs/platforms/LINUX.md` |
 | Completing a milestone, adding a phase, changing scope, or deviating from planned sequencing | `IMPLEMENTATION.md` |
 | Adding, renaming, or removing any `.md` document | Update the Documentation Index in `AGENTS.md`, `CLAUDE.md`, `README.md`, and `docs/ARCHITECTURE.md` |
 | Any significant architectural trade-off or technology change | Add a new ADR in `docs/decisions/NNNN-short-title.md` and list it in `docs/decisions/README.md` |
@@ -98,9 +98,10 @@ After creating a new `.md` file, immediately register it in:
 | [docs/specs/UI_UX_SPEC.md](docs/specs/UI_UX_SPEC.md) | Cross-platform UX flows, screens, controls, states, accessibility, keyboard shortcuts, and light/dark design tokens |
 | [docs/platforms/MACOS.md](docs/platforms/MACOS.md) | macOS SwiftUI + AppKit project structure, XCFramework integration, HIG conventions, signing/notarization, DMG/Homebrew/Sparkle |
 | [docs/platforms/WINDOWS.md](docs/platforms/WINDOWS.md) | Windows WinUI 3 + C# (.NET 8/9) project structure, UniFFI C# bindings, Mica/Fluent UX, unpackaged self-contained packaging, Inno Setup/winget |
-| [docs/platforms/LINUX.md](docs/platforms/LINUX.md) | Linux GTK4 + Libadwaita + Blueprint Rust project structure, direct core linking, XDG portals, Flatpak/AppImage/distro packaging |
+| [docs/platforms/LINUX.md](docs/platforms/LINUX.md) | Linux pure-GTK4 DE-adaptive + Blueprint Rust project structure, direct core linking, XDG portals, Flatpak/AppImage/distro packaging |
 | [docs/decisions/README.md](docs/decisions/README.md) | Architecture Decision Records (ADR) index and template |
 | [docs/decisions/0001-native-uis-and-rust-core.md](docs/decisions/0001-native-uis-and-rust-core.md) | ADR-0001: Truly native per-OS UIs with shared Rust core and managed sidecars |
+| [docs/decisions/0002-pure-gtk4-de-adaptive-linux-ui.md](docs/decisions/0002-pure-gtk4-de-adaptive-linux-ui.md) | ADR-0002: Pure GTK4 DE-adaptive Linux UI (dropping Libadwaita for native KDE/GNOME/XFCE/Tiling adaptation) |
 | [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) | Licensing & compliance notices for bundled sidecars (`yt-dlp`, `ffmpeg`, `deno`) and Rust/UI dependencies |
 
 ---

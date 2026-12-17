@@ -34,7 +34,7 @@ This project maintains a living documentation architecture. **You are required t
 - **Architecture**: Shared Rust core (`crates/downloader-core`) managing bundled/self-updating `yt-dlp`, `ffmpeg`/`ffprobe`, and `deno` sidecars, paired with three truly native UIs:
   - macOS: SwiftUI + AppKit (`apps/macos`) via UniFFI Swift bindings.
   - Windows: WinUI 3 + C# .NET 8/9 (`apps/windows`) via `uniffi-bindgen-cs`.
-  - Linux: GTK4 + Libadwaita + Blueprint in Rust (`apps/linux`), linked directly to `downloader-core`.
+  - Linux: Pure GTK4 DE-adaptive + Blueprint in Rust (`apps/linux`), linked directly to `downloader-core`.
 - **Hard Guardrails**:
   - Keep all download, cookie, collision-avoidance, settings, and sidecar logic inside `crates/downloader-core` — never duplicate domain logic in Swift, C#, or GTK4 views.
   - Never invoke subprocesses through a shell; always use explicit `argv` arrays and clean up child process trees + staging folders on cancel/exit.
@@ -55,7 +55,8 @@ This project maintains a living documentation architecture. **You are required t
 - [docs/specs/UI_UX_SPEC.md](docs/specs/UI_UX_SPEC.md) — Shared UI/UX flows, states, and design tokens
 - [docs/platforms/MACOS.md](docs/platforms/MACOS.md) — macOS (SwiftUI) architecture & structure
 - [docs/platforms/WINDOWS.md](docs/platforms/WINDOWS.md) — Windows (WinUI 3) architecture & structure
-- [docs/platforms/LINUX.md](docs/platforms/LINUX.md) — Linux (GTK4/Libadwaita) architecture & structure
+- [docs/platforms/LINUX.md](docs/platforms/LINUX.md) — Linux (pure GTK4 DE-adaptive) architecture & structure
 - [docs/decisions/README.md](docs/decisions/README.md) — ADR index and template
 - [docs/decisions/0001-native-uis-and-rust-core.md](docs/decisions/0001-native-uis-and-rust-core.md) — ADR-0001: Native UIs + Rust core
+- [docs/decisions/0002-pure-gtk4-de-adaptive-linux-ui.md](docs/decisions/0002-pure-gtk4-de-adaptive-linux-ui.md) — ADR-0002: Pure GTK4 DE-adaptive Linux UI (dropping Libadwaita)
 - [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) — Sidecar & open-source dependency license compliance notices

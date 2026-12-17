@@ -1,20 +1,25 @@
 # Linux Platform Architecture & Structure
 
 - **Status**: Active
-- **Last Updated**: 2026-12-16
+- **Last Updated**: 2026-12-17
 - **Scope**: `apps/linux/`
-- **Related Docs**: [ARCHITECTURE.md](../ARCHITECTURE.md), [FFI_CONTRACT.md](../specs/FFI_CONTRACT.md), [UI_UX_SPEC.md](../specs/UI_UX_SPEC.md), [COOKIES_AND_AUTH.md](../specs/COOKIES_AND_AUTH.md), [SIDECAR_BINARIES.md](../specs/SIDECAR_BINARIES.md)
+- **Related Docs**: [ARCHITECTURE.md](../ARCHITECTURE.md), [ADR-0002](../decisions/0002-pure-gtk4-de-adaptive-linux-ui.md), [FFI_CONTRACT.md](../specs/FFI_CONTRACT.md), [UI_UX_SPEC.md](../specs/UI_UX_SPEC.md), [COOKIES_AND_AUTH.md](../specs/COOKIES_AND_AUTH.md), [SIDECAR_BINARIES.md](../specs/SIDECAR_BINARIES.md)
 
 ---
 
 ## 1. Platform Overview & Requirements
 
-- **UI Framework**: **GTK4** (`gtk4` crate `0.11.x`, feature `v4_14`) + **Libadwaita** (`libadwaita` crate `0.9.x`, feature `v1_5`) + **Blueprint (`.blp`)** declarative UI templates, written in **Rust**.
+- **UI Framework**: **Pure GTK4** (`gtk4` crate `0.11.x`, feature `v4_14`, zero Libadwaita dependency) + **Blueprint (`.blp`)** declarative UI templates, written in **Rust**.
 - **Core Integration**: `apps/linux` is a member crate (`universal-downloader-linux`) of the root Cargo workspace and links **`crates/downloader-core` directly as a native Rust dependency** — zero FFI marshaling, zero generated bindings, single compiled ELF binary.
 - **Display Servers**: Full native **Wayland** and **X11** support via GTK4.
-- **Desktop Environments**: First-class GNOME HIG polish via Libadwaita, while cleanly honoring XDG Desktop Portals and Freedesktop standards on KDE Plasma, Sway/Hyprland, Cinnamon, and XFCE.
-- **Minimum Runtime**: GTK `>= 4.14`, Libadwaita `>= 1.5` (GNOME 46+ / Ubuntu 24.04+ / Fedora 40+ / Arch / Flatpak GNOME 47+ runtime).
-- **Strict Ubuntu 24.04 / CI Compatibility**: Templates and stylesheets strictly avoid Libadwaita 1.6+/1.7+ widgets (`Adw.ToggleGroup`, `Adw.WrapBox`, `Adw.Spinner`, `Adw.InlineViewSwitcher`, `Adw.BottomSheet`) and GTK 4.16+ CSS features (`color-mix()`, CSS `--custom-properties`, `@media (prefers-color-scheme: ...)`).
+- **DE-Adaptive Desktop Integration**: Detects the active Linux desktop environment at startup (`DABBLER_DE` override → `XDG_CURRENT_DESKTOP` → `DESKTOP_SESSION`) and adapts window chrome, geometry, and system theme integration automatically:
+  - **GNOME / Pantheon / Budgie (`de-gnome`)**: Native CSD `Gtk.HeaderBar` as window titlebar (`show-title-buttons = true`) with Quiet Workbench flat surfaces.
+  - **KDE Plasma (`de-kde`)**: Native KWin **SSD titlebar** (no duplicate CSD header), slim in-window toolbar, sharper Breeze-aligned radii (`4–5px`), live **Breeze-GTK** surface inheritance (`@theme_bg_color` / `@theme_base_color` / `@theme_fg_color` / `@borders`), and live Plasma accent color from XDG Desktop Portal.
+  - **Traditional Desktops (`de-traditional` — XFCE, Cinnamon, MATE, LXQt, COSMIC)**: Native WM **SSD titlebar**, slim toolbar, balanced `6px` radii, and system GTK4 theme surface inheritance.
+  - **Tiling WMs (`de-tiling` — Hyprland, Sway, i3, niri, river)**: Clean borderless/SSD chrome with zero CSD window buttons, compact `34px` toolbar showing `"Dabbler"`, and crisp `4px` radii.
+  - **Other (`de-other`)**: Safe SSD default respecting the active GTK4 theme.
+- **Minimum Runtime**: GTK `>= 4.14` (Ubuntu 24.04+ / Fedora 40+ / Arch / Flatpak GNOME 47+ runtime).
+- **Strict Ubuntu 24.04 / CI Compatibility**: Templates and stylesheets strictly avoid GTK 4.16+ CSS features (`color-mix()`, CSS `--custom-properties`, `@media (prefers-color-scheme: ...)`). On GTK 4.20+, `AppearanceMonitor` probes `gtk-interface-color-scheme` dynamically at runtime (falling back to `gtk-application-prefer-dark-theme` on GTK 4.14) to eliminate deprecation warnings while remaining 100% compatible with Ubuntu 24.04.
 
 ---
 
@@ -22,38 +27,41 @@
 
 ```text
 apps/linux/
-├── Cargo.toml                               # Workspace member depending directly on downloader-core, gtk4 (v4_14), libadwaita (v1_5)
+├── Cargo.toml                               # Workspace member depending directly on downloader-core, gtk4 (v4_14), async-channel
 ├── build.rs                                 # Compiles Blueprint (.blp) -> .ui & bundles GResources (tracks Dabbler SVG/PNG icons)
 ├── src/
-│   ├── lib.rs                               # Crate root (exports GTK-free state::model for cross-OS unit testing)
-│   ├── main.rs                              # adw::Application init, GResource registration, icon paths, CLI args
-│   ├── app.rs                               # UniversalDownloaderApp subclass (actions, shortcuts, shutdown hook)
+│   ├── lib.rs                               # Crate root (exports GTK-free state::{desktop,model} for cross-OS unit testing)
+│   ├── main.rs                              # gtk::Application init, GResource registration
+│   ├── app.rs                               # UniversalDownloaderApp shell (AppearanceMonitor, actions, shortcuts, shutdown hook)
 │   ├── state/
 │   │   ├── mod.rs
+│   │   ├── desktop.rs                       # GTK-free DE detection (`DesktopEnvironment`), chrome policy & WCAG AA portal accent math
 │   │   ├── model.rs                         # GTK-free presenter model (QueueFilter, restrained log classifier, Firefox retry, reveal fallback)
 │   │   ├── bridge.rs                        # Subscribes to DownloaderService events -> async-channel -> glib MainContext
 │   │   └── store.rs                         # Main-thread UI store syncing widgets, filter tabs, Firefox retry recovery, queue & settings
 │   ├── ui/
 │   │   ├── mod.rs
-│   │   ├── window.rs                        # AdwApplicationWindow Quiet Workbench, logo-free header, AdwOverlaySplitView sidebar, GtkDropTarget DnD, shortcuts
+│   │   ├── clamp_bin.rs                     # Pure-GTK4 centered max-width container (`660px`, replacing `Adw.Clamp`)
+│   │   ├── window.rs                        # GtkApplicationWindow Quiet Workbench, DE-adaptive CSD/SSD chrome, responsive inline/overlay sidebar, toast pill, DnD
 │   │   ├── hero_card.rs                     # Capture area: flat segmented source/format/resolution, calm 44px URL field, Firefox check, matte CTA
-│   │   ├── advanced_cookies.rs              # Quiet inline AdwExpanderRow for alternate browser & cookies.txt with muted suffix & mutual exclusivity
+│   │   ├── advanced_cookies.rs              # Quiet inline GtkExpander + GtkDropDowns for alternate browser & cookies.txt with mutual exclusivity
 │   │   ├── status_card.rs                   # Minimal Transfer Status: quiet Idle line / active 28pt tabular %, flat 4px bar, 1 meta line, error notice
 │   │   ├── queue_section.rs                 # Collapsible Downloads sidebar: underline All · Active · History tabs, Clear, airy hairline-separated rows
-│   │   ├── activity_log.rs                  # Quiet bottom AdwExpanderRow + flat monospace GtkTextView with error/warning TextTags + Copy
-│   │   └── preferences_dialog.rs            # AdwPreferencesDialog (General + Tools with quiet version text & selectable monospace paths)
+│   │   ├── activity_log.rs                  # Quiet bottom GtkExpander + flat monospace GtkTextView with error/warning TextTags + Copy overlay button
+│   │   └── preferences_dialog.rs            # DE-adaptive GtkWindow Preferences (General + Tools, GNOME CSD vs SSD native titlebar)
 │   └── platform/
 │       ├── mod.rs
+│       ├── desktop.rs                       # Live XDG Desktop Portal `org.freedesktop.portal.Settings` monitor (`color-scheme`, `accent-color`, `contrast`, `reduced-motion`)
 │       ├── file_dialogs.rs                  # GtkFileDialog (native XDG FileChooser Portal for folders & cookies.txt)
 │       ├── file_manager.rs                  # org.freedesktop.FileManager1.ShowItems via D-Bus (Reveal in Files) + fallback
 │       └── notifications.rs                 # gio::Notification via XDG Notification Portal on completion/failure
 ├── resources/
 │   ├── resources.gresource.xml              # Lists compiled .ui files, style.css, Dabbler icons, and symbolic SVG icons
-│   ├── style.css                            # Flat, zero-gradient GTK 4.14 stylesheet (@define-color, alpha(), .theme-light/.theme-dark/.high-contrast)
+│   ├── style.css                            # Flat, zero-gradient GTK 4.14 DE-adaptive stylesheet (@define-color, alpha(), .de-*, .theme-follows-system)
 │   ├── ui/
-│   │   ├── window.blp                       # Quiet Workbench with Adw.OverlaySplitView toggleable sidebar (720x600, Adw.Breakpoint max-width: 819sp)
-│   │   ├── preferences_dialog.blp           # Blueprint template for Preferences (General + Tools)
-│   │   └── queue_row.blp                    # Blueprint template for airy Downloads sidebar row (16px icon, single metadata line, 2px bar)
+│   │   ├── window.blp                       # Pure-GTK4 Quiet Workbench (720x600, inline/overlay Downloads sidebar, toast pill)
+│   │   ├── preferences_dialog.blp           # Pure-GTK4 Blueprint template for Preferences window (General + Tools)
+│   │   └── queue_row.blp                    # Pure-GTK4 Blueprint template for airy Downloads sidebar row (16px icon, single metadata line, 2px bar)
 │   └── icons/
 │       └── hicolor/
 │           ├── 128x128/apps/io.github.moemohammad.Dabbler.png
@@ -66,14 +74,14 @@ apps/linux/
 │   ├── io.github.moemohammad.Dabbler.desktop.in
 │   └── io.github.moemohammad.Dabbler.metainfo.xml.in
 ├── tests/
-│   └── gtk_smoke.rs                         # Headless GTK4/Libadwaita template & widget smoke tests (run under xvfb-run)
+│   └── gtk_smoke.rs                         # Headless pure-GTK4 template, CSS, DE-chrome, ClampBin & live controller smoke tests (run under xvfb-run)
 └── packaging/
     ├── flatpak/
-    │   └── io.github.moemohammad.Dabbler.yml  # Flatpak manifest (GNOME runtime + bundled deno/yt-dlp/ffmpeg)
+    │   └── io.github.moemohammad.Dabbler.yml  # Flatpak manifest (GNOME 47 runtime + gtk-4.0 theme passthrough + bundled deno/yt-dlp/ffmpeg)
     ├── appimage/
     │   └── build-appimage.sh                # AppImage bundle script
     └── deb/
-        └── control                          # Debian/Ubuntu package metadata
+        └── control                          # Debian/Ubuntu package metadata (`libgtk-4-1 >= 4.14`, no Libadwaita dependency)
 ```
 
 ---
@@ -96,34 +104,42 @@ On startup, `main.rs` / `app.rs` determines `bundled_bin_dir` automatically via 
 
 ---
 
-## 4. Quiet Workbench UX, Blueprint & Flat CSS Architecture
+## 4. Quiet Workbench UX, DE Adaptation & Pure-GTK4 CSS Architecture
 
-### 4.1 Collapsible Sidebar Layout (`Adw.OverlaySplitView`) & Breakpoint
-- **Window Geometry**: Default `720 × 600` with `width-request: 540`, pinned logo-free `Adw.HeaderBar` inside `Adw.ToolbarView`, and `Adw.ToastOverlay` for lightweight feedback (`"Switched to Instagram"`, `"Log copied to clipboard"`, `"Enabled Firefox cookies & retrying"`).
-- **Toggleable `Downloads` Sidebar (`Adw.OverlaySplitView`)**: Uses Libadwaita's native `Adw.OverlaySplitView` (`sidebar-position: end; show-sidebar: false; min-sidebar-width: 280; max-sidebar-width: 350; sidebar-width-fraction: 0.38;`) starting collapsed by default so launch stays calm and focused:
-  - **Main Content Pane**: Centered via `Adw.Clamp { maximum-size: 660; }` inside `left_pane_scroll` (`#FFFFFF` Light / `#141518` Dark), keeping Capture Area, Minimal Transfer Status, and Activity Log always visible even while the `Downloads` sidebar is closed.
-  - **Collapsible Right Sidebar (`queue_rail`)**: Slightly tinted flat surface (`#F6F7F9` Light / `#101114` Dark) with a `1px` left hairline border, toggled anytime via the header `sidebar-show-right-symbolic` button or `Ctrl + Shift + D` (`win.toggle-downloads-sidebar`) and bidirectionally synced with `Adw.OverlaySplitView::show-sidebar` (supporting Escape / backdrop dismissal).
-  - **Compact Narrow Overlay (`max-width: 819sp`)**: An `Adw.Breakpoint` sets `downloads_split_view.collapsed: true;` so opening the sidebar on narrow windows slides smoothly over the content with native backdrop dimming instead of cramping the form.
+### 4.1 DE-Adaptive Window Chrome & Responsive Downloads Sidebar
+- **Window Geometry**: Default `720 × 600` with `width-request: 540`, `Gtk.Overlay` hosting a lightweight 3-second transient toast pill (`"Switched to Instagram"`, `"Log copied to clipboard"`, `"Enabled Firefox cookies & retrying"`).
+- **DE-Adaptive Header / Titlebar (`configure_window_chrome`)**:
+  - **GNOME (`use_csd() == true`)**: Detaches `header_bar` from `window_root_box`, enables title buttons, and attaches it via `window.set_titlebar(Some(&header_bar))` with `"Dabbler"` visible at `[start]`.
+  - **KDE Plasma / XFCE / Cinnamon / MATE / Other (`use_csd() == false`)**: Leaves `window.titlebar()` unset so KWin / Xfwm / Muffin draws a genuine native OS titlebar (`"Dabbler"` + native window controls), and renders `header_bar` inside the window as a slim `.ssd-toolbar` with `show-title-buttons = false` and the duplicate `"Dabbler"` label hidden.
+  - **Tiling WMs (`Hyprland`, `sway`, `i3`, `niri`, etc.)**: Leaves `window.titlebar()` unset (`show-title-buttons = false`) so the compositor draws clean tiling borders with zero redundant window buttons, while keeping `"Dabbler"` visible in the compact top strip.
+  - **Manual Override**: Set `DABBLER_DE=gnome|kde|tiling|xfce|other` to force a specific DE profile for testing or personal preference.
+- **Responsive Pure-GTK4 `Downloads` Sidebar**:
+  - Uses `Gtk.Overlay` + `inline_sidebar_revealer` + `overlay_sidebar_revealer` + dimmed `overlay_backdrop` (`GestureClick` + `Escape` dismissal) driven by idle-deferred `GdkSurface::layout` width notifications:
+    - **`width >= 820px`**: `queue_rail` mounts inline beside `left_pane_scroll` (`320px` width) and automatically opens when the window starts wide or crosses above `820px` (while respecting manual `Ctrl+Shift+D` / button toggles within the same width bucket).
+    - **`width < 820px`**: `queue_rail` reparents cleanly into the right overlay drawer and auto-collapses when crossing below `820px` so narrow windows stay uncluttered.
+  - **Main Content Pane**: Centered via pure-GTK4 `ClampBin` (`maximum_size: 660`) inside `left_pane_scroll`, keeping Capture Area, Minimal Transfer Status, and Activity Log always visible even while the `Downloads` sidebar is closed.
 - **Drag-and-Drop URL Capture**: A `Gtk.DropTarget` (`glib::Type::STRING`, `gdk::DragAction::COPY`) attached to `main_window` highlights the URL input border cleanly via `.drop-active`, extracts dropped links/URI lists via `extract_dropped_url`, populates `url_entry`, and delegates auto-detect tab switching to `downloader-core`.
 
-### 4.2 Zero-Gradient GTK 4.14 Stylesheet (`resources/style.css`)
-- **Theme, High-Contrast & Reduced-Motion Classes**: `window.rs` syncs `adw::StyleManager::default()` (`System` -> `ColorScheme::Default`, `Light` -> `ForceLight`, `Dark` -> `ForceDark`) and observes `connect_dark_notify` and `connect_high_contrast_notify` to toggle `.theme-dark`/`.theme-light`, `.high-contrast`, and `.reduced-motion` (from `gtk-enable-animations`, disabling CSS transitions, `Gtk.Revealer`/`Gtk.Stack` transitions, and progress-bar pulse timers).
-- **Disciplined Flat Palette**: Strictly zero gradients, zero ambient color washes, zero drop-shadow glows, and zero per-source window themes. Uses `@define-color` and `alpha()` for the flat luminance-stepped surfaces, ONE matte monochrome Primary CTA (`#18181B` Light / `#F4F4F5` Dark), and ONE calm solid blue accent (`#2563EB` Light / `#60A5FA` Dark) for focus outlines, `4px`/`2px` flat progress fills, and active status text.
+### 4.2 Zero-Gradient DE-Adaptive GTK 4.14 Stylesheet (`resources/style.css`)
+- **Live XDG Desktop Portal Sync (`platform/desktop.rs`)**: `AppearanceMonitor` queries `org.freedesktop.portal.Settings` (`org.freedesktop.appearance`: `color-scheme`, `accent-color`, `contrast`, `reduced-motion`) on startup and subscribes to live `SettingChanged` D-Bus signals.
+- **Dynamic Portal Accent Color**: When the desktop reports an `accent-color` (e.g., Plasma Breeze `#3DAEE9` or GNOME 47+ accent), `accent_pair_for_portal()` derives WCAG AA (`>= 4.5:1`) Light and Dark variants and injects `@define-color qw_accent_light` / `@define-color qw_accent_dark` via a higher-priority `CssProvider`.
+- **Native System Theme Inheritance (`.theme-follows-system`)**: On non-GNOME DEs when the effective appearance matches the OS appearance, surfaces, inputs, hairlines, and preferences groups inherit `@theme_bg_color`, `@theme_base_color`, `@theme_fg_color`, and `@borders` from the active GTK4 theme (such as Breeze-GTK on KDE Plasma or Mint-Y on Cinnamon). When the user toggles the app to the opposite Light/Dark mode of the OS, `.theme-follows-system` is removed and Dabbler's self-contained WCAG AA palette + contrast guards take over so text and controls stay crisp.
+- **Disciplined Flat Palette**: Strictly zero gradients, zero ambient color washes, zero drop-shadow glows, and zero per-source window themes.
 
-### 4.3 Native GTK 4.14 / Libadwaita 1.5 Panel Components
-- **Minimal Logo-Free Pinned Header**: Plain `"Dabbler"` title (`[start]`, no in-window app icon — the hicolor SVG/PNG icon remains for desktop launchers/docks only), borderless one-click Light ↔ Dark theme toggle (`toggle_theme_preference(is_dark)` flips the visible appearance, so a `System` preference never needs an extra click; icon tracks the visible appearance via `connect_dark_notify` — bundled `ud-theme-light-symbolic` sun / `ud-theme-dark-symbolic` crescent; "follow system" lives in Preferences > Appearance), borderless Preferences button (`Ctrl+,`), and a borderless `Downloads` Sidebar toggle (`sidebar-show-right-symbolic`, `Ctrl+Shift+D`, displaying a quiet numeric active count next to the icon only when collapsed and active/queued transfers exist). The header Tool Status indicator is hidden at rest (`Ready` and initial `Checking`) and appears only for `Updating…` (quiet spinner) or `Tools Issue` (`Degraded`/`Missing`, tinted and clickable -> Preferences > Tools).
+### 4.3 Pure-GTK4 Panel Components
+- **Minimal Top Bar**: Plain `"Dabbler"` title (shown on GNOME CSD and Tiling WMs; delegated to native OS titlebar on KDE/Traditional SSD), borderless one-click Light ↔ Dark theme toggle (icon tracks visible appearance via `AppearanceMonitor`; "Follow system" lives in Preferences > Appearance), borderless Preferences button (`Ctrl+,`), and a borderless `Downloads` Sidebar toggle (`sidebar-show-right-symbolic`, `Ctrl+Shift+D`, displaying a quiet numeric active count next to the icon only when collapsed and active/queued transfers exist). The Tool Status indicator is hidden at rest (`Ready` and initial `Checking`) and appears only for `Updating…` or `Tools Issue`.
 - **Capture Area (`hero_card.rs`, `advanced_cookies.rs`)**:
-  - Neutral flat linked `Gtk.ToggleButton` source tabs (`YouTube | Instagram`) using crisp `16×16` monochrome symbolic SVGs (`ud-youtube-symbolic` rounded-rectangle play mark and `ud-instagram-symbolic` authentic rounded-square camera outline + lens + top-right dot), calm `44px` `url_entry` with borderless inline Clear (`×`) and `Paste` (`Ctrl+Shift+V`) + Enter-to-submit, compact inline linked `Video | Audio MP3` and `1080p | 720p | 480p` (`Gtk.Revealer`, smoothly collapsed for MP3/Instagram).
-  - Native `Gtk.CheckButton` (`Firefox cookies`) + quiet inline `Adw.ExpanderRow` (`advanced_cookies_expander`) displaying a muted text suffix (`· Brave` / `· cookies.txt`) when an alternate source is active, preserving strict visual mutual exclusivity and Flatpak sandbox guidance.
+  - Neutral flat linked `Gtk.ToggleButton` source tabs (`YouTube | Instagram`) using crisp `16×16` monochrome symbolic SVGs (`ud-youtube-symbolic` and `ud-instagram-symbolic`), calm `44px` `url_entry` with borderless inline Clear (`×`) and `Paste` (`Ctrl+Shift+V`) + Enter-to-submit, compact inline linked `Video | Audio MP3` and `1080p | 720p | 480p` (`Gtk.Revealer`).
+  - Native `Gtk.CheckButton` (`Firefox cookies`) + quiet inline `Gtk.Expander` (`advanced_cookies_expander`) with native `Gtk.DropDown` selectors and muted text suffix (`· Brave` / `· cookies.txt`), preserving strict visual mutual exclusivity and Flatpak sandbox guidance.
   - Flat subtle inline error notice (`Gtk.Revealer`) with assertive Orca announcements, quiet folder path + borderless `Change…` (`Gtk.FileDialog::select_folder` via XDG FileChooser Portal), and a single matte Primary CTA (`Download` / `Download MP3` / `Add to Queue`).
 - **Minimal Transfer Status (`status_card.rs`)**:
-  - Separated by a single `1px` hairline (no card box, no stepper, no telemetry chips). `Gtk.Stack` transitions cleanly between a calm single-block Idle line (`"Ready · Drop a link or press Ctrl+Shift+V to paste"` + `"Saving to <dir>"`) and the Active/Terminal view: title + quiet contextual action (`Cancel` / `Reveal in Files` / `Retry`), refined `28pt` tabular `%` + phase text, flat `4px` solid `status_progress_bar`, one plain muted tabular metadata line, and flat error notice with `Retry` + 1-click `Use Firefox Cookies & Retry`.
+  - Separated by a single `1px` hairline (`Gtk.Stack` transitioning between calm Idle line and Active/Terminal view with `28pt` tabular `%`, flat `4px` `status_progress_bar`, single metadata line, and flat error notice with `Retry` + 1-click `Use Firefox Cookies & Retry`).
 - **Right Downloads Sidebar (`queue_section.rs`, `queue_row.blp`)**:
-  - `"Downloads"` header + quiet borderless `Clear Done` / `Clear`, minimal `2px`-underlined `All · Active · History` `Gtk.ToggleButton` tabs, calm empty state, and airy hairline-separated rows (`16px` monochrome source icon, title, single quiet `<format> · <status>` metadata line with semantic color on the status word only, `2px` flat progress hairline on active rows, and accessible borderless icon quick-actions).
+  - `"Downloads"` header + quiet borderless `Clear Done` / `Clear`, minimal `2px`-underlined `All · Active · History` `Gtk.ToggleButton` tabs, calm empty state, and airy hairline-separated rows.
 - **Quiet Activity Log (`activity_log.rs`)**:
-  - Bottom `Adw.ExpanderRow` (`activity_log_expander`) showing `"Activity Log"` / `"Activity Log (N)"` + borderless `Copy`, expanding into a flat calm monospace `Gtk.TextView` (`#F6F7F9` Light / `#0E0F12` Dark) with restrained `Gtk.TextTag` error/warning tinting only (clipboard output remains clean plain text).
-- **Preferences Dialog (`preferences_dialog.rs`, `preferences_dialog.blp`)**:
-  - **General** (Storage & Appearance, Download Defaults, Queue & Runtime) and **Tools** (quiet sidecar health summary, Refresh, matte `Check for yt-dlp Updates` button, and clean binary rows with availability icons (`object-select-symbolic` / `dialog-warning-symbolic`), plain tabular version text, and selectable monospace resolved paths).
+  - Bottom `Gtk.Expander` (`activity_log_expander`) with an overlay borderless `Copy` button (avoiding accidental toggle propagation), expanding into a flat calm monospace `Gtk.TextView` with restrained `Gtk.TextTag` error/warning tinting.
+- **Preferences Window (`preferences_dialog.rs`, `preferences_dialog.blp`)**:
+  - Native `Gtk.Window` (`modal`, `transient_for` main window, `Escape` to close, GNOME CSD headerbar vs SSD OS titlebar + `General | Tools` segmented switcher) across **General** and **Tools** pages using native `Gtk.DropDown`, `Gtk.Switch`, `Gtk.SpinButton`, and selectable monospace tool paths.
 - **Reveal in Files & Accessibility**:
   - Calls D-Bus `org.freedesktop.FileManager1.ShowItems` (or `ShowFolders` fallback) via `gio::DBusProxy`, falling back to `gtk::FileLauncher` (`open_containing_folder` / `launch`).
   - All icon-only controls and inputs expose explicit accessible names via `AccessibleExtManual::update_property`, and inline errors / download completions / failures emit `AccessibleExt::announce` announcements for Orca.
@@ -143,30 +159,30 @@ Linux users expect clean distribution options. Each format has distinct trade-of
 | Format | Target Audience | Sidecar Bundling | Browser Cookie Access |
 |---|---|---|---|
 | **AppImage (`x86_64` / `aarch64`)** | Universal Linux (works on Ubuntu, Fedora, Arch, Mint out of the box) | Bundles `yt-dlp`, `ffmpeg`, `ffprobe`, `deno` inside `$APPDIR/usr/bin` | **Full native access** to native, Snap, and Flatpak browser profiles (`~/.mozilla`, `~/.config`, `~/snap`, `~/.var/app`). |
-| **Flatpak (Flathub-ready)** | GNOME / Fedora Silverblue / SteamOS / immutable distros | Uses Freedesktop FFmpeg extension + bundles `yt-dlp` & `deno` in `/app/bin` | Requires explicit read-only filesystem overrides in manifest (or user opt-in via Flatseal) for `~/.mozilla/firefox:ro`, `~/.config/mozilla/firefox:ro`, etc., plus always supports Netscape `cookies.txt` via XDG FileChooser Portal! |
-| **`.deb` / `.rpm` (Optional v1.1)** | Native distro package managers | Bundles `yt-dlp` + `deno` in `/usr/lib/dabbler/bin` and declares `ffmpeg` dependency (or bundles static `ffmpeg`) | **Full native access** to all browser profiles. |
+| **Flatpak (Flathub-ready)** | GNOME / KDE / Fedora Silverblue / SteamOS / immutable distros | Uses Freedesktop/GNOME runtime + bundles `yt-dlp`, `ffmpeg`, `ffprobe` & `deno` in `/app/bin`; includes `--filesystem=xdg-config/gtk-4.0:ro` for KDE/system theme passthrough | Requires explicit read-only filesystem overrides in manifest (or user opt-in via Flatseal) for `~/.mozilla/firefox:ro`, `~/.config/mozilla/firefox:ro`, etc., plus always supports Netscape `cookies.txt` via XDG FileChooser Portal! |
+| **`.deb` / `.rpm` (Optional v1.1)** | Native distro package managers | Bundles `yt-dlp` + `deno` in `/usr/lib/dabbler/bin` and declares `libgtk-4-1 (>= 4.14)` & `ffmpeg` dependency (zero Libadwaita dependency) | **Full native access** to all browser profiles. |
 
-> **Recommendation for v1 Release**: Ship **AppImage** (zero sandbox friction for Firefox/Chromium cookies across every distro) **and** **Flatpak** (with read-only Firefox profile permission + documented Flatseal instructions for Chromium browsers in the UI help note).
+> **Recommendation for v1 Release**: Ship **AppImage** (zero sandbox friction for Firefox/Chromium cookies across every distro) **and** **Flatpak** (with read-only Firefox profile permission + GTK4 theme passthrough + documented Flatseal instructions for Chromium browsers in the UI help note).
 
 ---
 
 ## 6. Build, Lint & Test Commands
 
 ```bash
-# Prerequisites (Debian/Ubuntu 24.04 example)
-# sudo apt install libgtk-4-dev libadwaita-1-dev blueprint-compiler pkg-config libglib2.0-dev-bin xvfb
-# Fedora: sudo dnf install gtk4-devel libadwaita-devel blueprint-compiler glib2-devel
+# Prerequisites (Debian/Ubuntu 24.04 example — no libadwaita required)
+# sudo apt install libgtk-4-dev blueprint-compiler pkg-config libglib2.0-dev-bin xvfb
+# Fedora: sudo dnf install gtk4-devel blueprint-compiler glib2-devel
 
 # 1. Fetch Linux sidecars into apps/linux/bin (for local dev)
 python3 scripts/fetch-sidecars.py --platform linux
 
-# 2. Build & run Linux app directly via Cargo workspace
+# 2. Build & run Linux app directly via Cargo workspace (auto-detects DE; override with DABBLER_DE=kde|gnome|tiling|xfce)
 cargo run -p universal-downloader-linux
 
-# 3. Run pure-Rust GTK-free presenter tests on any OS (macOS, Windows, Linux)
+# 3. Run pure-Rust GTK-free presenter & DE detection tests on any OS (macOS, Windows, Linux)
 cargo test -p universal-downloader-linux --no-default-features
 
-# 4. Run full unit & headless GTK4/Libadwaita template smoke tests under Xvfb
+# 4. Run full unit & headless pure-GTK4 smoke tests under Xvfb
 xvfb-run -a cargo test -p universal-downloader-linux
 
 # 5. Clippy & formatting check across workspace

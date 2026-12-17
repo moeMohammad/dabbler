@@ -17,6 +17,8 @@ finish-args:
   # Read-only Firefox browser cookie access (Chromium users can opt in via Flatseal or cookies.txt)
   - --filesystem=~/.mozilla/firefox:ro
   - --filesystem=~/.config/mozilla/firefox:ro
+  # Allow GTK4 desktop themes/colors (e.g. KDE Plasma kde-gtk-config colors.css) inside Flatpak
+  - --filesystem=xdg-config/gtk-4.0:ro
   # Native "Reveal in Files" via D-Bus org.freedesktop.FileManager1.ShowItems
   - --talk-name=org.freedesktop.FileManager1
 

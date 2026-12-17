@@ -1,16 +1,12 @@
 //! Native desktop notifications via `gio::Notification` (XDG Notification Portal).
 
 use downloader_core::{JobSnapshot, JobState};
-use gtk::gio;
 use gtk::prelude::*;
+use gtk::{gio, Application, ApplicationWindow};
 
 /// Send a native desktop notification on download completion or failure when the window is not
 /// actively focused.
-pub fn notify_job_finished(
-    app: &adw::Application,
-    window: &adw::ApplicationWindow,
-    job: &JobSnapshot,
-) {
+pub fn notify_job_finished(app: &Application, window: &ApplicationWindow, job: &JobSnapshot) {
     if window.is_active() {
         return;
     }

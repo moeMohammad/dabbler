@@ -8,7 +8,7 @@ fn main() -> gtk::glib::ExitCode {
 #[cfg(not(feature = "gui"))]
 fn main() {
     eprintln!(
-        "universal-downloader-linux was compiled without the `gui` feature (GTK4/Libadwaita). \
+        "universal-downloader-linux was compiled without the `gui` feature (GTK4). \
          Rebuild on Linux with default features enabled to launch the desktop UI."
     );
 }

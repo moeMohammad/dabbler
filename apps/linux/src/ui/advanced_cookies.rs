@@ -1,12 +1,12 @@
-//! Quiet inline `AdwExpanderRow` controller for Advanced Cookies (Other Browser or Netscape
-//! `cookies.txt`), showing muted text suffix when active and enforcing strict visual mutual
+//! Quiet inline `Gtk.Expander` controller for Advanced Cookies (Other Browser or Netscape
+//! `cookies.txt`), showing a muted text suffix when active and enforcing strict visual mutual
 //! exclusivity with the primary `Firefox cookies` checkbox.
 
 use std::cell::Cell;
 use std::rc::Rc;
 
-use adw::prelude::*;
-use gtk::{accessible, Builder, Button, Label, StringList};
+use gtk::prelude::*;
+use gtk::{accessible, ApplicationWindow, Builder, Button, DropDown, Expander, Label, StringList};
 
 use crate::platform::file_dialogs::pick_cookie_file;
 use crate::state::model::{AdvancedCookieMode, UiModel};
@@ -17,31 +17,37 @@ pub struct AdvancedCookiesController;
 impl AdvancedCookiesController {
     pub fn new(
         builder: &Builder,
-        window: &adw::ApplicationWindow,
+        window: &ApplicationWindow,
         store: Rc<DownloaderStore>,
     ) -> Rc<Self> {
-        let expander: adw::ExpanderRow = builder
+        let _expander: Expander = builder
             .object("advanced_cookies_expander")
             .expect("window.ui missing `advanced_cookies_expander`");
         let suffix_label: Label = builder
             .object("advanced_cookies_suffix")
             .expect("window.ui missing `advanced_cookies_suffix`");
-        let cookie_mode_row: adw::ComboRow = builder
+        let cookie_mode_row: DropDown = builder
             .object("cookie_mode_row")
             .expect("window.ui missing `cookie_mode_row`");
-        let other_browser_row: adw::ComboRow = builder
+        let other_browser_box: gtk::Box = builder
+            .object("other_browser_box")
+            .expect("window.ui missing `other_browser_box`");
+        let other_browser_row: DropDown = builder
             .object("other_browser_row")
             .expect("window.ui missing `other_browser_row`");
-        let cookie_file_row: adw::ActionRow = builder
-            .object("cookie_file_row")
-            .expect("window.ui missing `cookie_file_row`");
+        let cookie_file_box: gtk::Box = builder
+            .object("cookie_file_box")
+            .expect("window.ui missing `cookie_file_box`");
+        let cookie_file_path_label: Label = builder
+            .object("cookie_file_path_label")
+            .expect("window.ui missing `cookie_file_path_label`");
         let choose_cookie_file_btn: Button = builder
             .object("choose_cookie_file_btn")
             .expect("window.ui missing `choose_cookie_file_btn`");
         let clear_cookie_file_btn: Button = builder
             .object("clear_cookie_file_btn")
             .expect("window.ui missing `clear_cookie_file_btn`");
-        let flatpak_hint_row: adw::ActionRow = builder
+        let flatpak_hint_row: gtk::Box = builder
             .object("flatpak_cookie_hint_row")
             .expect("window.ui missing `flatpak_cookie_hint_row`");
 
@@ -59,9 +65,11 @@ impl AdvancedCookiesController {
         {
             let store = Rc::clone(&store);
             let syncing = Rc::clone(&syncing);
-            cookie_mode_row.connect_selected_notify(move |row| {
+            cookie_mode_row.connect_selected_notify(move |dropdown| {
                 if !syncing.get() {
-                    store.set_advanced_cookie_mode(AdvancedCookieMode::from_index(row.selected()));
+                    store.set_advanced_cookie_mode(AdvancedCookieMode::from_index(
+                        dropdown.selected(),
+                    ));
                 }
             });
         }
@@ -70,10 +78,10 @@ impl AdvancedCookiesController {
         {
             let store = Rc::clone(&store);
             let syncing = Rc::clone(&syncing);
-            other_browser_row.connect_selected_notify(move |row| {
+            other_browser_row.connect_selected_notify(move |dropdown| {
                 if !syncing.get() {
                     let browsers = store.snapshot().alternate_browsers();
-                    if let Some(info) = browsers.get(row.selected() as usize) {
+                    if let Some(info) = browsers.get(dropdown.selected() as usize) {
                         store.set_other_browser(info.kind);
                     }
                 }
@@ -107,11 +115,12 @@ impl AdvancedCookiesController {
                 syncing.set(true);
                 sync_advanced_cookies(
                     model,
-                    &expander,
                     &suffix_label,
                     &cookie_mode_row,
+                    &other_browser_box,
                     &other_browser_row,
-                    &cookie_file_row,
+                    &cookie_file_box,
+                    &cookie_file_path_label,
                     &clear_cookie_file_btn,
                 );
                 syncing.set(false);
@@ -122,13 +131,15 @@ impl AdvancedCookiesController {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn sync_advanced_cookies(
     model: &UiModel,
-    expander: &adw::ExpanderRow,
     suffix_label: &Label,
-    cookie_mode_row: &adw::ComboRow,
-    other_browser_row: &adw::ComboRow,
-    cookie_file_row: &adw::ActionRow,
+    cookie_mode_row: &DropDown,
+    other_browser_box: &gtk::Box,
+    other_browser_row: &DropDown,
+    cookie_file_box: &gtk::Box,
+    cookie_file_path_label: &Label,
     clear_cookie_file_btn: &Button,
 ) {
     let mode_idx = model.advanced_cookie_mode.to_index();
@@ -139,8 +150,8 @@ fn sync_advanced_cookies(
     let show_other = model.advanced_cookie_mode == AdvancedCookieMode::OtherBrowser;
     let show_file = model.advanced_cookie_mode == AdvancedCookieMode::CookieFile;
 
-    other_browser_row.set_visible(show_other);
-    cookie_file_row.set_visible(show_file);
+    other_browser_box.set_visible(show_other);
+    cookie_file_box.set_visible(show_file);
 
     if let Some(selected_kind) = model.selected_other_browser {
         if let Some(idx) = model
@@ -156,9 +167,11 @@ fn sync_advanced_cookies(
 
     let has_file = !model.cookie_file_path.trim().is_empty();
     if has_file {
-        cookie_file_row.set_subtitle(&model.cookie_file_path);
+        cookie_file_path_label.set_label(&model.cookie_file_path);
+        cookie_file_path_label.set_tooltip_text(Some(&model.cookie_file_path));
     } else {
-        cookie_file_row.set_subtitle("No file selected");
+        cookie_file_path_label.set_label("No file selected");
+        cookie_file_path_label.set_tooltip_text(None);
     }
     clear_cookie_file_btn.set_visible(has_file);
 
@@ -168,7 +181,4 @@ fn sync_advanced_cookies(
     } else {
         suffix_label.set_visible(false);
     }
-
-    // Keep disclosure row single-line and quiet.
-    expander.set_subtitle("");
 }

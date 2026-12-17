@@ -1,9 +1,9 @@
 # System Architecture
 
 - **Status**: Active
-- **Last Updated**: 2026-12-12
+- **Last Updated**: 2026-12-17
 - **Scope**: Entire repository (`crates/downloader-core`, `crates/downloader-ffi`, `apps/macos`, `apps/windows`, `apps/linux`)
-- **Related Docs**: [README.md](../README.md), [AGENTS.md](../AGENTS.md), [IMPLEMENTATION.md](../IMPLEMENTATION.md), [ADR-0001](decisions/0001-native-uis-and-rust-core.md)
+- **Related Docs**: [README.md](../README.md), [AGENTS.md](../AGENTS.md), [IMPLEMENTATION.md](../IMPLEMENTATION.md), [ADR-0001](decisions/0001-native-uis-and-rust-core.md), [ADR-0002](decisions/0002-pure-gtk4-de-adaptive-linux-ui.md)
 
 ---
 
@@ -13,7 +13,7 @@
 
 - **Single Domain Core (`crates/downloader-core`)**: Owns 100% of business logic, validation, queue scheduling, `yt-dlp` / `ffmpeg` / `deno` subprocess orchestration, collision-free playlist staging, cross-platform browser cookie resolution, settings persistence, and download history.
 - **UniFFI Bridge (`crates/downloader-ffi`)**: Exposes a coarse-grained, thread-safe, event-driven API to non-Rust UI layers (**Swift** on macOS via official UniFFI Swift bindings; **C#** on Windows via `uniffi-bindgen-cs`).
-- **Direct Rust Linking on Linux (`apps/linux`)**: The Linux GTK4 + Libadwaita app is written in Rust inside the same Cargo workspace and depends directly on `downloader-core`, avoiding FFI overhead while observing the exact same service boundaries.
+- **Direct Rust Linking on Linux (`apps/linux`)**: The Linux pure-GTK4 DE-adaptive app is written in Rust inside the same Cargo workspace and depends directly on `downloader-core`, avoiding FFI overhead while observing the exact same service boundaries.
 - **Zero-Python Sidecar Runtime**: Downloads execute via managed standalone `yt-dlp`, `ffmpeg`/`ffprobe`, and `deno` binaries bundled with the app and safely self-updatable in the user's local app data directory.
 
 ```mermaid
@@ -21,7 +21,7 @@ flowchart TD
     subgraph UI["Truly Native Platform Frontends (Thin View + ViewModel Layers)"]
         MAC["macOS App (SwiftUI + AppKit)"]
         WIN["Windows App (WinUI 3 + C# .NET)"]
-        LIN["Linux App (GTK4 + Libadwaita + Rust)"]
+        LIN["Linux App (Pure GTK4 DE-Adaptive + Rust)"]
     end
 
     subgraph FFI["Cross-Language Bridge"]

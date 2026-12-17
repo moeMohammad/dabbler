@@ -1,215 +1,730 @@
 using Gtk 4.0;
-using Adw 1;
 
-Adw.PreferencesDialog preferences_dialog {
+Gtk.Window preferences_dialog {
   title: "Preferences";
+  modal: true;
+  default-width: 600;
+  default-height: 540;
+  width-request: 480;
+  height-request: 420;
+  destroy-with-parent: true;
+  styles ["prefs-window"]
 
-  Adw.PreferencesPage general_page {
-    name: "general";
-    title: "General";
-    icon-name: "preferences-system-symbolic";
+  child: Gtk.Box prefs_root_box {
+    orientation: vertical;
+    spacing: 0;
+    styles ["primary-pane"]
 
-    Adw.PreferencesGroup {
-      title: "Storage &amp; Appearance";
+    /* Attached as CSD titlebar on GNOME; kept as a clean top tab strip on SSD desktops */
+    Gtk.HeaderBar prefs_header_bar {
+      show-title-buttons: false;
+      styles ["prefs-header"]
 
-      Adw.ActionRow pref_output_dir_row {
-        title: "Default Output Folder";
-        subtitle: "~/Downloads";
-        subtitle-selectable: true;
-        styles ["tool-path-row"]
+      [title]
+      Gtk.Box prefs_tab_bar {
+        orientation: horizontal;
+        halign: center;
+        valign: center;
+        styles ["linked", "quiet-segmented", "quiet-segmented-sm"]
 
-        [suffix]
-        Gtk.Button pref_browse_folder_btn {
-          label: "Browse…";
-          valign: center;
-          styles ["flat", "quiet-text-btn"]
+        Gtk.ToggleButton pref_tab_general {
+          active: true;
+          styles ["quiet-segment"]
+
+          child: Gtk.Box {
+            orientation: horizontal;
+            spacing: 6;
+            halign: center;
+            valign: center;
+
+            Gtk.Image {
+              icon-name: "preferences-system-symbolic";
+              pixel-size: 16;
+            }
+
+            Gtk.Label {
+              label: "General";
+            }
+          };
+        }
+
+        Gtk.ToggleButton pref_tab_tools {
+          group: pref_tab_general;
+          styles ["quiet-segment"]
+
+          child: Gtk.Box {
+            orientation: horizontal;
+            spacing: 6;
+            halign: center;
+            valign: center;
+
+            Gtk.Image {
+              icon-name: "applications-utilities-symbolic";
+              pixel-size: 16;
+            }
+
+            Gtk.Label {
+              label: "Tools";
+            }
+          };
         }
       }
+    }
 
-      Adw.ComboRow pref_theme_row {
-        title: "Appearance";
-        subtitle: "Follow system theme or force Light/Dark";
-        model: Gtk.StringList {
-          strings [
-            "System",
-            "Light",
-            "Dark"
-          ]
+    Gtk.Stack prefs_stack {
+      vexpand: true;
+      hexpand: true;
+      transition-type: crossfade;
+      transition-duration: 150;
+
+      /* ==============================================================
+         GENERAL PAGE
+         ============================================================== */
+      Gtk.StackPage {
+        name: "general";
+        title: "General";
+        icon-name: "preferences-system-symbolic";
+
+        child: Gtk.ScrolledWindow {
+          hscrollbar-policy: never;
+          vexpand: true;
+
+          child: Gtk.Box {
+            orientation: vertical;
+            spacing: 20;
+            margin-top: 20;
+            margin-bottom: 24;
+            margin-start: 24;
+            margin-end: 24;
+
+            /* Group 1: Storage & Appearance */
+            Gtk.Box {
+              orientation: vertical;
+              spacing: 8;
+
+              Gtk.Label {
+                label: "Storage & Appearance";
+                xalign: 0;
+                styles ["prefs-group-title"]
+              }
+
+              Gtk.ListBox {
+                selection-mode: none;
+                styles ["prefs-group"]
+
+                Gtk.ListBoxRow {
+                  activatable: false;
+                  selectable: false;
+                  styles ["prefs-row"]
+
+                  child: Gtk.Box {
+                    orientation: horizontal;
+                    spacing: 12;
+
+                    Gtk.Box {
+                      orientation: vertical;
+                      spacing: 2;
+                      hexpand: true;
+                      valign: center;
+
+                      Gtk.Label {
+                        label: "Default Output Folder";
+                        xalign: 0;
+                        styles ["prefs-row-title"]
+                      }
+
+                      Gtk.Label pref_output_dir_subtitle {
+                        label: "~/Downloads";
+                        xalign: 0;
+                        ellipsize: middle;
+                        selectable: true;
+                        styles ["prefs-row-subtitle", "tool-path-text"]
+                      }
+                    }
+
+                    Gtk.Button pref_browse_folder_btn {
+                      label: "Browse…";
+                      valign: center;
+                      styles ["flat", "quiet-text-btn"]
+                    }
+                  };
+                }
+
+                Gtk.ListBoxRow {
+                  activatable: false;
+                  selectable: false;
+                  styles ["prefs-row"]
+
+                  child: Gtk.Box {
+                    orientation: horizontal;
+                    spacing: 12;
+
+                    Gtk.Box {
+                      orientation: vertical;
+                      spacing: 2;
+                      hexpand: true;
+                      valign: center;
+
+                      Gtk.Label {
+                        label: "Appearance";
+                        xalign: 0;
+                        styles ["prefs-row-title"]
+                      }
+
+                      Gtk.Label {
+                        label: "Follow system theme or force Light/Dark";
+                        xalign: 0;
+                        styles ["prefs-row-subtitle"]
+                      }
+                    }
+
+                    Gtk.DropDown pref_theme_row {
+                      valign: center;
+                      model: Gtk.StringList {
+                        strings [
+                          "System",
+                          "Light",
+                          "Dark"
+                        ]
+                      };
+                    }
+                  };
+                }
+              }
+            }
+
+            /* Group 2: Download Defaults */
+            Gtk.Box {
+              orientation: vertical;
+              spacing: 8;
+
+              Gtk.Label {
+                label: "Download Defaults";
+                xalign: 0;
+                styles ["prefs-group-title"]
+              }
+
+              Gtk.ListBox {
+                selection-mode: none;
+                styles ["prefs-group"]
+
+                Gtk.ListBoxRow {
+                  activatable: false;
+                  selectable: false;
+                  styles ["prefs-row"]
+
+                  child: Gtk.Box {
+                    orientation: horizontal;
+                    spacing: 12;
+
+                    Gtk.Label {
+                      label: "Default YouTube Format";
+                      xalign: 0;
+                      hexpand: true;
+                      valign: center;
+                      styles ["prefs-row-title"]
+                    }
+
+                    Gtk.DropDown pref_yt_mode_row {
+                      valign: center;
+                      model: Gtk.StringList {
+                        strings [
+                          "Video (MP4)",
+                          "Audio MP3 (192 kbps)"
+                        ]
+                      };
+                    }
+                  };
+                }
+
+                Gtk.ListBoxRow {
+                  activatable: false;
+                  selectable: false;
+                  styles ["prefs-row"]
+
+                  child: Gtk.Box {
+                    orientation: horizontal;
+                    spacing: 12;
+
+                    Gtk.Label {
+                      label: "Default YouTube Resolution";
+                      xalign: 0;
+                      hexpand: true;
+                      valign: center;
+                      styles ["prefs-row-title"]
+                    }
+
+                    Gtk.DropDown pref_yt_resolution_row {
+                      valign: center;
+                      model: Gtk.StringList {
+                        strings [
+                          "1080p",
+                          "720p",
+                          "480p"
+                        ]
+                      };
+                    }
+                  };
+                }
+
+                Gtk.ListBoxRow {
+                  activatable: false;
+                  selectable: false;
+                  styles ["prefs-row"]
+
+                  child: Gtk.Box {
+                    orientation: horizontal;
+                    spacing: 12;
+
+                    Gtk.Box {
+                      orientation: vertical;
+                      spacing: 2;
+                      hexpand: true;
+                      valign: center;
+
+                      Gtk.Label {
+                        label: "Use Firefox Cookies by Default";
+                        xalign: 0;
+                        styles ["prefs-row-title"]
+                      }
+
+                      Gtk.Label {
+                        label: "Enable Firefox browser cookies on startup";
+                        xalign: 0;
+                        styles ["prefs-row-subtitle"]
+                      }
+                    }
+
+                    Gtk.Switch pref_firefox_cookies_row {
+                      valign: center;
+                    }
+                  };
+                }
+
+                Gtk.ListBoxRow {
+                  activatable: false;
+                  selectable: false;
+                  styles ["prefs-row"]
+
+                  child: Gtk.Box {
+                    orientation: horizontal;
+                    spacing: 12;
+
+                    Gtk.Box {
+                      orientation: vertical;
+                      spacing: 2;
+                      hexpand: true;
+                      valign: center;
+
+                      Gtk.Label {
+                        label: "Auto-Switch Tab on Pasted URL";
+                        xalign: 0;
+                        styles ["prefs-row-title"]
+                      }
+
+                      Gtk.Label {
+                        label: "Automatically switch between YouTube and Instagram tabs";
+                        xalign: 0;
+                        styles ["prefs-row-subtitle"]
+                      }
+                    }
+
+                    Gtk.Switch pref_auto_detect_row {
+                      valign: center;
+                    }
+                  };
+                }
+              }
+            }
+
+            /* Group 3: Queue & Runtime */
+            Gtk.Box {
+              orientation: vertical;
+              spacing: 8;
+
+              Gtk.Label {
+                label: "Queue & Runtime";
+                xalign: 0;
+                styles ["prefs-group-title"]
+              }
+
+              Gtk.ListBox {
+                selection-mode: none;
+                styles ["prefs-group"]
+
+                Gtk.ListBoxRow {
+                  activatable: false;
+                  selectable: false;
+                  styles ["prefs-row"]
+
+                  child: Gtk.Box {
+                    orientation: horizontal;
+                    spacing: 12;
+
+                    Gtk.Box {
+                      orientation: vertical;
+                      spacing: 2;
+                      hexpand: true;
+                      valign: center;
+
+                      Gtk.Label {
+                        label: "Max Concurrent Downloads";
+                        xalign: 0;
+                        styles ["prefs-row-title"]
+                      }
+
+                      Gtk.Label {
+                        label: "1 is recommended to avoid YouTube/Instagram rate-limiting (up to 3)";
+                        xalign: 0;
+                        wrap: true;
+                        styles ["prefs-row-subtitle"]
+                      }
+                    }
+
+                    Gtk.SpinButton pref_max_concurrent_row {
+                      valign: center;
+                      digits: 0;
+                      numeric: true;
+                      adjustment: Gtk.Adjustment {
+                        lower: 1;
+                        upper: 3;
+                        step-increment: 1;
+                        page-increment: 1;
+                        value: 1;
+                      };
+                    }
+                  };
+                }
+
+                Gtk.ListBoxRow {
+                  activatable: false;
+                  selectable: false;
+                  styles ["prefs-row"]
+
+                  child: Gtk.Box {
+                    orientation: horizontal;
+                    spacing: 12;
+
+                    Gtk.Box {
+                      orientation: vertical;
+                      spacing: 2;
+                      hexpand: true;
+                      valign: center;
+
+                      Gtk.Label {
+                        label: "Allow System PATH Binaries";
+                        xalign: 0;
+                        styles ["prefs-row-title"]
+                      }
+
+                      Gtk.Label {
+                        label: "Fall back to system-installed yt-dlp, ffmpeg, or deno if not bundled";
+                        xalign: 0;
+                        wrap: true;
+                        styles ["prefs-row-subtitle"]
+                      }
+                    }
+
+                    Gtk.Switch pref_allow_system_bins_row {
+                      valign: center;
+                    }
+                  };
+                }
+              }
+            }
+          };
+        };
+      }
+
+      /* ==============================================================
+         TOOLS PAGE
+         ============================================================== */
+      Gtk.StackPage {
+        name: "tools";
+        title: "Tools";
+        icon-name: "applications-utilities-symbolic";
+
+        child: Gtk.ScrolledWindow {
+          hscrollbar-policy: never;
+          vexpand: true;
+
+          child: Gtk.Box {
+            orientation: vertical;
+            spacing: 20;
+            margin-top: 20;
+            margin-bottom: 24;
+            margin-start: 24;
+            margin-end: 24;
+
+            /* Group 1: Managed Sidecars */
+            Gtk.Box {
+              orientation: vertical;
+              spacing: 8;
+
+              Gtk.Label {
+                label: "Managed Sidecars";
+                xalign: 0;
+                styles ["prefs-group-title"]
+              }
+
+              Gtk.ListBox {
+                selection-mode: none;
+                styles ["prefs-group"]
+
+                Gtk.ListBoxRow {
+                  activatable: false;
+                  selectable: false;
+                  styles ["prefs-row"]
+
+                  child: Gtk.Box {
+                    orientation: horizontal;
+                    spacing: 8;
+
+                    Gtk.Box {
+                      orientation: vertical;
+                      spacing: 2;
+                      hexpand: true;
+                      valign: center;
+
+                      Gtk.Label {
+                        label: "Status";
+                        xalign: 0;
+                        styles ["prefs-row-title"]
+                      }
+
+                      Gtk.Label pref_tools_summary_subtitle {
+                        label: "Checking media tools…";
+                        xalign: 0;
+                        wrap: true;
+                        styles ["prefs-row-subtitle"]
+                      }
+                    }
+
+                    Gtk.Label pref_health_label {
+                      label: "Checking";
+                      valign: center;
+                      styles ["numeric", "pref-version-text"]
+                    }
+
+                    Gtk.Spinner pref_update_spinner {
+                      valign: center;
+                      visible: false;
+                    }
+
+                    Gtk.Button pref_refresh_tools_btn {
+                      icon-name: "view-refresh-symbolic";
+                      tooltip-text: "Re-check installed tools";
+                      valign: center;
+                      styles ["flat"]
+                    }
+
+                    Gtk.Button pref_update_ytdlp_btn {
+                      label: "Check for yt-dlp Updates";
+                      valign: center;
+                      styles ["matte-cta-sm"]
+                    }
+                  };
+                }
+
+                Gtk.ListBoxRow {
+                  activatable: false;
+                  selectable: false;
+                  styles ["prefs-row"]
+
+                  child: Gtk.Box {
+                    orientation: horizontal;
+                    spacing: 12;
+
+                    Gtk.Box {
+                      orientation: vertical;
+                      spacing: 2;
+                      hexpand: true;
+                      valign: center;
+
+                      Gtk.Label {
+                        label: "Check for yt-dlp Updates Automatically";
+                        xalign: 0;
+                        styles ["prefs-row-title"]
+                      }
+
+                      Gtk.Label {
+                        label: "Verify SHA-256 checksums before replacing yt-dlp";
+                        xalign: 0;
+                        styles ["prefs-row-subtitle"]
+                      }
+                    }
+
+                    Gtk.Switch pref_auto_check_updates_row {
+                      valign: center;
+                    }
+                  };
+                }
+              }
+            }
+
+            /* Group 2: Binaries */
+            Gtk.Box {
+              orientation: vertical;
+              spacing: 8;
+
+              Gtk.Box {
+                orientation: vertical;
+                spacing: 2;
+
+                Gtk.Label {
+                  label: "Binaries";
+                  xalign: 0;
+                  styles ["prefs-group-title"]
+                }
+
+                Gtk.Label {
+                  label: "Standalone yt-dlp, FFmpeg, and Deno binaries managed without Python.";
+                  xalign: 0;
+                  wrap: true;
+                  styles ["prefs-row-subtitle"]
+                }
+              }
+
+              Gtk.ListBox {
+                selection-mode: none;
+                styles ["prefs-group"]
+
+                Gtk.ListBoxRow {
+                  activatable: false;
+                  selectable: false;
+                  styles ["prefs-row"]
+
+                  child: Gtk.Box {
+                    orientation: horizontal;
+                    spacing: 10;
+
+                    Gtk.Image pref_ytdlp_status_icon {
+                      icon-name: "object-select-symbolic";
+                      valign: center;
+                      styles ["tool-status-icon"]
+                    }
+
+                    Gtk.Box {
+                      orientation: vertical;
+                      spacing: 2;
+                      hexpand: true;
+                      valign: center;
+
+                      Gtk.Label {
+                        label: "yt-dlp";
+                        xalign: 0;
+                        styles ["prefs-row-title"]
+                      }
+
+                      Gtk.Label pref_ytdlp_path_label {
+                        label: "Checking…";
+                        xalign: 0;
+                        ellipsize: middle;
+                        selectable: true;
+                        styles ["prefs-row-subtitle", "tool-path-text"]
+                      }
+                    }
+
+                    Gtk.Label pref_ytdlp_version_label {
+                      label: "…";
+                      valign: center;
+                      styles ["numeric", "pref-version-text"]
+                    }
+                  };
+                }
+
+                Gtk.ListBoxRow {
+                  activatable: false;
+                  selectable: false;
+                  styles ["prefs-row"]
+
+                  child: Gtk.Box {
+                    orientation: horizontal;
+                    spacing: 10;
+
+                    Gtk.Image pref_ffmpeg_status_icon {
+                      icon-name: "object-select-symbolic";
+                      valign: center;
+                      styles ["tool-status-icon"]
+                    }
+
+                    Gtk.Box {
+                      orientation: vertical;
+                      spacing: 2;
+                      hexpand: true;
+                      valign: center;
+
+                      Gtk.Label {
+                        label: "FFmpeg / FFprobe";
+                        xalign: 0;
+                        styles ["prefs-row-title"]
+                      }
+
+                      Gtk.Label pref_ffmpeg_path_label {
+                        label: "Checking…";
+                        xalign: 0;
+                        ellipsize: middle;
+                        selectable: true;
+                        styles ["prefs-row-subtitle", "tool-path-text"]
+                      }
+                    }
+
+                    Gtk.Label pref_ffmpeg_version_label {
+                      label: "…";
+                      valign: center;
+                      styles ["numeric", "pref-version-text"]
+                    }
+                  };
+                }
+
+                Gtk.ListBoxRow {
+                  activatable: false;
+                  selectable: false;
+                  styles ["prefs-row"]
+
+                  child: Gtk.Box {
+                    orientation: horizontal;
+                    spacing: 10;
+
+                    Gtk.Image pref_deno_status_icon {
+                      icon-name: "object-select-symbolic";
+                      valign: center;
+                      styles ["tool-status-icon"]
+                    }
+
+                    Gtk.Box {
+                      orientation: vertical;
+                      spacing: 2;
+                      hexpand: true;
+                      valign: center;
+
+                      Gtk.Label {
+                        label: "Deno (YouTube EJS)";
+                        xalign: 0;
+                        styles ["prefs-row-title"]
+                      }
+
+                      Gtk.Label pref_deno_path_label {
+                        label: "Checking…";
+                        xalign: 0;
+                        ellipsize: middle;
+                        selectable: true;
+                        styles ["prefs-row-subtitle", "tool-path-text"]
+                      }
+                    }
+
+                    Gtk.Label pref_deno_version_label {
+                      label: "…";
+                      valign: center;
+                      styles ["numeric", "pref-version-text"]
+                    }
+                  };
+                }
+              }
+            }
+          };
         };
       }
     }
-
-    Adw.PreferencesGroup {
-      title: "Download Defaults";
-
-      Adw.ComboRow pref_yt_mode_row {
-        title: "Default YouTube Format";
-        model: Gtk.StringList {
-          strings [
-            "Video (MP4)",
-            "Audio MP3 (192 kbps)"
-          ]
-        };
-      }
-
-      Adw.ComboRow pref_yt_resolution_row {
-        title: "Default YouTube Resolution";
-        model: Gtk.StringList {
-          strings [
-            "1080p",
-            "720p",
-            "480p"
-          ]
-        };
-      }
-
-      Adw.SwitchRow pref_firefox_cookies_row {
-        title: "Use Firefox Cookies by Default";
-        subtitle: "Enable Firefox browser cookies on startup";
-      }
-
-      Adw.SwitchRow pref_auto_detect_row {
-        title: "Auto-Switch Tab on Pasted URL";
-        subtitle: "Automatically switch between YouTube and Instagram tabs";
-      }
-    }
-
-    Adw.PreferencesGroup {
-      title: "Queue &amp; Runtime";
-
-      Adw.SpinRow pref_max_concurrent_row {
-        title: "Max Concurrent Downloads";
-        subtitle: "1 is recommended to avoid YouTube/Instagram rate-limiting (up to 3)";
-        digits: 0;
-        adjustment: Gtk.Adjustment {
-          lower: 1;
-          upper: 3;
-          step-increment: 1;
-          page-increment: 1;
-          value: 1;
-        };
-      }
-
-      Adw.SwitchRow pref_allow_system_bins_row {
-        title: "Allow System PATH Binaries";
-        subtitle: "Fall back to system-installed yt-dlp, ffmpeg, or deno if not bundled";
-      }
-    }
-  }
-
-  Adw.PreferencesPage tools_page {
-    name: "tools";
-    title: "Tools";
-    icon-name: "applications-utilities-symbolic";
-
-    Adw.PreferencesGroup {
-      title: "Managed Sidecars";
-
-      Adw.ActionRow pref_tools_summary_row {
-        title: "Status";
-        subtitle: "Checking media tools…";
-
-        [suffix]
-        Gtk.Label pref_health_label {
-          label: "Checking";
-          valign: center;
-          styles ["numeric", "pref-version-text"]
-        }
-
-        [suffix]
-        Gtk.Spinner pref_update_spinner {
-          valign: center;
-          visible: false;
-        }
-
-        [suffix]
-        Gtk.Button pref_refresh_tools_btn {
-          icon-name: "view-refresh-symbolic";
-          tooltip-text: "Re-check installed tools";
-          valign: center;
-          styles ["flat"]
-        }
-
-        [suffix]
-        Gtk.Button pref_update_ytdlp_btn {
-          label: "Check for yt-dlp Updates";
-          valign: center;
-          styles ["matte-cta-sm"]
-        }
-      }
-
-      Adw.SwitchRow pref_auto_check_updates_row {
-        title: "Check for yt-dlp Updates Automatically";
-        subtitle: "Verify SHA-256 checksums before replacing yt-dlp";
-      }
-    }
-
-    Adw.PreferencesGroup {
-      title: "Binaries";
-      description: "Standalone yt-dlp, FFmpeg, and Deno binaries managed without Python.";
-
-      Adw.ActionRow pref_ytdlp_row {
-        title: "yt-dlp";
-        subtitle: "Checking…";
-        subtitle-selectable: true;
-        styles ["tool-path-row"]
-
-        [prefix]
-        Gtk.Image pref_ytdlp_status_icon {
-          icon-name: "object-select-symbolic";
-          valign: center;
-          styles ["tool-status-icon"]
-        }
-
-        [suffix]
-        Gtk.Label pref_ytdlp_version_label {
-          label: "…";
-          valign: center;
-          styles ["numeric", "pref-version-text"]
-        }
-      }
-
-      Adw.ActionRow pref_ffmpeg_row {
-        title: "FFmpeg / FFprobe";
-        subtitle: "Checking…";
-        subtitle-selectable: true;
-        styles ["tool-path-row"]
-
-        [prefix]
-        Gtk.Image pref_ffmpeg_status_icon {
-          icon-name: "object-select-symbolic";
-          valign: center;
-          styles ["tool-status-icon"]
-        }
-
-        [suffix]
-        Gtk.Label pref_ffmpeg_version_label {
-          label: "…";
-          valign: center;
-          styles ["numeric", "pref-version-text"]
-        }
-      }
-
-      Adw.ActionRow pref_deno_row {
-        title: "Deno (YouTube EJS)";
-        subtitle: "Checking…";
-        subtitle-selectable: true;
-        styles ["tool-path-row"]
-
-        [prefix]
-        Gtk.Image pref_deno_status_icon {
-          icon-name: "object-select-symbolic";
-          valign: center;
-          styles ["tool-status-icon"]
-        }
-
-        [suffix]
-        Gtk.Label pref_deno_version_label {
-          label: "…";
-          valign: center;
-          styles ["numeric", "pref-version-text"]
-        }
-      }
-    }
-  }
+  };
 }

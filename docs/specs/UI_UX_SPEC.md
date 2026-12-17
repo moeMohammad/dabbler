@@ -1,7 +1,7 @@
 # Shared UI & UX Specification
 
 - **Status**: Active
-- **Last Updated**: 2026-12-16
+- **Last Updated**: 2026-12-17
 - **Scope**: `apps/macos/`, `apps/windows/`, `apps/linux/`
 - **Related Docs**: [ARCHITECTURE.md](../ARCHITECTURE.md), [FFI_CONTRACT.md](FFI_CONTRACT.md), [DOWNLOAD_ENGINE.md](DOWNLOAD_ENGINE.md), [COOKIES_AND_AUTH.md](COOKIES_AND_AUTH.md), [SIDECAR_BINARIES.md](SIDECAR_BINARIES.md), [SETTINGS_AND_STORAGE.md](SETTINGS_AND_STORAGE.md), [MACOS.md](../platforms/MACOS.md), [WINDOWS.md](../platforms/WINDOWS.md), [LINUX.md](../platforms/LINUX.md)
 
@@ -9,7 +9,7 @@
 
 ## 1. Design Philosophy — The Quiet Workbench
 
-Dabbler is a calm, minimal, native desktop media utility inspired by the restraint of **Things 3**, **Linear**, **Apple Notes**, and **Transmit**. Every platform (macOS SwiftUI + AppKit, Windows WinUI 3 + Fluent 2, Linux GTK4 + Libadwaita) shares one disciplined visual language built on typography, generous whitespace, and native craft.
+Dabbler is a calm, minimal, native desktop media utility inspired by the restraint of **Things 3**, **Linear**, **Apple Notes**, and **Transmit**. Every platform (macOS SwiftUI + AppKit, Windows WinUI 3 + Fluent 2, Linux pure GTK4 DE-adaptive) shares one disciplined visual language built on typography, generous whitespace, and native craft.
 
 ### Non-Negotiable Visual Rules
 1. **Zero Gradients, Zero Glows, Zero Ambient Washes**: Never use decorative background radial/linear washes, gradient progress bars, gradient CTA buttons, colored drop shadows, or window-wide pink/red source tinting.
@@ -118,7 +118,7 @@ Pinned at the top of the window — never scrolls away:
      - Tooltip shows `sidecarStatus.summaryMessage`.
      - *(Compatibility note: Presenter models and `Settings > Tools` retain full status strings like `"Tools: Ready"` for detailed diagnostics and existing unit tests.)*
   2. **Theme Switcher**: Borderless icon button (persisted via `settings.theme`).
-     - **Linux**: one-click **Light ↔ Dark toggle** that always flips the *visible* appearance (`adw::StyleManager::is_dark()`): a `System` preference resolves to the opposite of the current OS appearance, so there is never a "no visible change" click. Icon shows the visible appearance (sun = light, moon = dark); tooltip `"Switch to Light Theme"` / `"Switch to Dark Theme"`. "Follow system" stays available in Preferences > Appearance.
+     - **Linux**: one-click **Light ↔ Dark toggle** that always flips the *visible* appearance (`AppearanceMonitor::state().is_dark`): a `System` preference resolves to the opposite of the current OS appearance, so there is never a "no visible change" click. Icon shows the visible appearance (sun = light, moon = dark); tooltip `"Switch to Light Theme"` / `"Switch to Dark Theme"`. "Follow system" stays available in Preferences > Appearance.
      - **macOS / Windows**: still cycle `System` → `Light` → `Dark` → `System` (tooltip announces current mode); align with the Linux toggle when those apps are next touched.
   3. **Settings Trigger**: Borderless gear icon button opening native Settings (`Cmd+,` on macOS, `Ctrl+,` on Windows/Linux).
   4. **Downloads Sidebar Toggle**: Borderless right-sidebar icon button (`sidebar.right` on macOS, Fluent right-pane icon on Windows, `sidebar-show-right-symbolic` on Linux; tooltip `"Toggle Downloads Sidebar (⌘⇧D)"` / `"Toggle Downloads Sidebar (Ctrl+Shift+D)"`). When the sidebar is **collapsed** and `activeAndQueuedCount > 0`, displays a quiet tabular count right beside the icon so active background queue work remains glanceable.
@@ -334,18 +334,19 @@ Every foreground/background pair meets **WCAG AA (`>= 4.5:1` text, `>= 3:1` cont
 - **Invariants & Tests**:
   - Preserve `RootGrid.RequestedTheme` + `ActualThemeChanged` caption color sync, `SettingsDialog.RequestedTheme = ActualTheme`, unpackaged SDK 1.7 compatibility, `WinRT.Interop`, `SHOpenFolderAndSelectItems`, `ITaskbarList3`, and all `UniversalDownloader.Tests` assertions (`SidecarChipLabel`, `ResolutionIndex`, `HeroPercentText`, `StatusPhaseLabel`, `StatusPillLabel`, `MetaLineText`, `QueueHeaderTitle`, `QueueAndHistoryItems`, `SelectedQueueFilter`, `SwitchToFirefoxCookiesAndRetry`, etc.).
 
-### 5.3 Linux (`apps/linux/` — GTK4 >= 4.14 & Libadwaita >= 1.5, Rust + Blueprint `.blp`)
+### 5.3 Linux (`apps/linux/` — Pure GTK4 >= 4.14 DE-Adaptive, Rust + Blueprint `.blp`)
 - **Strict Version Guardrail (Ubuntu 24.04 / CI Compatibility)**:
-  - `Cargo.toml` pins `gtk4` (`v4_14`) and `libadwaita` (`v1_5`).
-  - **DO NOT use Libadwaita 1.6+/1.7+ widgets** (`Adw.ToggleGroup`, `Adw.WrapBox`, `Adw.Spinner`, `Adw.InlineViewSwitcher`, `Adw.BottomSheet`) or **GTK 4.16+ CSS** (`color-mix()`, CSS `--custom-properties`, `@media (prefers-color-scheme: ...)`).
-  - Use strictly GTK 4.14 + Libadwaita 1.5 primitives: `Adw.ApplicationWindow` (`default-width: 720; default-height: 600; width-request: 540;`), **`Adw.OverlaySplitView`** (introduced in Libadwaita 1.4: `sidebar-position: end; show-sidebar: false; min-sidebar-width: 280; max-sidebar-width: 350;`), `Adw.Breakpoint` (`condition ("max-width: 819sp")`, setting `collapsed: true` on `Adw.OverlaySplitView` so narrow windows smoothly overlay), `Adw.ToolbarView`, logo-free `Adw.HeaderBar` (plain `"Dabbler"` title only + conditional tool status + Theme + Preferences + `Gtk.ToggleButton` `sidebar-show-right-symbolic` with quiet active count when collapsed, `Ctrl+Shift+D`), `Adw.Clamp { maximum-size: 660; }` centering main content, `Adw.ToastOverlay`, linked `Gtk.ToggleButton` groups, `Gtk.CheckButton`, `Gtk.Revealer`, `Gtk.ProgressBar`, `Gtk.Spinner`, `Gtk.DropTarget`, `Adw.ExpanderRow`, `Adw.PreferencesDialog`.
-- **Minimal Flat CSS (`resources/style.css`)**:
-  - Sync `.theme-dark`/`.theme-light`, `.high-contrast`, and `.reduced-motion` classes via `adw::StyleManager` + `gtk-enable-animations` (zero per-source window themes, gradients, or neon strokes).
-  - Style flush flat surfaces (`@primary_surface`, `@sidebar_surface`, `@hairline_border`, `@cta_bg`, `@cta_fg`, `@quiet_accent`, `@log_surface`) using `@define-color` and `alpha()` only.
+  - `Cargo.toml` pins `gtk4` (`v4_14`) with **zero Libadwaita dependency** (see [ADR-0002](../decisions/0002-pure-gtk4-de-adaptive-linux-ui.md)).
+  - **DO NOT use GTK 4.16+ CSS** (`color-mix()`, CSS `--custom-properties`, `@media (prefers-color-scheme: ...)`). On GTK 4.20+, `AppearanceMonitor` probes `gtk-interface-color-scheme` dynamically at runtime (falling back to `gtk-application-prefer-dark-theme` on GTK 4.14).
+  - Use strictly pure GTK 4.14 primitives: `Gtk.ApplicationWindow` (`default-width: 720; default-height: 600; width-request: 540;`), DE-adaptive `Gtk.HeaderBar` (attached via `window.set_titlebar` on GNOME CSD; kept inline as a slim `.ssd-toolbar` with `show-title-buttons: false` on KDE Plasma / XFCE / Cinnamon / Tiling WMs so KWin/Xfwm/Muffin draws a real native SSD titlebar), responsive `Gtk.Overlay` + `Gtk.Revealer` inline (`>= 820px`) / overlay (`< 820px`) Downloads sidebar driven by `GdkSurface::layout`, custom pure-GTK4 `ClampBin` (`660px` max width), `Gtk.Overlay` transient toast pill, linked `Gtk.ToggleButton` groups, `Gtk.CheckButton`, `Gtk.Revealer`, `Gtk.ProgressBar`, `Gtk.Spinner`, `Gtk.DropTarget`, `Gtk.Expander`, `Gtk.DropDown`, `Gtk.Switch`, `Gtk.SpinButton`, and a transient `Gtk.Window` Preferences window.
+- **Minimal Flat DE-Adaptive CSS (`resources/style.css`)**:
+  - Sync `.de-gnome`/`.de-kde`/`.de-traditional`/`.de-tiling`/`.de-other`, `.theme-dark`/`.theme-light`, `.theme-follows-system`, `.high-contrast`, and `.reduced-motion` classes via `AppearanceMonitor` (`org.freedesktop.portal.Settings` `org.freedesktop.appearance` + `gtk::Settings`).
+  - Dynamically override `@qw_accent_light` / `@qw_accent_dark` with WCAG AA (`>= 4.5:1`) variants of the live XDG Portal `accent-color` when reported by the desktop.
+  - On non-GNOME desktops when matching OS appearance (`.theme-follows-system`), inherit native GTK4 theme surfaces (`@theme_bg_color`, `@theme_base_color`, `@theme_fg_color`, `@borders` — e.g., Breeze-GTK on KDE Plasma) alongside DE-appropriate corner radii; when forcing the opposite Light/Dark mode, fall back cleanly to Dabbler's self-contained WCAG AA palette.
   - Keep `4px` flat solid `status_progress_bar` and `2px` flat row progress hairline; keep restrained `Gtk.TextTag` error/warning tinting only inside `log_text_view`.
 - **Compatibility Guardrails**:
   - **Preserve all 10 `tests/gtk_smoke.rs` widget IDs**: `main_window`, `toast_overlay`, `url_entry`, `advanced_cookies_expander`, `status_progress_bar`, `activity_log_expander`, `preferences_dialog`, `pref_update_ytdlp_btn`, `queue_row`, `row_reveal_btn`.
-  - Keep existing `state::model` unit tests passing (`cargo test -p universal-downloader-linux --no-default-features`): keep `ToolChipView.label` test-compatible while hiding the header button on `Ready`/`Checking` (`show_tool_status_in_header()`, showing only on `Updating` or `Degraded`/`Missing`, and never showing a `"YouTube & Instagram"` header subtitle). Use authentic `16×16` monochrome symbolic SVGs (`ud-instagram-symbolic.svg` rounded-square camera + centered lens + top-right dot, paired with `ud-youtube-symbolic.svg`) registered in `resources.gresource.xml`.
+  - Keep existing `state::model` & `state::desktop` unit tests passing (`cargo test -p universal-downloader-linux --no-default-features`): keep `ToolChipView.label` test-compatible while hiding the header button on `Ready`/`Checking` (`show_tool_status_in_header()`, showing only on `Updating` or `Degraded`/`Missing`, and never showing a `"YouTube & Instagram"` header subtitle). Use authentic `16×16` monochrome symbolic SVGs (`ud-instagram-symbolic.svg` rounded-square camera + centered lens + top-right dot, paired with `ud-youtube-symbolic.svg`) registered in `resources.gresource.xml`.
 
 ---
 

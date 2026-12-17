@@ -1,13 +1,18 @@
-//! Native `AdwPreferencesDialog` (`General` + `Tools` pages) loaded from Blueprint template
-//! `preferences_dialog.blp` following the Quiet Workbench flat visual language.
+//! Native pure-GTK4 Preferences window (`General` + `Tools` pages) loaded from Blueprint template
+//! `preferences_dialog.blp`, adapting chrome to the active Desktop Environment (CSD headerbar
+//! on GNOME; native SSD OS titlebar + top tab strip on KDE Plasma, XFCE, Cinnamon, and Tiling WMs).
 
 use std::cell::Cell;
 use std::rc::Rc;
 
-use adw::prelude::*;
 use downloader_core::{SidecarHealth, ToolVersionInfo};
-use gtk::{accessible, glib, Builder, Button, Image, Label, Spinner};
+use gtk::prelude::*;
+use gtk::{
+    accessible, gdk, glib, ApplicationWindow, Builder, Button, DropDown, EventControllerKey,
+    HeaderBar, Image, Label, SpinButton, Spinner, Stack, Switch, ToggleButton, Window,
+};
 
+use crate::platform::desktop::{apply_appearance_classes, AppearanceMonitor};
 use crate::platform::file_dialogs::pick_output_folder;
 use crate::state::model::{
     format_sidecar_health_text, format_tool_path, format_tool_version_text, resolution_from_index,
@@ -17,53 +22,53 @@ use crate::state::model::{
 use crate::state::store::DownloaderStore;
 
 struct PrefWidgets {
-    dialog: adw::PreferencesDialog,
-    output_dir_row: adw::ActionRow,
-    theme_row: adw::ComboRow,
-    yt_mode_row: adw::ComboRow,
-    yt_resolution_row: adw::ComboRow,
-    firefox_cookies_row: adw::SwitchRow,
-    auto_detect_row: adw::SwitchRow,
-    max_concurrent_row: adw::SpinRow,
-    allow_system_bins_row: adw::SwitchRow,
-    tools_summary_row: adw::ActionRow,
+    dialog: Window,
+    output_dir_subtitle: Label,
+    theme_row: DropDown,
+    yt_mode_row: DropDown,
+    yt_resolution_row: DropDown,
+    firefox_cookies_row: Switch,
+    auto_detect_row: Switch,
+    max_concurrent_row: SpinButton,
+    allow_system_bins_row: Switch,
+    tools_summary_subtitle: Label,
     health_label: Label,
     update_ytdlp_btn: Button,
     update_spinner: Spinner,
-    auto_check_updates_row: adw::SwitchRow,
-    ytdlp_row: adw::ActionRow,
+    auto_check_updates_row: Switch,
+    ytdlp_path_label: Label,
     ytdlp_status_icon: Image,
     ytdlp_version_label: Label,
-    ffmpeg_row: adw::ActionRow,
+    ffmpeg_path_label: Label,
     ffmpeg_status_icon: Image,
     ffmpeg_version_label: Label,
-    deno_row: adw::ActionRow,
+    deno_path_label: Label,
     deno_status_icon: Image,
     deno_version_label: Label,
 }
 
 struct PrefWeakWidgets {
-    dialog: glib::WeakRef<adw::PreferencesDialog>,
-    output_dir_row: glib::WeakRef<adw::ActionRow>,
-    theme_row: glib::WeakRef<adw::ComboRow>,
-    yt_mode_row: glib::WeakRef<adw::ComboRow>,
-    yt_resolution_row: glib::WeakRef<adw::ComboRow>,
-    firefox_cookies_row: glib::WeakRef<adw::SwitchRow>,
-    auto_detect_row: glib::WeakRef<adw::SwitchRow>,
-    max_concurrent_row: glib::WeakRef<adw::SpinRow>,
-    allow_system_bins_row: glib::WeakRef<adw::SwitchRow>,
-    tools_summary_row: glib::WeakRef<adw::ActionRow>,
+    dialog: glib::WeakRef<Window>,
+    output_dir_subtitle: glib::WeakRef<Label>,
+    theme_row: glib::WeakRef<DropDown>,
+    yt_mode_row: glib::WeakRef<DropDown>,
+    yt_resolution_row: glib::WeakRef<DropDown>,
+    firefox_cookies_row: glib::WeakRef<Switch>,
+    auto_detect_row: glib::WeakRef<Switch>,
+    max_concurrent_row: glib::WeakRef<SpinButton>,
+    allow_system_bins_row: glib::WeakRef<Switch>,
+    tools_summary_subtitle: glib::WeakRef<Label>,
     health_label: glib::WeakRef<Label>,
     update_ytdlp_btn: glib::WeakRef<Button>,
     update_spinner: glib::WeakRef<Spinner>,
-    auto_check_updates_row: glib::WeakRef<adw::SwitchRow>,
-    ytdlp_row: glib::WeakRef<adw::ActionRow>,
+    auto_check_updates_row: glib::WeakRef<Switch>,
+    ytdlp_path_label: glib::WeakRef<Label>,
     ytdlp_status_icon: glib::WeakRef<Image>,
     ytdlp_version_label: glib::WeakRef<Label>,
-    ffmpeg_row: glib::WeakRef<adw::ActionRow>,
+    ffmpeg_path_label: glib::WeakRef<Label>,
     ffmpeg_status_icon: glib::WeakRef<Image>,
     ffmpeg_version_label: glib::WeakRef<Label>,
-    deno_row: glib::WeakRef<adw::ActionRow>,
+    deno_path_label: glib::WeakRef<Label>,
     deno_status_icon: glib::WeakRef<Image>,
     deno_version_label: glib::WeakRef<Label>,
 }
@@ -72,7 +77,7 @@ impl PrefWidgets {
     fn downgrade(&self) -> PrefWeakWidgets {
         PrefWeakWidgets {
             dialog: self.dialog.downgrade(),
-            output_dir_row: self.output_dir_row.downgrade(),
+            output_dir_subtitle: self.output_dir_subtitle.downgrade(),
             theme_row: self.theme_row.downgrade(),
             yt_mode_row: self.yt_mode_row.downgrade(),
             yt_resolution_row: self.yt_resolution_row.downgrade(),
@@ -80,18 +85,18 @@ impl PrefWidgets {
             auto_detect_row: self.auto_detect_row.downgrade(),
             max_concurrent_row: self.max_concurrent_row.downgrade(),
             allow_system_bins_row: self.allow_system_bins_row.downgrade(),
-            tools_summary_row: self.tools_summary_row.downgrade(),
+            tools_summary_subtitle: self.tools_summary_subtitle.downgrade(),
             health_label: self.health_label.downgrade(),
             update_ytdlp_btn: self.update_ytdlp_btn.downgrade(),
             update_spinner: self.update_spinner.downgrade(),
             auto_check_updates_row: self.auto_check_updates_row.downgrade(),
-            ytdlp_row: self.ytdlp_row.downgrade(),
+            ytdlp_path_label: self.ytdlp_path_label.downgrade(),
             ytdlp_status_icon: self.ytdlp_status_icon.downgrade(),
             ytdlp_version_label: self.ytdlp_version_label.downgrade(),
-            ffmpeg_row: self.ffmpeg_row.downgrade(),
+            ffmpeg_path_label: self.ffmpeg_path_label.downgrade(),
             ffmpeg_status_icon: self.ffmpeg_status_icon.downgrade(),
             ffmpeg_version_label: self.ffmpeg_version_label.downgrade(),
-            deno_row: self.deno_row.downgrade(),
+            deno_path_label: self.deno_path_label.downgrade(),
             deno_status_icon: self.deno_status_icon.downgrade(),
             deno_version_label: self.deno_version_label.downgrade(),
         }
@@ -102,7 +107,7 @@ impl PrefWeakWidgets {
     fn upgrade(&self) -> Option<PrefWidgets> {
         Some(PrefWidgets {
             dialog: self.dialog.upgrade()?,
-            output_dir_row: self.output_dir_row.upgrade()?,
+            output_dir_subtitle: self.output_dir_subtitle.upgrade()?,
             theme_row: self.theme_row.upgrade()?,
             yt_mode_row: self.yt_mode_row.upgrade()?,
             yt_resolution_row: self.yt_resolution_row.upgrade()?,
@@ -110,31 +115,47 @@ impl PrefWeakWidgets {
             auto_detect_row: self.auto_detect_row.upgrade()?,
             max_concurrent_row: self.max_concurrent_row.upgrade()?,
             allow_system_bins_row: self.allow_system_bins_row.upgrade()?,
-            tools_summary_row: self.tools_summary_row.upgrade()?,
+            tools_summary_subtitle: self.tools_summary_subtitle.upgrade()?,
             health_label: self.health_label.upgrade()?,
             update_ytdlp_btn: self.update_ytdlp_btn.upgrade()?,
             update_spinner: self.update_spinner.upgrade()?,
             auto_check_updates_row: self.auto_check_updates_row.upgrade()?,
-            ytdlp_row: self.ytdlp_row.upgrade()?,
+            ytdlp_path_label: self.ytdlp_path_label.upgrade()?,
             ytdlp_status_icon: self.ytdlp_status_icon.upgrade()?,
             ytdlp_version_label: self.ytdlp_version_label.upgrade()?,
-            ffmpeg_row: self.ffmpeg_row.upgrade()?,
+            ffmpeg_path_label: self.ffmpeg_path_label.upgrade()?,
             ffmpeg_status_icon: self.ffmpeg_status_icon.upgrade()?,
             ffmpeg_version_label: self.ffmpeg_version_label.upgrade()?,
-            deno_row: self.deno_row.upgrade()?,
+            deno_path_label: self.deno_path_label.upgrade()?,
             deno_status_icon: self.deno_status_icon.upgrade()?,
             deno_version_label: self.deno_version_label.upgrade()?,
         })
     }
 }
 
-/// Present the Preferences dialog over `window`, optionally focusing `"general"` or `"tools"`.
+/// Present the Preferences window over `window`, optionally focusing `"general"` or `"tools"`.
 pub fn present_preferences_dialog(
-    window: &adw::ApplicationWindow,
+    window: &ApplicationWindow,
     store: Rc<DownloaderStore>,
+    appearance: &Rc<AppearanceMonitor>,
     initial_page: Option<&str>,
 ) {
     let builder = Builder::from_resource(&format!("{RESOURCE_PREFIX}/ui/preferences_dialog.ui"));
+    let prefs_root_box: gtk::Box = builder
+        .object("prefs_root_box")
+        .expect("preferences_dialog.ui missing `prefs_root_box`");
+    let prefs_header_bar: HeaderBar = builder
+        .object("prefs_header_bar")
+        .expect("preferences_dialog.ui missing `prefs_header_bar`");
+    let prefs_stack: Stack = builder
+        .object("prefs_stack")
+        .expect("preferences_dialog.ui missing `prefs_stack`");
+    let pref_tab_general: ToggleButton = builder
+        .object("pref_tab_general")
+        .expect("preferences_dialog.ui missing `pref_tab_general`");
+    let pref_tab_tools: ToggleButton = builder
+        .object("pref_tab_tools")
+        .expect("preferences_dialog.ui missing `pref_tab_tools`");
     let browse_folder_btn: Button = builder
         .object("pref_browse_folder_btn")
         .expect("preferences_dialog.ui missing `pref_browse_folder_btn`");
@@ -148,9 +169,9 @@ pub fn present_preferences_dialog(
         dialog: builder
             .object("preferences_dialog")
             .expect("preferences_dialog.ui missing `preferences_dialog`"),
-        output_dir_row: builder
-            .object("pref_output_dir_row")
-            .expect("preferences_dialog.ui missing `pref_output_dir_row`"),
+        output_dir_subtitle: builder
+            .object("pref_output_dir_subtitle")
+            .expect("preferences_dialog.ui missing `pref_output_dir_subtitle`"),
         theme_row: builder
             .object("pref_theme_row")
             .expect("preferences_dialog.ui missing `pref_theme_row`"),
@@ -172,9 +193,9 @@ pub fn present_preferences_dialog(
         allow_system_bins_row: builder
             .object("pref_allow_system_bins_row")
             .expect("preferences_dialog.ui missing `pref_allow_system_bins_row`"),
-        tools_summary_row: builder
-            .object("pref_tools_summary_row")
-            .expect("preferences_dialog.ui missing `pref_tools_summary_row`"),
+        tools_summary_subtitle: builder
+            .object("pref_tools_summary_subtitle")
+            .expect("preferences_dialog.ui missing `pref_tools_summary_subtitle`"),
         health_label: builder
             .object("pref_health_label")
             .expect("preferences_dialog.ui missing `pref_health_label`"),
@@ -187,27 +208,27 @@ pub fn present_preferences_dialog(
         auto_check_updates_row: builder
             .object("pref_auto_check_updates_row")
             .expect("preferences_dialog.ui missing `pref_auto_check_updates_row`"),
-        ytdlp_row: builder
-            .object("pref_ytdlp_row")
-            .expect("preferences_dialog.ui missing `pref_ytdlp_row`"),
+        ytdlp_path_label: builder
+            .object("pref_ytdlp_path_label")
+            .expect("preferences_dialog.ui missing `pref_ytdlp_path_label`"),
         ytdlp_status_icon: builder
             .object("pref_ytdlp_status_icon")
             .expect("preferences_dialog.ui missing `pref_ytdlp_status_icon`"),
         ytdlp_version_label: builder
             .object("pref_ytdlp_version_label")
             .expect("preferences_dialog.ui missing `pref_ytdlp_version_label`"),
-        ffmpeg_row: builder
-            .object("pref_ffmpeg_row")
-            .expect("preferences_dialog.ui missing `pref_ffmpeg_row`"),
+        ffmpeg_path_label: builder
+            .object("pref_ffmpeg_path_label")
+            .expect("preferences_dialog.ui missing `pref_ffmpeg_path_label`"),
         ffmpeg_status_icon: builder
             .object("pref_ffmpeg_status_icon")
             .expect("preferences_dialog.ui missing `pref_ffmpeg_status_icon`"),
         ffmpeg_version_label: builder
             .object("pref_ffmpeg_version_label")
             .expect("preferences_dialog.ui missing `pref_ffmpeg_version_label`"),
-        deno_row: builder
-            .object("pref_deno_row")
-            .expect("preferences_dialog.ui missing `pref_deno_row`"),
+        deno_path_label: builder
+            .object("pref_deno_path_label")
+            .expect("preferences_dialog.ui missing `pref_deno_path_label`"),
         deno_status_icon: builder
             .object("pref_deno_status_icon")
             .expect("preferences_dialog.ui missing `pref_deno_status_icon`"),
@@ -216,16 +237,63 @@ pub fn present_preferences_dialog(
             .expect("preferences_dialog.ui missing `pref_deno_version_label`"),
     };
 
+    widgets.dialog.set_transient_for(Some(window));
+
+    // Adapt window chrome to the active Desktop Environment:
+    // GNOME uses CSD headerbar; KDE Plasma / XFCE / Cinnamon / Tiling use native SSD titlebar
+    // with the stack switcher bar cleanly integrated at the top of the window.
+    if appearance.desktop_env().use_csd() {
+        prefs_root_box.remove(&prefs_header_bar);
+        prefs_header_bar.set_show_title_buttons(true);
+        prefs_header_bar.remove_css_class("ssd-toolbar");
+        widgets.dialog.set_titlebar(Some(&prefs_header_bar));
+    } else {
+        prefs_header_bar.set_show_title_buttons(false);
+        prefs_header_bar.add_css_class("ssd-toolbar");
+    }
+
+    // Close Preferences on Escape.
+    {
+        let dialog_weak = widgets.dialog.downgrade();
+        let key_ctrl = EventControllerKey::new();
+        key_ctrl.connect_key_pressed(move |_, key, _, _| {
+            if key == gdk::Key::Escape {
+                if let Some(dlg) = dialog_weak.upgrade() {
+                    dlg.close();
+                    return glib::Propagation::Stop;
+                }
+            }
+            glib::Propagation::Proceed
+        });
+        widgets.dialog.add_controller(key_ctrl);
+    }
+
+    // Keep DE/Light/Dark/High-Contrast/Reduced-Motion CSS classes synced live while open.
+    {
+        let dialog_weak = widgets.dialog.downgrade();
+        let stack_weak = prefs_stack.downgrade();
+        appearance.subscribe_while(move |state| {
+            let Some(dlg) = dialog_weak.upgrade() else {
+                return false;
+            };
+            apply_appearance_classes(&dlg, state);
+            if let Some(stack) = stack_weak.upgrade() {
+                stack.set_transition_duration(if state.reduced_motion { 0 } else { 150 });
+            }
+            true
+        });
+    }
+
     let syncing = Rc::new(Cell::new(false));
 
     // Browse default output folder.
     {
-        let window = window.clone();
+        let dialog_ref = widgets.dialog.clone();
         let store = Rc::clone(&store);
         browse_folder_btn.connect_clicked(move |_| {
             let current = store.snapshot().settings.output_dir;
             let store = Rc::clone(&store);
-            pick_output_folder(&window, Some(&current), move |path| {
+            pick_output_folder(&dialog_ref, Some(&current), move |path| {
                 store.commit_output_dir(path.to_string_lossy().into_owned());
             });
         });
@@ -235,9 +303,9 @@ pub fn present_preferences_dialog(
     {
         let store = Rc::clone(&store);
         let syncing = Rc::clone(&syncing);
-        widgets.theme_row.connect_selected_notify(move |row| {
+        widgets.theme_row.connect_selected_notify(move |dropdown| {
             if !syncing.get() {
-                store.set_theme(theme_from_index(row.selected()));
+                store.set_theme(theme_from_index(dropdown.selected()));
             }
         });
     }
@@ -246,13 +314,15 @@ pub fn present_preferences_dialog(
     {
         let store = Rc::clone(&store);
         let syncing = Rc::clone(&syncing);
-        widgets.yt_mode_row.connect_selected_notify(move |row| {
-            if !syncing.get() {
-                let mut settings = store.snapshot().settings;
-                settings.default_youtube_mode = youtube_mode_from_index(row.selected());
-                store.update_settings(settings);
-            }
-        });
+        widgets
+            .yt_mode_row
+            .connect_selected_notify(move |dropdown| {
+                if !syncing.get() {
+                    let mut settings = store.snapshot().settings;
+                    settings.default_youtube_mode = youtube_mode_from_index(dropdown.selected());
+                    store.update_settings(settings);
+                }
+            });
     }
 
     // Default YouTube resolution.
@@ -261,10 +331,11 @@ pub fn present_preferences_dialog(
         let syncing = Rc::clone(&syncing);
         widgets
             .yt_resolution_row
-            .connect_selected_notify(move |row| {
+            .connect_selected_notify(move |dropdown| {
                 if !syncing.get() {
                     let mut settings = store.snapshot().settings;
-                    settings.default_youtube_resolution = resolution_from_index(row.selected());
+                    settings.default_youtube_resolution =
+                        resolution_from_index(dropdown.selected());
                     store.update_settings(settings);
                 }
             });
@@ -276,10 +347,10 @@ pub fn present_preferences_dialog(
         let syncing = Rc::clone(&syncing);
         widgets
             .firefox_cookies_row
-            .connect_active_notify(move |row| {
+            .connect_active_notify(move |sw| {
                 if !syncing.get() {
                     let mut settings = store.snapshot().settings;
-                    settings.default_use_firefox_cookies = row.is_active();
+                    settings.default_use_firefox_cookies = sw.is_active();
                     store.update_settings(settings);
                 }
             });
@@ -289,10 +360,10 @@ pub fn present_preferences_dialog(
     {
         let store = Rc::clone(&store);
         let syncing = Rc::clone(&syncing);
-        widgets.auto_detect_row.connect_active_notify(move |row| {
+        widgets.auto_detect_row.connect_active_notify(move |sw| {
             if !syncing.get() {
                 let mut settings = store.snapshot().settings;
-                settings.auto_detect_url_target = row.is_active();
+                settings.auto_detect_url_target = sw.is_active();
                 store.update_settings(settings);
             }
         });
@@ -302,10 +373,10 @@ pub fn present_preferences_dialog(
     {
         let store = Rc::clone(&store);
         let syncing = Rc::clone(&syncing);
-        widgets.max_concurrent_row.connect_value_notify(move |row| {
+        widgets.max_concurrent_row.connect_value_changed(move |sb| {
             if !syncing.get() {
                 let mut settings = store.snapshot().settings;
-                settings.max_concurrent_downloads = row.value().round().clamp(1.0, 3.0) as u8;
+                settings.max_concurrent_downloads = sb.value().round().clamp(1.0, 3.0) as u8;
                 store.update_settings(settings);
             }
         });
@@ -333,10 +404,10 @@ pub fn present_preferences_dialog(
         let syncing = Rc::clone(&syncing);
         widgets
             .auto_check_updates_row
-            .connect_active_notify(move |row| {
+            .connect_active_notify(move |sw| {
                 if !syncing.get() {
                     let mut settings = store.snapshot().settings;
-                    settings.auto_check_yt_dlp_updates = row.is_active();
+                    settings.auto_check_yt_dlp_updates = sw.is_active();
                     store.update_settings(settings);
                 }
             });
@@ -348,16 +419,16 @@ pub fn present_preferences_dialog(
         let syncing = Rc::clone(&syncing);
         widgets
             .allow_system_bins_row
-            .connect_active_notify(move |row| {
+            .connect_active_notify(move |sw| {
                 if !syncing.get() {
                     let mut settings = store.snapshot().settings;
-                    settings.allow_system_binaries = row.is_active();
+                    settings.allow_system_binaries = sw.is_active();
                     store.update_settings(settings);
                 }
             });
     }
 
-    // Sync dialog contents weakly so closed dialogs are dropped cleanly.
+    // Sync dialog contents weakly so closed windows are dropped cleanly.
     {
         let weak = widgets.downgrade();
         let syncing = Rc::clone(&syncing);
@@ -373,23 +444,43 @@ pub fn present_preferences_dialog(
         });
     }
 
-    if let Some(page_name) = initial_page {
-        widgets.dialog.set_visible_page_name(page_name);
+    // Wire General / Tools tab buttons cleanly to `prefs_stack`.
+    {
+        let stack = prefs_stack.clone();
+        pref_tab_general.connect_toggled(move |btn| {
+            if btn.is_active() {
+                stack.set_visible_child_name("general");
+            }
+        });
+    }
+    {
+        let stack = prefs_stack.clone();
+        pref_tab_tools.connect_toggled(move |btn| {
+            if btn.is_active() {
+                stack.set_visible_child_name("tools");
+            }
+        });
     }
 
-    widgets.dialog.present(Some(window));
+    if let Some(page_name) = initial_page {
+        prefs_stack.set_visible_child_name(page_name);
+        if page_name == "tools" {
+            pref_tab_tools.set_active(true);
+        } else {
+            pref_tab_general.set_active(true);
+        }
+    }
+
+    widgets.dialog.present();
+    // Clear initial auto-focus so the first tab does not show a stale keyboard focus ring on open.
+    GtkWindowExt::set_focus(&widgets.dialog, gtk::Widget::NONE);
 }
 
 fn sync_preferences_dialog(model: &UiModel, w: &PrefWidgets) {
-    if adw::StyleManager::default().is_dark() {
-        w.dialog.remove_css_class("theme-light");
-        w.dialog.add_css_class("theme-dark");
-    } else {
-        w.dialog.remove_css_class("theme-dark");
-        w.dialog.add_css_class("theme-light");
-    }
-
-    w.output_dir_row.set_subtitle(&model.settings.output_dir);
+    let _ = &w.dialog;
+    w.output_dir_subtitle.set_label(&model.settings.output_dir);
+    w.output_dir_subtitle
+        .set_tooltip_text(Some(&model.settings.output_dir));
 
     let theme_idx = theme_to_index(model.settings.theme);
     if w.theme_row.selected() != theme_idx {
@@ -431,7 +522,7 @@ fn sync_preferences_dialog(model: &UiModel, w: &PrefWidgets) {
     let (health_text, health_class) = format_sidecar_health_text(status.health);
     w.health_label.set_label(health_text);
     apply_status_text_class(&w.health_label, health_class);
-    w.tools_summary_row.set_subtitle(&status.summary_message);
+    w.tools_summary_subtitle.set_label(&status.summary_message);
 
     let is_updating = status.health == SidecarHealth::Updating;
     w.update_spinner.set_visible(is_updating);
@@ -451,19 +542,19 @@ fn sync_preferences_dialog(model: &UiModel, w: &PrefWidgets) {
 
     sync_tool_row(
         &status.yt_dlp,
-        &w.ytdlp_row,
+        &w.ytdlp_path_label,
         &w.ytdlp_status_icon,
         &w.ytdlp_version_label,
     );
     sync_tool_row(
         &status.ffmpeg,
-        &w.ffmpeg_row,
+        &w.ffmpeg_path_label,
         &w.ffmpeg_status_icon,
         &w.ffmpeg_version_label,
     );
     sync_tool_row(
         &status.deno,
-        &w.deno_row,
+        &w.deno_path_label,
         &w.deno_status_icon,
         &w.deno_version_label,
     );
@@ -471,11 +562,13 @@ fn sync_preferences_dialog(model: &UiModel, w: &PrefWidgets) {
 
 fn sync_tool_row(
     info: &ToolVersionInfo,
-    row: &adw::ActionRow,
+    path_label: &Label,
     status_icon: &Image,
     version_label: &Label,
 ) {
-    row.set_subtitle(&format_tool_path(info));
+    let path = format_tool_path(info);
+    path_label.set_label(&path);
+    path_label.set_tooltip_text(Some(&path));
 
     status_icon.remove_css_class("tool-status-ok");
     status_icon.remove_css_class("tool-status-missing");

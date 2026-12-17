@@ -18,7 +18,7 @@ use crate::state::model::UiModel;
 use crate::state::store::DownloaderStore;
 
 pub struct HeroCardController {
-    window: adw::ApplicationWindow,
+    window: gtk::ApplicationWindow,
     store: Rc<DownloaderStore>,
     url_entry: Entry,
 }
@@ -26,7 +26,7 @@ pub struct HeroCardController {
 impl HeroCardController {
     pub fn new(
         builder: &Builder,
-        window: &adw::ApplicationWindow,
+        window: &gtk::ApplicationWindow,
         store: Rc<DownloaderStore>,
     ) -> Rc<Self> {
         let tab_youtube: ToggleButton = builder

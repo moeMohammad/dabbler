@@ -41,7 +41,7 @@ struct StatusWidgets {
 impl StatusCardController {
     pub fn new(
         builder: &Builder,
-        window: &adw::ApplicationWindow,
+        window: &gtk::ApplicationWindow,
         store: Rc<DownloaderStore>,
     ) -> Rc<Self> {
         let widgets = StatusWidgets {

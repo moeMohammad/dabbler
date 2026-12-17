@@ -6,17 +6,16 @@ rust-version = "1.92"
 license = "MIT"
 repository = "https://github.com/moeMohammad/dabbler"
 authors = ["Dabbler Contributors"]
-description = "Native Linux GTK4 + Libadwaita desktop frontend for Dabbler"
+description = "Native Linux pure-GTK4 DE-adaptive desktop frontend for Dabbler"
 
 [features]
 default = ["gui"]
-gui = ["dep:gtk", "dep:adw", "dep:async-channel"]
+gui = ["dep:gtk", "dep:async-channel"]
 
 [dependencies]
 downloader-core = { path = "../../crates/downloader-core" }
 tracing = "0.1"
 gtk = { package = "gtk4", version = "0.11", features = ["v4_14"], optional = true }
-adw = { package = "libadwaita", version = "0.9", features = ["v1_5"], optional = true }
 async-channel = { version = "2", optional = true }
 
 [[bin]]

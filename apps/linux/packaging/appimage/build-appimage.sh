@@ -3,7 +3,7 @@ set -euo pipefail
 
 # Build a self-contained Dabbler AppImage with bundled yt-dlp, ffmpeg, ffprobe, and deno.
 # Requirements on Linux build host:
-#   - Rust toolchain + GTK4/Libadwaita dev headers + blueprint-compiler
+#   - Rust toolchain + GTK4 dev headers + blueprint-compiler
 #   - python3 (for scripts/fetch-sidecars.py if apps/linux/bin/ is not pre-populated)
 #   - appimagetool (https://github.com/AppImage/appimagetool)
 

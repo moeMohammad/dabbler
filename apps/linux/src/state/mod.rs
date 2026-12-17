@@ -1,3 +1,4 @@
+pub mod desktop;
 pub mod model;
 
 #[cfg(feature = "gui")]

@@ -1,21 +1,25 @@
 using Gtk 4.0;
-using Adw 1;
 
-Adw.ApplicationWindow main_window {
+Gtk.ApplicationWindow main_window {
   title: "Dabbler";
   default-width: 720;
   default-height: 600;
   width-request: 540;
   styles ["theme-light"]
 
-  content: Adw.ToastOverlay toast_overlay {
-    child: Adw.ToolbarView {
-      [top]
-      Adw.HeaderBar header_bar {
+  child: Gtk.Overlay toast_overlay {
+    child: Gtk.Box window_root_box {
+      orientation: vertical;
+      spacing: 0;
+
+      /* Adaptive header bar: attached as CSD titlebar on GNOME, or kept as a slim
+         in-window utility toolbar on KDE Plasma / XFCE / Cinnamon / Tiling WMs. */
+      Gtk.HeaderBar header_bar {
+        show-title-buttons: false;
         styles ["quiet-header"]
 
         [start]
-        Gtk.Label {
+        Gtk.Label brand_title_label {
           label: "Dabbler";
           valign: center;
           margin-start: 8;
@@ -92,25 +96,25 @@ Adw.ApplicationWindow main_window {
         }
       }
 
-      content: Adw.OverlaySplitView downloads_split_view {
-        sidebar-position: end;
-        show-sidebar: false;
-        min-sidebar-width: 280;
-        max-sidebar-width: 350;
-        sidebar-width-fraction: 0.38;
+      /* Responsive Split View: inline trailing sidebar (>= 820px) / overlay drawer (< 820px) */
+      Gtk.Overlay split_overlay {
+        vexpand: true;
+        hexpand: true;
 
-        /* ==============================================================
-           MAIN PANE: Centered Open Flat Surface (Capture, Status, Log)
-           ============================================================== */
-        content: Gtk.ScrolledWindow left_pane_scroll {
-          hscrollbar-policy: never;
-          vexpand: true;
-          styles ["primary-pane"]
+        child: Gtk.Box split_inline_box {
+          orientation: horizontal;
+          spacing: 0;
 
-          child: Adw.Clamp {
-            maximum-size: 660;
-            tightening-threshold: 520;
+          /* ==============================================================
+             MAIN PANE: Centered Open Flat Surface (Capture, Status, Log)
+             ============================================================== */
+          Gtk.ScrolledWindow left_pane_scroll {
+            hscrollbar-policy: never;
+            hexpand: true;
+            vexpand: true;
+            styles ["primary-pane"]
 
+            /* Wrapped in a 660px `ClampBin` at runtime in `window.rs`. */
             child: Gtk.Box left_stage {
               orientation: vertical;
               spacing: 20;
@@ -134,9 +138,20 @@ Adw.ApplicationWindow main_window {
                     active: true;
                     styles ["quiet-segment"]
 
-                    child: Adw.ButtonContent {
-                      icon-name: "ud-youtube-symbolic";
-                      label: "YouTube";
+                    child: Gtk.Box {
+                      orientation: horizontal;
+                      spacing: 6;
+                      halign: center;
+                      valign: center;
+
+                      Gtk.Image {
+                        icon-name: "ud-youtube-symbolic";
+                        pixel-size: 16;
+                      }
+
+                      Gtk.Label {
+                        label: "YouTube";
+                      }
                     };
                   }
 
@@ -144,9 +159,20 @@ Adw.ApplicationWindow main_window {
                     group: tab_youtube;
                     styles ["quiet-segment"]
 
-                    child: Adw.ButtonContent {
-                      icon-name: "ud-instagram-symbolic";
-                      label: "Instagram";
+                    child: Gtk.Box {
+                      orientation: horizontal;
+                      spacing: 6;
+                      halign: center;
+                      valign: center;
+
+                      Gtk.Image {
+                        icon-name: "ud-instagram-symbolic";
+                        pixel-size: 16;
+                      }
+
+                      Gtk.Label {
+                        label: "Instagram";
+                      }
                     };
                   }
                 }
@@ -234,7 +260,7 @@ Adw.ApplicationWindow main_window {
                 /* Cookies: Native Firefox Checkbox + Quiet Inline Advanced Disclosure */
                 Gtk.Box cookies_section {
                   orientation: vertical;
-                  spacing: 6;
+                  spacing: 8;
 
                   Gtk.CheckButton firefox_cookies_check {
                     label: "Firefox cookies";
@@ -243,52 +269,118 @@ Adw.ApplicationWindow main_window {
                     styles ["quiet-check"]
                   }
 
-                  Gtk.ListBox {
-                    selection-mode: none;
-                    styles ["quiet-expander-list"]
+                  Gtk.Expander advanced_cookies_expander {
+                    expanded: false;
+                    styles ["quiet-expander"]
 
-                    Adw.ExpanderRow advanced_cookies_expander {
-                      title: "Advanced cookies";
-                      expanded: false;
-                      styles ["quiet-expander-row"]
+                    [label]
+                    Gtk.Box {
+                      orientation: horizontal;
+                      spacing: 6;
+                      valign: center;
 
-                      [suffix]
+                      Gtk.Label {
+                        label: "Advanced cookies";
+                        styles ["quiet-expander-title"]
+                      }
+
                       Gtk.Label advanced_cookies_suffix {
                         valign: center;
                         visible: false;
                         styles ["quiet-suffix-text"]
                       }
+                    }
 
-                      Adw.ComboRow cookie_mode_row {
-                        title: "Cookie Source";
-                        model: Gtk.StringList {
-                          strings [
-                            "None",
-                            "Other Browser",
-                            "cookies.txt"
-                          ]
-                        };
+                    child: Gtk.Box {
+                      orientation: vertical;
+                      spacing: 10;
+                      margin-top: 8;
+                      styles ["quiet-expander-body"]
+
+                      Gtk.Box {
+                        orientation: horizontal;
+                        spacing: 12;
+
+                        Gtk.Label {
+                          label: "Cookie Source";
+                          xalign: 0;
+                          hexpand: true;
+                          valign: center;
+                          styles ["quiet-setting-title"]
+                        }
+
+                        Gtk.DropDown cookie_mode_row {
+                          valign: center;
+                          model: Gtk.StringList {
+                            strings [
+                              "None",
+                              "Other Browser",
+                              "cookies.txt"
+                            ]
+                          };
+                        }
                       }
 
-                      Adw.ComboRow other_browser_row {
-                        title: "Browser";
-                        subtitle: "Installed browsers are marked Detected";
+                      Gtk.Box other_browser_box {
+                        orientation: horizontal;
+                        spacing: 12;
                         visible: false;
+
+                        Gtk.Box {
+                          orientation: vertical;
+                          spacing: 2;
+                          hexpand: true;
+                          valign: center;
+
+                          Gtk.Label {
+                            label: "Browser";
+                            xalign: 0;
+                            styles ["quiet-setting-title"]
+                          }
+
+                          Gtk.Label {
+                            label: "Installed browsers are marked Detected";
+                            xalign: 0;
+                            styles ["quiet-setting-subtitle"]
+                          }
+                        }
+
+                        Gtk.DropDown other_browser_row {
+                          valign: center;
+                        }
                       }
 
-                      Adw.ActionRow cookie_file_row {
-                        title: "cookies.txt";
-                        subtitle: "No file selected";
+                      Gtk.Box cookie_file_box {
+                        orientation: horizontal;
+                        spacing: 8;
                         visible: false;
 
-                        [suffix]
+                        Gtk.Box {
+                          orientation: vertical;
+                          spacing: 2;
+                          hexpand: true;
+                          valign: center;
+
+                          Gtk.Label {
+                            label: "cookies.txt";
+                            xalign: 0;
+                            styles ["quiet-setting-title"]
+                          }
+
+                          Gtk.Label cookie_file_path_label {
+                            label: "No file selected";
+                            xalign: 0;
+                            ellipsize: middle;
+                            styles ["quiet-setting-subtitle"]
+                          }
+                        }
+
                         Gtk.Button choose_cookie_file_btn {
                           label: "Choose…";
                           valign: center;
                           styles ["flat", "quiet-text-btn"]
                         }
 
-                        [suffix]
                         Gtk.Button clear_cookie_file_btn {
                           icon-name: "edit-clear-symbolic";
                           tooltip-text: "Clear cookie file";
@@ -298,12 +390,25 @@ Adw.ApplicationWindow main_window {
                         }
                       }
 
-                      Adw.ActionRow flatpak_cookie_hint_row {
-                        title: "Flatpak Sandbox";
-                        subtitle: "Firefox profile access is preconfigured. For Chromium browsers inside Flatpak, grant read-only access via Flatseal or use a cookies.txt file.";
+                      Gtk.Box flatpak_cookie_hint_row {
+                        orientation: vertical;
+                        spacing: 2;
                         visible: false;
+
+                        Gtk.Label {
+                          label: "Flatpak Sandbox";
+                          xalign: 0;
+                          styles ["quiet-setting-title"]
+                        }
+
+                        Gtk.Label {
+                          label: "Firefox profile access is preconfigured. For Chromium browsers inside Flatpak, grant read-only access via Flatseal or use a cookies.txt file.";
+                          xalign: 0;
+                          wrap: true;
+                          styles ["quiet-setting-subtitle"]
+                        }
                       }
-                    }
+                    };
                   }
                 }
 
@@ -544,166 +649,208 @@ Adw.ApplicationWindow main_window {
               /* 3. Quiet Bottom Activity Log Disclosure */
               Gtk.Box {
                 orientation: vertical;
-                spacing: 0;
+                spacing: 8;
 
                 Gtk.Separator {
                   orientation: horizontal;
                   styles ["section-hairline"]
                 }
 
-                Gtk.ListBox {
-                  selection-mode: none;
-                  styles ["quiet-expander-list"]
-
-                  Adw.ExpanderRow activity_log_expander {
-                    title: "Activity Log";
+                Gtk.Overlay {
+                  child: Gtk.Expander activity_log_expander {
                     expanded: false;
-                    styles ["quiet-expander-row", "quiet-log-expander"]
+                    hexpand: true;
+                    styles ["quiet-expander", "quiet-log-expander"]
 
-                    [suffix]
-                    Gtk.Button copy_log_btn {
-                      label: "Copy";
-                      valign: center;
-                      sensitive: false;
-                      tooltip-text: "Copy activity log to clipboard";
-                      styles ["flat", "quiet-text-btn"]
+                    [label]
+                    Gtk.Label activity_log_title_label {
+                      label: "Activity Log";
+                      xalign: 0;
+                      styles ["quiet-expander-title"]
                     }
 
-                    Gtk.ListBoxRow {
-                      activatable: false;
-                      selectable: false;
+                    child: Gtk.ScrolledWindow log_scroll {
+                      min-content-height: 140;
+                      max-content-height: 240;
+                      propagate-natural-height: true;
+                      margin-top: 8;
+                      styles ["log-scroll"]
 
-                      child: Gtk.ScrolledWindow log_scroll {
-                        min-content-height: 140;
-                        max-content-height: 240;
-                        propagate-natural-height: true;
-                        margin-top: 6;
-                        margin-bottom: 6;
-                        styles ["log-scroll"]
-
-                        child: Gtk.TextView log_text_view {
-                          editable: false;
-                          cursor-visible: false;
-                          monospace: true;
-                          wrap-mode: word_char;
-                          styles ["log-view"]
-                        };
+                      child: Gtk.TextView log_text_view {
+                        editable: false;
+                        cursor-visible: false;
+                        monospace: true;
+                        wrap-mode: word_char;
+                        styles ["log-view"]
                       };
-                    }
+                    };
+                  };
+
+                  [overlay]
+                  Gtk.Button copy_log_btn {
+                    label: "Copy";
+                    halign: end;
+                    valign: start;
+                    sensitive: false;
+                    tooltip-text: "Copy activity log to clipboard";
+                    styles ["flat", "quiet-text-btn", "log-copy-overlay-btn"]
                   }
                 }
               }
             };
-          };
-        };
-
-        /* ==============================================================
-           TOGGLEABLE RIGHT DOWNLOADS SIDEBAR (All · Active · History)
-           ============================================================== */
-        sidebar: Gtk.Box queue_rail {
-          orientation: vertical;
-          spacing: 0;
-          vexpand: true;
-          styles ["sidebar-pane"]
-
-          /* Sidebar Header: Downloads + Quiet Clear */
-          Gtk.Box {
-            orientation: horizontal;
-            spacing: 8;
-            margin-top: 18;
-            margin-bottom: 10;
-            margin-start: 20;
-            margin-end: 14;
-
-            Gtk.Label queue_heading_label {
-              label: "Downloads";
-              xalign: 0;
-              hexpand: true;
-              valign: center;
-              styles ["sidebar-heading"]
-            }
-
-            Gtk.Button clear_done_btn {
-              label: "Clear Done";
-              visible: false;
-              tooltip-text: "Clear finished session jobs";
-              styles ["flat", "quiet-text-btn"]
-            }
-
-            Gtk.Button clear_history_btn {
-              label: "Clear";
-              visible: false;
-              tooltip-text: "Clear saved download history";
-              styles ["flat", "quiet-text-btn"]
-            }
           }
 
-          /* Minimal Underline Filter Tabs (All · Active · History) */
-          Gtk.Box queue_filter_box {
-            orientation: horizontal;
-            spacing: 14;
-            margin-start: 20;
-            margin-end: 16;
-            styles ["quiet-filter-tabs"]
-
-            Gtk.ToggleButton filter_all_btn {
-              label: "All 0";
-              active: true;
-              styles ["flat", "quiet-filter-tab", "numeric"]
-            }
-
-            Gtk.ToggleButton filter_active_btn {
-              label: "Active 0";
-              group: filter_all_btn;
-              styles ["flat", "quiet-filter-tab", "numeric"]
-            }
-
-            Gtk.ToggleButton filter_history_btn {
-              label: "History 0";
-              group: filter_all_btn;
-              styles ["flat", "quiet-filter-tab", "numeric"]
-            }
-          }
-
-          Gtk.Separator {
-            orientation: horizontal;
-            styles ["section-hairline"]
-          }
-
-          /* Quiet Centered Empty State */
-          Gtk.Label queue_empty_label {
-            label: "No downloads yet";
-            halign: center;
-            valign: center;
+          /* ==============================================================
+             TOGGLEABLE RIGHT DOWNLOADS SIDEBAR (All · Active · History)
+             Mounted inline when width >= 820px; reparented into overlay
+             drawer when width < 820px.
+             ============================================================== */
+          Gtk.Revealer inline_sidebar_revealer {
+            transition-type: slide_left;
+            transition-duration: 150;
+            reveal-child: false;
             vexpand: true;
-            margin-top: 32;
-            margin-bottom: 32;
-            margin-start: 20;
-            margin-end: 20;
-            styles ["quiet-empty-label"]
-          }
 
-          /* Independently Scrollable Airy Rows */
-          Gtk.ScrolledWindow queue_list_scroll {
-            hscrollbar-policy: never;
-            vexpand: true;
-            visible: false;
+            child: Gtk.Box queue_rail {
+              orientation: vertical;
+              spacing: 0;
+              width-request: 320;
+              vexpand: true;
+              styles ["sidebar-pane"]
 
-            child: Gtk.ListBox queue_list_box {
-              selection-mode: none;
-              styles ["quiet-queue-list"]
+              /* Sidebar Header: Downloads + Quiet Clear */
+              Gtk.Box {
+                orientation: horizontal;
+                spacing: 8;
+                margin-top: 18;
+                margin-bottom: 10;
+                margin-start: 20;
+                margin-end: 14;
+
+                Gtk.Label queue_heading_label {
+                  label: "Downloads";
+                  xalign: 0;
+                  hexpand: true;
+                  valign: center;
+                  styles ["sidebar-heading"]
+                }
+
+                Gtk.Button clear_done_btn {
+                  label: "Clear Done";
+                  visible: false;
+                  tooltip-text: "Clear finished session jobs";
+                  styles ["flat", "quiet-text-btn"]
+                }
+
+                Gtk.Button clear_history_btn {
+                  label: "Clear";
+                  visible: false;
+                  tooltip-text: "Clear saved download history";
+                  styles ["flat", "quiet-text-btn"]
+                }
+              }
+
+              /* Minimal Underline Filter Tabs (All · Active · History) */
+              Gtk.Box queue_filter_box {
+                orientation: horizontal;
+                spacing: 14;
+                margin-start: 20;
+                margin-end: 16;
+                styles ["quiet-filter-tabs"]
+
+                Gtk.ToggleButton filter_all_btn {
+                  label: "All 0";
+                  active: true;
+                  styles ["flat", "quiet-filter-tab", "numeric"]
+                }
+
+                Gtk.ToggleButton filter_active_btn {
+                  label: "Active 0";
+                  group: filter_all_btn;
+                  styles ["flat", "quiet-filter-tab", "numeric"]
+                }
+
+                Gtk.ToggleButton filter_history_btn {
+                  label: "History 0";
+                  group: filter_all_btn;
+                  styles ["flat", "quiet-filter-tab", "numeric"]
+                }
+              }
+
+              Gtk.Separator {
+                orientation: horizontal;
+                styles ["section-hairline"]
+              }
+
+              /* Quiet Centered Empty State */
+              Gtk.Label queue_empty_label {
+                label: "No downloads yet";
+                halign: center;
+                valign: center;
+                vexpand: true;
+                margin-top: 32;
+                margin-bottom: 32;
+                margin-start: 20;
+                margin-end: 20;
+                styles ["quiet-empty-label"]
+              }
+
+              /* Independently Scrollable Airy Rows */
+              Gtk.ScrolledWindow queue_list_scroll {
+                hscrollbar-policy: never;
+                vexpand: true;
+                visible: false;
+
+                child: Gtk.ListBox queue_list_box {
+                  selection-mode: none;
+                  styles ["quiet-queue-list"]
+                };
+              }
             };
           }
         };
-      };
+
+        /* Narrow-window (< 820px) overlay sidebar drawer with dim backdrop */
+        [overlay]
+        Gtk.Box overlay_drawer_layer {
+          orientation: horizontal;
+          spacing: 0;
+          visible: false;
+          hexpand: true;
+          vexpand: true;
+
+          Gtk.Box overlay_backdrop {
+            hexpand: true;
+            vexpand: true;
+            styles ["sidebar-backdrop"]
+          }
+
+          Gtk.Revealer overlay_sidebar_revealer {
+            transition-type: slide_left;
+            transition-duration: 150;
+            reveal-child: false;
+            halign: end;
+            vexpand: true;
+          }
+        }
+      }
     };
-  };
 
-  Adw.Breakpoint {
-    condition ("max-width: 819sp")
+    /* Lightweight Transient Toast Pill */
+    [overlay]
+    Gtk.Revealer toast_revealer {
+      halign: center;
+      valign: end;
+      margin-bottom: 20;
+      transition-type: crossfade;
+      transition-duration: 150;
+      reveal-child: false;
+      can-target: false;
 
-    setters {
-      downloads_split_view.collapsed: true;
+      child: Gtk.Label toast_label {
+        label: "";
+        styles ["toast-pill"]
+      };
     }
-  }
+  };
 }

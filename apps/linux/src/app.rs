@@ -1,27 +1,30 @@
-//! `adw::Application` lifecycle shell: GResource CSS/icons, keyboard accelerators,
-//! `DownloaderService` bootstrap, and graceful `Application::shutdown` hook.
+//! `gtk::Application` lifecycle shell: GResource CSS/icons, DE & XDG Portal appearance monitor,
+//! keyboard accelerators, `DownloaderService` bootstrap, and graceful `Application::shutdown` hook.
 
 use std::cell::RefCell;
 use std::rc::Rc;
 
 use downloader_core::DownloaderService;
 use gtk::prelude::*;
-use gtk::{gdk, glib, CssProvider, IconTheme};
+use gtk::{gdk, glib, Application, CssProvider, IconTheme};
 
+use crate::platform::desktop::AppearanceMonitor;
 use crate::state::bridge::{spawn_event_loop, ChannelEventListener};
 use crate::state::model::{detect_bundled_bin_dir, APP_ID, RESOURCE_PREFIX};
 use crate::state::store::DownloaderStore;
 use crate::ui::window::MainWindowController;
 
 pub struct UniversalDownloaderApp {
-    app: adw::Application,
+    app: Application,
 }
 
 impl UniversalDownloaderApp {
     pub fn new() -> Self {
-        let app = adw::Application::builder().application_id(APP_ID).build();
+        let app = Application::builder().application_id(APP_ID).build();
 
         let store_holder: Rc<RefCell<Option<Rc<DownloaderStore>>>> = Rc::new(RefCell::new(None));
+        let appearance_holder: Rc<RefCell<Option<Rc<AppearanceMonitor>>>> =
+            Rc::new(RefCell::new(None));
         let window_holder: Rc<RefCell<Option<Rc<MainWindowController>>>> =
             Rc::new(RefCell::new(None));
 
@@ -34,12 +37,24 @@ impl UniversalDownloaderApp {
         // Build or re-present the main window on activate.
         {
             let store_holder = Rc::clone(&store_holder);
+            let appearance_holder = Rc::clone(&appearance_holder);
             let window_holder = Rc::clone(&window_holder);
             app.connect_activate(move |app| {
                 if let Some(existing) = window_holder.borrow().as_ref() {
                     existing.present();
                     return;
                 }
+
+                let appearance = {
+                    let mut guard = appearance_holder.borrow_mut();
+                    if let Some(existing) = guard.as_ref() {
+                        Rc::clone(existing)
+                    } else {
+                        let mon = AppearanceMonitor::new();
+                        *guard = Some(Rc::clone(&mon));
+                        mon
+                    }
+                };
 
                 let store = {
                     let mut guard = store_holder.borrow_mut();
@@ -60,7 +75,7 @@ impl UniversalDownloaderApp {
                     }
                 };
 
-                let controller = MainWindowController::new(app, Rc::clone(&store));
+                let controller = MainWindowController::new(app, Rc::clone(&store), appearance);
                 controller.present();
                 *window_holder.borrow_mut() = Some(controller);
             });
@@ -109,8 +124,8 @@ fn load_styles_and_icons() {
     icon_theme.add_resource_path(&format!("{RESOURCE_PREFIX}/icons/hicolor"));
 }
 
-fn install_accelerators(app: &adw::Application) {
-    // Matches `docs/specs/UI_UX_SPEC.md` §5 (Linux / Windows shortcuts).
+fn install_accelerators(app: &Application) {
+    // Matches `docs/specs/UI_UX_SPEC.md` §6 (Linux / Windows shortcuts).
     app.set_accels_for_action("win.focus-url", &["<Primary>l"]);
     app.set_accels_for_action("win.paste-url", &["<Primary><Shift>v"]);
     app.set_accels_for_action("win.tab-youtube", &["<Primary>1"]);

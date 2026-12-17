@@ -24,7 +24,7 @@ pub struct QueueSectionController;
 impl QueueSectionController {
     pub fn new(
         builder: &Builder,
-        window: &adw::ApplicationWindow,
+        window: &gtk::ApplicationWindow,
         store: Rc<DownloaderStore>,
     ) -> Rc<Self> {
         let clear_done_btn: Button = builder
@@ -161,7 +161,7 @@ impl QueueSectionController {
 
 fn build_queue_row(
     item: &QueueRowItem,
-    window: &adw::ApplicationWindow,
+    window: &gtk::ApplicationWindow,
     store: Rc<DownloaderStore>,
 ) -> ListBoxRow {
     let row_builder = Builder::from_resource(&format!("{RESOURCE_PREFIX}/ui/queue_row.ui"));

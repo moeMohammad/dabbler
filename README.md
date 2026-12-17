@@ -20,7 +20,7 @@ A fast, privacy-respecting, **truly native desktop downloader** for **YouTube** 
   - **Clean, Focused Layout with Collapsible `Downloads` Sidebar** (`700–720 × 600` default): logo-free minimal header (conditional `Updating…` / `Tools Issue` only), flat luminance-stepped Light & Dark surfaces (zero gradients, zero glows, zero card-in-card clutter), centered Capture Area with authentic monochrome YouTube/Instagram vector glyphs, inline segmented Format & Resolution controls and drag-and-drop URL capture, matte primary CTA, minimal Transfer Status with flat `4pt` progress bar and tabular metrics, quiet flat monospace Activity Log, and a **collapsible native `Downloads` sidebar** (`All · Active · History`, collapsed by default, toggled via header button or `Cmd+Shift+D` / `Ctrl+Shift+D`).
   - **macOS**: Native SwiftUI + AppKit (`apps/macos`), native `.navigationTitle("Dabbler")` unified toolbar, collapsible trailing sidebar, native folder picker, Dock progress, Reveal in Finder, `NSApp.appearance` Light/Dark/System sync (release builds are currently **unsigned** — see [Installing on macOS](#installing-on-macos)).
   - **Windows**: Native WinUI 3 + C# (.NET 8/9) (`apps/windows`), Fluent Design 2 / Mica, native `SplitView` right sidebar, flat `Light`/`Dark`/`HighContrast` theme dictionaries, native folder picker, Taskbar progress, Reveal in Explorer, unpackaged self-contained build.
-  - **Linux**: Native GTK4 (`>= 4.14`) + Libadwaita (`>= 1.5`) + Blueprint in Rust (`apps/linux`), native `Adw.OverlaySplitView` sidebar with `Adw.Breakpoint`, XDG Desktop Portals, native GNOME theming, Reveal in Files, Flatpak / AppImage / `.deb` / `.rpm`.
+  - **Linux**: Native pure-GTK4 (`>= 4.14`) DE-adaptive + Blueprint in Rust (`apps/linux`), zero Libadwaita dependency — auto-detects GNOME (CSD header bar), KDE Plasma (native KWin SSD titlebar + Breeze-GTK surfaces + live Plasma accent), XFCE/Cinnamon/MATE (SSD + system GTK4 theme), and tiling WMs (borderless compact chrome), with responsive inline/overlay sidebar, XDG Desktop Portals, Reveal in Files, and Flatpak / AppImage / `.deb` / `.rpm`.
   - Multi-item download queue, instant job cancellation with clean temp cleanup, Light/Dark/System appearance, and self-updating `yt-dlp` sidecar.
 
 ## Installing on macOS
@@ -55,7 +55,8 @@ dabbler/
 │   ├── ARCHITECTURE.md                 # Master system architecture & invariants
 │   ├── decisions/                      # Architecture Decision Records (ADRs)
 │   │   ├── README.md
-│   │   └── 0001-native-uis-and-rust-core.md
+│   │   ├── 0001-native-uis-and-rust-core.md
+│   │   └── 0002-pure-gtk4-de-adaptive-linux-ui.md
 │   ├── specs/                          # Core technical specifications
 │   │   ├── DOWNLOAD_ENGINE.md
 │   │   ├── COOKIES_AND_AUTH.md
@@ -73,7 +74,7 @@ dabbler/
 ├── apps/
 │   ├── macos/                          # SwiftUI + AppKit app (SwiftPM / Xcode)
 │   ├── windows/                        # WinUI 3 + C# (.NET 8/9) app
-│   └── linux/                          # GTK4 + Libadwaita + Blueprint Rust app
+│   └── linux/                          # Pure-GTK4 DE-adaptive + Blueprint Rust app
 ├── scripts/                            # Sidecar fetch, UniFFI binding gen, and packaging scripts
 └── .github/
     └── workflows/                      # CI/CD pipelines for core and all 3 platforms
@@ -91,6 +92,7 @@ dabbler/
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — System topology, workspace layout, data flow, concurrency, and error taxonomy.
 - [docs/decisions/README.md](docs/decisions/README.md) — ADR index and template.
 - [docs/decisions/0001-native-uis-and-rust-core.md](docs/decisions/0001-native-uis-and-rust-core.md) — Why truly native UIs + shared Rust core + managed sidecars.
+- [docs/decisions/0002-pure-gtk4-de-adaptive-linux-ui.md](docs/decisions/0002-pure-gtk4-de-adaptive-linux-ui.md) — Why pure GTK4 with DE detection & XDG Portal appearance sync instead of Libadwaita.
 
 ### Technical Specifications
 - [docs/specs/DOWNLOAD_ENGINE.md](docs/specs/DOWNLOAD_ENGINE.md) — Download orchestration, `yt-dlp` command assembly, collision-free staging, queue, cancellation, progress parsing, and error hints.
@@ -103,7 +105,7 @@ dabbler/
 ### Platform Guides
 - [docs/platforms/MACOS.md](docs/platforms/MACOS.md) — macOS SwiftUI + AppKit structure, XCFramework build, signing/notarization, and distribution.
 - [docs/platforms/WINDOWS.md](docs/platforms/WINDOWS.md) — Windows WinUI 3 + C# structure, UniFFI C# bindings, and unpackaged self-contained installer.
-- [docs/platforms/LINUX.md](docs/platforms/LINUX.md) — Linux GTK4 + Libadwaita structure, Blueprint UI, XDG portals, and Flatpak/AppImage packaging.
+- [docs/platforms/LINUX.md](docs/platforms/LINUX.md) — Linux pure-GTK4 DE-adaptive structure, Blueprint UI, XDG portals, and Flatpak/AppImage packaging.
 
 ## Responsible Use & Disclaimer
 

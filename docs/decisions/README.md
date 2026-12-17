@@ -7,6 +7,7 @@ This directory records major architectural and technical decisions for **Dabbler
 | ID | Title | Status | Date |
 |---|---|---|---|
 | [0001](0001-native-uis-and-rust-core.md) | Truly Native Per-OS UIs with Shared Rust Core & Managed Sidecars | Accepted | 2026-12-12 |
+| [0002](0002-pure-gtk4-de-adaptive-linux-ui.md) | Pure GTK4 DE-Adaptive Linux UI (Dropping Libadwaita) | Accepted | 2026-12-17 |
 
 ---
 

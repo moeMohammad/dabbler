@@ -1,7 +1,7 @@
-//! Native Linux GTK4 + Libadwaita desktop frontend for Universal Downloader.
+//! Native Linux pure-GTK4 DE-adaptive desktop frontend for Dabbler.
 //!
-//! Pure-Rust UI presentation and state logic lives in [`state::model`] so it can be unit-tested
-//! on any platform without GTK headers, while the GTK4/Libadwaita UI layers (`app`, `ui`,
+//! Pure-Rust UI presentation, DE detection, and state logic lives in [`state`] so it can be
+//! unit-tested on any platform without GTK headers, while the GTK4 UI layers (`app`, `ui`,
 //! `platform`, `state::bridge`, `state::store`) compile behind the default `gui` feature.
 
 pub mod state;

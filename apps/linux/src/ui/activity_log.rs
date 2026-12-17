@@ -1,25 +1,33 @@
-//! Quiet Activity Log disclosure (`AdwExpanderRow` + flat monospace `GtkTextView` with
-//! restrained error/warning `GtkTextTag` tinting + plain-text `Copy`).
+//! Quiet Activity Log disclosure (`Gtk.Expander` + flat monospace `Gtk.TextView` with
+//! restrained error/warning `Gtk.TextTag` tinting + plain-text `Copy`).
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use adw::prelude::*;
-use gtk::{gdk, Builder, Button, TextBuffer, TextTag, TextView};
+use gtk::prelude::*;
+use gtk::{gdk, Builder, Button, Expander, Label, TextBuffer, TextTag, TextView};
 
+use crate::platform::desktop::AppearanceMonitor;
 use crate::state::model::{classify_terminal_line, format_activity_log_title};
 use crate::state::store::DownloaderStore;
 
 pub struct ActivityLogController {
-    expander: adw::ExpanderRow,
+    expander: Expander,
     store: Rc<DownloaderStore>,
 }
 
 impl ActivityLogController {
-    pub fn new(builder: &Builder, store: Rc<DownloaderStore>) -> Rc<Self> {
-        let expander: adw::ExpanderRow = builder
+    pub fn new(
+        builder: &Builder,
+        store: Rc<DownloaderStore>,
+        appearance: &Rc<AppearanceMonitor>,
+    ) -> Rc<Self> {
+        let expander: Expander = builder
             .object("activity_log_expander")
             .expect("window.ui missing `activity_log_expander`");
+        let title_label: Label = builder
+            .object("activity_log_title_label")
+            .expect("window.ui missing `activity_log_title_label`");
         let copy_log_btn: Button = builder
             .object("copy_log_btn")
             .expect("window.ui missing `copy_log_btn`");
@@ -31,14 +39,14 @@ impl ActivityLogController {
         // Copied clipboard text remains pure plain text.
         let buffer = log_text_view.buffer();
         install_log_tags(&buffer);
-        let style_manager = adw::StyleManager::default();
-        sync_log_tag_colors(&buffer, style_manager.is_dark());
         {
             let buffer_weak = buffer.downgrade();
-            style_manager.connect_dark_notify(move |mgr| {
-                if let Some(buf) = buffer_weak.upgrade() {
-                    sync_log_tag_colors(&buf, mgr.is_dark());
-                }
+            appearance.subscribe_while(move |state| {
+                let Some(buf) = buffer_weak.upgrade() else {
+                    return false;
+                };
+                sync_log_tag_colors(&buf, state.is_dark);
+                true
             });
         }
 
@@ -50,9 +58,9 @@ impl ActivityLogController {
         {
             let store = Rc::clone(&store);
             let syncing = Rc::clone(&syncing);
-            expander.connect_expanded_notify(move |row| {
+            expander.connect_expanded_notify(move |exp| {
                 if !syncing.get() {
-                    store.set_activity_log_expanded(row.is_expanded());
+                    store.set_activity_log_expanded(exp.is_expanded());
                 }
             });
         }
@@ -70,6 +78,7 @@ impl ActivityLogController {
         {
             let syncing = Rc::clone(&syncing);
             let expander = expander.clone();
+            let title_label = title_label.clone();
             let copy_log_btn = copy_log_btn.clone();
             let log_text_view = log_text_view.clone();
             let last_rendered = Rc::clone(&last_rendered);
@@ -82,7 +91,7 @@ impl ActivityLogController {
                 }
 
                 let lines = model.active_log_lines();
-                expander.set_title(&format_activity_log_title(lines.len()));
+                title_label.set_label(&format_activity_log_title(lines.len()));
                 copy_log_btn.set_sensitive(!lines.is_empty());
 
                 if !has_rendered_once.get() || last_rendered.borrow().as_slice() != lines {

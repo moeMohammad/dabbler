@@ -31,7 +31,7 @@ env:
 
 jobs:
   build-linux:
-    name: Linux GTK4/Libadwaita Build, Headless Test & AppImage (x86_64)
+    name: Linux Pure-GTK4 Build, Headless Test & AppImage (x86_64)
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
@@ -51,12 +51,11 @@ jobs:
           fi
           echo "version=${VER}" >> "$GITHUB_OUTPUT"
 
-      - name: Install GTK4, Libadwaita, Blueprint compiler & Xvfb
+      - name: Install GTK4, Blueprint compiler & Xvfb
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             libgtk-4-dev \
-            libadwaita-1-dev \
             blueprint-compiler \
             pkg-config \
             xvfb \
@@ -79,7 +78,7 @@ jobs:
       - name: Clippy (universal-downloader-linux)
         run: cargo clippy -p universal-downloader-linux --all-targets -- -D warnings
 
-      - name: Run headless GTK4/Libadwaita tests under Xvfb
+      - name: Run headless pure-GTK4 tests under Xvfb
         run: xvfb-run -a cargo test -p universal-downloader-linux
 
       - name: Validate desktop entry, AppStream metainfo & Flatpak manifest

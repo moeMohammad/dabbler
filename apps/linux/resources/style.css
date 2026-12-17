@@ -1,9 +1,12 @@
-/* Dabbler Quiet Workbench — Minimal Flat GTK 4.14 & Libadwaita 1.5 Stylesheet
+/* Dabbler Quiet Workbench — Pure GTK 4.14 DE-Adaptive Stylesheet
  *
- * Design invariants (`docs/specs/UI_UX_SPEC.md`):
+ * Design invariants (`docs/specs/UI_UX_SPEC.md` & `docs/platforms/LINUX.md`):
  * - ZERO gradients, ZERO ambient washes, ZERO glow drop-shadows, ZERO source color themes.
  * - Strictly GTK 4.14-safe CSS: `@define-color`, `alpha()`, `.theme-light` / `.theme-dark` /
- *   `.high-contrast` / `.reduced-motion` toggled via `adw::StyleManager` + GTK settings.
+ *   `.theme-follows-system` / `.de-gnome` / `.de-kde` / `.de-traditional` / `.de-tiling` /
+ *   `.high-contrast` / `.reduced-motion`.
+ * - Live XDG Portal `accent-color` overrides `@qw_accent_light` and `@qw_accent_dark` via a
+ *   higher-priority `CssProvider` (`STYLE_PROVIDER_PRIORITY_APPLICATION + 1`).
  */
 
 /* ============================================================================
@@ -53,11 +56,13 @@
    2. Flush Edge-to-Edge Split Panes & Hairlines
    ============================================================================ */
 
+window.theme-light,
 window.theme-light .primary-pane {
   background-color: @qw_primary_light;
   color: @qw_text_primary_light;
 }
 
+window.theme-dark,
 window.theme-dark .primary-pane {
   background-color: @qw_primary_dark;
   color: @qw_text_primary_dark;
@@ -75,14 +80,12 @@ window.theme-dark .sidebar-pane {
   border-left: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-window.high-contrast .primary-pane,
-window.high-contrast .sidebar-pane {
-  background-color: @window_bg_color;
-  color: @window_fg_color;
+.sidebar-backdrop {
+  background-color: rgba(0, 0, 0, 0.28);
 }
 
-window.high-contrast .sidebar-pane {
-  border-left-color: alpha(@window_fg_color, 0.35);
+window.theme-dark .sidebar-backdrop {
+  background-color: rgba(0, 0, 0, 0.48);
 }
 
 separator.section-hairline {
@@ -95,17 +98,14 @@ window.theme-dark separator.section-hairline {
   background-color: rgba(255, 255, 255, 0.08);
 }
 
-window.high-contrast separator.section-hairline {
-  background-color: alpha(@window_fg_color, 0.35);
-}
-
 /* ============================================================================
-   3. Minimal Pinned Header & Quiet Tool Status
+   3. Adaptive Pinned Header / SSD Toolbar & Quiet Tool Status
    ============================================================================ */
 
 headerbar.quiet-header {
   border-bottom: 1px solid rgba(0, 0, 0, 0.08);
   background-color: @qw_primary_light;
+  background-image: none;
   box-shadow: none;
 }
 
@@ -114,9 +114,13 @@ window.theme-dark headerbar.quiet-header {
   background-color: @qw_primary_dark;
 }
 
-window.high-contrast headerbar.quiet-header {
-  background-color: @window_bg_color;
-  border-bottom-color: alpha(@window_fg_color, 0.35);
+/* Slim in-window toolbar when OS/WM provides native SSD titlebar (KDE/XFCE/Cinnamon/Tiling) */
+headerbar.ssd-toolbar {
+  min-height: 36px;
+  padding-top: 2px;
+  padding-bottom: 2px;
+  padding-left: 8px;
+  padding-right: 8px;
 }
 
 .brand-title {
@@ -126,6 +130,14 @@ window.high-contrast headerbar.quiet-header {
 }
 
 button.header-icon-btn {
+  min-width: 30px;
+  min-height: 30px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  box-shadow: none;
   color: @qw_text_secondary_light;
   transition: background-color 150ms ease-out, color 150ms ease-out;
 }
@@ -135,22 +147,22 @@ window.theme-dark button.header-icon-btn {
 }
 
 button.header-icon-btn:hover {
-  background-color: rgba(0, 0, 0, 0.04);
+  background-color: rgba(0, 0, 0, 0.05);
   color: @qw_text_primary_light;
 }
 
 window.theme-dark button.header-icon-btn:hover {
-  background-color: rgba(255, 255, 255, 0.05);
+  background-color: rgba(255, 255, 255, 0.06);
   color: @qw_text_primary_dark;
 }
 
 button.sidebar-toggle-btn:checked {
-  background-color: rgba(0, 0, 0, 0.06);
+  background-color: rgba(0, 0, 0, 0.07);
   color: @qw_text_primary_light;
 }
 
 window.theme-dark button.sidebar-toggle-btn:checked {
-  background-color: rgba(255, 255, 255, 0.08);
+  background-color: rgba(255, 255, 255, 0.09);
   color: @qw_text_primary_dark;
 }
 
@@ -168,6 +180,9 @@ window.theme-dark .sidebar-count-text {
 button.tool-status-btn {
   padding: 4px 8px;
   border-radius: 6px;
+  border: none;
+  box-shadow: none;
+  background-image: none;
   font-size: 0.86em;
   font-weight: 500;
   color: @qw_text_secondary_light;
@@ -255,7 +270,7 @@ window.theme-dark .quiet-segmented {
   min-height: 30px;
   padding: 2px 12px;
   border-radius: 6px;
-  border: none;
+  border: 1px solid transparent;
   box-shadow: none;
   background-color: transparent;
   background-image: none;
@@ -287,13 +302,27 @@ window.theme-dark .quiet-segmented button.quiet-segment:hover {
   background-color: @qw_control_active_light;
   color: @qw_text_primary_light;
   font-weight: 600;
-  border: 1px solid rgba(0, 0, 0, 0.07);
+  border: 1px solid rgba(0, 0, 0, 0.08);
 }
 
 window.theme-dark .quiet-segmented button.quiet-segment:checked {
   background-color: @qw_control_active_dark;
   color: @qw_text_primary_dark;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.quiet-segmented button.quiet-segment:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.quiet-segmented button.quiet-segment:focus-visible {
+  outline: 1.5px solid @qw_accent_light;
+  outline-offset: -1px;
+}
+
+window.theme-dark .quiet-segmented button.quiet-segment:focus-visible {
+  outline-color: @qw_accent_dark;
 }
 
 /* Calm 44px URL Input Well */
@@ -330,8 +359,23 @@ entry.url-entry {
   background-image: none;
   border: none;
   box-shadow: none;
+  color: @qw_text_primary_light;
+  caret-color: @qw_text_primary_light;
   font-size: 1.0em;
   min-height: 36px;
+}
+
+window.theme-dark entry.url-entry {
+  color: @qw_text_primary_dark;
+  caret-color: @qw_text_primary_dark;
+}
+
+entry.url-entry > placeholder {
+  color: @qw_text_tertiary_light;
+}
+
+window.theme-dark entry.url-entry > placeholder {
+  color: @qw_text_tertiary_dark;
 }
 
 entry.url-entry:focus-within {
@@ -344,6 +388,10 @@ button.inline-paste-btn {
   padding: 4px 8px;
   min-height: 28px;
   border-radius: 6px;
+  border: none;
+  box-shadow: none;
+  background-color: transparent;
+  background-image: none;
   font-size: 0.88em;
   font-weight: 500;
   color: @qw_text_secondary_light;
@@ -367,7 +415,7 @@ window.theme-dark button.inline-paste-btn:hover {
   color: @qw_text_primary_dark;
 }
 
-/* Native Firefox Checkbox & Quiet Borderless Disclosures */
+/* Native Firefox Checkbox & Quiet Pure-GTK4 Disclosures (`Gtk.Expander`) */
 checkbutton.quiet-check {
   font-size: 0.92em;
   color: @qw_text_primary_light;
@@ -377,38 +425,50 @@ window.theme-dark checkbutton.quiet-check {
   color: @qw_text_primary_dark;
 }
 
-list.quiet-expander-list {
-  background-color: transparent;
-  border: none;
-  box-shadow: none;
+expander.quiet-expander > title {
+  padding: 4px 0;
+  border-radius: 6px;
+  color: @qw_text_secondary_light;
 }
 
-list.quiet-expander-list > row {
-  background-color: transparent;
-  border: none;
-  box-shadow: none;
+window.theme-dark expander.quiet-expander > title {
+  color: @qw_text_secondary_dark;
 }
 
-row.quiet-expander-row {
-  padding-left: 0;
-  padding-right: 0;
+.quiet-expander-title {
+  font-size: 0.90em;
+  font-weight: 500;
+  color: @qw_text_secondary_light;
 }
 
-row.quiet-expander-row list.nested {
-  background-color: transparent;
-  border-left: 2px solid rgba(0, 0, 0, 0.08);
+window.theme-dark .quiet-expander-title {
+  color: @qw_text_secondary_dark;
+}
+
+.quiet-expander-body {
+  border-left: 2px solid rgba(0, 0, 0, 0.09);
   margin-left: 6px;
-  padding-left: 8px;
+  padding-left: 12px;
+  padding-top: 4px;
+  padding-bottom: 4px;
 }
 
-window.theme-dark row.quiet-expander-row list.nested {
+window.theme-dark .quiet-expander-body {
   border-left-color: rgba(255, 255, 255, 0.10);
 }
 
-row.quiet-log-expander list.nested {
-  border-left: none;
-  margin-left: 0;
-  padding-left: 0;
+.quiet-setting-title {
+  font-size: 0.90em;
+  font-weight: 500;
+}
+
+.quiet-setting-subtitle {
+  font-size: 0.82em;
+  color: @qw_text_secondary_light;
+}
+
+window.theme-dark .quiet-setting-subtitle {
+  color: @qw_text_secondary_dark;
 }
 
 .quiet-suffix-text {
@@ -420,11 +480,19 @@ window.theme-dark .quiet-suffix-text {
   color: @qw_text_secondary_dark;
 }
 
+button.log-copy-overlay-btn {
+  margin-top: 0;
+}
+
 /* Quiet Borderless Text Actions */
 button.quiet-text-btn {
   padding: 4px 8px;
   min-height: 28px;
   border-radius: 6px;
+  border: none;
+  box-shadow: none;
+  background-color: transparent;
+  background-image: none;
   font-size: 0.88em;
   font-weight: 500;
   color: @qw_text_secondary_light;
@@ -449,6 +517,10 @@ button.quiet-cancel-btn {
   padding: 4px 8px;
   min-height: 28px;
   border-radius: 6px;
+  border: none;
+  box-shadow: none;
+  background-color: transparent;
+  background-image: none;
   font-size: 0.88em;
   font-weight: 500;
   color: @qw_danger_light;
@@ -462,6 +534,10 @@ button.quiet-accent-btn {
   padding: 4px 8px;
   min-height: 28px;
   border-radius: 6px;
+  border: none;
+  box-shadow: none;
+  background-color: transparent;
+  background-image: none;
   font-size: 0.88em;
   font-weight: 600;
   color: @qw_accent_light;
@@ -550,7 +626,7 @@ button.matte-cta-sm {
   font-size: 0.88em;
 }
 
-.theme-dark button.matte-cta-sm {
+window.theme-dark button.matte-cta-sm {
   background-color: @qw_cta_bg_dark;
   color: @qw_cta_fg_dark;
 }
@@ -571,6 +647,22 @@ window.theme-dark .quiet-error-notice {
 .error-summary {
   font-weight: 600;
   font-size: 0.92em;
+}
+
+/* Pure-GTK4 Transient Toast Pill */
+label.toast-pill {
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 0.88em;
+  font-weight: 500;
+  background-color: @qw_cta_bg_light;
+  color: @qw_cta_fg_light;
+}
+
+window.theme-dark label.toast-pill {
+  background-color: @qw_control_active_dark;
+  color: @qw_text_primary_dark;
+  border: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 /* ============================================================================
@@ -642,6 +734,7 @@ progressbar.quiet-progress > trough {
   min-height: 4px;
   border-radius: 2px;
   background-color: rgba(0, 0, 0, 0.08);
+  border: none;
 }
 
 window.theme-dark progressbar.quiet-progress > trough {
@@ -653,6 +746,7 @@ progressbar.quiet-progress > trough > progress {
   border-radius: 2px;
   background-image: none;
   background-color: @qw_accent_light;
+  border: none;
 }
 
 window.theme-dark progressbar.quiet-progress.progress-active > trough > progress {
@@ -821,8 +915,7 @@ window.theme-dark .row-meta {
   color: @qw_accent_light;
 }
 
-window.theme-dark .row-status-active,
-.theme-dark .row-status-active {
+window.theme-dark .row-status-active {
   color: @qw_accent_dark;
 }
 
@@ -830,8 +923,7 @@ window.theme-dark .row-status-active,
   color: @qw_success_light;
 }
 
-window.theme-dark .row-status-done,
-.theme-dark .row-status-done {
+window.theme-dark .row-status-done {
   color: @qw_success_dark;
 }
 
@@ -839,8 +931,7 @@ window.theme-dark .row-status-done,
   color: @qw_warning_light;
 }
 
-window.theme-dark .row-status-warning,
-.theme-dark .row-status-warning {
+window.theme-dark .row-status-warning {
   color: @qw_warning_dark;
 }
 
@@ -848,8 +939,7 @@ window.theme-dark .row-status-warning,
   color: @qw_danger_light;
 }
 
-window.theme-dark .row-status-error,
-.theme-dark .row-status-error {
+window.theme-dark .row-status-error {
   color: @qw_danger_dark;
 }
 
@@ -857,8 +947,7 @@ window.theme-dark .row-status-error,
   color: @qw_text_secondary_light;
 }
 
-window.theme-dark .row-status-muted,
-.theme-dark .row-status-muted {
+window.theme-dark .row-status-muted {
   color: @qw_text_secondary_dark;
 }
 
@@ -878,6 +967,10 @@ button.row-action-btn {
   min-height: 26px;
   padding: 4px;
   border-radius: 6px;
+  border: none;
+  box-shadow: none;
+  background-color: transparent;
+  background-image: none;
   color: @qw_text_tertiary_light;
   transition: background-color 140ms ease-out, color 140ms ease-out;
 }
@@ -900,6 +993,7 @@ window.theme-dark button.row-action-btn:hover {
 progressbar.row-progress > trough {
   min-height: 2px;
   border-radius: 1px;
+  border: none;
   background-color: rgba(0, 0, 0, 0.08);
 }
 
@@ -910,6 +1004,7 @@ window.theme-dark progressbar.row-progress > trough {
 progressbar.row-progress > trough > progress {
   min-height: 2px;
   border-radius: 1px;
+  border: none;
   background-image: none;
   background-color: @qw_accent_light;
 }
@@ -919,12 +1014,84 @@ window.theme-dark progressbar.row-progress > trough > progress {
 }
 
 /* ============================================================================
-   8. Preferences Dialog (Tools Rows)
+   8. Pure-GTK4 Preferences Window (General + Tools)
    ============================================================================ */
 
-.tool-path-row .subtitle {
+headerbar.prefs-header {
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  background-color: @qw_primary_light;
+  background-image: none;
+  box-shadow: none;
+}
+
+window.theme-dark headerbar.prefs-header {
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+  background-color: @qw_primary_dark;
+}
+
+.prefs-group-title {
+  font-size: 0.90em;
+  font-weight: 600;
+}
+
+list.prefs-group {
+  border-radius: 8px;
+  border: 1px solid rgba(0, 0, 0, 0.09);
+  background-color: @qw_sidebar_light;
+}
+
+window.theme-dark list.prefs-group {
+  border-color: rgba(255, 255, 255, 0.09);
+  background-color: @qw_input_dark;
+}
+
+list.prefs-group > row.prefs-row {
+  padding: 12px 14px;
+  background-color: transparent;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.07);
+}
+
+window.theme-dark list.prefs-group > row.prefs-row {
+  border-bottom-color: rgba(255, 255, 255, 0.07);
+}
+
+list.prefs-group > row.prefs-row:last-child {
+  border-bottom: none;
+}
+
+.prefs-row-title {
+  font-size: 0.94em;
+  font-weight: 500;
+}
+
+.prefs-row-subtitle {
+  font-size: 0.83em;
+  color: @qw_text_secondary_light;
+}
+
+window.theme-dark .prefs-row-subtitle {
+  color: @qw_text_secondary_dark;
+}
+
+/* Prevent theme `list row` selectors (such as Breeze-GTK's `list row { background: @theme_base_color_breeze; }`)
+ * from painting a dark rectangle behind the selected item label (`row`) inside `Gtk.DropDown` buttons
+ * nested within `Gtk.ListBox` preference groups. */
+dropdown > button row,
+dropdown > button row:hover,
+dropdown > button row:backdrop,
+list dropdown > button row,
+list dropdown > button row:hover,
+list dropdown > button row:backdrop {
+  background-color: transparent;
+  background-image: none;
+  padding: 0;
+  border: none;
+  box-shadow: none;
+}
+
+.tool-path-text {
   font-family: monospace;
-  font-size: 0.84em;
+  font-size: 0.82em;
 }
 
 .pref-version-text {
@@ -936,7 +1103,7 @@ window.theme-dark progressbar.row-progress > trough > progress {
   color: @qw_success_light;
 }
 
-.theme-dark .tool-status-ok {
+window.theme-dark .tool-status-ok {
   color: @qw_success_dark;
 }
 
@@ -944,13 +1111,324 @@ window.theme-dark progressbar.row-progress > trough > progress {
   color: @qw_warning_light;
 }
 
-.theme-dark .tool-status-missing {
+window.theme-dark .tool-status-missing {
   color: @qw_warning_dark;
 }
 
 /* ============================================================================
-   9. Reduced Motion Safeguard (`gtk-enable-animations = false`)
+   9. Desktop Environment Adaptive Profiles & Native GTK4 Theme Integration
    ============================================================================ */
+
+/* KDE Plasma (Breeze-aligned sharper radii & crisp control chrome) */
+window.de-kde .quiet-segmented {
+  border-radius: 5px;
+  padding: 2px;
+}
+
+window.de-kde .quiet-segmented button.quiet-segment {
+  border-radius: 4px;
+}
+
+window.de-kde .url-well {
+  border-radius: 5px;
+}
+
+window.de-kde button.matte-cta {
+  border-radius: 5px;
+}
+
+window.de-kde button.matte-cta-sm,
+window.de-kde button.header-icon-btn,
+window.de-kde button.quiet-text-btn,
+window.de-kde button.inline-url-btn,
+window.de-kde button.inline-paste-btn,
+window.de-kde button.row-action-btn,
+window.de-kde .quiet-error-notice,
+window.de-kde .log-scroll,
+window.de-kde list.prefs-group {
+  border-radius: 5px;
+}
+
+window.de-kde label.toast-pill {
+  border-radius: 6px;
+}
+
+/* Traditional Desktops (XFCE / Cinnamon / MATE / LXQt / COSMIC) */
+window.de-traditional .quiet-segmented,
+window.de-traditional .url-well,
+window.de-traditional button.matte-cta,
+window.de-traditional .quiet-error-notice,
+window.de-traditional .log-scroll,
+window.de-traditional list.prefs-group {
+  border-radius: 6px;
+}
+
+window.de-traditional .quiet-segmented button.quiet-segment,
+window.de-traditional button.matte-cta-sm {
+  border-radius: 4px;
+}
+
+/* Tiling WMs (Hyprland / Sway / i3 / niri) — compact crisp geometry */
+window.de-tiling .quiet-segmented,
+window.de-tiling .url-well,
+window.de-tiling button.matte-cta,
+window.de-tiling .quiet-error-notice,
+window.de-tiling .log-scroll,
+window.de-tiling list.prefs-group {
+  border-radius: 4px;
+}
+
+window.de-tiling .quiet-segmented button.quiet-segment,
+window.de-tiling button.matte-cta-sm {
+  border-radius: 3px;
+}
+
+window.de-tiling headerbar.ssd-toolbar {
+  min-height: 34px;
+}
+
+/* Native GTK4 theme surface inheritance for non-GNOME desktops when the app matches the OS
+ * Light/Dark mode (adopts Breeze-GTK on KDE Plasma, Mint-Y on Cinnamon, Greybird on XFCE, etc.).
+ * When the user toggles the app to the opposite mode of the OS, `.theme-follows-system` is
+ * removed so our self-contained Light/Dark palette stays guaranteed WCAG AA readable. */
+window.theme-follows-system,
+window.theme-follows-system .primary-pane,
+window.theme-follows-system headerbar.quiet-header,
+window.theme-follows-system headerbar.prefs-header {
+  background-color: @theme_bg_color;
+  color: @theme_fg_color;
+}
+
+window.theme-follows-system .sidebar-pane,
+window.theme-follows-system .url-well,
+window.theme-follows-system .log-scroll,
+window.theme-follows-system textview.log-view,
+window.theme-follows-system textview.log-view text,
+window.theme-follows-system list.prefs-group {
+  background-color: @theme_base_color;
+  color: @theme_fg_color;
+}
+
+window.theme-follows-system headerbar.quiet-header,
+window.theme-follows-system headerbar.prefs-header {
+  border-bottom-color: alpha(@borders, 0.55);
+}
+
+window.theme-follows-system .sidebar-pane {
+  border-left-color: alpha(@borders, 0.55);
+}
+
+window.theme-follows-system separator.section-hairline {
+  background-color: alpha(@borders, 0.50);
+}
+
+window.theme-follows-system .url-well {
+  border-color: alpha(@borders, 0.85);
+}
+
+window.theme-follows-system list.prefs-group {
+  border-color: alpha(@borders, 0.65);
+}
+
+window.theme-follows-system list.prefs-group > row.prefs-row {
+  border-bottom-color: alpha(@borders, 0.45);
+}
+
+window.theme-follows-system .quiet-segmented {
+  background-color: alpha(@theme_fg_color, 0.06);
+  border: 1px solid alpha(@borders, 0.40);
+}
+
+window.theme-follows-system .quiet-segmented button.quiet-segment:checked {
+  background-color: @theme_base_color;
+  color: @theme_fg_color;
+  border-color: alpha(@borders, 0.70);
+}
+
+window.theme-follows-system .quiet-expander-body {
+  border-left-color: alpha(@borders, 0.65);
+}
+
+window.theme-follows-system row.queue-row {
+  border-bottom-color: alpha(@borders, 0.35);
+}
+
+window.theme-follows-system checkbutton.quiet-check {
+  color: @theme_fg_color;
+}
+
+window.theme-follows-system button.quiet-filter-tab:checked {
+  color: @theme_fg_color;
+  border-bottom-color: @theme_fg_color;
+}
+
+window.theme-follows-system entry.url-entry {
+  color: @theme_fg_color;
+  caret-color: @theme_fg_color;
+}
+
+window.theme-follows-system entry.quiet-path-entry:focus-within {
+  background-color: @theme_base_color;
+  color: @theme_fg_color;
+}
+
+/* Explicit contrast safeguard when forcing Light on a Dark OS (or Dark on a Light OS) so
+ * desktop theme overrides such as `~/.config/gtk-4.0/colors.css` never render dark-on-dark
+ * or white-on-white inside native checkboxes, switches, dropdowns, spinbuttons, or popovers. */
+window.theme-light:not(.theme-follows-system) checkbutton > check {
+  background-color: @qw_input_light;
+  background-image: none;
+  border: 1px solid rgba(0, 0, 0, 0.26);
+  color: @qw_text_primary_light;
+  -gtk-icon-palette: fg #FFFFFF;
+}
+
+window.theme-light:not(.theme-follows-system) checkbutton > check:hover {
+  border-color: @qw_accent_light;
+}
+
+window.theme-light:not(.theme-follows-system) checkbutton > check:checked {
+  background-color: @qw_accent_light;
+  border-color: @qw_accent_light;
+  color: #FFFFFF;
+  -gtk-icon-palette: fg #FFFFFF;
+}
+
+window.theme-dark:not(.theme-follows-system) checkbutton > check {
+  background-color: @qw_input_dark;
+  background-image: none;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: @qw_text_primary_dark;
+  -gtk-icon-palette: fg #111214;
+}
+
+window.theme-dark:not(.theme-follows-system) checkbutton > check:hover {
+  border-color: @qw_accent_dark;
+}
+
+window.theme-dark:not(.theme-follows-system) checkbutton > check:checked {
+  background-color: @qw_accent_dark;
+  border-color: @qw_accent_dark;
+  color: #111214;
+  -gtk-icon-palette: fg #111214;
+}
+
+window.theme-light:not(.theme-follows-system) switch {
+  background-color: rgba(0, 0, 0, 0.10);
+  border-color: rgba(0, 0, 0, 0.22);
+}
+
+window.theme-light:not(.theme-follows-system) switch:checked {
+  background-color: alpha(@qw_accent_light, 0.30);
+  border-color: @qw_accent_light;
+}
+
+window.theme-light:not(.theme-follows-system) switch > slider {
+  background-color: #FFFFFF;
+  background-image: none;
+  border-color: rgba(0, 0, 0, 0.24);
+}
+
+window.theme-dark:not(.theme-follows-system) switch {
+  background-color: rgba(255, 255, 255, 0.10);
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+window.theme-dark:not(.theme-follows-system) switch:checked {
+  background-color: alpha(@qw_accent_dark, 0.30);
+  border-color: @qw_accent_dark;
+}
+
+window.theme-dark:not(.theme-follows-system) switch > slider {
+  background-color: @qw_control_active_dark;
+  background-image: none;
+  border-color: rgba(255, 255, 255, 0.26);
+}
+
+window.theme-light:not(.theme-follows-system) dropdown > button,
+window.theme-light:not(.theme-follows-system) spinbutton,
+window.theme-light:not(.theme-follows-system) stackswitcher > button {
+  background-color: @qw_input_light;
+  background-image: none;
+  color: @qw_text_primary_light;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+}
+
+window.theme-light:not(.theme-follows-system) popover > contents {
+  background-color: @qw_input_light;
+  color: @qw_text_primary_light;
+  border-color: rgba(0, 0, 0, 0.14);
+}
+
+window.theme-light:not(.theme-follows-system) popover listview,
+window.theme-light:not(.theme-follows-system) popover listview > row {
+  background-color: transparent;
+  color: @qw_text_primary_light;
+}
+
+window.theme-light:not(.theme-follows-system) stackswitcher > button:checked {
+  background-color: @qw_control_light;
+  color: @qw_text_primary_light;
+  font-weight: 600;
+}
+
+window.theme-dark:not(.theme-follows-system) dropdown > button,
+window.theme-dark:not(.theme-follows-system) spinbutton,
+window.theme-dark:not(.theme-follows-system) stackswitcher > button {
+  background-color: @qw_input_dark;
+  background-image: none;
+  color: @qw_text_primary_dark;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+window.theme-dark:not(.theme-follows-system) popover > contents {
+  background-color: @qw_input_dark;
+  color: @qw_text_primary_dark;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+window.theme-dark:not(.theme-follows-system) popover listview,
+window.theme-dark:not(.theme-follows-system) popover listview > row {
+  background-color: transparent;
+  color: @qw_text_primary_dark;
+}
+
+window.theme-dark:not(.theme-follows-system) stackswitcher > button:checked {
+  background-color: @qw_control_active_dark;
+  color: @qw_text_primary_dark;
+  font-weight: 600;
+}
+
+/* ============================================================================
+   10. High Contrast & Reduced Motion Safeguards
+   ============================================================================ */
+
+window.high-contrast,
+window.high-contrast .primary-pane,
+window.high-contrast .sidebar-pane,
+window.high-contrast headerbar.quiet-header,
+window.high-contrast headerbar.prefs-header {
+  background-color: @theme_bg_color;
+  color: @theme_fg_color;
+}
+
+window.high-contrast .sidebar-pane {
+  border-left-color: alpha(@theme_fg_color, 0.45);
+}
+
+window.high-contrast headerbar.quiet-header,
+window.high-contrast headerbar.prefs-header {
+  border-bottom-color: alpha(@theme_fg_color, 0.45);
+}
+
+window.high-contrast separator.section-hairline {
+  background-color: alpha(@theme_fg_color, 0.45);
+}
+
+window.high-contrast .url-well,
+window.high-contrast list.prefs-group {
+  border-color: alpha(@theme_fg_color, 0.60);
+}
 
 window.reduced-motion,
 window.reduced-motion * {

@@ -1,31 +1,40 @@
-//! Main `AdwApplicationWindow` orchestrator wiring the Quiet Workbench Blueprint template,
-//! logo-free pinned header bar, collapsible `AdwOverlaySplitView` Downloads sidebar,
-//! theme/high-contrast/reduced-motion CSS classes (`adw::StyleManager`), drag-and-drop URL
-//! capture (`gtk::DropTarget`), keyboard actions, toasts, notifications, and sub-panels.
+//! Main `gtk::ApplicationWindow` orchestrator wiring the Quiet Workbench Blueprint template,
+//! DE-adaptive window chrome (GNOME CSD `HeaderBar` vs KDE/XFCE/Cinnamon/Tiling SSD toolbar),
+//! pure-GTK4 responsive inline/overlay Downloads sidebar, `ClampBin` max-width centering,
+//! XDG Portal appearance & accent sync, transient toast pill, drag-and-drop URL capture,
+//! keyboard shortcuts, desktop notifications, and sub-panels.
 
 use std::cell::Cell;
 use std::rc::Rc;
+use std::time::Duration;
 
-use adw::prelude::*;
-use downloader_core::{DownloadTarget, ThemePreference};
+use downloader_core::DownloadTarget;
+use gtk::prelude::*;
 use gtk::{
-    accessible, gdk, gio, glib, Builder, Button, DropTarget, Label, Settings, Spinner, ToggleButton,
+    accessible, gdk, gio, glib, Application, ApplicationWindow, Builder, Button, DropTarget,
+    EventControllerKey, GestureClick, HeaderBar, Label, Revealer, ScrolledWindow, Spinner,
+    ToggleButton,
 };
 
+use crate::platform::desktop::{apply_appearance_classes, AppearanceMonitor};
 use crate::platform::notifications::notify_job_finished;
+use crate::state::desktop::{
+    auto_sidebar_open_on_width_change, should_use_overlay_sidebar, DesktopEnvironment,
+};
 use crate::state::model::{
     extract_dropped_url, theme_icon_name, theme_tooltip, UiModel, RESOURCE_PREFIX,
 };
 use crate::state::store::DownloaderStore;
 use crate::ui::activity_log::ActivityLogController;
 use crate::ui::advanced_cookies::AdvancedCookiesController;
+use crate::ui::clamp_bin::ClampBin;
 use crate::ui::hero_card::HeroCardController;
 use crate::ui::preferences_dialog::present_preferences_dialog;
 use crate::ui::queue_section::QueueSectionController;
 use crate::ui::status_card::StatusCardController;
 
 pub struct MainWindowController {
-    window: adw::ApplicationWindow,
+    window: ApplicationWindow,
     _hero: Rc<HeroCardController>,
     _advanced_cookies: Rc<AdvancedCookiesController>,
     _status: Rc<StatusCardController>,
@@ -33,21 +42,162 @@ pub struct MainWindowController {
     _activity_log: Rc<ActivityLogController>,
 }
 
+/// Manages the responsive pure-GTK4 Downloads sidebar: inline side-by-side at widths `>= 820px`,
+/// or a dismissible right overlay drawer with dimmed backdrop at widths `< 820px`.
+struct SidebarHost {
+    inline_revealer: Revealer,
+    overlay_layer: gtk::Box,
+    overlay_revealer: Revealer,
+    queue_rail: gtk::Box,
+    is_open: Cell<bool>,
+    is_overlay: Cell<bool>,
+    reduced_motion: Cell<bool>,
+}
+
+impl SidebarHost {
+    fn sync(&self, open: bool, overlay: bool, reduced_motion: bool) {
+        self.is_open.set(open);
+        self.is_overlay.set(overlay);
+        self.reduced_motion.set(reduced_motion);
+
+        let duration = if reduced_motion { 0 } else { 150 };
+        self.inline_revealer.set_transition_duration(duration);
+        self.overlay_revealer.set_transition_duration(duration);
+
+        if overlay {
+            // Move `queue_rail` into overlay revealer if currently mounted inline.
+            if self.inline_revealer.child().is_some() {
+                self.inline_revealer.set_reveal_child(false);
+                self.inline_revealer.set_child(gtk::Widget::NONE);
+            }
+            if self.overlay_revealer.child().is_none() {
+                self.overlay_revealer.set_child(Some(&self.queue_rail));
+            }
+            if open {
+                self.overlay_layer.set_visible(true);
+                self.overlay_revealer.set_reveal_child(true);
+            } else {
+                self.overlay_revealer.set_reveal_child(false);
+                if reduced_motion || !self.overlay_revealer.is_child_revealed() {
+                    self.overlay_layer.set_visible(false);
+                }
+            }
+        } else {
+            // Move `queue_rail` into inline revealer if currently mounted in overlay.
+            if self.overlay_revealer.child().is_some() {
+                self.overlay_revealer.set_reveal_child(false);
+                self.overlay_revealer.set_child(gtk::Widget::NONE);
+            }
+            self.overlay_layer.set_visible(false);
+            if self.inline_revealer.child().is_none() {
+                self.inline_revealer.set_child(Some(&self.queue_rail));
+            }
+            self.inline_revealer.set_reveal_child(open);
+        }
+    }
+
+    fn set_open(&self, open: bool) {
+        self.sync(open, self.is_overlay.get(), self.reduced_motion.get());
+    }
+
+    fn set_overlay_mode(&self, overlay: bool) {
+        if self.is_overlay.get() != overlay {
+            self.sync(self.is_open.get(), overlay, self.reduced_motion.get());
+        }
+    }
+
+    fn set_reduced_motion(&self, reduced: bool) {
+        if self.reduced_motion.get() != reduced {
+            self.sync(self.is_open.get(), self.is_overlay.get(), reduced);
+        }
+    }
+}
+
+/// Configure DE-adaptive window chrome on `main_window`.
+///
+/// - **GNOME**: detaches `header_bar` from `window_root_box`, enables CSD window buttons, and
+///   attaches it via `window.set_titlebar(Some(&header_bar))`.
+/// - **KDE Plasma / XFCE / Cinnamon / Tiling / Other**: leaves `window` undecorated by CSD so the
+///   compositor/WM draws a native SSD titlebar (or clean borderless tiling frame), keeps
+///   `header_bar` inside `window_root_box` as a slim `.ssd-toolbar` with title buttons hidden,
+///   and hides the redundant `"Dabbler"` brand label when an OS titlebar is present.
+pub fn configure_window_chrome(
+    window: &ApplicationWindow,
+    window_root_box: &gtk::Box,
+    header_bar: &HeaderBar,
+    brand_title_label: &Label,
+    de: DesktopEnvironment,
+) {
+    if de.use_csd() {
+        if header_bar
+            .parent()
+            .is_some_and(|p| p == *window_root_box.upcast_ref::<gtk::Widget>())
+        {
+            window_root_box.remove(header_bar);
+        }
+        header_bar.set_show_title_buttons(true);
+        header_bar.remove_css_class("ssd-toolbar");
+        window.set_titlebar(Some(header_bar));
+    } else {
+        window.set_titlebar(gtk::Widget::NONE);
+        header_bar.set_show_title_buttons(false);
+        header_bar.add_css_class("ssd-toolbar");
+        if header_bar.parent().is_none() {
+            window_root_box.prepend(header_bar);
+        }
+    }
+    brand_title_label.set_visible(de.show_window_brand_title());
+}
+
 impl MainWindowController {
-    pub fn new(app: &adw::Application, store: Rc<DownloaderStore>) -> Rc<Self> {
+    pub fn new(
+        app: &Application,
+        store: Rc<DownloaderStore>,
+        appearance: Rc<AppearanceMonitor>,
+    ) -> Rc<Self> {
         let builder = Builder::from_resource(&format!("{RESOURCE_PREFIX}/ui/window.ui"));
 
-        let window: adw::ApplicationWindow = builder
+        let window: ApplicationWindow = builder
             .object("main_window")
             .expect("window.ui missing `main_window`");
         window.set_application(Some(app));
 
-        let toast_overlay: adw::ToastOverlay = builder
-            .object("toast_overlay")
-            .expect("window.ui missing `toast_overlay`");
-        let downloads_split_view: adw::OverlaySplitView = builder
-            .object("downloads_split_view")
-            .expect("window.ui missing `downloads_split_view`");
+        let window_root_box: gtk::Box = builder
+            .object("window_root_box")
+            .expect("window.ui missing `window_root_box`");
+        let header_bar: HeaderBar = builder
+            .object("header_bar")
+            .expect("window.ui missing `header_bar`");
+        let brand_title_label: Label = builder
+            .object("brand_title_label")
+            .expect("window.ui missing `brand_title_label`");
+        let left_pane_scroll: ScrolledWindow = builder
+            .object("left_pane_scroll")
+            .expect("window.ui missing `left_pane_scroll`");
+        let left_stage: gtk::Box = builder
+            .object("left_stage")
+            .expect("window.ui missing `left_stage`");
+        let inline_sidebar_revealer: Revealer = builder
+            .object("inline_sidebar_revealer")
+            .expect("window.ui missing `inline_sidebar_revealer`");
+        let overlay_drawer_layer: gtk::Box = builder
+            .object("overlay_drawer_layer")
+            .expect("window.ui missing `overlay_drawer_layer`");
+        let overlay_backdrop: gtk::Box = builder
+            .object("overlay_backdrop")
+            .expect("window.ui missing `overlay_backdrop`");
+        let overlay_sidebar_revealer: Revealer = builder
+            .object("overlay_sidebar_revealer")
+            .expect("window.ui missing `overlay_sidebar_revealer`");
+        let queue_rail: gtk::Box = builder
+            .object("queue_rail")
+            .expect("window.ui missing `queue_rail`");
+        let toast_revealer: Revealer = builder
+            .object("toast_revealer")
+            .expect("window.ui missing `toast_revealer`");
+        let toast_label: Label = builder
+            .object("toast_label")
+            .expect("window.ui missing `toast_label`");
         let sidebar_toggle_button: ToggleButton = builder
             .object("sidebar_toggle_button")
             .expect("window.ui missing `sidebar_toggle_button`");
@@ -73,45 +223,175 @@ impl MainWindowController {
             .object("preferences_button")
             .expect("window.ui missing `preferences_button`");
 
+        // 1. Center the main capture/status/log stage to at most 660px using pure-GTK4 ClampBin.
+        left_pane_scroll.set_child(gtk::Widget::NONE);
+        let clamp = ClampBin::new(660);
+        clamp.set_child(Some(&left_stage));
+        left_pane_scroll.set_child(Some(&clamp));
+
+        // 2. Configure DE-adaptive window chrome (GNOME CSD vs KDE/Traditional/Tiling SSD).
+        configure_window_chrome(
+            &window,
+            &window_root_box,
+            &header_bar,
+            &brand_title_label,
+            appearance.desktop_env(),
+        );
+
         sidebar_toggle_button
             .update_property(&[accessible::Property::Label("Toggle Downloads Sidebar")]);
         preferences_button.update_property(&[accessible::Property::Label("Preferences")]);
 
-        // Keep GTK 4.14-safe `.theme-dark`/`.theme-light`, `.high-contrast`, and `.reduced-motion`
-        // classes synchronized with `adw::StyleManager` and GTK settings.
-        let style_manager = adw::StyleManager::default();
-        sync_window_appearance_classes(&window, &style_manager);
+        // 3. Responsive inline / overlay Downloads sidebar host.
+        let initial_overlay = should_use_overlay_sidebar(window.default_width());
+        let sidebar_host = Rc::new(SidebarHost {
+            inline_revealer: inline_sidebar_revealer,
+            overlay_layer: overlay_drawer_layer,
+            overlay_revealer: overlay_sidebar_revealer,
+            queue_rail,
+            is_open: Cell::new(false),
+            is_overlay: Cell::new(initial_overlay),
+            reduced_motion: Cell::new(appearance.state().reduced_motion),
+        });
+        sidebar_host.sync(false, initial_overlay, appearance.state().reduced_motion);
+
+        // Hide the overlay backdrop layer once the overlay slide-out finishes.
+        {
+            let host = Rc::clone(&sidebar_host);
+            sidebar_host
+                .overlay_revealer
+                .connect_child_revealed_notify(move |rev| {
+                    if !rev.is_child_revealed() && !rev.reveals_child() {
+                        host.overlay_layer.set_visible(false);
+                    }
+                });
+        }
+
+        let user_toggled_sidebar = Rc::new(Cell::new(false));
+        let last_layout_width: Rc<Cell<Option<i32>>> = Rc::new(Cell::new(None));
+        let pending_layout_width: Rc<Cell<i32>> = Rc::new(Cell::new(0));
+        let layout_idle_scheduled: Rc<Cell<bool>> = Rc::new(Cell::new(false));
+
+        // Clicking the dimmed backdrop dismisses the narrow-window overlay sidebar.
+        {
+            let store = Rc::clone(&store);
+            let user_toggled = Rc::clone(&user_toggled_sidebar);
+            let click = GestureClick::new();
+            click.connect_released(move |_, _, _, _| {
+                user_toggled.set(true);
+                store.set_downloads_sidebar_open(false);
+            });
+            overlay_backdrop.add_controller(click);
+        }
+
+        // Pressing Escape dismisses the overlay sidebar when open.
+        {
+            let store = Rc::clone(&store);
+            let host = Rc::clone(&sidebar_host);
+            let user_toggled = Rc::clone(&user_toggled_sidebar);
+            let key_ctrl = EventControllerKey::new();
+            key_ctrl.connect_key_pressed(move |_, key, _, _| {
+                if key == gdk::Key::Escape && host.is_open.get() && host.is_overlay.get() {
+                    user_toggled.set(true);
+                    store.set_downloads_sidebar_open(false);
+                    return glib::Propagation::Stop;
+                }
+                glib::Propagation::Proceed
+            });
+            window.add_controller(key_ctrl);
+        }
+
+        // Track logical window width changes via `GdkSurface::layout` to switch between inline
+        // (`>= 820px`) and overlay (`< 820px`) sidebar modes and auto-open/auto-collapse across
+        // the breakpoint (deferred to idle so reparenting never occurs mid-layout).
+        {
+            let host = Rc::clone(&sidebar_host);
+            let store = Rc::clone(&store);
+            let user_toggled = Rc::clone(&user_toggled_sidebar);
+            let last_width = Rc::clone(&last_layout_width);
+            let pending_width = Rc::clone(&pending_layout_width);
+            let scheduled = Rc::clone(&layout_idle_scheduled);
+            window.connect_realize(move |win| {
+                if let Some(surface) = win.surface() {
+                    let host = Rc::clone(&host);
+                    let store = Rc::clone(&store);
+                    let user_toggled = Rc::clone(&user_toggled);
+                    let last_width = Rc::clone(&last_width);
+                    let pending_width = Rc::clone(&pending_width);
+                    let scheduled = Rc::clone(&scheduled);
+                    surface.connect_layout(move |_, width, _| {
+                        if width <= 0 {
+                            return;
+                        }
+                        pending_width.set(width);
+                        if scheduled.replace(true) {
+                            return;
+                        }
+                        let host = Rc::clone(&host);
+                        let store = Rc::clone(&store);
+                        let user_toggled = Rc::clone(&user_toggled);
+                        let last_width = Rc::clone(&last_width);
+                        let pending_width = Rc::clone(&pending_width);
+                        let scheduled = Rc::clone(&scheduled);
+                        glib::idle_add_local_once(move || {
+                            scheduled.set(false);
+                            let w = pending_width.get();
+                            if w <= 0 {
+                                return;
+                            }
+                            let prev = last_width.replace(Some(w));
+                            host.set_overlay_mode(should_use_overlay_sidebar(w));
+                            if let Some(auto_open) =
+                                auto_sidebar_open_on_width_change(prev, w, user_toggled.get())
+                            {
+                                store.set_downloads_sidebar_open(auto_open);
+                            }
+                        });
+                    });
+                }
+            });
+        }
+
+        // 4. Sync DE classes, Light/Dark, High Contrast, Reduced Motion & theme toggle icon.
         {
             let window_weak = window.downgrade();
             let theme_button = theme_button.clone();
-            style_manager.connect_dark_notify(move |mgr| {
-                if let Some(win) = window_weak.upgrade() {
-                    sync_window_appearance_classes(&win, mgr);
-                }
-                // `System` preference follows the OS live, so keep the sun/moon in step.
-                sync_theme_button(&theme_button, mgr.is_dark());
-            });
-        }
-        {
-            let window_weak = window.downgrade();
-            style_manager.connect_high_contrast_notify(move |mgr| {
-                if let Some(win) = window_weak.upgrade() {
-                    sync_window_appearance_classes(&win, mgr);
-                }
+            let host = Rc::clone(&sidebar_host);
+            let toast_revealer = toast_revealer.clone();
+            appearance.subscribe_while(move |state| {
+                let Some(win) = window_weak.upgrade() else {
+                    return false;
+                };
+                apply_appearance_classes(&win, state);
+                sync_theme_button(&theme_button, state.is_dark);
+                host.set_reduced_motion(state.reduced_motion);
+                toast_revealer.set_transition_duration(if state.reduced_motion { 0 } else { 150 });
+                true
             });
         }
 
-        // Toast notifications via `AdwToastOverlay`.
+        // 5. Pure-GTK4 transient toast pill (`toast_revealer` + 3s auto-hide timer).
         {
-            let toast_overlay = toast_overlay.clone();
+            let toast_revealer = toast_revealer.clone();
+            let toast_label = toast_label.clone();
+            let generation = Rc::new(Cell::new(0u64));
             store.set_toast_handler(move |message| {
-                let toast = adw::Toast::new(message);
-                toast.set_timeout(3);
-                toast_overlay.add_toast(toast);
+                let next_gen = generation.get().wrapping_add(1);
+                generation.set(next_gen);
+                toast_label.set_label(message);
+                toast_revealer.set_reveal_child(true);
+
+                let rev = toast_revealer.clone();
+                let gen_ref = Rc::clone(&generation);
+                glib::timeout_add_local_once(Duration::from_secs(3), move || {
+                    if gen_ref.get() == next_gen {
+                        rev.set_reveal_child(false);
+                    }
+                });
             });
         }
 
-        // Desktop notifications when a download completes or fails in background.
+        // 6. Desktop notifications when a download completes or fails in background.
         {
             let app = app.clone();
             let window = window.clone();
@@ -122,22 +402,15 @@ impl MainWindowController {
 
         let syncing_sidebar = Rc::new(Cell::new(false));
 
-        // Bidirectional sync between `sidebar_toggle_button`, `downloads_split_view`, and store.
+        // Sidebar toggle button -> store.
         {
             let store = Rc::clone(&store);
             let syncing_sidebar = Rc::clone(&syncing_sidebar);
+            let user_toggled = Rc::clone(&user_toggled_sidebar);
             sidebar_toggle_button.connect_toggled(move |btn| {
                 if !syncing_sidebar.get() {
+                    user_toggled.set(true);
                     store.set_downloads_sidebar_open(btn.is_active());
-                }
-            });
-        }
-        {
-            let store = Rc::clone(&store);
-            let syncing_sidebar = Rc::clone(&syncing_sidebar);
-            downloads_split_view.connect_show_sidebar_notify(move |split| {
-                if !syncing_sidebar.get() {
-                    store.set_downloads_sidebar_open(split.shows_sidebar());
                 }
             });
         }
@@ -146,15 +419,17 @@ impl MainWindowController {
         {
             let window = window.clone();
             let store = Rc::clone(&store);
+            let appearance = Rc::clone(&appearance);
             tool_status_button.connect_clicked(move |_| {
-                present_preferences_dialog(&window, Rc::clone(&store), Some("tools"));
+                present_preferences_dialog(&window, Rc::clone(&store), &appearance, Some("tools"));
             });
         }
 
         {
             let store = Rc::clone(&store);
+            let appearance = Rc::clone(&appearance);
             theme_button.connect_clicked(move |_| {
-                store.toggle_theme(adw::StyleManager::default().is_dark());
+                store.toggle_theme(appearance.state().is_dark);
             });
         }
 
@@ -163,15 +438,16 @@ impl MainWindowController {
         let advanced_cookies = AdvancedCookiesController::new(&builder, &window, Rc::clone(&store));
         let status = StatusCardController::new(&builder, &window, Rc::clone(&store));
         let queue = QueueSectionController::new(&builder, &window, Rc::clone(&store));
-        let activity_log = ActivityLogController::new(&builder, Rc::clone(&store));
+        let activity_log = ActivityLogController::new(&builder, Rc::clone(&store), &appearance);
 
         // Drag-and-drop URL capture anywhere on the main window.
         install_url_drop_target(&window, Rc::clone(&store), Rc::clone(&hero));
 
-        // Subscribe header bar, collapsible sidebar & native theme manager to store updates.
+        // Subscribe header bar, collapsible sidebar & theme preference to store updates.
         {
+            let appearance = Rc::clone(&appearance);
+            let host = Rc::clone(&sidebar_host);
             let window_ref = window.clone();
-            let downloads_split_view = downloads_split_view.clone();
             let sidebar_toggle_button = sidebar_toggle_button.clone();
             let sidebar_active_count_label = sidebar_active_count_label.clone();
             let tool_status_button = tool_status_button.clone();
@@ -186,7 +462,8 @@ impl MainWindowController {
                 sync_header_and_theme(
                     model,
                     &window_ref,
-                    &downloads_split_view,
+                    &appearance,
+                    &host,
                     &sidebar_toggle_button,
                     &sidebar_active_count_label,
                     &tool_status_button,
@@ -204,8 +481,10 @@ impl MainWindowController {
             &window,
             app,
             Rc::clone(&store),
+            Rc::clone(&appearance),
             Rc::clone(&hero),
             Rc::clone(&activity_log),
+            Rc::clone(&user_toggled_sidebar),
         );
 
         Rc::new(Self {
@@ -222,7 +501,7 @@ impl MainWindowController {
         self.window.present();
     }
 
-    pub fn window(&self) -> &adw::ApplicationWindow {
+    pub fn window(&self) -> &ApplicationWindow {
         &self.window
     }
 }
@@ -234,36 +513,8 @@ fn sync_theme_button(theme_button: &Button, effective_is_dark: bool) {
     theme_button.update_property(&[accessible::Property::Label(tip)]);
 }
 
-fn sync_window_appearance_classes(
-    window: &adw::ApplicationWindow,
-    style_manager: &adw::StyleManager,
-) {
-    if style_manager.is_dark() {
-        window.remove_css_class("theme-light");
-        window.add_css_class("theme-dark");
-    } else {
-        window.remove_css_class("theme-dark");
-        window.add_css_class("theme-light");
-    }
-
-    if style_manager.is_high_contrast() {
-        window.add_css_class("high-contrast");
-    } else {
-        window.remove_css_class("high-contrast");
-    }
-
-    let animations_enabled = Settings::default()
-        .map(|s| s.is_gtk_enable_animations())
-        .unwrap_or(true);
-    if animations_enabled {
-        window.remove_css_class("reduced-motion");
-    } else {
-        window.add_css_class("reduced-motion");
-    }
-}
-
 fn install_url_drop_target(
-    window: &adw::ApplicationWindow,
+    window: &ApplicationWindow,
     store: Rc<DownloaderStore>,
     hero: Rc<HeroCardController>,
 ) {
@@ -305,8 +556,9 @@ fn install_url_drop_target(
 #[allow(clippy::too_many_arguments)]
 fn sync_header_and_theme(
     model: &UiModel,
-    window: &adw::ApplicationWindow,
-    downloads_split_view: &adw::OverlaySplitView,
+    window: &ApplicationWindow,
+    appearance: &Rc<AppearanceMonitor>,
+    sidebar_host: &Rc<SidebarHost>,
     sidebar_toggle_button: &ToggleButton,
     sidebar_active_count_label: &Label,
     tool_status_button: &Button,
@@ -315,24 +567,18 @@ fn sync_header_and_theme(
     tool_status_label: &Label,
     theme_button: &Button,
 ) {
-    // 1. Native Libadwaita color scheme sync (`System` / `Light` / `Dark`).
-    let style_manager = adw::StyleManager::default();
-    let scheme = match model.settings.theme {
-        ThemePreference::System => adw::ColorScheme::Default,
-        ThemePreference::Light => adw::ColorScheme::ForceLight,
-        ThemePreference::Dark => adw::ColorScheme::ForceDark,
-    };
-    if style_manager.color_scheme() != scheme {
-        style_manager.set_color_scheme(scheme);
-    }
-    sync_window_appearance_classes(window, &style_manager);
-
-    sync_theme_button(theme_button, style_manager.is_dark());
+    // 1. Sync user's saved theme preference (`System` / `Light` / `Dark`) with AppearanceMonitor.
+    appearance.set_theme_preference(model.settings.theme);
+    let state = appearance.state();
+    apply_appearance_classes(window, state);
+    sync_theme_button(theme_button, state.is_dark);
 
     // 2. Toggleable Downloads sidebar + quiet closed-sidebar active count.
-    if downloads_split_view.shows_sidebar() != model.downloads_sidebar_open {
-        downloads_split_view.set_show_sidebar(model.downloads_sidebar_open);
+    let current_width = window.width();
+    if current_width > 0 {
+        sidebar_host.set_overlay_mode(should_use_overlay_sidebar(current_width));
     }
+    sidebar_host.set_open(model.downloads_sidebar_open);
     if sidebar_toggle_button.is_active() != model.downloads_sidebar_open {
         sidebar_toggle_button.set_active(model.downloads_sidebar_open);
     }
@@ -368,11 +614,13 @@ fn sync_header_and_theme(
 }
 
 fn register_window_actions(
-    window: &adw::ApplicationWindow,
-    app: &adw::Application,
+    window: &ApplicationWindow,
+    app: &Application,
     store: Rc<DownloaderStore>,
+    appearance: Rc<AppearanceMonitor>,
     hero: Rc<HeroCardController>,
     activity_log: Rc<ActivityLogController>,
+    user_toggled_sidebar: Rc<Cell<bool>>,
 ) {
     // Ctrl+L: Focus URL input.
     {
@@ -427,8 +675,10 @@ fn register_window_actions(
     // Ctrl+Shift+D: Toggle Downloads sidebar.
     {
         let store = Rc::clone(&store);
+        let user_toggled = Rc::clone(&user_toggled_sidebar);
         let action = gio::SimpleAction::new("toggle-downloads-sidebar", None);
         action.connect_activate(move |_, _| {
+            user_toggled.set(true);
             store.toggle_downloads_sidebar();
         });
         window.add_action(&action);
@@ -444,13 +694,19 @@ fn register_window_actions(
         window.add_action(&action);
     }
 
-    // Ctrl+,: Open Preferences dialog.
+    // Ctrl+,: Open Preferences window.
     {
         let window_ref = window.clone();
         let store = Rc::clone(&store);
+        let appearance = Rc::clone(&appearance);
         let action = gio::SimpleAction::new("preferences", None);
         action.connect_activate(move |_, _| {
-            present_preferences_dialog(&window_ref, Rc::clone(&store), Some("general"));
+            present_preferences_dialog(
+                &window_ref,
+                Rc::clone(&store),
+                &appearance,
+                Some("general"),
+            );
         });
         window.add_action(&action);
     }
