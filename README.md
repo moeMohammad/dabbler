@@ -23,6 +23,20 @@ A fast, privacy-respecting, **truly native desktop downloader** for **YouTube** 
   - **Linux**: Native pure-GTK4 (`>= 4.14`) DE-adaptive + Blueprint in Rust (`apps/linux`), zero Libadwaita dependency — auto-detects GNOME (CSD header bar), KDE Plasma (native KWin SSD titlebar + Breeze-GTK surfaces + live Plasma accent), XFCE/Cinnamon/MATE (SSD + system GTK4 theme), and tiling WMs (borderless compact chrome), with responsive inline/overlay sidebar, XDG Desktop Portals, Reveal in Files, and Flatpak / AppImage / `.deb` / `.rpm`.
   - Multi-item download queue, instant job cancellation with clean temp cleanup, Light/Dark/System appearance, and self-updating `yt-dlp` sidecar.
 
+## Downloads & Releases
+
+Every `v*` tag (e.g. `v0.1.0`, or `v0.1.0-rc.1` for a pre-release) runs `.github/workflows/release.yml`, which builds all platforms and publishes a [GitHub Release](https://github.com/moeMohammad/dabbler/releases) with:
+
+| Platform | Asset |
+|---|---|
+| Windows x64 (installer) | `Dabbler-<version>-x64.exe` |
+| Windows x64 (portable) | `Dabbler-<version>-x64.zip` |
+| macOS Apple Silicon | `Dabbler-<version>-arm64.dmg` |
+| Linux x86_64 | `Dabbler-<version>-x86_64.AppImage` |
+| Checksums | `SHA256SUMS` |
+
+To cut a release, bump `[workspace.package].version` in `Cargo.toml` (the workflow fails if the tag doesn't match), commit, then `git tag v<version> && git push origin v<version>`. You can also re-run it for an existing tag from **Actions → Release → Run workflow**.
+
 ## Installing on macOS
 
 Dabbler's macOS builds are **not yet signed with an Apple Developer ID or notarized** (they are only ad-hoc signed), so Gatekeeper will block the first launch of the downloaded `.dmg` with a message such as *"Apple could not verify 'Dabbler' is free of malware"* or *"'Dabbler' is damaged and can't be opened"*. To open it:
@@ -37,7 +51,7 @@ If macOS instead reports that the app is *damaged*, remove the download quaranti
 xattr -dr com.apple.quarantine /Applications/Dabbler.app
 ```
 
-Only do this for builds downloaded from this repository's [GitHub Releases](https://github.com/moeMohammad/dabbler/releases) — verify the file against the published `SHA256SUMS.txt` first. You can also build and install from source with `./scripts/install-macos.sh`. The Windows installer is likewise unsigned, so SmartScreen may show *"Windows protected your PC"*; choose **More info → Run anyway**.
+Only do this for builds downloaded from this repository's [GitHub Releases](https://github.com/moeMohammad/dabbler/releases) — verify the file against the published `SHA256SUMS` first. You can also build and install from source with `./scripts/install-macos.sh`. The Windows installer is likewise unsigned, so SmartScreen may show *"Windows protected your PC"*; choose **More info → Run anyway**.
 
 ## Repository Structure
 

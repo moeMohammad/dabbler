@@ -171,8 +171,8 @@ public sealed class CoreEventBridge : DownloaderEventListener
 - **Browser Cookie Decryption (DPAPI / App-Bound Encryption)**: Modern Chrome and Edge on Windows encrypt cookies with App-Bound Encryption (`v20`) and exclusively lock the SQLite file while running. `downloader-core` detects these failures and surfaces clear guidance recommending **Firefox cookies** or Netscape `cookies.txt` (see [COOKIES_AND_AUTH.md](../specs/COOKIES_AND_AUTH.md)).
 - **Long Paths**: Enable `<longPathAware>true</longPathAware>` in `app.manifest` so long YouTube titles inside deep user folders don't hit the legacy 260-character `MAX_PATH` limit.
 - **Distribution Channels**:
-  1. **Inno Setup Installer (`Dabbler-Setup-x64.exe`)** — per-user install in `%LOCALAPPDATA%\Programs\Dabbler` (no UAC admin prompt needed!), Start Menu shortcut, clean uninstaller.
-  2. **Portable ZIP (`UniversalDownloader-win-x64.zip`)** — extract and run.
+  1. **Inno Setup Installer (`Dabbler-<version>-x64.exe`)** — per-user install in `%LOCALAPPDATA%\Programs\Dabbler` (no UAC admin prompt needed!), Start Menu shortcut, clean uninstaller.
+  2. **Portable ZIP (`Dabbler-<version>-x64.zip`)** — extract and run.
   3. **Winget manifest** (`winget install ...`) referencing the GitHub Release installer SHA-256.
 - **Code Signing**: Sign `UniversalDownloader.exe`, `downloader_ffi.dll`, and the Inno Setup installer with an Authenticode certificate (e.g., Azure Trusted Signing / EV cert) when releasing publicly to minimize SmartScreen warnings.
 

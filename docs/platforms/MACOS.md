@@ -11,7 +11,7 @@
 
 - **UI Framework**: **SwiftUI** (with minimal **AppKit** bridges for folder pickers, Reveal in Finder, Dock tile progress, and lifecycle hooks).
 - **Minimum OS**: **macOS 14.0 (Sonoma)** (enables native `@Observable`, modern `Settings` scene, `ContentUnavailableView`, and Swift concurrency ergonomics).
-- **Architectures**: Universal binary (`arm64` Apple Silicon + `x86_64` Intel).
+- **Architectures**: Release builds are **Apple Silicon (`arm64`) only**. `scripts/gen-swift-bindings.sh` / `install-macos.sh` still produce a universal local build when both `aarch64-apple-darwin` and `x86_64-apple-darwin` Rust targets are installed, but CI no longer ships an Intel binary.
 - **Core Bridge**: Local Swift Package `DownloaderCore` wrapping `DownloaderCoreFFI.xcframework` + UniFFI-generated Swift sources from `crates/downloader-ffi`.
 - **Distribution Model**: **Direct Distribution (Non-Sandboxed)** via `.dmg` and Homebrew Cask. Target is Developer ID signed & notarized; **current release builds are ad-hoc signed only** (no Developer ID certificate is configured), so users must approve the first launch via *System Settings → Privacy & Security → Open Anyway* or `xattr -dr com.apple.quarantine` (documented in `README.md`).
   - *Why not Mac App Store / App Sandbox?* App Sandbox strictly forbids spawning user-updated `yt-dlp` binaries and reading browser cookie databases (`~/Library/Application Support/Firefox/Profiles`, Chrome, Safari).
@@ -135,7 +135,7 @@ Sign inside-out before creating the `.dmg`:
 5. Submit via `xcrun notarytool submit ... --wait` and run `xcrun stapler staple`.
 
 ### 5.3 App Updates & Packaging
-- **Primary Distribution**: Universal `.dmg` attached to GitHub Releases. `.github/workflows/macos.yml` performs Developer ID signing & notarization only when the `MACOS_SIGNING_*` / `APPLE_*` secrets are configured; until then the `.dmg` ships ad-hoc signed and un-notarized.
+- **Primary Distribution**: Apple Silicon `Dabbler-<version>-arm64.dmg` attached to GitHub Releases (built on the arm64 `macos-15` runner with `ARCHS=arm64` and arm64-only sidecars from `fetch-sidecars.py --arch arm64`). `.github/workflows/macos.yml` performs Developer ID signing & notarization only when the `MACOS_SIGNING_*` / `APPLE_*` secrets are configured; until then the `.dmg` ships ad-hoc signed and un-notarized.
 - **Homebrew Cask**: `universal-downloader.rb` formula pointing to GitHub Release `.dmg` + SHA-256.
 - **In-App App Updates**: **Sparkle 2** (`appcast.xml` hosted on GitHub Releases) for main app UI/core updates — separate from `downloader-core`'s independent `yt-dlp` self-updater.
 

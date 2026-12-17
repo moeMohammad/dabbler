@@ -23,6 +23,11 @@ jobs:
       version: ${{ steps.ver.outputs.version }}
       prerelease: ${{ steps.ver.outputs.prerelease }}
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
       - name: Parse tag and version
         id: ver
         env:
@@ -30,6 +35,13 @@ jobs:
         run: |
           TAG="${INPUT_TAG}"
           VERSION="${TAG#v}"
+          # The Linux binary and the yt-dlp updater User-Agent read the version from
+          # Cargo, so the tag must match [workspace.package].version (pre-release suffix ignored).
+          CARGO_VERSION="$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)"
+          if [[ "${VERSION%%-*}" != "${CARGO_VERSION%%-*}" ]]; then
+            echo "::error::Tag ${TAG} does not match Cargo.toml workspace version ${CARGO_VERSION}. Bump Cargo.toml first."
+            exit 1
+          fi
           if [[ "${VERSION}" == *-* ]]; then
             PRERELEASE="true"
           else
@@ -44,6 +56,7 @@ jobs:
     uses: ./.github/workflows/macos.yml
     with:
       version: ${{ needs.prepare.outputs.version }}
+      ref: ${{ needs.prepare.outputs.tag }}
     secrets: inherit
 
   windows:
@@ -51,6 +64,7 @@ jobs:
     uses: ./.github/workflows/windows.yml
     with:
       version: ${{ needs.prepare.outputs.version }}
+      ref: ${{ needs.prepare.outputs.tag }}
     secrets: inherit
 
   linux:
@@ -58,6 +72,7 @@ jobs:
     uses: ./.github/workflows/linux.yml
     with:
       version: ${{ needs.prepare.outputs.version }}
+      ref: ${{ needs.prepare.outputs.tag }}
     secrets: inherit
 
   publish-release:
@@ -73,12 +88,29 @@ jobs:
           path: release-artifacts
           merge-multiple: true
 
-      - name: Generate SHA256SUMS.txt
+      - name: Generate SHA256SUMS
         working-directory: release-artifacts
         run: |
           ls -la
-          sha256sum * > SHA256SUMS.txt
-          cat SHA256SUMS.txt
+          sha256sum * > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Write release notes header
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          cat > release-notes.md <<EOF
+          ## Downloads
+
+          | Platform | File |
+          |---|---|
+          | Windows x64 (installer) | \`Dabbler-${VERSION}-x64.exe\` |
+          | Windows x64 (portable) | \`Dabbler-${VERSION}-x64.zip\` |
+          | macOS Apple Silicon | \`Dabbler-${VERSION}-arm64.dmg\` |
+          | Linux x86_64 | \`Dabbler-${VERSION}-x86_64.AppImage\` |
+
+          Builds are currently unsigned: see the README for the macOS Gatekeeper and Windows SmartScreen steps. Verify downloads against \`SHA256SUMS\`.
+          EOF
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
@@ -86,5 +118,7 @@ jobs:
           tag_name: ${{ needs.prepare.outputs.tag }}
           name: "Dabbler ${{ needs.prepare.outputs.tag }}"
           prerelease: ${{ needs.prepare.outputs.prerelease == 'true' }}
+          body_path: release-notes.md
           generate_release_notes: true
+          fail_on_unmatched_files: true
           files: release-artifacts/*

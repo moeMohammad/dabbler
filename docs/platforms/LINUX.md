@@ -162,6 +162,8 @@ Linux users expect clean distribution options. Each format has distinct trade-of
 | **Flatpak (Flathub-ready)** | GNOME / KDE / Fedora Silverblue / SteamOS / immutable distros | Uses Freedesktop/GNOME runtime + bundles `yt-dlp`, `ffmpeg`, `ffprobe` & `deno` in `/app/bin`; includes `--filesystem=xdg-config/gtk-4.0:ro` for KDE/system theme passthrough | Requires explicit read-only filesystem overrides in manifest (or user opt-in via Flatseal) for `~/.mozilla/firefox:ro`, `~/.config/mozilla/firefox:ro`, etc., plus always supports Netscape `cookies.txt` via XDG FileChooser Portal! |
 | **`.deb` / `.rpm` (Optional v1.1)** | Native distro package managers | Bundles `yt-dlp` + `deno` in `/usr/lib/dabbler/bin` and declares `libgtk-4-1 (>= 4.14)` & `ffmpeg` dependency (zero Libadwaita dependency) | **Full native access** to all browser profiles. |
 
+> **Current GitHub Releases**: `.github/workflows/release.yml` ships `Dabbler-<version>-x86_64.AppImage` (built by `.github/workflows/linux.yml` via `apps/linux/packaging/appimage/build-appimage.sh`). `aarch64` AppImages and Flatpak are not published yet.
+
 > **Recommendation for v1 Release**: Ship **AppImage** (zero sandbox friction for Firefox/Chromium cookies across every distro) **and** **Flatpak** (with read-only Firefox profile permission + GTK4 theme passthrough + documented Flatseal instructions for Chromium browsers in the UI help note).
 
 ---

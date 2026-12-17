@@ -21,6 +21,11 @@ on:
         required: false
         type: string
         default: "0.1.0"
+      ref:
+        description: "Git ref to build (release.yml passes the tag; empty = triggering ref)"
+        required: false
+        type: string
+        default: ""
   workflow_dispatch:
 
 permissions:
@@ -36,6 +41,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Determine version
         id: meta
@@ -108,7 +115,7 @@ jobs:
           ./apps/linux/packaging/appimage/build-appimage.sh
           mkdir -p dist
           cp apps/linux/target-appimage/Dabbler-x86_64.AppImage \
-            "dist/Dabbler-linux-x86_64-${{ steps.meta.outputs.version }}.AppImage"
+            "dist/Dabbler-${{ steps.meta.outputs.version }}-x86_64.AppImage"
           sha256sum dist/*.AppImage
 
       - name: Upload Linux AppImage artifact

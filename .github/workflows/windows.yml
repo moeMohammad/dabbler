@@ -23,6 +23,11 @@ on:
         required: false
         type: string
         default: "0.1.0"
+      ref:
+        description: "Git ref to build (release.yml passes the tag; empty = triggering ref)"
+        required: false
+        type: string
+        default: ""
   workflow_dispatch:
 
 permissions:
@@ -38,6 +43,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Determine version
         id: meta
@@ -109,7 +116,7 @@ jobs:
           $ver = "${{ steps.meta.outputs.version }}"
           $pubDir = "dist/publish-win-x64"
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          $zipPath = "dist/Dabbler-win-x64-$ver.zip"
+          $zipPath = "dist/Dabbler-$ver-x64.zip"
           Compress-Archive -Path "$pubDir/*" -DestinationPath $zipPath -Force
           Get-FileHash -Algorithm SHA256 $zipPath
 
@@ -137,8 +144,8 @@ jobs:
             "/DPublishDir=$pubDir" `
             "apps/windows/installer/UniversalDownloader.iss"
 
-          Copy-Item "apps/windows/installer/Output/Dabbler-Setup-x64-*.exe" -Destination "dist/"
-          Get-FileHash -Algorithm SHA256 dist/Dabbler-Setup-x64-*.exe
+          Copy-Item "apps/windows/installer/Output/Dabbler-$ver-x64.exe" -Destination "dist/"
+          Get-FileHash -Algorithm SHA256 "dist/Dabbler-$ver-x64.exe"
 
       - name: Upload Windows artifacts (Installer & Portable ZIP)
         uses: actions/upload-artifact@v4
