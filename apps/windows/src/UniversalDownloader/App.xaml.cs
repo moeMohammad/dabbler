@@ -26,28 +26,53 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        try
-        {
-            AppNotificationManager.Default.Register();
-        }
-        catch
-        {
-            // Toast notification registration is optional in headless/restricted environments.
-        }
+        var stressOutputDir = ResolveStressTestOutputDir();
 
-        _mainWindow = new MainWindow();
-        _mainWindow.Closed += (_, _) =>
+        if (string.IsNullOrWhiteSpace(stressOutputDir))
         {
             try
             {
-                AppNotificationManager.Default.Unregister();
+                AppNotificationManager.Default.Register();
             }
             catch
             {
-                // Best-effort cleanup on shutdown.
+                // Toast notification registration is optional in headless/restricted environments.
+            }
+        }
+
+        _mainWindow = new MainWindow(stressOutputDir);
+        _mainWindow.Closed += (_, _) =>
+        {
+            if (string.IsNullOrWhiteSpace(stressOutputDir))
+            {
+                try
+                {
+                    AppNotificationManager.Default.Unregister();
+                }
+                catch
+                {
+                    // Best-effort cleanup on shutdown.
+                }
             }
         };
         _mainWindow.Activate();
+    }
+
+    private static string? ResolveStressTestOutputDir()
+    {
+        var cmdArgs = Environment.GetCommandLineArgs();
+        for (var i = 0; i < cmdArgs.Length; i++)
+        {
+            if (string.Equals(cmdArgs[i], "--ui-stress-test", StringComparison.OrdinalIgnoreCase) &&
+                i + 1 < cmdArgs.Length &&
+                !string.IsNullOrWhiteSpace(cmdArgs[i + 1]))
+            {
+                return cmdArgs[i + 1];
+            }
+        }
+
+        var envDir = Environment.GetEnvironmentVariable("DABBLER_UI_STRESS_DIR");
+        return string.IsNullOrWhiteSpace(envDir) ? null : envDir;
     }
 
     private void OnUnhandledException(object sender, Microsoft.UI.Xaml.UnhandledExceptionEventArgs e)

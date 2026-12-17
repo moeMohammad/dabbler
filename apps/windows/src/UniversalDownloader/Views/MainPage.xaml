@@ -30,126 +30,153 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- Minimal Pinned Non-Scrolling Header Strip -->
+        <!-- Single Unified Minimal Pinned TitleBar & Header Strip (44dip, Logo-Free) -->
         <Border
+            x:Name="HeaderStripBorder"
             Grid.Row="0"
             Background="{ThemeResource PrimarySurfaceBrush}"
             BorderBrush="{ThemeResource HairlineBorderBrush}"
-            BorderThickness="0,0,0,1"
-            Padding="20,0">
-            <StackPanel
-                Orientation="Horizontal"
-                HorizontalAlignment="Right"
-                VerticalAlignment="Center"
-                Spacing="4">
+            BorderThickness="0,0,0,1">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition x:Name="CaptionButtonsColumn" Width="138" />
+                </Grid.ColumnDefinitions>
 
-                <!-- Quiet Tool Status (hidden when Ready or Checking; shown ONLY when Updating or Tools Issue) -->
-                <Button
-                    Click="OnToolsChipClick"
-                    Padding="8,4"
-                    CornerRadius="6"
-                    BorderThickness="0"
-                    Background="{x:Bind ViewModel.SidecarStatus.Health, Mode=OneWay, Converter={StaticResource SidecarHealthToHeaderBgConverter}}"
-                    Visibility="{x:Bind ViewModel.IsToolStatusHeaderVisible, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
-                    ToolTipService.ToolTip="{x:Bind ViewModel.SidecarStatus.SummaryMessage, Mode=OneWay}"
-                    AutomationProperties.Name="Sidecar tools status">
-                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                        <ProgressRing
-                            Width="11"
-                            Height="11"
-                            IsActive="{x:Bind ViewModel.IsSidecarCheckingOrUpdating, Mode=OneWay}"
-                            Visibility="{x:Bind ViewModel.IsSidecarCheckingOrUpdating, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
-                        <Ellipse
-                            Width="6"
-                            Height="6"
-                            Fill="{x:Bind ViewModel.SidecarStatus.Health, Mode=OneWay, Converter={StaticResource SidecarHealthToBrushConverter}}"
-                            Visibility="{x:Bind ViewModel.IsSidecarCheckingOrUpdating, Mode=OneWay, Converter={StaticResource InverseBoolToVisibilityConverter}}" />
-                        <TextBlock
-                            Text="{x:Bind ViewModel.CompactSidecarLabel, Mode=OneWay}"
-                            FontSize="12"
-                            FontWeight="Medium"
-                            Foreground="{x:Bind ViewModel.SidecarStatus.Health, Mode=OneWay, Converter={StaticResource SidecarHealthToHeaderTextBrushConverter}}" />
-                    </StackPanel>
-                </Button>
-
-                <!-- Borderless Theme Switcher Icon -->
-                <Button
-                    Width="32"
-                    Height="32"
-                    Padding="0"
-                    CornerRadius="6"
+                <!-- Native Window Drag Region (Plain "Dabbler" Title Only; No In-Window Logo) -->
+                <Grid
+                    x:Name="AppTitleBar"
+                    Grid.Column="0"
                     Background="Transparent"
-                    BorderThickness="0"
-                    Command="{x:Bind ViewModel.CycleThemeCommand}"
-                    ToolTipService.ToolTip="{x:Bind ViewModel.ThemeTooltipText, Mode=OneWay}"
-                    AutomationProperties.Name="Switch appearance theme">
-                    <FontIcon
-                        Glyph="{x:Bind ViewModel.ThemeIconGlyph, Mode=OneWay}"
+                    Padding="18,0,12,0"
+                    VerticalAlignment="Stretch">
+                    <TextBlock
+                        Text="Dabbler"
                         FontSize="14"
-                        Foreground="{ThemeResource SecondaryTextBrush}" />
-                </Button>
+                        FontWeight="SemiBold"
+                        Foreground="{ThemeResource PrimaryTextBrush}"
+                        VerticalAlignment="Center" />
+                </Grid>
 
-                <!-- Borderless Settings Gear Icon -->
-                <Button
-                    Width="32"
-                    Height="32"
-                    Padding="0"
-                    CornerRadius="6"
-                    Background="Transparent"
-                    BorderThickness="0"
-                    Click="OnSettingsClick"
-                    ToolTipService.ToolTip="Settings (Ctrl+,)"
-                    AutomationProperties.Name="Open Settings">
-                    <FontIcon
-                        Glyph="&#xE713;"
-                        FontSize="14"
-                        Foreground="{ThemeResource SecondaryTextBrush}" />
-                </Button>
+                <!-- Interactive Trailing Controls (Positioned Cleanly Left of Native Caption Buttons) -->
+                <StackPanel
+                    x:Name="HeaderActionsPanel"
+                    Grid.Column="1"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Center"
+                    Margin="0,0,6,0"
+                    Spacing="4">
 
-                <!-- Borderless Downloads Sidebar Toggle (Ctrl+Shift+D) -->
-                <Button
-                    MinWidth="32"
-                    Height="32"
-                    Padding="8,0"
-                    CornerRadius="6"
-                    BorderThickness="0"
-                    Background="{x:Bind ViewModel.IsDownloadsSidebarOpen, Mode=OneWay, Converter={StaticResource BoolToSidebarButtonBgConverter}}"
-                    Command="{x:Bind ViewModel.ToggleDownloadsSidebarCommand}"
-                    ToolTipService.ToolTip="Toggle Downloads Sidebar (Ctrl+Shift+D)"
-                    AutomationProperties.Name="Toggle Downloads Sidebar">
-                    <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-                        <Viewbox Width="15" Height="15" Stretch="Uniform">
-                            <Canvas Width="24" Height="24">
-                                <Rectangle
-                                    Canvas.Left="2.5"
-                                    Canvas.Top="4"
-                                    Width="19"
-                                    Height="16"
-                                    RadiusX="3"
-                                    RadiusY="3"
-                                    Stroke="{x:Bind ViewModel.IsDownloadsSidebarOpen, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}"
-                                    StrokeThickness="1.8"
-                                    Fill="Transparent" />
-                                <Rectangle
-                                    Canvas.Left="15"
-                                    Canvas.Top="4.8"
-                                    Width="1.8"
-                                    Height="14.4"
-                                    Fill="{x:Bind ViewModel.IsDownloadsSidebarOpen, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}" />
-                            </Canvas>
-                        </Viewbox>
+                    <!-- Quiet Tool Status (hidden when Ready or Checking; shown ONLY when Updating or Tools Issue) -->
+                    <Button
+                        Click="OnToolsChipClick"
+                        Padding="8,4"
+                        CornerRadius="6"
+                        BorderThickness="0"
+                        Background="{x:Bind ViewModel.SidecarStatus.Health, Mode=OneWay, Converter={StaticResource SidecarHealthToHeaderBgConverter}}"
+                        Visibility="{x:Bind ViewModel.IsToolStatusHeaderVisible, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
+                        ToolTipService.ToolTip="{x:Bind ViewModel.SidecarStatus.SummaryMessage, Mode=OneWay}"
+                        AutomationProperties.Name="Sidecar tools status">
+                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                            <ProgressRing
+                                Width="11"
+                                Height="11"
+                                IsActive="{x:Bind ViewModel.IsSidecarCheckingOrUpdating, Mode=OneWay}"
+                                Visibility="{x:Bind ViewModel.IsSidecarCheckingOrUpdating, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                            <Ellipse
+                                Width="6"
+                                Height="6"
+                                Fill="{x:Bind ViewModel.SidecarStatus.Health, Mode=OneWay, Converter={StaticResource SidecarHealthToBrushConverter}}"
+                                Visibility="{x:Bind ViewModel.IsSidecarCheckingOrUpdating, Mode=OneWay, Converter={StaticResource InverseBoolToVisibilityConverter}}" />
+                            <TextBlock
+                                Text="{x:Bind ViewModel.CompactSidecarLabel, Mode=OneWay}"
+                                FontSize="12"
+                                FontWeight="Medium"
+                                Foreground="{x:Bind ViewModel.SidecarStatus.Health, Mode=OneWay, Converter={StaticResource SidecarHealthToHeaderTextBrushConverter}}" />
+                        </StackPanel>
+                    </Button>
 
-                        <TextBlock
-                            Text="{x:Bind ViewModel.ActiveItemCountText, Mode=OneWay}"
-                            FontSize="11.5"
-                            FontWeight="SemiBold"
-                            Typography.NumeralAlignment="Tabular"
-                            Foreground="{ThemeResource QuietAccentBrush}"
-                            VerticalAlignment="Center"
-                            Visibility="{x:Bind ViewModel.ShowClosedSidebarActiveBadge, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
-                    </StackPanel>
-                </Button>
-            </StackPanel>
+                    <!-- Borderless Theme Switcher Icon -->
+                    <Button
+                        Width="32"
+                        Height="32"
+                        Padding="0"
+                        CornerRadius="6"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Command="{x:Bind ViewModel.CycleThemeCommand}"
+                        ToolTipService.ToolTip="{x:Bind ViewModel.ThemeTooltipText, Mode=OneWay}"
+                        AutomationProperties.Name="Switch appearance theme">
+                        <FontIcon
+                            Glyph="{x:Bind ViewModel.ThemeIconGlyph, Mode=OneWay}"
+                            FontSize="14"
+                            Foreground="{ThemeResource SecondaryTextBrush}" />
+                    </Button>
+
+                    <!-- Borderless Settings Gear Icon -->
+                    <Button
+                        Width="32"
+                        Height="32"
+                        Padding="0"
+                        CornerRadius="6"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Click="OnSettingsClick"
+                        ToolTipService.ToolTip="Settings (Ctrl+,)"
+                        AutomationProperties.Name="Open Settings">
+                        <FontIcon
+                            Glyph="&#xE713;"
+                            FontSize="14"
+                            Foreground="{ThemeResource SecondaryTextBrush}" />
+                    </Button>
+
+                    <!-- Borderless Downloads Sidebar Toggle (Ctrl+Shift+D) -->
+                    <Button
+                        MinWidth="32"
+                        Height="32"
+                        Padding="8,0"
+                        CornerRadius="6"
+                        BorderThickness="0"
+                        Background="{x:Bind ViewModel.IsDownloadsSidebarOpen, Mode=OneWay, Converter={StaticResource BoolToSidebarButtonBgConverter}}"
+                        Command="{x:Bind ViewModel.ToggleDownloadsSidebarCommand}"
+                        ToolTipService.ToolTip="Toggle Downloads Sidebar (Ctrl+Shift+D)"
+                        AutomationProperties.Name="Toggle Downloads Sidebar">
+                        <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                            <Viewbox Width="15" Height="15" Stretch="Uniform">
+                                <Canvas Width="24" Height="24">
+                                    <Rectangle
+                                        Canvas.Left="2.5"
+                                        Canvas.Top="4"
+                                        Width="19"
+                                        Height="16"
+                                        RadiusX="3"
+                                        RadiusY="3"
+                                        Stroke="{x:Bind ViewModel.IsDownloadsSidebarOpen, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}"
+                                        StrokeThickness="1.8"
+                                        Fill="Transparent" />
+                                    <Rectangle
+                                        Canvas.Left="15"
+                                        Canvas.Top="4.8"
+                                        Width="1.8"
+                                        Height="14.4"
+                                        Fill="{x:Bind ViewModel.IsDownloadsSidebarOpen, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}" />
+                                </Canvas>
+                            </Viewbox>
+
+                            <TextBlock
+                                Text="{x:Bind ViewModel.ActiveItemCountText, Mode=OneWay}"
+                                FontSize="11.5"
+                                FontWeight="SemiBold"
+                                Typography.NumeralAlignment="Tabular"
+                                Foreground="{ThemeResource QuietAccentBrush}"
+                                VerticalAlignment="Center"
+                                Visibility="{x:Bind ViewModel.ShowClosedSidebarActiveBadge, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
         </Border>
 
         <!-- Responsive Workspace: Centered Capture Pane + Collapsible Right Downloads Sidebar -->
@@ -167,9 +194,10 @@
                 HorizontalScrollMode="Disabled"
                 VerticalScrollBarVisibility="Auto">
                 <StackPanel
+                    x:Name="MainContentStack"
                     MaxWidth="660"
                     HorizontalAlignment="Stretch"
-                    Padding="28,24,28,20"
+                    Padding="28,22,28,20"
                     Spacing="0">
                     <controls:HeroDownloadCard
                         x:Name="HeroCard"
@@ -177,7 +205,7 @@
 
                     <Border
                         Height="1"
-                        Margin="0,22,0,18"
+                        Margin="0,20,0,16"
                         Background="{ThemeResource HairlineBorderBrush}" />
 
                     <controls:ActiveStatusCard
@@ -185,7 +213,7 @@
                         ViewModel="{x:Bind ViewModel, Mode=OneWay}" />
 
                     <Border
-                        Margin="0,20,0,0"
+                        Margin="0,18,0,0"
                         Padding="0,10,0,0"
                         BorderBrush="{ThemeResource HairlineBorderBrush}"
                         BorderThickness="0,1,0,0">

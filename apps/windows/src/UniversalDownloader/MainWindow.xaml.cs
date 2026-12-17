@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml;
 using UniversalDownloader.Core.Abstractions;
 using UniversalDownloader.Core.Models;
 using UniversalDownloader.Core.ViewModels;
+using UniversalDownloader.Diagnostics;
 using UniversalDownloader.Services;
 using Windows.Graphics;
 using Windows.UI.ViewManagement;
@@ -32,27 +33,50 @@ public sealed partial class MainWindow : Window, IThemeService
     private readonly IntPtr _hwnd;
     private readonly AppWindow _appWindow;
     private readonly MainViewModel _viewModel;
+    private readonly string? _stressOutputDir;
+    private readonly StressTestDownloaderClient? _stressClient;
+    private bool _stressRunStarted;
     private bool _coreShutdownDone;
 
-    public MainWindow()
+    public MainWindow(string? stressOutputDir = null)
     {
         InitializeComponent();
 
+        _stressOutputDir = string.IsNullOrWhiteSpace(stressOutputDir) ? null : stressOutputDir;
         _hwnd = WindowNative.GetWindowHandle(this);
         var windowId = Win32Interop.GetWindowIdFromWindow(_hwnd);
         _appWindow = AppWindow.GetFromWindowId(windowId);
 
         ConfigureWindowChrome();
 
-        var bundledBinDir = Path.Combine(AppContext.BaseDirectory, "bin");
-        var eventBridge = new CoreEventBridge(DispatcherQueue);
-        var client = new Native.UniFfiClientAdapter(bundledBinDir, eventBridge);
+        IDownloaderClient client;
+        IFilePickerService filePicker;
+        IExplorerService explorer;
+        ITaskbarProgressService taskbar;
+        INotificationService notifications;
+        IClipboardService clipboard;
 
-        var filePicker = new FolderPickerService(_hwnd);
-        var explorer = new ExplorerService();
-        var taskbar = new TaskbarProgressService(_hwnd);
-        var notifications = new ToastNotificationService();
-        var clipboard = new ClipboardService();
+        if (_stressOutputDir is not null)
+        {
+            _stressClient = new StressTestDownloaderClient();
+            client = _stressClient;
+            filePicker = new NoOpFilePickerService();
+            explorer = new NoOpExplorerService();
+            taskbar = new NoOpTaskbarProgressService();
+            notifications = new NoOpNotificationService();
+            clipboard = new NoOpClipboardService();
+        }
+        else
+        {
+            var bundledBinDir = Path.Combine(AppContext.BaseDirectory, "bin");
+            var eventBridge = new CoreEventBridge(DispatcherQueue);
+            client = new Native.UniFfiClientAdapter(bundledBinDir, eventBridge);
+            filePicker = new FolderPickerService(_hwnd);
+            explorer = new ExplorerService();
+            taskbar = new TaskbarProgressService(_hwnd);
+            notifications = new ToastNotificationService();
+            clipboard = new ClipboardService();
+        }
 
         _viewModel = new MainViewModel(
             client,
@@ -71,12 +95,60 @@ public sealed partial class MainWindow : Window, IThemeService
         Closed += OnWindowClosed;
     }
 
-    private void OnRootGridLoaded(object sender, RoutedEventArgs e)
+    private async void OnRootGridLoaded(object sender, RoutedEventArgs e)
     {
         if (RootGrid.XamlRoot is not null)
         {
-            RootGrid.XamlRoot.Changed += (_, _) => UpdateMinimumWindowSize(RootGrid.XamlRoot.RasterizationScale);
-            UpdateMinimumWindowSize(RootGrid.XamlRoot.RasterizationScale);
+            RootGrid.XamlRoot.Changed += (_, _) =>
+            {
+                var scale = RootGrid.XamlRoot.RasterizationScale;
+                UpdateMinimumWindowSize(scale);
+                UpdateTitleBarRightInset(scale);
+            };
+            var initialScale = RootGrid.XamlRoot.RasterizationScale;
+            UpdateMinimumWindowSize(initialScale);
+            UpdateTitleBarRightInset(initialScale);
+        }
+
+        RootGrid.SizeChanged += (_, _) =>
+        {
+            var scale = RootGrid.XamlRoot?.RasterizationScale ?? GetWindowDpiScale();
+            UpdateTitleBarRightInset(scale);
+        };
+
+        if (_stressOutputDir is not null && _stressClient is not null && !_stressRunStarted)
+        {
+            _stressRunStarted = true;
+            var exitCode = 1;
+            try
+            {
+                var runner = new UiStressTestRunner(
+                    _hwnd,
+                    _appWindow,
+                    RootGrid,
+                    MainContentPage,
+                    _viewModel,
+                    _stressClient,
+                    _stressOutputDir);
+                exitCode = await runner.RunAsync();
+            }
+            catch (Exception ex)
+            {
+                try
+                {
+                    Directory.CreateDirectory(_stressOutputDir);
+                    await File.WriteAllTextAsync(Path.Combine(_stressOutputDir, "crash.txt"), ex.ToString());
+                }
+                catch
+                {
+                    // Ignore logging failure.
+                }
+            }
+            finally
+            {
+                Environment.ExitCode = exitCode;
+                Close();
+            }
         }
     }
 
@@ -112,7 +184,7 @@ public sealed partial class MainWindow : Window, IThemeService
     private void ConfigureWindowChrome()
     {
         ExtendsContentIntoTitleBar = true;
-        SetTitleBar(AppTitleBar);
+        SetTitleBar(MainContentPage.TitleBarDragRegion);
 
         _appWindow.Title = "Dabbler";
         var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "app-icon.ico");
@@ -120,14 +192,35 @@ public sealed partial class MainWindow : Window, IThemeService
         {
             _appWindow.SetIcon(iconPath);
         }
+
         var scale = GetWindowDpiScale();
         _appWindow.Resize(new SizeInt32(
             (int)Math.Round(DefaultWidthDip * scale),
             (int)Math.Round(DefaultHeightDip * scale)));
 
         UpdateMinimumWindowSize(scale);
-
+        UpdateTitleBarRightInset(scale);
         UpdateTitleBarCaptionColors();
+    }
+
+    private void UpdateTitleBarRightInset(double scale)
+    {
+        if (scale <= 0)
+        {
+            scale = 1.0;
+        }
+
+        var rightInsetDip = 138.0;
+        if (AppWindowTitleBar.IsCustomizationSupported())
+        {
+            var rawRightInset = _appWindow.TitleBar.RightInset;
+            if (rawRightInset > 0)
+            {
+                rightInsetDip = rawRightInset / scale;
+            }
+        }
+
+        MainContentPage.UpdateCaptionButtonsInset(rightInsetDip);
     }
 
     private void UpdateMinimumWindowSize(double scale)

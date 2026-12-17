@@ -3,6 +3,7 @@ using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using UniversalDownloader.Converters;
 using UniversalDownloader.Core.Models;
 using UniversalDownloader.Core.ViewModels;
@@ -23,7 +24,39 @@ public sealed partial class HeroDownloadCard : UserControl
     public HeroDownloadCard()
     {
         InitializeComponent();
-        Loaded += (_, _) => RefreshThemeBrushes();
+        Loaded += (_, _) =>
+        {
+            RefreshThemeBrushes();
+            SuppressBuiltInDeleteButton(UrlTextBox);
+            SuppressBuiltInDeleteButton(OutputDirTextBox);
+        };
+    }
+
+    private static void SuppressBuiltInDeleteButton(DependencyObject root)
+    {
+        var queue = new Queue<DependencyObject>();
+        queue.Enqueue(root);
+        while (queue.Count > 0)
+        {
+            var node = queue.Dequeue();
+            if (node is Button btn && string.Equals(btn.Name, "DeleteButton", StringComparison.Ordinal))
+            {
+                btn.MaxWidth = 0;
+                btn.MinWidth = 0;
+                btn.Padding = new Thickness(0);
+                btn.Margin = new Thickness(0);
+                btn.Opacity = 0;
+                btn.IsHitTestVisible = false;
+                btn.IsTabStop = false;
+                return;
+            }
+
+            var count = VisualTreeHelper.GetChildrenCount(node);
+            for (var i = 0; i < count; i++)
+            {
+                queue.Enqueue(VisualTreeHelper.GetChild(node, i));
+            }
+        }
     }
 
     public MainViewModel? ViewModel

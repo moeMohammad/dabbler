@@ -11,16 +11,38 @@ public sealed partial class SettingsDialog : ContentDialog
 {
     public SettingsViewModel ViewModel { get; }
 
+    private bool _isInitializingSelection = true;
+
     public SettingsDialog(SettingsViewModel viewModel)
     {
         ViewModel = viewModel;
         InitializeComponent();
 
-        SectionSelectorBar.SelectedItem = ViewModel.SelectedTabIndex == 1
-            ? ToolsSectionItem
-            : GeneralSectionItem;
-        ApplyVisibleSection();
+        SyncSelectedSection();
+        Loaded += (_, _) =>
+        {
+            SyncSelectedSection();
+            var activeItem = ViewModel.SelectedTabIndex == 1 ? ToolsSectionItem : GeneralSectionItem;
+            activeItem.Focus(FocusState.Programmatic);
+        };
         ApplyMatteCtaHoverBrushes();
+    }
+
+    private void SyncSelectedSection()
+    {
+        _isInitializingSelection = true;
+        try
+        {
+            var openTools = ViewModel.SelectedTabIndex == 1;
+            GeneralSectionItem.IsSelected = !openTools;
+            ToolsSectionItem.IsSelected = openTools;
+            SectionSelectorBar.SelectedItem = openTools ? ToolsSectionItem : GeneralSectionItem;
+            ApplyVisibleSection();
+        }
+        finally
+        {
+            _isInitializingSelection = false;
+        }
     }
 
     private void ApplyMatteCtaHoverBrushes()
@@ -37,6 +59,11 @@ public sealed partial class SettingsDialog : ContentDialog
 
     private void OnSectionSelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
+        if (_isInitializingSelection || sender.SelectedItem is null)
+        {
+            return;
+        }
+
         ViewModel.SelectedTabIndex = ReferenceEquals(sender.SelectedItem, ToolsSectionItem) ? 1 : 0;
         ApplyVisibleSection();
     }

@@ -9,27 +9,23 @@
     DefaultButton="Primary"
     PrimaryButtonClick="OnPrimaryButtonClick">
 
-    <ScrollViewer
-        MaxHeight="500"
-        VerticalScrollBarVisibility="Auto"
-        HorizontalScrollBarVisibility="Disabled"
-        HorizontalScrollMode="Disabled">
-        <StackPanel MinWidth="420" Spacing="16" Padding="0,2,4,4">
-            <!-- Section Switcher: General | Tools (Sidecars) -->
-            <SelectorBar
-                x:Name="SectionSelectorBar"
-                SelectionChanged="OnSectionSelectionChanged">
-                <SelectorBarItem x:Name="GeneralSectionItem" Text="General" IsSelected="True">
-                    <SelectorBarItem.Icon>
-                        <FontIcon Glyph="&#xE713;" />
-                    </SelectorBarItem.Icon>
-                </SelectorBarItem>
-                <SelectorBarItem x:Name="ToolsSectionItem" Text="Tools">
-                    <SelectorBarItem.Icon>
-                        <FontIcon Glyph="&#xE90F;" />
-                    </SelectorBarItem.Icon>
-                </SelectorBarItem>
-            </SelectorBar>
+    <!-- ContentDialog provides its own native ContentScrollViewer; right padding reserves clean scrollbar gutter -->
+    <StackPanel MinWidth="360" MaxWidth="480" Spacing="16" Padding="0,2,16,4">
+        <!-- Section Switcher: General | Tools (Sidecars) -->
+        <SelectorBar
+            x:Name="SectionSelectorBar"
+            SelectionChanged="OnSectionSelectionChanged">
+            <SelectorBarItem x:Name="GeneralSectionItem" Text="General">
+                <SelectorBarItem.Icon>
+                    <FontIcon Glyph="&#xE713;" />
+                </SelectorBarItem.Icon>
+            </SelectorBarItem>
+            <SelectorBarItem x:Name="ToolsSectionItem" Text="Tools">
+                <SelectorBarItem.Icon>
+                    <FontIcon Glyph="&#xE90F;" />
+                </SelectorBarItem.Icon>
+            </SelectorBarItem>
+        </SelectorBar>
 
             <!-- =========================================================
                  GENERAL TAB — Calm Minimal Preferences
@@ -292,6 +288,9 @@
                                 Text="{x:Bind ViewModel.YtDlpRawVersionText, Mode=OneWay}"
                                 FontFamily="Cascadia Mono, Consolas, Courier New"
                                 FontSize="11.5"
+                                MaxWidth="160"
+                                TextTrimming="CharacterEllipsis"
+                                ToolTipService.ToolTip="{x:Bind ViewModel.YtDlpRawVersionText, Mode=OneWay}"
                                 Typography.NumeralAlignment="Tabular"
                                 Foreground="{ThemeResource SecondaryTextBrush}" />
                         </StackPanel>
@@ -337,6 +336,9 @@
                             Text="{x:Bind ViewModel.FfmpegRawVersionText, Mode=OneWay}"
                             FontFamily="Cascadia Mono, Consolas, Courier New"
                             FontSize="11.5"
+                            MaxWidth="180"
+                            TextTrimming="CharacterEllipsis"
+                            ToolTipService.ToolTip="{x:Bind ViewModel.FfmpegRawVersionText, Mode=OneWay}"
                             Typography.NumeralAlignment="Tabular"
                             Foreground="{ThemeResource SecondaryTextBrush}"
                             VerticalAlignment="Center" />
@@ -382,6 +384,9 @@
                             Text="{x:Bind ViewModel.DenoRawVersionText, Mode=OneWay}"
                             FontFamily="Cascadia Mono, Consolas, Courier New"
                             FontSize="11.5"
+                            MaxWidth="180"
+                            TextTrimming="CharacterEllipsis"
+                            ToolTipService.ToolTip="{x:Bind ViewModel.DenoRawVersionText, Mode=OneWay}"
                             Typography.NumeralAlignment="Tabular"
                             Foreground="{ThemeResource SecondaryTextBrush}"
                             VerticalAlignment="Center" />
@@ -409,6 +414,5 @@
                 IsOpen="{x:Bind ViewModel.HasFeedback, Mode=OneWay}"
                 Message="{x:Bind ViewModel.FeedbackMessage, Mode=OneWay}"
                 Severity="{x:Bind ViewModel.IsFeedbackError, Mode=OneWay, Converter={StaticResource BoolToInfoBarSeverityConverter}}" />
-        </StackPanel>
-    </ScrollViewer>
+    </StackPanel>
 </ContentDialog>

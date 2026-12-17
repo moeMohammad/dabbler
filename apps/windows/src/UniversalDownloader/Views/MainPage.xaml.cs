@@ -15,13 +15,35 @@ namespace UniversalDownloader.Views;
 public sealed partial class MainPage : Page
 {
     private const double InlineSidebarBreakpointDip = 820.0;
+    private const double WideSidebarThresholdDip = 920.0;
     private const double SidebarWidthDip = 330.0;
+    private const double CompactInlineSidebarWidthDip = 316.0;
     private const double MinOverlaySidebarWidthDip = 260.0;
     private const double MinOverlayMarginDip = 40.0;
+    private const double CompactMainPaneThresholdDip = 540.0;
 
     private readonly ThemeShadow _overlayShadow = new();
 
     public MainViewModel? ViewModel { get; private set; }
+
+    public UIElement TitleBarDragRegion => AppTitleBar;
+
+    internal Grid WorkbenchRootControl => WorkbenchRoot;
+    internal ScrollViewer MainScrollViewerControl => MainScrollViewer;
+    internal Border SidebarHostControl => SidebarHost;
+    internal Border OverlayBackdropControl => OverlayBackdrop;
+    internal ColumnDefinition InlineSidebarColumnDef => InlineSidebarColumn;
+    internal StackPanel HeaderActionsPanelControl => HeaderActionsPanel;
+    internal double CaptionButtonsRightInsetDip => CaptionButtonsColumn.Width.Value;
+
+    public void UpdateCaptionButtonsInset(double rightInsetDip)
+    {
+        var safeInset = Math.Max(120.0, rightInsetDip);
+        if (Math.Abs(CaptionButtonsColumn.Width.Value - safeInset) > 0.5)
+        {
+            CaptionButtonsColumn.Width = new GridLength(safeInset);
+        }
+    }
 
     public MainPage()
     {
@@ -65,6 +87,7 @@ public sealed partial class MainPage : Page
 
         UpdateOverlayBackdropBrush();
         UpdateSidebarLayout();
+        HeroCard.FocusUrlInput();
     }
 
     private void OnPageUnloaded(object sender, RoutedEventArgs e)
@@ -116,7 +139,10 @@ public sealed partial class MainPage : Page
 
     private void UpdateSidebarLayout()
     {
+        var availableWidth = WorkbenchRoot.ActualWidth;
         var isOpen = ViewModel?.IsDownloadsSidebarOpen == true;
+        double reservedInlineWidth = 0;
+
         if (!isOpen)
         {
             InlineSidebarColumn.Width = new GridLength(0);
@@ -124,37 +150,48 @@ public sealed partial class MainPage : Page
             OverlayBackdrop.Visibility = Visibility.Collapsed;
             SidebarHost.Shadow = null;
             SidebarHost.Translation = Vector3.Zero;
-            return;
-        }
-
-        var availableWidth = WorkbenchRoot.ActualWidth;
-        var isWide = availableWidth >= InlineSidebarBreakpointDip;
-
-        if (isWide)
-        {
-            InlineSidebarColumn.Width = new GridLength(SidebarWidthDip);
-            Grid.SetColumn(SidebarHost, 1);
-            Grid.SetColumnSpan(SidebarHost, 1);
-            SidebarHost.Width = SidebarWidthDip;
-            SidebarHost.Visibility = Visibility.Visible;
-            OverlayBackdrop.Visibility = Visibility.Collapsed;
-            SidebarHost.Shadow = null;
-            SidebarHost.Translation = Vector3.Zero;
         }
         else
         {
-            InlineSidebarColumn.Width = new GridLength(0);
-            Grid.SetColumn(SidebarHost, 0);
-            Grid.SetColumnSpan(SidebarHost, 2);
-            var clampedWidth = availableWidth > 0
-                ? Math.Max(MinOverlaySidebarWidthDip, Math.Min(SidebarWidthDip, availableWidth - MinOverlayMarginDip))
-                : SidebarWidthDip;
-            SidebarHost.Width = clampedWidth;
-            SidebarHost.Visibility = Visibility.Visible;
-            OverlayBackdrop.Visibility = Visibility.Visible;
-            SidebarHost.Shadow = _overlayShadow;
-            SidebarHost.Translation = new Vector3(0, 0, 32);
+            var isWide = availableWidth >= InlineSidebarBreakpointDip;
+
+            if (isWide)
+            {
+                var inlineWidth = availableWidth >= WideSidebarThresholdDip
+                    ? SidebarWidthDip
+                    : CompactInlineSidebarWidthDip;
+                reservedInlineWidth = inlineWidth;
+
+                InlineSidebarColumn.Width = new GridLength(inlineWidth);
+                Grid.SetColumn(SidebarHost, 1);
+                Grid.SetColumnSpan(SidebarHost, 1);
+                SidebarHost.Width = inlineWidth;
+                SidebarHost.Visibility = Visibility.Visible;
+                OverlayBackdrop.Visibility = Visibility.Collapsed;
+                SidebarHost.Shadow = null;
+                SidebarHost.Translation = Vector3.Zero;
+            }
+            else
+            {
+                InlineSidebarColumn.Width = new GridLength(0);
+                Grid.SetColumn(SidebarHost, 0);
+                Grid.SetColumnSpan(SidebarHost, 2);
+                var clampedWidth = availableWidth > 0
+                    ? Math.Max(MinOverlaySidebarWidthDip, Math.Min(SidebarWidthDip, availableWidth - MinOverlayMarginDip))
+                    : SidebarWidthDip;
+                SidebarHost.Width = clampedWidth;
+                SidebarHost.Visibility = Visibility.Visible;
+                OverlayBackdrop.Visibility = Visibility.Visible;
+                SidebarHost.Shadow = _overlayShadow;
+                SidebarHost.Translation = new Vector3(0, 0, 32);
+            }
         }
+
+        // Adapt main pane padding gently when remaining pane width is compact (< 540 DIPs)
+        var mainPaneWidth = availableWidth > 0 ? Math.Max(0, availableWidth - reservedInlineWidth) : 720.0;
+        MainContentStack.Padding = mainPaneWidth < CompactMainPaneThresholdDip
+            ? new Thickness(20, 18, 20, 18)
+            : new Thickness(28, 22, 28, 20);
     }
 
     private void OnActualThemeChanged(FrameworkElement sender, object args)

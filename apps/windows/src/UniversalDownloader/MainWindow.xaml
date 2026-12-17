@@ -11,26 +11,7 @@
     </Window.SystemBackdrop>
 
     <Grid x:Name="RootGrid">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="44" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
-
-        <!-- Minimal Mica TitleBar drag-only region (plain title text; no in-window logo) -->
-        <Grid
-            x:Name="AppTitleBar"
-            Grid.Row="0"
-            Padding="18,0,148,0"
-            VerticalAlignment="Stretch">
-            <TextBlock
-                Text="Dabbler"
-                FontSize="14"
-                FontWeight="SemiBold"
-                Foreground="{ThemeResource PrimaryTextBrush}"
-                VerticalAlignment="Center" />
-        </Grid>
-
-        <!-- Quiet Workbench Main Shell -->
-        <views:MainPage x:Name="MainContentPage" Grid.Row="1" />
+        <!-- Quiet Workbench Main Shell (hosts unified 44dip custom titlebar + workspace) -->
+        <views:MainPage x:Name="MainContentPage" />
     </Grid>
 </Window>
