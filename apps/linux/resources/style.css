@@ -417,8 +417,17 @@ window.theme-dark button.inline-paste-btn:hover {
 
 /* Native Firefox Checkbox & Quiet Pure-GTK4 Disclosures (`Gtk.Expander`) */
 checkbutton.quiet-check {
-  font-size: 0.92em;
+  font-size: 1.0em;
   color: @qw_text_primary_light;
+}
+
+checkbutton.quiet-check > check {
+  margin-left: 0;
+  margin-right: 4px;
+}
+
+checkbutton.quiet-check > label {
+  margin-left: 4px;
 }
 
 window.theme-dark checkbutton.quiet-check {
@@ -1022,11 +1031,75 @@ headerbar.prefs-header {
   background-color: @qw_primary_light;
   background-image: none;
   box-shadow: none;
+  min-height: 36px;
+  padding-top: 0;
+  padding-bottom: 0;
 }
 
 window.theme-dark headerbar.prefs-header {
   border-bottom-color: rgba(255, 255, 255, 0.08);
   background-color: @qw_primary_dark;
+}
+
+button.prefs-tab {
+  padding: 8px 6px 6px 6px;
+  min-height: 34px;
+  border-radius: 0px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+  font-size: 0.92em;
+  font-weight: 500;
+  color: @qw_text_secondary_light;
+  transition: color 150ms ease-out, border-color 150ms ease-out;
+}
+
+window.theme-dark button.prefs-tab {
+  color: @qw_text_secondary_dark;
+}
+
+button.prefs-tab:hover {
+  background-color: transparent;
+  color: @qw_text_primary_light;
+}
+
+window.theme-dark button.prefs-tab:hover {
+  background-color: transparent;
+  color: @qw_text_primary_dark;
+}
+
+button.prefs-tab:checked {
+  background-color: transparent;
+  color: @qw_text_primary_light;
+  font-weight: 600;
+  border-bottom-color: @qw_accent_light;
+}
+
+window.theme-dark button.prefs-tab:checked {
+  background-color: transparent;
+  color: @qw_text_primary_dark;
+  border-bottom-color: @qw_accent_dark;
+}
+
+window.theme-follows-system button.prefs-tab:hover,
+window.theme-follows-system button.prefs-tab:checked {
+  color: @theme_fg_color;
+}
+
+button.prefs-tab:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+button.prefs-tab:focus-visible {
+  outline: 1.5px solid @qw_accent_light;
+  outline-offset: -2px;
+}
+
+window.theme-dark button.prefs-tab:focus-visible {
+  outline-color: @qw_accent_dark;
 }
 
 .prefs-group-title {

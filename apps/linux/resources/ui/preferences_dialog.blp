@@ -23,13 +23,14 @@ Gtk.Window preferences_dialog {
       [title]
       Gtk.Box prefs_tab_bar {
         orientation: horizontal;
+        spacing: 16;
         halign: center;
-        valign: center;
-        styles ["linked", "quiet-segmented", "quiet-segmented-sm"]
+        valign: fill;
+        styles ["prefs-tab-bar"]
 
         Gtk.ToggleButton pref_tab_general {
           active: true;
-          styles ["quiet-segment"]
+          styles ["flat", "prefs-tab"]
 
           child: Gtk.Box {
             orientation: horizontal;
@@ -50,7 +51,7 @@ Gtk.Window preferences_dialog {
 
         Gtk.ToggleButton pref_tab_tools {
           group: pref_tab_general;
-          styles ["quiet-segment"]
+          styles ["flat", "prefs-tab"]
 
           child: Gtk.Box {
             orientation: horizontal;
