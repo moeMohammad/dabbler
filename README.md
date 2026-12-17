@@ -18,10 +18,26 @@ A fast, privacy-respecting, **truly native desktop downloader** for **YouTube** 
   - Actionable, OS-aware error hints for locked Chromium cookie databases, Windows DPAPI failures, and macOS Safari Full Disk Access.
 - **Truly Native Desktop Experience (Quiet Workbench)**:
   - **Clean, Focused Layout with Collapsible `Downloads` Sidebar** (`700–720 × 600` default): logo-free minimal header (conditional `Updating…` / `Tools Issue` only), flat luminance-stepped Light & Dark surfaces (zero gradients, zero glows, zero card-in-card clutter), centered Capture Area with authentic monochrome YouTube/Instagram vector glyphs, inline segmented Format & Resolution controls and drag-and-drop URL capture, matte primary CTA, minimal Transfer Status with flat `4pt` progress bar and tabular metrics, quiet flat monospace Activity Log, and a **collapsible native `Downloads` sidebar** (`All · Active · History`, collapsed by default, toggled via header button or `Cmd+Shift+D` / `Ctrl+Shift+D`).
-  - **macOS**: Native SwiftUI + AppKit (`apps/macos`), native `.navigationTitle("Dabbler")` unified toolbar, collapsible trailing sidebar, native folder picker, Dock progress, Reveal in Finder, `NSApp.appearance` Light/Dark/System sync, Developer ID signed & notarized.
+  - **macOS**: Native SwiftUI + AppKit (`apps/macos`), native `.navigationTitle("Dabbler")` unified toolbar, collapsible trailing sidebar, native folder picker, Dock progress, Reveal in Finder, `NSApp.appearance` Light/Dark/System sync (release builds are currently **unsigned** — see [Installing on macOS](#installing-on-macos)).
   - **Windows**: Native WinUI 3 + C# (.NET 8/9) (`apps/windows`), Fluent Design 2 / Mica, native `SplitView` right sidebar, flat `Light`/`Dark`/`HighContrast` theme dictionaries, native folder picker, Taskbar progress, Reveal in Explorer, unpackaged self-contained build.
   - **Linux**: Native GTK4 (`>= 4.14`) + Libadwaita (`>= 1.5`) + Blueprint in Rust (`apps/linux`), native `Adw.OverlaySplitView` sidebar with `Adw.Breakpoint`, XDG Desktop Portals, native GNOME theming, Reveal in Files, Flatpak / AppImage / `.deb` / `.rpm`.
   - Multi-item download queue, instant job cancellation with clean temp cleanup, Light/Dark/System appearance, and self-updating `yt-dlp` sidecar.
+
+## Installing on macOS
+
+Dabbler's macOS builds are **not yet signed with an Apple Developer ID or notarized** (they are only ad-hoc signed), so Gatekeeper will block the first launch of the downloaded `.dmg` with a message such as *"Apple could not verify 'Dabbler' is free of malware"* or *"'Dabbler' is damaged and can't be opened"*. To open it:
+
+1. Open the `.dmg` and drag **Dabbler** into **Applications**.
+2. Try to open Dabbler once, then dismiss the warning.
+3. Open **System Settings → Privacy & Security**, scroll down to the message about Dabbler, and click **Open Anyway** (then confirm with your password or Touch ID).
+
+If macOS instead reports that the app is *damaged*, remove the download quarantine flag from Terminal and launch it again:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/Dabbler.app
+```
+
+Only do this for builds downloaded from this repository's [GitHub Releases](https://github.com/moeMohammad/dabbler/releases) — verify the file against the published `SHA256SUMS.txt` first. You can also build and install from source with `./scripts/install-macos.sh`. The Windows installer is likewise unsigned, so SmartScreen may show *"Windows protected your PC"*; choose **More info → Run anyway**.
 
 ## Repository Structure
 
