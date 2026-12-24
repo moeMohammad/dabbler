@@ -171,7 +171,7 @@ sequenceDiagram
         ENG->>FS: Check profile metadata and report missing or blocked access before launch
     end
     ENG->>FS: Create <output_dir>/.downloader-tmp/<job_id>/
-    ENG->>PROC: Spawn yt-dlp (argv, staging cwd, structured progress, macOS YouTube before_dl & after_move prints)
+    ENG->>PROC: Spawn yt-dlp (argv, staging cwd, structured progress, macOS/Linux YouTube before_dl & after_move prints)
     loop Streaming stdout & stderr
         PROC-->>ENG: Structured progress line / warning / error
         ENG-->>UI: JobUpdated (progress <= 10 Hz, immediate item/phase changes) & JobLogAppended
@@ -208,7 +208,7 @@ stateDiagram-v2
     Downloading --> Failed: network / auth / extractor error
 
     Processing --> Completed: all files committed & exit_code == 0
-    Processing --> Preparing: next playlist entry on macOS
+    Processing --> Preparing: next playlist entry on macOS/Linux
     Processing --> Cancelled: cancel_job()
     Processing --> Failed: ffmpeg / rename / exit_code != 0
 

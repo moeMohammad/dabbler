@@ -64,15 +64,15 @@ Key design rationales:
 - `--no-config`: Prevents unpredictable user `~/.config/yt-dlp/config` files from overriding app format, output template, or cookie flags.
 - `--no-color`: Avoids ANSI escape clutter at the source (we still run ANSI stripping on all stderr/stdout lines defensively).
 - `--no-warnings` is intentionally **omitted** so extractor warnings (e.g., JS challenge or cookie notices) surface in the Activity Log just as in the legacy prototype.
-- `--progress-template` and `--print after_move:` emit machine-readable records. The bundled macOS binary sends download and file records to stdout and can send postprocessor diagnostics to stderr. The final stream’s `finished` record also signals processing.
+- `--progress-template` and `--print after_move:` emit machine-readable records. The bundled macOS and Linux binaries send download and file records to stdout and can send postprocessor diagnostics to stderr. The final stream’s `finished` record also signals processing.
 
-On macOS, add `--progress` to restore live download output suppressed by the implicit quiet mode of `--print`. For YouTube video and MP3, also request one record before each entry downloads.
+On macOS and Linux, add `--progress` to restore live download output suppressed by the implicit quiet mode of `--print`. For YouTube video and MP3, also request one record before each entry downloads.
 
 ```text
 --print before_dl:__UD_ITEM__%(playlist_index)s\t%(n_entries,playlist_count)s\t%(requested_formats.:.format_id)j\t%(title)j
 ```
 
-The format ID list and title use JSON escaping so embedded tabs or newlines cannot split the record. Windows and Linux retain their existing arguments pending [native verification](../../TODO.md).
+The format ID list and title use JSON escaping so embedded tabs or newlines cannot split the record. Windows retains its existing arguments pending [native verification](../../TODO.md#windows).
 
 ### 3.2 YouTube Video (`YouTubeMode::Video`)
 ```text

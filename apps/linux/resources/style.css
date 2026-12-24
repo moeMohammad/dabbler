@@ -805,6 +805,7 @@ window.theme-dark progressbar.quiet-progress > trough {
 
 progressbar.quiet-progress > trough > progress {
   min-height: 4px;
+  margin: 0; /* the theme's -1px overlaps a trough border these bars do not have */
   border-radius: 2px;
   background-image: none;
   background-color: @qw_accent_light;
@@ -1065,6 +1066,7 @@ window.theme-dark progressbar.row-progress > trough {
 
 progressbar.row-progress > trough > progress {
   min-height: 2px;
+  margin: 0;
   border-radius: 1px;
   border: none;
   background-image: none;

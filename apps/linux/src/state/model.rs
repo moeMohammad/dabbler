@@ -121,7 +121,7 @@ pub struct StatusCardView {
 }
 
 /// Unified row model for the right Downloads sidebar.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct QueueRowItem {
     pub id: String,
     pub is_live_job: bool,
@@ -135,7 +135,8 @@ pub struct QueueRowItem {
     pub status_text: String,
     pub status_css_class: &'static str,
     pub show_error_dot: bool,
-    pub progress_percent: Option<u8>,
+    /// `None` while active means there is no measurable progress (indeterminate).
+    pub progress_fraction: Option<f64>,
     pub show_micro_progress: bool,
     pub primary_file: Option<String>,
     pub output_dir: String,
@@ -928,21 +929,74 @@ pub fn job_state_pill(state: JobState) -> (&'static str, &'static str) {
     }
 }
 
-fn row_status_text_and_class(
-    state: JobState,
-    progress_percent: Option<u8>,
-) -> (String, &'static str) {
+/// `Item 2 of 4` for a known multi-item playlist, `Item 2` when its length is unknown.
+fn playlist_item_label(job: &JobSnapshot) -> Option<String> {
+    let index = job.playlist_index.filter(|i| *i > 0)?;
+    match job.playlist_count.filter(|count| *count >= index) {
+        Some(1) => None,
+        Some(count) => Some(format!("Item {index} of {count}")),
+        None => Some(format!("Item {index}")),
+    }
+}
+
+/// Overall percentage shown by the readout and both progress bars (`None` = not measurable).
+///
+/// Each entry of a known playlist gets the same share of the bar, and finished shares stay
+/// visible while a file is processed and the next entry is prepared.
+fn display_percent(job: &JobSnapshot) -> Option<f64> {
+    match job.state {
+        JobState::Completed => return Some(100.0),
+        JobState::Queued => return None,
+        _ => {}
+    }
+    let item_percent = job.percent.map(|pct| f64::from(pct).clamp(0.0, 100.0));
+    let position = job
+        .playlist_index
+        .zip(job.playlist_count)
+        .filter(|(index, count)| *count > 1 && (1..=*count).contains(index));
+    let Some((index, count)) = position else {
+        return match job.state {
+            JobState::Preparing | JobState::Processing => None,
+            _ => item_percent,
+        };
+    };
+    let current = match job.state {
+        JobState::Processing => Some(100.0),
+        _ => item_percent,
+    };
+    if index == 1 && current.is_none() {
+        return None;
+    }
+    let overall = (f64::from(index - 1) * 100.0 + current.unwrap_or(0.0)) / f64::from(count);
+    Some(overall.min(99.9))
+}
+
+fn row_status_text_and_class(state: JobState) -> (&'static str, &'static str) {
     match state {
-        JobState::Queued => ("Queued".to_string(), "row-status-muted"),
-        JobState::Preparing => ("Preparing…".to_string(), "row-status-active"),
-        JobState::Downloading => match progress_percent {
-            Some(pct) => (format!("Downloading {pct}%"), "row-status-active"),
-            None => ("Downloading…".to_string(), "row-status-active"),
-        },
-        JobState::Processing => ("Processing…".to_string(), "row-status-active"),
-        JobState::Completed => ("Completed".to_string(), "row-status-done"),
-        JobState::Failed => ("Failed".to_string(), "row-status-error"),
-        JobState::Cancelled => ("Cancelled".to_string(), "row-status-muted"),
+        JobState::Queued => ("Queued", "row-status-muted"),
+        JobState::Preparing => ("Preparing…", "row-status-active"),
+        JobState::Downloading => ("Downloading…", "row-status-active"),
+        JobState::Processing => ("Processing…", "row-status-active"),
+        JobState::Completed => ("Completed", "row-status-done"),
+        JobState::Failed => ("Failed", "row-status-error"),
+        JobState::Cancelled => ("Cancelled", "row-status-muted"),
+    }
+}
+
+fn live_row_status_text(job: &JobSnapshot) -> String {
+    let percent = display_percent(job);
+    if job.state.is_active() {
+        if let Some(item) = playlist_item_label(job) {
+            return match percent {
+                // Round down so an unfinished playlist never reads 100%.
+                Some(pct) => format!("{item} · {}%", pct.floor()),
+                None => item,
+            };
+        }
+    }
+    match percent {
+        Some(pct) if job.state == JobState::Downloading => format!("Downloading {pct:.0}%"),
+        _ => row_status_text_and_class(job.state).0.to_string(),
     }
 }
 
@@ -991,10 +1045,11 @@ pub fn format_status_card_with_cookies(
     };
 
     let (pill_label, pill_css_class) = job_state_pill(job.state);
-    let primary_file = job.output_files.first().map(String::as_str);
-    let job_title = display_title(job.title.as_deref(), primary_file, &job.url);
+    let job_title = live_job_title(job);
 
-    let phase_base = if !job.status_message.trim().is_empty() {
+    // Size and speed already appear on the metadata line.
+    let phase_base = if job.state != JobState::Downloading && !job.status_message.trim().is_empty()
+    {
         job.status_message.clone()
     } else {
         match job.state {
@@ -1008,41 +1063,24 @@ pub fn format_status_card_with_cookies(
         }
     };
 
-    let phase_label = match (job.playlist_index, job.playlist_count) {
-        (Some(idx), Some(total)) if total > 1 && job.state.is_active() => {
-            format!("{phase_base} (Item {idx} of {total})")
-        }
+    let phase_label = match playlist_item_label(job) {
+        Some(item) if job.state.is_active() => format!("{item} · {phase_base}"),
         _ => phase_base,
     };
 
-    let (percent_text, percent_is_active, progress_fraction, progress_pulse) = match job.state {
-        JobState::Queued => ("…".to_string(), false, Some(0.0), false),
-        JobState::Preparing | JobState::Processing => ("…".to_string(), true, None, true),
-        JobState::Downloading => match job.percent {
-            Some(pct) => {
-                let clamped = pct.clamp(0.0, 100.0);
-                (
-                    format!("{clamped:.1}%"),
-                    true,
-                    Some((clamped as f64) / 100.0),
-                    false,
-                )
-            }
-            None => ("…".to_string(), true, None, true),
-        },
-        JobState::Completed => ("100%".to_string(), true, Some(1.0), false),
-        JobState::Failed | JobState::Cancelled => match job.percent {
-            Some(pct) => {
-                let clamped = pct.clamp(0.0, 100.0);
-                (
-                    format!("{clamped:.1}%"),
-                    false,
-                    Some((clamped as f64) / 100.0),
-                    false,
-                )
-            }
-            None => ("—".to_string(), false, Some(0.0), false),
-        },
+    let percent = display_percent(job);
+    let percent_text = match (job.state, percent) {
+        (JobState::Completed, _) => "100%".to_string(),
+        (_, Some(pct)) => format!("{pct:.1}%"),
+        (JobState::Failed | JobState::Cancelled, None) => "—".to_string(),
+        (_, None) => "…".to_string(),
+    };
+    let percent_is_active = job.state.is_active() || job.state == JobState::Completed;
+    let progress_pulse = job.state.is_active() && percent.is_none();
+    let progress_fraction = if progress_pulse {
+        None
+    } else {
+        Some(percent.unwrap_or(0.0) / 100.0)
     };
 
     let meta_line = if job.state == JobState::Downloading {
@@ -1055,11 +1093,6 @@ pub fn format_status_card_with_cookies(
         }
         if let Some(eta) = job.eta.as_deref().filter(|s| !s.trim().is_empty()) {
             parts.push(format!("ETA {}", eta.trim()));
-        }
-        if let (Some(idx), Some(total)) = (job.playlist_index, job.playlist_count) {
-            if total > 1 {
-                parts.push(format!("Item {idx} of {total}"));
-            }
         }
         if parts.is_empty() {
             format!("Saving to {}", job.output_dir)
@@ -1159,29 +1192,22 @@ pub fn build_queue_and_recent_rows(
         seen_ids.insert(job.id.clone());
         let (pill_label, pill_css_class) = job_state_pill(job.state);
         let primary_file = job.output_files.first().cloned();
-        let title = display_title(job.title.as_deref(), primary_file.as_deref(), &job.url);
-        let progress_percent = if job.state == JobState::Downloading {
-            job.percent.map(|pct| pct.clamp(0.0, 100.0).round() as u8)
-        } else {
-            None
-        };
-        let (status_text, status_css_class) =
-            row_status_text_and_class(job.state, progress_percent);
+        let (_, status_css_class) = row_status_text_and_class(job.state);
 
         let item = QueueRowItem {
             id: job.id.clone(),
             is_live_job: true,
             target: job.target,
-            title,
+            title: live_job_title(job),
             url: job.url.clone(),
             format_summary: job.format_summary.clone(),
             state: job.state,
             pill_label,
             pill_css_class,
-            status_text,
+            status_text: live_row_status_text(job),
             status_css_class,
             show_error_dot: job.state == JobState::Failed,
-            progress_percent,
+            progress_fraction: display_percent(job).map(|pct| pct / 100.0),
             show_micro_progress: job.state.is_active(),
             primary_file: primary_file.clone(),
             output_dir: job.output_dir.clone(),
@@ -1208,7 +1234,7 @@ pub fn build_queue_and_recent_rows(
         let (pill_label, pill_css_class) = job_state_pill(entry.state);
         let primary_file = entry.output_files.first().cloned();
         let title = display_title(entry.title.as_deref(), primary_file.as_deref(), &entry.url);
-        let (status_text, status_css_class) = row_status_text_and_class(entry.state, None);
+        let (status_text, status_css_class) = row_status_text_and_class(entry.state);
 
         finished_rows.push(QueueRowItem {
             id: entry.id.clone(),
@@ -1220,10 +1246,10 @@ pub fn build_queue_and_recent_rows(
             state: entry.state,
             pill_label,
             pill_css_class,
-            status_text,
+            status_text: status_text.to_string(),
             status_css_class,
             show_error_dot: entry.state == JobState::Failed,
-            progress_percent: None,
+            progress_fraction: None,
             show_micro_progress: false,
             primary_file: primary_file.clone(),
             output_dir: entry.output_dir.clone(),
@@ -1244,6 +1270,14 @@ pub fn build_queue_and_recent_rows(
 
     active_and_queued.extend(finished_rows);
     active_and_queued
+}
+
+/// Title of a live job. An untitled playlist entry shows its position, not the previous file.
+fn live_job_title(job: &JobSnapshot) -> String {
+    let item = playlist_item_label(job).filter(|_| job.state.is_active());
+    let title = job.title.as_deref().filter(|t| !t.trim().is_empty());
+    let primary_file = job.output_files.first().map(String::as_str);
+    display_title(title.or(item.as_deref()), primary_file, &job.url)
 }
 
 fn display_title(title: Option<&str>, primary_file: Option<&str>, url: &str) -> String {
@@ -1571,14 +1605,11 @@ mod tests {
         dl.playlist_count = Some(8);
         model.upsert_job(dl);
         let dl_view = model.status_card_view();
-        assert_eq!(dl_view.phase_label, "Downloading video (Item 2 of 8)");
-        assert_eq!(dl_view.percent_text, "64.2%");
+        assert_eq!(dl_view.phase_label, "Item 2 of 8 · Downloading");
+        assert_eq!(dl_view.percent_text, "20.5%");
         assert!(!dl_view.progress_pulse);
-        assert!((dl_view.progress_fraction.unwrap() - 0.642).abs() < 1e-4);
-        assert_eq!(
-            dl_view.meta_line,
-            "42.8 MiB · 3.4 MiB/s · ETA 00:12 · Item 2 of 8"
-        );
+        assert!((dl_view.progress_fraction.unwrap() - 0.20525).abs() < 1e-4);
+        assert_eq!(dl_view.meta_line, "42.8 MiB · 3.4 MiB/s · ETA 00:12");
 
         // Failed renders actionable error notice + retry id.
         let mut fail = sample_job("p1", JobState::Failed, 10);
@@ -1594,6 +1625,142 @@ mod tests {
             Some("Enable Firefox cookies and retry.")
         );
         assert_eq!(fail_view.retry_job_id.as_deref(), Some("p1"));
+    }
+
+    /// Readout, main bar, Downloads row status and row bar for the only live job.
+    fn progress_view(model: &UiModel) -> (String, Option<f64>, String, Option<f64>) {
+        let card = model.status_card_view();
+        let row = model.queue_and_recent_rows().remove(0);
+        assert_eq!(card.job_title, row.title);
+        assert_eq!(card.progress_fraction, row.progress_fraction);
+        assert_eq!(card.progress_pulse, row.progress_fraction.is_none());
+        (
+            card.percent_text,
+            card.progress_fraction,
+            row.status_text,
+            row.progress_fraction,
+        )
+    }
+
+    #[test]
+    fn playlist_title_and_overall_progress_follow_the_current_item() {
+        let mut model = make_model();
+        let mut job = sample_job("pl", JobState::Preparing, 10);
+        job.title = Some("First".to_string());
+        job.playlist_index = Some(1);
+        job.playlist_count = Some(2);
+        model.upsert_job(job.clone());
+        let (text, bar, row, _) = progress_view(&model);
+        assert_eq!((text.as_str(), bar), ("…", None));
+        assert_eq!(row, "Item 1 of 2");
+
+        job.state = JobState::Downloading;
+        job.status_message = "Downloading: 40.0% of 10MiB at 1MiB/s".to_string();
+        job.percent = Some(40.0);
+        model.upsert_job(job.clone());
+        let (text, bar, row, _) = progress_view(&model);
+        assert_eq!((text.as_str(), bar), ("20.0%", Some(0.2)));
+        assert_eq!(row, "Item 1 of 2 · 20%");
+        let card = model.status_card_view();
+        assert_eq!(card.phase_label, "Item 1 of 2 · Downloading");
+
+        // Merging or converting holds the finished share.
+        job.state = JobState::Processing;
+        job.status_message = "Done downloading, now merging video/audio...".to_string();
+        model.upsert_job(job.clone());
+        assert_eq!(progress_view(&model).0, "50.0%");
+        assert_eq!(
+            model.status_card_view().phase_label,
+            "Item 1 of 2 · Done downloading, now merging video/audio..."
+        );
+
+        // The next entry replaces the title before any transfer, even with a file saved already.
+        job.output_files = vec!["/home/user/Downloads/First.mp4".to_string()];
+        job.state = JobState::Preparing;
+        job.status_message = "Preparing…".to_string();
+        job.playlist_index = Some(2);
+        job.percent = None;
+        job.title = None;
+        model.upsert_job(job.clone());
+        assert_eq!(model.status_card_view().job_title, "Item 2 of 2");
+        assert_eq!(progress_view(&model).0, "50.0%");
+
+        job.title = Some("Second".to_string());
+        job.state = JobState::Downloading;
+        job.percent = Some(30.0);
+        model.upsert_job(job.clone());
+        assert_eq!(model.status_card_view().job_title, "Second");
+        let (text, bar, row, _) = progress_view(&model);
+        assert_eq!((text.as_str(), bar), ("65.0%", Some(0.65)));
+        assert_eq!(row, "Item 2 of 2 · 65%");
+
+        // Never 100% before the whole playlist is done.
+        job.state = JobState::Processing;
+        model.upsert_job(job.clone());
+        let (text, _, row, _) = progress_view(&model);
+        assert_eq!(
+            (text.as_str(), row.as_str()),
+            ("99.9%", "Item 2 of 2 · 99%")
+        );
+
+        job.state = JobState::Completed;
+        job.percent = Some(100.0);
+        model.upsert_job(job);
+        let (text, bar, row, _) = progress_view(&model);
+        assert_eq!((text.as_str(), bar), ("100%", Some(1.0)));
+        assert_eq!(row, "Completed");
+        assert!(!model.queue_and_recent_rows()[0].show_micro_progress);
+    }
+
+    #[test]
+    fn unknown_playlist_length_and_single_files_use_item_progress() {
+        let mut model = make_model();
+        let mut job = sample_job("pl", JobState::Downloading, 10);
+        job.percent = Some(32.0);
+        job.playlist_index = Some(3);
+        model.upsert_job(job.clone());
+        let (text, _, row, _) = progress_view(&model);
+        assert_eq!((text.as_str(), row.as_str()), ("32.0%", "Item 3 · 32%"));
+        assert_eq!(model.status_card_view().phase_label, "Item 3 · Downloading");
+
+        // A one-entry playlist and a plain video read the same.
+        for (index, count) in [(Some(1), Some(1)), (None, None)] {
+            job.playlist_index = index;
+            job.playlist_count = count;
+            job.state = JobState::Downloading;
+            model.upsert_job(job.clone());
+            let (text, _, row, _) = progress_view(&model);
+            assert_eq!((text.as_str(), row.as_str()), ("32.0%", "Downloading 32%"));
+            assert_eq!(model.status_card_view().phase_label, "Downloading");
+
+            job.state = JobState::Processing;
+            model.upsert_job(job.clone());
+            let (text, bar, row, _) = progress_view(&model);
+            assert_eq!((text.as_str(), bar), ("…", None));
+            assert_eq!(row, "Processing…");
+        }
+    }
+
+    #[test]
+    fn cancelled_playlist_keeps_overall_progress_and_retry_starts_clean() {
+        let mut model = make_model();
+        let mut job = sample_job("pl", JobState::Cancelled, 10);
+        job.title = Some("First".to_string());
+        job.playlist_index = Some(3);
+        job.playlist_count = Some(4);
+        job.percent = Some(20.0);
+        model.upsert_job(job);
+        let card = model.status_card_view();
+        assert_eq!(card.percent_text, "55.0%");
+        assert_eq!(card.phase_label, "Cancelled");
+        assert!(!card.progress_pulse && !card.percent_is_active);
+        assert_eq!(model.queue_and_recent_rows()[0].status_text, "Cancelled");
+
+        model.upsert_job(sample_job("pl", JobState::Queued, 20));
+        let card = model.status_card_view();
+        assert_eq!(card.percent_text, "…");
+        assert_eq!(card.progress_fraction, Some(0.0));
+        assert_eq!(model.queue_and_recent_rows()[0].status_text, "Queued");
     }
 
     #[test]

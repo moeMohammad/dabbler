@@ -192,7 +192,7 @@ Separated from the capture controls above by a single `1px` `border.hairline` �
      - `Cancelled` / `Queued` → `text.tertiary`
 4. **Single Typographic Metadata Line**:
    - One clean `12pt` tabular-nums line in `text.secondary` (zero bordered chips):
-     - Downloading: `42.8 MiB · 3.4 MiB/s · ETA 00:12` (with ` · Item 2 of 8` for playlists)
+     - Downloading: `42.8 MiB · 3.4 MiB/s · ETA 00:12` (Windows appends ` · Item 2 of 8` for playlists; macOS and Linux lead the phase line with it)
      - Completed: `Saved <filename> to <output_dir>` (or `Saved N files to <output_dir>`)
      - Otherwise: `Saving to <output_dir>`
 5. **Actionable Error Notice** (shown only when `state == Failed`):
@@ -201,11 +201,11 @@ Separated from the capture controls above by a single `1px` `border.hairline` �
      - **`Use Firefox Cookies & Retry`** (shown for Firefox recommendations when Firefox cookies are off, excluding unavailable Firefox profiles on macOS)
      - **`Open Privacy Settings`** (macOS only, for Safari Full Disk Access or a blocked Firefox profile).
 
-#### macOS playlist progress
+#### macOS and Linux playlist progress
 
 The main status area and active Downloads row show the current title as soon as the entry is prepared. The phase line leads with `Item 2 of 4`. If the title is missing, use the item label before falling back to a previous filename. Show transfer size, speed and ETA only on the metadata line.
 
-For a known multi-item playlist, the readout, main bar, sidebar and Dock use the same overall percentage. Each item has equal weight. At 40% of item 2 of 4 the overall value is 35%. Hold at 50% while processing that item and preparing item 3. Cap the active playlist at 99.9% until completion. With an unknown count, show the item number when available and use the current entry’s percentage. Single downloads and unknown totals retain indeterminate progress during preparation and processing. Both bars use the same indeterminate animation when there is no measurable progress and respect Reduce Motion.
+For a known multi-item playlist, the readout, main bar, sidebar and macOS Dock use the same overall percentage. Each item has equal weight. At 40% of item 2 of 4 the overall value is 35%. Hold at 50% while processing that item and preparing item 3. Cap the active playlist at 99.9% until completion. With an unknown count, show the item number when available and use the current entry’s percentage. Single downloads and unknown totals retain indeterminate progress during preparation and processing. Both bars use the same indeterminate animation when there is no measurable progress and respect Reduce Motion. Linux then shows a static quarter fill.
 
 ### 3.4 Quiet Activity Log Disclosure (Bottom of Left Main Pane)
 Separated by a single `1px` `border.hairline` — **no outer card frame**:

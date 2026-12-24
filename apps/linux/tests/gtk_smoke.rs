@@ -10,7 +10,10 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use downloader_core::{DownloadTarget, DownloaderService, VideoResolution, YouTubeMode};
+use downloader_core::{
+    DownloadTarget, DownloaderEvent, DownloaderService, JobSnapshot, JobState, VideoResolution,
+    YouTubeMode,
+};
 use gtk::prelude::*;
 use gtk::{gio, glib, Application, Builder, CssProvider};
 use universal_downloader_linux::platform::desktop::{
@@ -356,6 +359,8 @@ fn verify_live_window_controller_interactions() {
     store.toggle_theme(!before_dark);
     assert_eq!(appearance.state().is_dark, before_dark);
 
+    verify_playlist_progress_widgets(controller.window(), &store);
+
     // Open Preferences on both pages to verify widget wiring and DE chrome.
     present_preferences_dialog(
         controller.window(),
@@ -373,4 +378,162 @@ fn verify_live_window_controller_interactions() {
     controller.window().close();
     store.shutdown();
     let _ = std::fs::remove_dir_all(&tmp_root);
+}
+
+/// First descendant of `root` with the given Blueprint id.
+fn find<T: IsA<gtk::Widget>>(root: &gtk::Widget, id: &str) -> Option<T> {
+    if root.buildable_id().as_deref() == Some(id) {
+        return root.clone().downcast().ok();
+    }
+    let mut child = root.first_child();
+    while let Some(widget) = child {
+        if let Some(found) = find(&widget, id) {
+            return Some(found);
+        }
+        child = widget.next_sibling();
+    }
+    None
+}
+
+fn is_pulsing(bar: &gtk::ProgressBar) -> bool {
+    let progress = bar.first_child().and_then(|trough| trough.first_child());
+    progress.is_some_and(|node| node.has_css_class("pulse"))
+}
+
+fn playlist_job(id: &str, created_at_ms: i64) -> JobSnapshot {
+    JobSnapshot {
+        id: id.to_string(),
+        target: DownloadTarget::YouTube,
+        url: "https://www.youtube.com/playlist?list=PL123".to_string(),
+        title: Some("First".to_string()),
+        format_summary: "MP4 1080p".to_string(),
+        output_dir: "/tmp".to_string(),
+        output_files: Vec::new(),
+        state: JobState::Preparing,
+        status_message: "Preparing…".to_string(),
+        percent: None,
+        total_size: None,
+        speed: None,
+        eta: None,
+        playlist_index: Some(1),
+        playlist_count: Some(2),
+        error: None,
+        error_hint: None,
+        logs: Vec::new(),
+        created_at_ms,
+    }
+}
+
+/// Playlist snapshots reach the transfer area and the Downloads row without replacing widgets.
+fn verify_playlist_progress_widgets(window: &gtk::ApplicationWindow, store: &DownloaderStore) {
+    let send = |job: &JobSnapshot| {
+        store.handle_event(DownloaderEvent::JobUpdated { job: job.clone() });
+    };
+    let settings = gtk::Settings::default().unwrap();
+    let animations_before = settings.is_gtk_enable_animations();
+    settings.set_gtk_enable_animations(true);
+
+    let mut job = playlist_job("smoke-playlist", 100);
+    send(&job);
+
+    let root = window.upcast_ref::<gtk::Widget>();
+    let title: gtk::Label = find(root, "status_job_title_label").unwrap();
+    let phase: gtk::Label = find(root, "status_phase_label").unwrap();
+    let percent: gtk::Label = find(root, "status_percent_label").unwrap();
+    let bar: gtk::ProgressBar = find(root, "status_progress_bar").unwrap();
+    let list: gtk::ListBox = find(root, "queue_list_box").unwrap();
+    let row = list.row_at_index(0).unwrap().upcast::<gtk::Widget>();
+    let row_title: gtk::Label = find(&row, "row_title_label").unwrap();
+    let row_status: gtk::Label = find(&row, "row_status_label").unwrap();
+    let row_bar: gtk::ProgressBar = find(&row, "row_micro_progress").unwrap();
+    let row_cancel: gtk::Button = find(&row, "row_cancel_btn").unwrap();
+
+    // Nothing measurable yet: both bars pulse, or rest at a fixed fill under Reduced Motion.
+    assert!(is_pulsing(&bar) && is_pulsing(&row_bar));
+    settings.set_gtk_enable_animations(false);
+    job.status_message = "Still preparing…".to_string();
+    send(&job);
+    let still_pulsing_row = is_pulsing(&row_bar);
+    assert!(!is_pulsing(&bar));
+    assert_eq!(bar.fraction(), 0.25);
+    // The row presentation did not change, so its own timer notices the setting.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+    while is_pulsing(&row_bar) && std::time::Instant::now() < deadline {
+        glib::MainContext::default().iteration(false);
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert!(still_pulsing_row && !is_pulsing(&row_bar));
+    assert_eq!(row_bar.fraction(), 0.25);
+    settings.set_gtk_enable_animations(true);
+
+    job.state = JobState::Downloading;
+    job.percent = Some(40.0);
+    send(&job);
+    assert_eq!(title.label(), "First");
+    assert_eq!(phase.label(), "Item 1 of 2 · Downloading");
+    assert_eq!(percent.label(), "20.0%");
+    assert_eq!((bar.fraction(), row_bar.fraction()), (0.2, 0.2));
+    assert!(!is_pulsing(&bar) && !is_pulsing(&row_bar));
+
+    job.state = JobState::Processing;
+    send(&job);
+    assert_eq!((bar.fraction(), row_bar.fraction()), (0.5, 0.5));
+
+    job.state = JobState::Preparing;
+    job.title = Some("Second".to_string());
+    job.playlist_index = Some(2);
+    job.percent = None;
+    job.output_files = vec!["/tmp/First.mp4".to_string()];
+    send(&job);
+    assert_eq!(
+        (title.label(), row_title.label()),
+        ("Second".into(), "Second".into())
+    );
+    assert_eq!(row_status.label(), "Item 2 of 2 · 50%");
+    assert_eq!((bar.fraction(), row_bar.fraction()), (0.5, 0.5));
+
+    // The last step from the 99.9% cap still fills the bar.
+    job.state = JobState::Processing;
+    send(&job);
+    assert!((bar.fraction() - 0.999).abs() < 1e-9);
+    assert_eq!(percent.label(), "99.9%");
+
+    // Another row arriving and progress ticks keep the same row and Cancel button.
+    let mut queued = playlist_job("smoke-queued", 200);
+    queued.state = JobState::Queued;
+    send(&queued);
+    assert_eq!(
+        list.row_at_index(0).unwrap().upcast_ref::<gtk::Widget>(),
+        &row
+    );
+    assert_eq!(
+        find::<gtk::Button>(&row, "row_cancel_btn").unwrap(),
+        row_cancel
+    );
+    assert!(row_cancel.get_visible());
+
+    job.state = JobState::Completed;
+    job.percent = Some(100.0);
+    send(&job);
+    assert_eq!(percent.label(), "…", "the queued job is focal now");
+    // Finished rows move below queued ones and swap Cancel for Reveal.
+    assert_eq!(
+        list.row_at_index(1).unwrap().upcast_ref::<gtk::Widget>(),
+        &row
+    );
+    assert_eq!(row_status.label(), "Completed");
+    assert!(row_status.has_css_class("row-status-done"));
+    assert!(!row_status.has_css_class("row-status-active"));
+    assert!(!row_cancel.get_visible() && !row_bar.get_visible());
+    assert!(find::<gtk::Button>(&row, "row_reveal_btn")
+        .unwrap()
+        .get_visible());
+
+    store.handle_event(DownloaderEvent::QueueChanged { jobs: vec![job] });
+    assert_eq!(percent.label(), "100%");
+    assert_eq!(bar.fraction(), 1.0);
+    assert!(list.row_at_index(1).is_none());
+    store.handle_event(DownloaderEvent::QueueChanged { jobs: Vec::new() });
+    assert!(list.row_at_index(0).is_none());
+    settings.set_gtk_enable_animations(animations_before);
 }

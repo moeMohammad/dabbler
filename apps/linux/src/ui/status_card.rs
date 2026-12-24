@@ -3,20 +3,19 @@
 //! bar, one plain typographic metadata line, and flat error recovery notice (`Retry` + 1-click
 //! `Use Firefox Cookies & Retry`) when active/terminal.
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
-use std::time::Duration;
 
 use downloader_core::JobState;
 use gtk::prelude::*;
-use gtk::{
-    glib, AccessibleAnnouncementPriority, Builder, Button, Label, ProgressBar, Settings, Stack,
-};
+use gtk::{AccessibleAnnouncementPriority, Builder, Button, Label, Stack};
 
+use crate::platform::desktop::AppearanceMonitor;
 use crate::platform::file_manager::reveal_in_file_manager;
 use crate::state::model::StatusCardView;
 use crate::state::store::DownloaderStore;
+use crate::ui::progress_indicator::ProgressIndicator;
 
 pub struct StatusCardController;
 
@@ -29,7 +28,7 @@ struct StatusWidgets {
     header_retry_btn: Button,
     cancel_btn: Button,
     percent_label: Label,
-    progress_bar: ProgressBar,
+    progress: ProgressIndicator,
     meta_label: Label,
     error_box: gtk::Box,
     error_summary_label: Label,
@@ -43,6 +42,7 @@ impl StatusCardController {
         builder: &Builder,
         window: &gtk::ApplicationWindow,
         store: Rc<DownloaderStore>,
+        appearance: Rc<AppearanceMonitor>,
     ) -> Rc<Self> {
         let widgets = StatusWidgets {
             mode_stack: builder
@@ -69,9 +69,12 @@ impl StatusCardController {
             percent_label: builder
                 .object("status_percent_label")
                 .expect("window.ui missing `status_percent_label`"),
-            progress_bar: builder
-                .object("status_progress_bar")
-                .expect("window.ui missing `status_progress_bar`"),
+            progress: ProgressIndicator::new(
+                builder
+                    .object("status_progress_bar")
+                    .expect("window.ui missing `status_progress_bar`"),
+                Rc::clone(&appearance),
+            ),
             meta_label: builder
                 .object("status_meta_label")
                 .expect("window.ui missing `status_meta_label`"),
@@ -96,8 +99,6 @@ impl StatusCardController {
         let retry_job_id: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
         let reveal_target: Rc<RefCell<(Option<String>, Option<String>)>> =
             Rc::new(RefCell::new((None, None)));
-        let pulsing = Rc::new(Cell::new(false));
-        let pulse_timer_running = Rc::new(Cell::new(false));
         let last_announced: Rc<RefCell<Option<(String, JobState)>>> = Rc::new(RefCell::new(None));
 
         // Cancel action.
@@ -169,8 +170,7 @@ impl StatusCardController {
             apply_status_card_view(
                 &view,
                 &widgets,
-                &pulsing,
-                &pulse_timer_running,
+                appearance.state().reduced_motion,
                 &last_announced,
             );
         });
@@ -182,19 +182,15 @@ impl StatusCardController {
 fn apply_status_card_view(
     view: &StatusCardView,
     widgets: &StatusWidgets,
-    pulsing: &Rc<Cell<bool>>,
-    pulse_timer_running: &Rc<Cell<bool>>,
+    reduced_motion: bool,
     last_announced: &Rc<RefCell<Option<(String, JobState)>>>,
 ) {
-    let animations_enabled = Settings::default()
-        .map(|s| s.is_gtk_enable_animations())
-        .unwrap_or(true);
     widgets
         .mode_stack
-        .set_transition_duration(if animations_enabled { 150 } else { 0 });
+        .set_transition_duration(if reduced_motion { 0 } else { 150 });
 
     if view.is_idle {
-        pulsing.set(false);
+        widgets.progress.set(Some(0.0));
         widgets.mode_stack.set_visible_child_name("idle");
         widgets.idle_dest_label.set_label(&view.meta_line);
         widgets
@@ -236,37 +232,15 @@ fn apply_status_card_view(
         "progress-error",
         "progress-muted",
     ] {
-        widgets.progress_bar.remove_css_class(class_name);
-    }
-    widgets.progress_bar.add_css_class(view.progress_css_class);
-
-    if view.progress_pulse && animations_enabled {
-        pulsing.set(true);
-        if !pulse_timer_running.get() {
-            pulse_timer_running.set(true);
-            let bar = widgets.progress_bar.clone();
-            let pulsing_flag = Rc::clone(pulsing);
-            let timer_flag = Rc::clone(pulse_timer_running);
-            glib::timeout_add_local(Duration::from_millis(120), move || {
-                if pulsing_flag.get() {
-                    bar.pulse();
-                    glib::ControlFlow::Continue
-                } else {
-                    timer_flag.set(false);
-                    glib::ControlFlow::Break
-                }
-            });
+        if class_name != view.progress_css_class {
+            widgets.progress.bar().remove_css_class(class_name);
         }
-    } else {
-        pulsing.set(false);
-        let fraction = if view.progress_pulse {
-            // Reduced-motion fallback: static indeterminate indicator without pulse animation.
-            0.25
-        } else {
-            view.progress_fraction.unwrap_or(0.0)
-        };
-        widgets.progress_bar.set_fraction(fraction);
     }
+    widgets
+        .progress
+        .bar()
+        .add_css_class(view.progress_css_class);
+    widgets.progress.set(view.progress_fraction);
 
     widgets.meta_label.set_label(&view.meta_line);
     widgets.meta_label.set_tooltip_text(Some(&view.meta_line));

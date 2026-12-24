@@ -1,7 +1,7 @@
 # Linux Platform Architecture & Structure
 
 - **Status**: Active
-- **Last Updated**: 2026-12-17
+- **Last Updated**: 2026-12-24
 - **Scope**: `apps/linux/`
 - **Related Docs**: [ARCHITECTURE.md](../ARCHITECTURE.md), [ADR-0002](../decisions/0002-pure-gtk4-de-adaptive-linux-ui.md), [FFI_CONTRACT.md](../specs/FFI_CONTRACT.md), [UI_UX_SPEC.md](../specs/UI_UX_SPEC.md), [COOKIES_AND_AUTH.md](../specs/COOKIES_AND_AUTH.md), [SIDECAR_BINARIES.md](../specs/SIDECAR_BINARIES.md)
 
@@ -47,6 +47,7 @@ apps/linux/
 │   │   ├── hero_card.rs                     # Capture area: flat segmented source/format/resolution, calm 44px URL field, Firefox check, matte CTA
 │   │   ├── advanced_cookies.rs              # Quiet inline GtkExpander + GtkDropDowns for alternate browser & cookies.txt with mutual exclusivity
 │   │   ├── status_card.rs                   # Minimal Transfer Status: quiet Idle line / active 28pt tabular %, flat 4px bar, 1 meta line, error notice
+│   │   ├── progress_indicator.rs            # Shared bar driver: exact fraction, indeterminate pulse, static fill under Reduced Motion
 │   │   ├── queue_section.rs                 # Collapsible Downloads sidebar: underline All · Active · History tabs, Clear, airy hairline-separated rows
 │   │   ├── update_banner.rs                 # Self-update banner (Revealer + accent-tinted card, progress bar, action buttons)
 │   │   ├── activity_log.rs                  # Quiet bottom GtkExpander + flat monospace GtkTextView with error/warning TextTags + Copy overlay button
@@ -76,7 +77,7 @@ apps/linux/
 │   ├── io.github.moemohammad.Dabbler.desktop.in
 │   └── io.github.moemohammad.Dabbler.metainfo.xml.in
 ├── tests/
-│   └── gtk_smoke.rs                         # Headless pure-GTK4 template, CSS, DE-chrome, ClampBin & live controller smoke tests (run under xvfb-run)
+│   └── gtk_smoke.rs                         # Headless pure-GTK4 template, CSS, DE-chrome, ClampBin, live controller & playlist progress smoke tests (run under xvfb-run)
 └── packaging/
     ├── flatpak/
     │   └── io.github.moemohammad.Dabbler.yml  # Flatpak manifest (GNOME 47 runtime + gtk-4.0 theme passthrough + bundled deno/yt-dlp/ffmpeg)
@@ -138,6 +139,11 @@ On startup, `main.rs` / `app.rs` determines `bundled_bin_dir` automatically via 
   - Separated by a single `1px` hairline (`Gtk.Stack` transitioning between calm Idle line and Active/Terminal view with `28pt` tabular `%`, flat `4px` `status_progress_bar`, single metadata line, and flat error notice with `Retry` + 1-click `Use Firefox Cookies & Retry`).
 - **Right Downloads Sidebar (`queue_section.rs`, `queue_row.blp`)**:
   - `"Downloads"` header + quiet borderless `Clear Done` / `Clear`, minimal `2px`-underlined `All · Active · History` `Gtk.ToggleButton` tabs, calm empty state, and airy hairline-separated rows.
+  - Rows are keyed by job id and updated in place. Progress arrives up to 10 times a second, so rebuilding a row would drop a click in progress, hover and keyboard focus.
+- **Playlist Progress (`state/model.rs`, `progress_indicator.rs`)**:
+  - `display_percent` turns the core's per-entry `percent`, `playlist_index` and `playlist_count` into one overall value for the readout, `status_progress_bar` and the row's `row_micro_progress`, following [transfer status](../specs/UI_UX_SPEC.md#33-minimal-transfer-status-section-middle-of-left-main-pane). All yt-dlp parsing stays in the core.
+  - Both bars share `ProgressIndicator`. It pulses only when nothing is measurable and rests at 25% when `AppearanceMonitor` reports Reduced Motion (portal or `gtk-enable-animations`), including when that changes mid-download.
+  - Both fills set `margin: 0`. GTK's default theme uses `-1px` to overlap a trough border these bars do not have, which logged negative-width warnings at 0%.
 - **Quiet Activity Log (`activity_log.rs`)**:
   - Bottom `Gtk.Expander` (`activity_log_expander`) with an overlay borderless `Copy` button (avoiding accidental toggle propagation), expanding into a flat calm monospace `Gtk.TextView` with restrained `Gtk.TextTag` error/warning tinting.
 - **Preferences Window (`preferences_dialog.rs`, `preferences_dialog.blp`)**:
