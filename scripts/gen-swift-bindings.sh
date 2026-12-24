@@ -60,6 +60,7 @@ has_both_macos_targets() {
 
 STATIC_LIB=""
 BINDGEN_INPUT_LIB=""
+BINDGEN_TARGET_ARGS=()
 
 pushd "$REPO_ROOT" >/dev/null
 
@@ -73,6 +74,12 @@ if has_both_macos_targets; then
   STATIC_LIB="$WORK_DIR/libdownloader_ffi.a"
   lipo -create "$ARM64_LIB" "$X64_LIB" -output "$STATIC_LIB"
   BINDGEN_INPUT_LIB="$ARM64_LIB"
+  # The bindgen runs on this machine, so build it for the host half of the universal build.
+  if [[ "$(uname -m)" == "arm64" ]]; then
+    BINDGEN_TARGET_ARGS=(--target aarch64-apple-darwin)
+  else
+    BINDGEN_TARGET_ARGS=(--target x86_64-apple-darwin)
+  fi
 else
   HOST_ARCH="$(uname -m)"
   echo "==> Building host-architecture macOS staticlib ($HOST_ARCH, profile: $PROFILE)..."
@@ -88,11 +95,19 @@ if [[ ! -f "$STATIC_LIB" ]]; then
 fi
 
 echo "==> Generating Swift UniFFI bindings..."
-cargo run -p downloader-ffi --bin uniffi-bindgen -- generate \
+# Same profile and target as the staticlib above, so Cargo reuses its dependency build instead of
+# compiling the whole tree a second time in the dev profile.
+# --no-format: UniFFI runs `xcrun swift-format` without --in-place and discards the output, so
+# formatting never changes the bindings, but it took about 11 minutes on GitHub's Xcode 16.4 runners.
+cargo run -p downloader-ffi --bin uniffi-bindgen \
+  ${CARGO_PROFILE_ARGS[@]+"${CARGO_PROFILE_ARGS[@]}"} \
+  ${BINDGEN_TARGET_ARGS[@]+"${BINDGEN_TARGET_ARGS[@]}"} \
+  -- generate \
   --library "$BINDGEN_INPUT_LIB" \
   --crate downloader_ffi \
   --language swift \
   --metadata-no-deps \
+  --no-format \
   --out-dir "$BINDGEN_OUT"
 
 # Sync generated Swift source(s) cleanly without leaving stale files behind.
