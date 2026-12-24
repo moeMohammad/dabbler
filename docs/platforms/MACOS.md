@@ -1,7 +1,7 @@
 # macOS Platform Architecture & Structure
 
 - **Status**: Active
-- **Last Updated**: 2026-12-24
+- **Last Updated**: 2026-12-25
 - **Scope**: `apps/macos/`
 - **Related Docs**: [ARCHITECTURE.md](../ARCHITECTURE.md), [FFI_CONTRACT.md](../specs/FFI_CONTRACT.md), [UI_UX_SPEC.md](../specs/UI_UX_SPEC.md), [COOKIES_AND_AUTH.md](../specs/COOKIES_AND_AUTH.md), [SIDECAR_BINARIES.md](../specs/SIDECAR_BINARIES.md), [APP_UPDATES.md](../specs/APP_UPDATES.md)
 
@@ -134,7 +134,7 @@ The full behavior (feed, install strategy, state machine, copy) is defined in [A
 - **Minimal Flat Palette & Accessibility**: Uses flat WCAG AA Light/Dark luminance stepping (`StudioTheme.swift`) with zero gradients, zero glows, one matte monochrome primary CTA (`#18181B` Light / `#F4F4F5` Dark), and one calm solid blue accent (`#2563EB` Light / `#60A5FA` Dark). Honors `@Environment(\.colorSchemeContrast)` (strengthening hairlines & control borders in High Contrast) and `@Environment(\.accessibilityReduceMotion)` (disabling slide/pulse animations). Standard macOS menu bar commands remain intact (`Cmd+L` focus URL, `Cmd+Shift+V` paste & focus, `Cmd+1`/`Cmd+2` switch source, `Cmd+O` choose folder, `Cmd+Shift+D` toggle Downloads Sidebar, `Cmd+Shift+L` toggle Activity Log, `Cmd+.` cancel, `Cmd+,` Settings).
 - **Theme Support**: Maps `ThemePreference` (`System`, `Light`, `Dark`) directly to `NSApp.appearance` (`nil`, `.aqua`, `.darkAqua`) and clears any per-window `window.appearance` overrides (re-applied on `applicationDidFinishLaunching` and window appear). Avoids SwiftUI's `.preferredColorScheme(_:)` on macOS windows, which gets stuck on `.light`/`.dark` when reverted back to `nil` (`System`).
 - **Reveal in Finder**: Calls `NSWorkspace.shared.activateFileViewerSelecting([fileURL])`, highlighting the exact saved `.mp4`/`.mp3` file in Finder (falling back to `NSWorkspace.shared.open(outputDirURL)` if moved).
-- **Dock Progress**: Updates `NSApp.dockTile` with a native thin progress bar during active downloads and bounces gently (`NSApp.requestUserAttention(.informationalRequest)`) when a download finishes while the app is unfocused.
+- **Dock Progress**: Updates `NSApp.dockTile` with a native thin progress bar during active downloads (redrawn only when the bar moves by at least 0.5% or changes mode) and bounces gently (`NSApp.requestUserAttention(.informationalRequest)`) when a download finishes while the app is unfocused.
 - **Notifications**: Optional macOS Notification Center alerts on download completion/failure when window is not key.
 - **Drag & Drop / Clipboard**: Supports dropping a YouTube/Instagram URL onto the window (highlighting the window and URL input cleanly in the calm accent) or Dock icon, plus a quiet borderless `Paste` action inside the URL field.
 

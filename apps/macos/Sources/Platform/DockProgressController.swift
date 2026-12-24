@@ -1,10 +1,26 @@
 import AppKit
 import Foundation
 
+/// What the Dock progress bar shows. The bar is about 100 pt wide, so half-percent steps are as fine
+/// as it can draw.
+enum DockProgressAppearance: Equatable {
+    case indeterminate
+    case determinate(halfPercentSteps: Int)
+
+    init(percent: Double?) {
+        if let percent, percent.isFinite {
+            self = .determinate(halfPercentSteps: Int((min(max(percent, 0), 100) * 2).rounded()))
+        } else {
+            self = .indeterminate
+        }
+    }
+}
+
 @MainActor
 final class DockProgressController {
     private var progressIndicator: NSProgressIndicator?
     private var containerView: NSView?
+    private var drawnAppearance: DockProgressAppearance?
     private let isRunningUnderTests: Bool
 
     init(isRunningUnderTests: Bool = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil) {
@@ -20,13 +36,20 @@ final class DockProgressController {
             return
         }
 
+        // Called for every job event. Redrawing the tile means a round trip to the Dock, so skip it
+        // when the bar would look the same.
+        let appearance = DockProgressAppearance(percent: percent)
+        guard appearance != drawnAppearance else { return }
+        drawnAppearance = appearance
+
         let indicator = ensureDockOverlay(on: dockTile)
-        if let percent {
+        switch appearance {
+        case let .determinate(halfPercentSteps):
             indicator.isIndeterminate = false
             indicator.minValue = 0
             indicator.maxValue = 100
-            indicator.doubleValue = min(max(percent, 0), 100)
-        } else {
+            indicator.doubleValue = Double(halfPercentSteps) / 2
+        case .indeterminate:
             indicator.isIndeterminate = true
             indicator.startAnimation(nil)
         }
@@ -48,6 +71,7 @@ final class DockProgressController {
             app.dockTile.display()
             progressIndicator = nil
             containerView = nil
+            drawnAppearance = nil
         }
     }
 
