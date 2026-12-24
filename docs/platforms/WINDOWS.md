@@ -1,7 +1,7 @@
 # Windows Platform Architecture & Structure
 
 - **Status**: Active
-- **Last Updated**: 2026-12-24
+- **Last Updated**: 2026-12-25
 - **Scope**: `apps/windows/`
 - **Related Docs**: [ARCHITECTURE.md](../ARCHITECTURE.md), [FFI_CONTRACT.md](../specs/FFI_CONTRACT.md), [UI_UX_SPEC.md](../specs/UI_UX_SPEC.md), [COOKIES_AND_AUTH.md](../specs/COOKIES_AND_AUTH.md), [SIDECAR_BINARIES.md](../specs/SIDECAR_BINARIES.md), [APP_UPDATES.md](../specs/APP_UPDATES.md)
 
@@ -182,7 +182,7 @@ public sealed class CoreEventBridge : DownloaderEventListener
 - **Browser Cookie Decryption (DPAPI / App-Bound Encryption)**: Modern Chrome and Edge on Windows encrypt cookies with App-Bound Encryption (`v20`) and exclusively lock the SQLite file while running. `downloader-core` detects these failures and surfaces clear guidance recommending **Firefox cookies** or Netscape `cookies.txt` (see [COOKIES_AND_AUTH.md](../specs/COOKIES_AND_AUTH.md)).
 - **Long Paths**: Enable `<longPathAware>true</longPathAware>` in `app.manifest` so long YouTube titles inside deep user folders don't hit the legacy 260-character `MAX_PATH` limit.
 - **Distribution Channels**:
-  1. **Inno Setup Installer (`Dabbler-<version>-x64.exe`)** — per-user install in `%LOCALAPPDATA%\Programs\Dabbler` (no UAC admin prompt needed!), Start Menu shortcut, clean uninstaller.
+  1. **Inno Setup Installer (`Dabbler-<version>-x64.exe`)** — per-user install in `%LOCALAPPDATA%\Programs\Dabbler` (no UAC admin prompt needed!), Start Menu shortcut, clean uninstaller. `UniversalDownloader.iss` defaults to `lzma2/ultra64`; `windows.yml` passes `/DMyCompression=lzma2/fast` for branch and PR builds, which are never published.
   2. **Portable ZIP (`Dabbler-<version>-x64.zip`)** — extract and run.
   3. **Winget manifest** (`winget install ...`) referencing the GitHub Release installer SHA-256.
 - **Code Signing**: not used. Releases ship **unsigned** by decision (2026-12-17), so SmartScreen shows *"Windows protected your PC"* on first run (**More info → Run anyway**, documented in `README.md`).
