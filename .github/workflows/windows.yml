@@ -122,6 +122,10 @@ jobs:
 
       - name: Build Inno Setup installer
         shell: pwsh
+        env:
+          # Only release.yml passes a version. Branch and PR installers are never published, so skip
+          # the ~200 s ultra64 pass for them.
+          INNO_COMPRESSION: ${{ inputs.version && 'lzma2/ultra64' || 'lzma2/fast' }}
         run: |
           $ver = "${{ steps.meta.outputs.version }}"
           $iscc = Get-Command iscc -ErrorAction SilentlyContinue
@@ -142,7 +146,9 @@ jobs:
             "/DMyAppVersion=$ver" `
             "/DMyAppArch=x64" `
             "/DPublishDir=$pubDir" `
+            "/DMyCompression=$env:INNO_COMPRESSION" `
             "apps/windows/installer/UniversalDownloader.iss"
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
 
           Copy-Item "apps/windows/installer/Output/Dabbler-$ver-x64.exe" -Destination "dist/"
           Get-FileHash -Algorithm SHA256 "dist/Dabbler-$ver-x64.exe"

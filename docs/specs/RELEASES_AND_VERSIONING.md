@@ -141,7 +141,7 @@ Fix on `main`, add a `Fixed` changelog entry, bump PATCH, tag directly (or via r
 
 | Asset | Built by | Notes |
 |---|---|---|
-| `Dabbler-X.Y.Z-x64.exe` | `windows.yml` | Inno Setup per-user installer; unsigned (Windows code signing is intentionally not used) |
+| `Dabbler-X.Y.Z-x64.exe` | `windows.yml` | Inno Setup per-user installer; unsigned (Windows code signing is intentionally not used). Releases compress with `lzma2/ultra64`; branch and PR builds use `lzma2/fast` |
 | `Dabbler-X.Y.Z-x64.zip` | `windows.yml` | Portable self-contained build |
 | `Dabbler-X.Y.Z-arm64.dmg` | `macos.yml` | Apple Silicon only; ad-hoc signed unless signing secrets are set |
 | `Dabbler-X.Y.Z-x86_64.AppImage` | `linux.yml` | Bundles all sidecars |
