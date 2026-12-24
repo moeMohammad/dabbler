@@ -141,7 +141,7 @@ Fix on `main`, add a `Fixed` changelog entry, bump PATCH, tag directly (or via r
 
 | Asset | Built by | Notes |
 |---|---|---|
-| `Dabbler-X.Y.Z-x64.exe` | `windows.yml` | Inno Setup per-user installer; unsigned (Windows code signing is intentionally not used) |
+| `Dabbler-X.Y.Z-x64.exe` | `windows.yml` | Inno Setup per-user installer; unsigned (Windows code signing is intentionally not used). Releases compress with `lzma2/ultra64`; branch and PR builds use `lzma2/fast` |
 | `Dabbler-X.Y.Z-x64.zip` | `windows.yml` | Portable self-contained build |
 | `Dabbler-X.Y.Z-arm64.dmg` | `macos.yml` | Apple Silicon only; ad-hoc signed unless signing secrets are set |
 | `Dabbler-X.Y.Z-x86_64.AppImage` | `linux.yml` | Bundles all sidecars |
@@ -152,6 +152,12 @@ Release candidates carry the suffix in file names too (`Dabbler-0.2.0-rc.1-x64.e
 > **The in-app updater depends on these names.** Shipped apps read `/releases/latest` and download `Dabbler-X.Y.Z-arm64.dmg`, `Dabbler-X.Y.Z-x64.exe` or `Dabbler-X.Y.Z-x86_64.AppImage`, then verify it against `SHA256SUMS` ([APP_UPDATES.md](APP_UPDATES.md)). Renaming an asset, dropping `SHA256SUMS`, or changing the DMG to hold anything other than `Dabbler.app` breaks updates for every installed copy. A tag only reaches users through the updater once it is published as a **stable** (non-pre-release) release, so release candidates never auto-update anyone. Inno Setup's `AppId` must never change, because silent upgrades rely on it.
 
 Adding a platform or architecture: add the build to the platform workflow, follow the naming pattern `Dabbler-<version>-<arch>.<ext>`, add a row to the downloads table in `release.yml`, this table, and the README, and treat it as a MINOR bump.
+
+### 7.1 Rust toolchain and CI caches
+
+- `rust-toolchain.toml` pins an exact Rust version, and every workflow installs it with `rustup toolchain install`. Cargo caches are keyed on the compiler, so a floating `stable` empties all of them on each Rust release (about 33 extra job-minutes on 2026-12-24).
+- To upgrade Rust, change `channel` in its own commit. The first run on `main` rebuilds the caches.
+- Only `main` saves Cargo caches (`save-if`). PRs and tags restore them. A PR that changes `Cargo.lock` or the toolchain recompiles the affected crates on each push until it merges.
 
 ---
 

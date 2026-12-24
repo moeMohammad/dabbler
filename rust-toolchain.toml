@@ -1,3 +1,6 @@
 [toolchain]
-channel = "stable"
+# Exact version: CI caches are keyed on rustc, so a floating "stable" silently empties all of them
+# on every Rust release. To upgrade, change this line on main. See docs/specs/RELEASES_AND_VERSIONING.md.
+channel = "1.101.0"
+profile = "minimal"
 components = ["rustfmt", "clippy"]

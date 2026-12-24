@@ -63,12 +63,15 @@ jobs:
           "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
       - name: Install Rust toolchain (x86_64-pc-windows-msvc)
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: x86_64-pc-windows-msvc
+        # Version and components come from rust-toolchain.toml.
+        run: rustup toolchain install
 
       - name: Cache Cargo artifacts
         uses: Swatinem/rust-cache@v2
+        with:
+          # PRs and tags restore main's cache. Their own copies are unreadable elsewhere and only
+          # push main's out of the 10 GB limit.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Cache uniffi-bindgen-cs binary
         uses: actions/cache@v4
@@ -122,6 +125,10 @@ jobs:
 
       - name: Build Inno Setup installer
         shell: pwsh
+        env:
+          # Only release.yml passes a version. Branch and PR installers are never published, so skip
+          # the ~200 s ultra64 pass for them.
+          INNO_COMPRESSION: ${{ inputs.version && 'lzma2/ultra64' || 'lzma2/fast' }}
         run: |
           $ver = "${{ steps.meta.outputs.version }}"
           $iscc = Get-Command iscc -ErrorAction SilentlyContinue
@@ -142,7 +149,9 @@ jobs:
             "/DMyAppVersion=$ver" `
             "/DMyAppArch=x64" `
             "/DPublishDir=$pubDir" `
+            "/DMyCompression=$env:INNO_COMPRESSION" `
             "apps/windows/installer/UniversalDownloader.iss"
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
 
           Copy-Item "apps/windows/installer/Output/Dabbler-$ver-x64.exe" -Destination "dist/"
           Get-FileHash -Algorithm SHA256 "dist/Dabbler-$ver-x64.exe"

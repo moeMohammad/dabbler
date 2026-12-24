@@ -616,7 +616,9 @@ fn sync_header_and_theme(
         "tool-status-updating",
         "tool-status-issue",
     ] {
-        tool_status_button.remove_css_class(class_name);
+        if class_name != chip.css_class {
+            tool_status_button.remove_css_class(class_name);
+        }
     }
     tool_status_button.add_css_class(chip.css_class);
 

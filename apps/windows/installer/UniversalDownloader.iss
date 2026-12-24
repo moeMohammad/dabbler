@@ -15,6 +15,12 @@
   #define PublishDir "..\src\UniversalDownloader\bin\Release\net8.0-windows10.0.19041.0\win-x64\publish"
 #endif
 
+; Releases and local builds use the smallest output. CI passes lzma2/fast for branch and PR builds,
+; which are never published (.github/workflows/windows.yml).
+#ifndef MyCompression
+  #define MyCompression "lzma2/ultra64"
+#endif
+
 #define MyAppName "Dabbler"
 #define MyAppPublisher "Dabbler Contributors"
 #define MyAppURL "https://github.com/moeMohammad/dabbler"
@@ -39,7 +45,7 @@ ArchitecturesInstallIn64BitMode=x64compatible arm64
 MinVersion=10.0.17763
 OutputDir=Output
 OutputBaseFilename=Dabbler-{#MyAppVersion}-{#MyAppArch}
-Compression=lzma2/ultra64
+Compression={#MyCompression}
 SolidCompression=yes
 WizardStyle=modern
 UninstallDisplayIcon={app}\{#MyAppExeName}

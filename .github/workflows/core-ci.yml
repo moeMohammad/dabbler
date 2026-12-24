@@ -36,9 +36,8 @@ jobs:
         run: python3 scripts/fetch-sidecars.py --dry-run --platform linux --arch x86_64
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt
+        # Version and components come from rust-toolchain.toml.
+        run: rustup toolchain install
 
       - name: Check formatting
         run: cargo fmt --all -- --check
@@ -57,12 +56,15 @@ jobs:
           ref: ${{ inputs.ref }}
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy
+        # Version and components come from rust-toolchain.toml.
+        run: rustup toolchain install
 
       - name: Cache Cargo artifacts
         uses: Swatinem/rust-cache@v2
+        with:
+          # PRs and tags restore main's cache. Their own copies are unreadable elsewhere and only
+          # push main's out of the 10 GB limit.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Clippy (downloader-core & downloader-ffi)
         run: cargo clippy -p downloader-core -p downloader-ffi --all-targets -- -D warnings

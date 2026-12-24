@@ -364,10 +364,15 @@ impl AppearanceMonitor {
 /// Apply all DE-profile and appearance CSS classes to a top-level `Gtk.Window` (main window
 /// or Preferences window).
 pub fn apply_appearance_classes<W: IsA<gtk::Widget>>(widget: &W, state: AppearanceState) {
+    // Runs for every store update. Never remove a class that is about to be re-added: that makes GTK
+    // restyle every widget in the window.
+    let de_class = state.desktop_env.css_class();
     for cls in DesktopEnvironment::ALL_CSS_CLASSES {
-        widget.remove_css_class(cls);
+        if *cls != de_class {
+            widget.remove_css_class(cls);
+        }
     }
-    widget.add_css_class(state.desktop_env.css_class());
+    widget.add_css_class(de_class);
 
     if state.is_dark {
         widget.remove_css_class("theme-light");

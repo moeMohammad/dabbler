@@ -3,7 +3,7 @@
 //! All domain operations delegate directly to `DownloaderService`; this store holds only UI
 //! presentation state (`UiModel`) and notifies registered view callbacks on state transitions.
 
-use std::cell::{Cell, RefCell};
+use std::cell::{Cell, RefCell, RefMut};
 use std::collections::HashSet;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -28,7 +28,8 @@ type QuitForUpdateHandler = Box<dyn Fn(Option<String>)>;
 
 pub struct DownloaderStore {
     service: Arc<DownloaderService>,
-    model: RefCell<UiModel>,
+    /// Shared so listeners can be handed the current model without copying it (see `notify_all`).
+    model: RefCell<Rc<UiModel>>,
     listeners: RefCell<Vec<StateListener>>,
     toast_handler: RefCell<Option<ToastHandler>>,
     notification_handler: RefCell<Option<NotificationHandler>>,
@@ -70,7 +71,7 @@ impl DownloaderStore {
 
         Rc::new(Self {
             service,
-            model: RefCell::new(model),
+            model: RefCell::new(Rc::new(model)),
             listeners: RefCell::new(Vec::new()),
             toast_handler: RefCell::new(None),
             notification_handler: RefCell::new(None),
@@ -127,7 +128,12 @@ impl DownloaderStore {
     }
 
     pub fn snapshot(&self) -> UiModel {
-        self.model.borrow().clone()
+        UiModel::clone(&self.model.borrow())
+    }
+
+    /// Mutable access to the model. Copies it only while a listener still holds the previous version.
+    fn model_mut(&self) -> RefMut<'_, UiModel> {
+        RefMut::map(self.model.borrow_mut(), Rc::make_mut)
     }
 
     pub fn emit_toast(&self, message: &str) {
@@ -137,7 +143,9 @@ impl DownloaderStore {
     }
 
     fn notify_all(&self) {
-        let snapshot = self.model.borrow().clone();
+        // Runs for every core event. The model holds every job's log and the full history, so share it
+        // rather than clone it.
+        let snapshot = Rc::clone(&self.model.borrow());
         let mut current = std::mem::take(&mut *self.listeners.borrow_mut());
         current.retain(|cb| cb(&snapshot));
         let mut guard = self.listeners.borrow_mut();
@@ -160,16 +168,16 @@ impl DownloaderStore {
                 if should_notify {
                     maybe_notify_job = Some(job.clone());
                 }
-                self.model.borrow_mut().upsert_job(job);
+                self.model_mut().upsert_job(job);
             }
             DownloaderEvent::JobLogAppended { job_id, line } => {
-                self.model.borrow_mut().append_log_line(&job_id, line);
+                self.model_mut().append_log_line(&job_id, line);
             }
             DownloaderEvent::FileCommitted { .. } => {
                 // Job snapshot updates arrive via `JobUpdated`; nothing extra required.
             }
             DownloaderEvent::QueueChanged { jobs } => {
-                self.model.borrow_mut().replace_jobs(jobs);
+                self.model_mut().replace_jobs(jobs);
             }
             DownloaderEvent::SidecarStatusChanged { status } => {
                 let prev_updating = self.was_updating_sidecars.get();
@@ -178,18 +186,18 @@ impl DownloaderStore {
                 if prev_updating && !now_updating && !status.summary_message.trim().is_empty() {
                     maybe_toast = Some(status.summary_message.clone());
                 }
-                self.model.borrow_mut().sidecar_status = status;
+                self.model_mut().sidecar_status = status;
             }
             DownloaderEvent::SettingsChanged { settings } => {
-                self.model.borrow_mut().apply_settings(settings);
+                self.model_mut().apply_settings(settings);
             }
             DownloaderEvent::HistoryChanged => {
                 if let Ok(entries) = self.service.list_history(200) {
-                    self.model.borrow_mut().history = entries;
+                    self.model_mut().history = entries;
                 }
             }
             DownloaderEvent::AppUpdateStateChanged { state } => {
-                let mut model = self.model.borrow_mut();
+                let mut model = self.model_mut();
                 if !matches!(state, AppUpdateState::ReadyToInstall { .. }) {
                     model.update_inline_error = None;
                 }
@@ -215,7 +223,7 @@ impl DownloaderStore {
 
     pub fn set_target(&self, target: DownloadTarget) {
         {
-            let mut model = self.model.borrow_mut();
+            let mut model = self.model_mut();
             if model.target == target {
                 return;
             }
@@ -227,7 +235,7 @@ impl DownloaderStore {
     pub fn set_url(&self, url: String) {
         let detected = self.service.detect_target(&url);
         let toast = {
-            let mut model = self.model.borrow_mut();
+            let mut model = self.model_mut();
             if model.url_input == url {
                 return;
             }
@@ -241,7 +249,7 @@ impl DownloaderStore {
 
     pub fn set_youtube_mode(&self, mode: YouTubeMode) {
         {
-            let mut model = self.model.borrow_mut();
+            let mut model = self.model_mut();
             if model.youtube_mode == mode {
                 return;
             }
@@ -252,7 +260,7 @@ impl DownloaderStore {
 
     pub fn set_resolution(&self, resolution: VideoResolution) {
         {
-            let mut model = self.model.borrow_mut();
+            let mut model = self.model_mut();
             if model.resolution == resolution {
                 return;
             }
@@ -263,7 +271,7 @@ impl DownloaderStore {
 
     pub fn set_firefox_cookies(&self, enabled: bool) {
         {
-            let mut model = self.model.borrow_mut();
+            let mut model = self.model_mut();
             if model.firefox_cookies == enabled {
                 return;
             }
@@ -274,7 +282,7 @@ impl DownloaderStore {
 
     pub fn set_advanced_cookie_mode(&self, mode: AdvancedCookieMode) {
         {
-            let mut model = self.model.borrow_mut();
+            let mut model = self.model_mut();
             if model.advanced_cookie_mode == mode {
                 return;
             }
@@ -285,7 +293,7 @@ impl DownloaderStore {
 
     pub fn set_other_browser(&self, browser: BrowserKind) {
         {
-            let mut model = self.model.borrow_mut();
+            let mut model = self.model_mut();
             if model.selected_other_browser == Some(browser) {
                 return;
             }
@@ -296,7 +304,7 @@ impl DownloaderStore {
 
     pub fn set_cookie_file_path(&self, path: String) {
         {
-            let mut model = self.model.borrow_mut();
+            let mut model = self.model_mut();
             model.set_cookie_file_path(path);
         }
         self.notify_all();
@@ -304,21 +312,21 @@ impl DownloaderStore {
 
     pub fn clear_cookie_file(&self) {
         {
-            let mut model = self.model.borrow_mut();
+            let mut model = self.model_mut();
             model.clear_cookie_file();
         }
         self.notify_all();
     }
 
     pub fn set_output_dir_draft(&self, path: String) {
-        let mut model = self.model.borrow_mut();
+        let mut model = self.model_mut();
         model.output_dir = path;
         model.form_error = None;
     }
 
     pub fn set_activity_log_expanded(&self, expanded: bool) {
         {
-            let mut model = self.model.borrow_mut();
+            let mut model = self.model_mut();
             if model.activity_log_expanded == expanded {
                 return;
             }
@@ -329,7 +337,7 @@ impl DownloaderStore {
 
     pub fn set_queue_filter(&self, filter: QueueFilter) {
         {
-            let mut model = self.model.borrow_mut();
+            let mut model = self.model_mut();
             if model.queue_filter == filter {
                 return;
             }
@@ -340,7 +348,7 @@ impl DownloaderStore {
 
     pub fn set_downloads_sidebar_open(&self, open: bool) {
         {
-            let mut model = self.model.borrow_mut();
+            let mut model = self.model_mut();
             if model.downloads_sidebar_open == open {
                 return;
             }
@@ -351,7 +359,7 @@ impl DownloaderStore {
 
     pub fn toggle_downloads_sidebar(&self) {
         {
-            let mut model = self.model.borrow_mut();
+            let mut model = self.model_mut();
             model.toggle_downloads_sidebar();
         }
         self.notify_all();
@@ -360,7 +368,7 @@ impl DownloaderStore {
     /// Load a historical URL back into the Command Stage for editing or re-downloading.
     pub fn load_url_from_history(&self, target: DownloadTarget, url: String) {
         {
-            let mut model = self.model.borrow_mut();
+            let mut model = self.model_mut();
             model.load_url_from_history(target, url);
         }
         self.notify_all();
@@ -375,7 +383,7 @@ impl DownloaderStore {
         match self.service.set_output_dir(path) {
             Ok(resolved) => {
                 {
-                    let mut model = self.model.borrow_mut();
+                    let mut model = self.model_mut();
                     model.output_dir = resolved;
                     model.form_error = None;
                 }
@@ -383,7 +391,7 @@ impl DownloaderStore {
             }
             Err(err) => {
                 {
-                    let mut model = self.model.borrow_mut();
+                    let mut model = self.model_mut();
                     model.form_error = Some(err.to_string());
                 }
                 self.notify_all();
@@ -396,7 +404,7 @@ impl DownloaderStore {
         match self.service.enqueue_download(request) {
             Ok(snapshot) => {
                 {
-                    let mut model = self.model.borrow_mut();
+                    let mut model = self.model_mut();
                     model.url_input.clear();
                     model.form_error = None;
                     model.upsert_job(snapshot);
@@ -405,7 +413,7 @@ impl DownloaderStore {
             }
             Err(err) => {
                 {
-                    let mut model = self.model.borrow_mut();
+                    let mut model = self.model_mut();
                     model.form_error = Some(err.to_string());
                 }
                 self.notify_all();
@@ -436,7 +444,7 @@ impl DownloaderStore {
         self.notified_terminal_jobs.borrow_mut().remove(job_id);
         match self.service.retry_job(job_id) {
             Ok(snapshot) => {
-                self.model.borrow_mut().upsert_job(snapshot);
+                self.model_mut().upsert_job(snapshot);
                 self.notify_all();
             }
             Err(err) => {
@@ -448,10 +456,7 @@ impl DownloaderStore {
     /// 1-click error recovery: enables `Firefox cookies` (resetting Advanced Cookies to `None`)
     /// and re-enqueues the failed job with `CookieConfig::FirefoxDefault`.
     pub fn switch_to_firefox_cookies_and_retry(&self, job_id: &str) {
-        let maybe_request = self
-            .model
-            .borrow_mut()
-            .switch_to_firefox_cookies_and_retry(job_id);
+        let maybe_request = self.model_mut().switch_to_firefox_cookies_and_retry(job_id);
         let Some(request) = maybe_request else {
             self.notify_all();
             return;
@@ -460,7 +465,7 @@ impl DownloaderStore {
         match self.service.enqueue_download(request) {
             Ok(snapshot) => {
                 {
-                    let mut model = self.model.borrow_mut();
+                    let mut model = self.model_mut();
                     model.form_error = None;
                     model.upsert_job(snapshot);
                 }
@@ -469,7 +474,7 @@ impl DownloaderStore {
             }
             Err(err) => {
                 {
-                    let mut model = self.model.borrow_mut();
+                    let mut model = self.model_mut();
                     model.form_error = Some(err.to_string());
                 }
                 self.notify_all();
@@ -523,7 +528,7 @@ impl DownloaderStore {
     pub fn update_settings(&self, updated: AppSettings) {
         match self.service.update_settings(updated) {
             Ok(persisted) => {
-                self.model.borrow_mut().apply_settings(persisted);
+                self.model_mut().apply_settings(persisted);
                 self.notify_all();
             }
             Err(err) => {
@@ -552,12 +557,12 @@ impl DownloaderStore {
     }
 
     pub fn check_for_app_update(&self) {
-        self.model.borrow_mut().update_dismissed_version = None;
+        self.model_mut().update_dismissed_version = None;
         self.service.check_for_app_update(true);
     }
 
     pub fn download_app_update(&self) {
-        self.model.borrow_mut().update_inline_error = None;
+        self.model_mut().update_inline_error = None;
         if let Err(err) = self.service.download_app_update() {
             self.emit_toast(&err.to_string());
         }
@@ -574,7 +579,7 @@ impl DownloaderStore {
 
     pub fn dismiss_update_banner(&self) {
         {
-            let mut model = self.model.borrow_mut();
+            let mut model = self.model_mut();
             model.update_dismissed_version =
                 state_info(&model.app_update).map(|i| i.latest_version.clone());
         }
@@ -598,7 +603,7 @@ impl DownloaderStore {
                     }
                 }
                 Ok(Err(CoreError::AppUpdateBlocked(message))) => {
-                    store.model.borrow_mut().update_inline_error = Some(message);
+                    store.model_mut().update_inline_error = Some(message);
                     store.notify_all();
                 }
                 Ok(Err(_)) => {
