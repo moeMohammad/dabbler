@@ -1,7 +1,7 @@
 # Releases & Versioning
 
 - **Status**: Active
-- **Last Updated**: 2026-12-17
+- **Last Updated**: 2026-12-24
 - **Scope**: Version numbers across `crates/*`, `apps/macos`, `apps/windows`, `apps/linux`; `CHANGELOG.md`; `scripts/bump-version.py`; `.github/workflows/release.yml` and the platform build workflows it calls
 - **Related Docs**: [ARCHITECTURE.md](../ARCHITECTURE.md), [AGENTS.md](../../AGENTS.md), [CHANGELOG.md](../../CHANGELOG.md), [MACOS.md](../platforms/MACOS.md), [WINDOWS.md](../platforms/WINDOWS.md), [LINUX.md](../platforms/LINUX.md), [SIDECAR_BINARIES.md](SIDECAR_BINARIES.md)
 
@@ -136,7 +136,7 @@ Fix on `main`, add a `Fixed` changelog entry, bump PATCH, tag directly (or via r
 
 1. **prepare**: parses the tag, marks it pre-release if it contains `-`, and fails unless `scripts/bump-version.py --check <tag>` passes.
 2. **core**: calls `core-ci.yml` on the tag (doc links, `cargo fmt`, clippy and `cargo test` for `downloader-core`/`downloader-ffi` on macOS, Windows and Linux).
-3. **macos / windows / linux**: calls `macos.yml`, `windows.yml` and `linux.yml` with the version and tag; each runs its own test suite (XCTest + SwiftPM, xUnit, headless GTK under Xvfb + clippy) before packaging.
+3. **macos / windows / linux**: calls `macos.yml`, `windows.yml` and `linux.yml` with the version and tag; each runs its own test suite (XCTest + SwiftPM, xUnit, headless GTK under Xvfb + clippy) before packaging. The macOS workflow also runs an offline JavaScript smoke test with the bundled Deno after optional Developer ID signing. Failure blocks DMG creation.
 4. **publish-release**: runs only if **all** of the above passed. It generates `SHA256SUMS`, writes the release body (downloads table + `CHANGELOG.md` section), and publishes with `softprops/action-gh-release`, failing if any expected file is missing.
 
 | Asset | Built by | Notes |

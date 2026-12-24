@@ -453,6 +453,9 @@ extension JobSnapshot {
         if let title, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return title
         }
+        if state.isActive, let itemLabel {
+            return itemLabel
+        }
         if let fileName = primaryFileName, !fileName.isEmpty {
             return fileName
         }
@@ -469,13 +472,44 @@ extension JobSnapshot {
     }
 
     var isFirefoxCookieRecoverySuggested: Bool {
-        guard let errorHint else { return false }
+        guard !firefoxCookiesUnavailable, let errorHint else { return false }
         return errorHint.localizedCaseInsensitiveContains("Firefox")
     }
 
+    var firefoxCookiesUnavailable: Bool {
+        state == .failed && error == "Firefox cookies are unavailable."
+    }
+
+    var itemLabel: String? {
+        guard let index = playlistIndex, index > 0 else { return nil }
+        if let count = playlistCount, count >= index {
+            return count > 1 ? "Item \(index) of \(count)" : nil
+        }
+        return "Item \(index)"
+    }
+
+    /// Each playlist entry gets the same share of the bar. Keep that share
+    /// visible while the file is processed and the next entry is prepared.
+    var displayPercent: Double? {
+        if state == .completed { return 100 }
+        if state == .queued { return nil }
+        let itemPercent = percent.map { min(max(Double($0), 0), 100) }
+        guard let index = playlistIndex, let count = playlistCount,
+              count > 1, index > 0, index <= count else {
+            return state == .preparing || state == .processing ? nil : itemPercent
+        }
+        let current = state == .processing ? 100 : itemPercent
+        guard index > 1 || current != nil else { return nil }
+        let overall = (Double(index - 1) * 100 + (current ?? 0)) / Double(count)
+        return min(overall, 99.9)
+    }
+
     var rowStatusSummary: String {
-        if state == .downloading, let percent {
-            return String(format: "Downloading %.0f%%", min(max(percent, 0), 100))
+        if state.isActive, let itemLabel {
+            return displayPercent.map { "\(itemLabel) · \(Int($0))%" } ?? itemLabel
+        }
+        if state == .downloading, let displayPercent {
+            return String(format: "Downloading %.0f%%", displayPercent)
         }
         return state.quietStatusLabel
     }

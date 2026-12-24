@@ -1,7 +1,7 @@
 # Shared UI & UX Specification
 
 - **Status**: Active
-- **Last Updated**: 2026-12-17
+- **Last Updated**: 2026-12-24
 - **Scope**: `apps/macos/`, `apps/windows/`, `apps/linux/`
 - **Related Docs**: [ARCHITECTURE.md](../ARCHITECTURE.md), [FFI_CONTRACT.md](FFI_CONTRACT.md), [DOWNLOAD_ENGINE.md](DOWNLOAD_ENGINE.md), [COOKIES_AND_AUTH.md](COOKIES_AND_AUTH.md), [SIDECAR_BINARIES.md](SIDECAR_BINARIES.md), [SETTINGS_AND_STORAGE.md](SETTINGS_AND_STORAGE.md), [MACOS.md](../platforms/MACOS.md), [WINDOWS.md](../platforms/WINDOWS.md), [LINUX.md](../platforms/LINUX.md)
 
@@ -197,9 +197,15 @@ Separated from the capture controls above by a single `1px` `border.hairline` �
      - Otherwise: `Saving to <output_dir>`
 5. **Actionable Error Notice** (shown only when `state == Failed`):
    - Flat `semantic.dangerBg` inset block (`8pt` radius, `12pt` padding, no heavy border) displaying selectable `job.error` headline, `job.error_hint` body, and clean recovery actions:
-     - **`Retry`**
-     - **`Use Firefox Cookies & Retry`** (shown when `error_hint` mentions `"Firefox"` and Firefox cookies are not currently enabled)
-     - **`Open Privacy Settings`** (macOS only, when `error_hint` mentions `"Full Disk Access"`).
+     - **`Retry`** in the header. On macOS, omit the duplicate retry in the notice. For an unavailable Firefox database the header and sidebar specify the current cookie selection. Offer **Retry Without Cookies** for a public link and **Open Privacy Settings** when macOS reports blocked access. Do not suggest switching back to Firefox for the same error.
+     - **`Use Firefox Cookies & Retry`** (shown for Firefox recommendations when Firefox cookies are off, excluding unavailable Firefox profiles on macOS)
+     - **`Open Privacy Settings`** (macOS only, for Safari Full Disk Access or a blocked Firefox profile).
+
+#### macOS playlist progress
+
+The main status area and active Downloads row show the current title as soon as the entry is prepared. The phase line leads with `Item 2 of 4`. If the title is missing, use the item label before falling back to a previous filename. Show transfer size, speed and ETA only on the metadata line.
+
+For a known multi-item playlist, the readout, main bar, sidebar and Dock use the same overall percentage. Each item has equal weight. At 40% of item 2 of 4 the overall value is 35%. Hold at 50% while processing that item and preparing item 3. Cap the active playlist at 99.9% until completion. With an unknown count, show the item number when available and use the current entry’s percentage. Single downloads and unknown totals retain indeterminate progress during preparation and processing. Both bars use the same indeterminate animation when there is no measurable progress and respect Reduce Motion.
 
 ### 3.4 Quiet Activity Log Disclosure (Bottom of Left Main Pane)
 Separated by a single `1px` `border.hairline` — **no outer card frame**:

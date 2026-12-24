@@ -29,6 +29,7 @@ targets:
         excludes:
           - "Resources/Info.plist"
           - "Resources/Entitlements.plist"
+          - "Resources/DenoEntitlements.plist"
           - "Resources/YtDlpEntitlements.plist"
           - "Resources/bin/**"
     dependencies:

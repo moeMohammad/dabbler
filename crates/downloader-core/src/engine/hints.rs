@@ -1,5 +1,26 @@
 use crate::models::{BrowserKind, CookieSource, DownloadTarget};
 
+pub(super) const FIREFOX_UNAVAILABLE: &str = "Firefox cookies are unavailable.";
+
+pub(super) fn firefox_hint(kind: std::io::ErrorKind) -> &'static str {
+    match kind {
+        std::io::ErrorKind::PermissionDenied =>
+            "macOS blocked access to your Firefox profile. Review Dabbler’s access in Privacy & Security, or retry without cookies for a public link.",
+        std::io::ErrorKind::NotFound =>
+            "No Firefox cookie database was found. Open Firefox and sign in to the site, or retry without cookies for a public link.",
+        _ => "Check your Firefox profile and its privacy settings, or retry without cookies for a public link.",
+    }
+}
+
+pub(super) fn is_firefox_database_error(error: &str) -> bool {
+    let lower = error.to_ascii_lowercase();
+    lower.contains("could not find firefox cookies database")
+        || lower.contains("could not find firefox cookie database")
+        || ((lower.contains("cookies.sqlite")
+            || (lower.contains("firefox") && lower.contains("profiles")))
+            && (lower.contains("operation not permitted") || lower.contains("permission denied")))
+}
+
 /// Inspect a cleaned `yt-dlp` error message and request context to produce an actionable hint
 /// per `docs/specs/DOWNLOAD_ENGINE.md` §7.
 pub fn derive_error_hint(
@@ -97,6 +118,22 @@ pub fn derive_error_hint(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn firefox_profile_errors_distinguish_access_from_absence() {
+        assert!(firefox_hint(std::io::ErrorKind::PermissionDenied).contains("Privacy & Security"));
+        assert!(firefox_hint(std::io::ErrorKind::NotFound).contains("Open Firefox"));
+        assert!(is_firefox_database_error(
+            "ERROR: could not find firefox cookies database in 'Profiles'"
+        ));
+        assert!(is_firefox_database_error(
+            "Permission denied: cookies.sqlite"
+        ));
+        assert!(!is_firefox_database_error("Permission denied: video.mp4"));
+        assert!(!is_firefox_database_error(
+            "Could not copy Chrome cookie database"
+        ));
+    }
 
     #[test]
     fn matches_all_spec_error_hint_patterns() {

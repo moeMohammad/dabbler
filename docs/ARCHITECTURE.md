@@ -1,7 +1,7 @@
 # System Architecture
 
 - **Status**: Active
-- **Last Updated**: 2026-12-17
+- **Last Updated**: 2026-12-24
 - **Scope**: Entire repository (`crates/downloader-core`, `crates/downloader-ffi`, `apps/macos`, `apps/windows`, `apps/linux`)
 - **Related Docs**: [README.md](../README.md), [AGENTS.md](../AGENTS.md), [IMPLEMENTATION.md](../IMPLEMENTATION.md), [ADR-0001](decisions/0001-native-uis-and-rust-core.md), [ADR-0002](decisions/0002-pure-gtk4-de-adaptive-linux-ui.md), [ADR-0003](decisions/0003-core-owned-app-self-update.md)
 
@@ -72,6 +72,7 @@ downloader/
 ├── CLAUDE.md
 ├── README.md
 ├── IMPLEMENTATION.md
+├── TODO.md                            # Open tasks by platform
 ├── CHANGELOG.md                       # User-facing change log; source of release notes
 ├── Cargo.toml                         # Cargo workspace: downloader-core, downloader-ffi, apps/linux
 ├── Cargo.lock
@@ -121,6 +122,7 @@ downloader/
 │   └── linux/                         # See docs/platforms/LINUX.md
 ├── scripts/
 │   ├── gen-swift-bindings.sh          # Builds universal XCFramework + Swift bindings
+│   ├── check-macos-deno.sh            # Offline JavaScript smoke test for the bundled runtime
 │   ├── install-macos.sh               # One-step macOS Release build, sidecar bundle, sign & install to /Applications
 │   ├── gen-csharp-bindings.ps1        # Builds Windows DLL + C# bindings via uniffi-bindgen-cs
 │   ├── ui-stress-test.ps1             # Runs live Windows WinUI 3 UI stress test suite & layout audit
@@ -165,14 +167,17 @@ sequenceDiagram
     Q-->>UI: Event::JobUpdated(snapshot)
 
     Q->>ENG: Pop next job (state: Preparing)
+    opt Firefox cookies selected on macOS
+        ENG->>FS: Check profile metadata and report missing or blocked access before launch
+    end
     ENG->>FS: Create <output_dir>/.downloader-tmp/<job_id>/
-    ENG->>PROC: Spawn yt-dlp (argv, staging cwd, structured progress & after_move prints)
+    ENG->>PROC: Spawn yt-dlp (argv, staging cwd, structured progress, macOS YouTube before_dl & after_move prints)
     loop Streaming stdout & stderr
         PROC-->>ENG: Structured progress line / warning / error
-        ENG-->>UI: Event::JobProgress(throttled <= 10 Hz) & Event::JobLogLine(ANSI-stripped)
+        ENG-->>UI: JobUpdated (progress <= 10 Hz, immediate item/phase changes) & JobLogAppended
     end
     loop For each completed media file (supports playlists & carousels)
-        PROC-->>ENG: __UD_AFTER_MOVE__ staged_path
+        PROC-->>ENG: __UD_FILE__ staged_path
         ENG->>FS: Compute unique stem (same, same1, same2...) & atomic rename to output_dir
         ENG-->>UI: Event::FileCommitted(final_path)
     end
@@ -203,6 +208,7 @@ stateDiagram-v2
     Downloading --> Failed: network / auth / extractor error
 
     Processing --> Completed: all files committed & exit_code == 0
+    Processing --> Preparing: next playlist entry on macOS
     Processing --> Cancelled: cancel_job()
     Processing --> Failed: ffmpeg / rename / exit_code != 0
 
@@ -261,6 +267,7 @@ stateDiagram-v2
 
 ## 8. Specification Map
 
+- [Open platform tasks](../TODO.md)
 - Download engine, staging & playlist naming: [docs/specs/DOWNLOAD_ENGINE.md](specs/DOWNLOAD_ENGINE.md)
 - Cross-platform browser cookies & OS auth: [docs/specs/COOKIES_AND_AUTH.md](specs/COOKIES_AND_AUTH.md)
 - Bundled & self-updating sidecars: [docs/specs/SIDECAR_BINARIES.md](specs/SIDECAR_BINARIES.md)

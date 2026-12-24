@@ -1,7 +1,7 @@
 # Windows Platform Architecture & Structure
 
 - **Status**: Active
-- **Last Updated**: 2026-12-17
+- **Last Updated**: 2026-12-24
 - **Scope**: `apps/windows/`
 - **Related Docs**: [ARCHITECTURE.md](../ARCHITECTURE.md), [FFI_CONTRACT.md](../specs/FFI_CONTRACT.md), [UI_UX_SPEC.md](../specs/UI_UX_SPEC.md), [COOKIES_AND_AUTH.md](../specs/COOKIES_AND_AUTH.md), [SIDECAR_BINARIES.md](../specs/SIDECAR_BINARIES.md), [APP_UPDATES.md](../specs/APP_UPDATES.md)
 
@@ -12,7 +12,7 @@
 - **UI Framework**: **WinUI 3** via the **Windows App SDK 1.7** (`Microsoft.WindowsAppSDK` `1.7.260224002`, providing native `OverlappedPresenter.PreferredMinimumWidth`/`PreferredMinimumHeight`) with **C# (.NET 8 LTS or .NET 9)** and `CommunityToolkit.Mvvm`.
 - **Minimum OS**: **Windows 10 version 1809 (Build 17763)** and **Windows 11** (full Mica/Fluent 2 aesthetics on Windows 11, clean fallback on Windows 10).
 - **Architectures**: `win-x64` (primary) and `win-arm64`.
-- **Core Bridge**: `downloader_ffi.dll` built from `crates/downloader-ffi` + generated C# bindings (`DownloaderCore.cs`) produced by **`uniffi-bindgen-cs`**.
+- **Core Bridge**: `downloader_ffi.dll` built from `crates/downloader-ffi` + generated C# bindings (`DownloaderCore.cs`) produced by **`uniffi-bindgen-cs`**. The macOS playlist and Firefox recovery changes use the existing `JobSnapshot` layout. The Rust engine constructor change does not affect C# bindings. The [Windows follow-up](../../TODO.md#windows) covers enabling and verifying live item updates in WinUI.
 - **Deployment Model**: **Unpackaged, Self-Contained** (`<WindowsPackageType>None</WindowsPackageType>`, `<WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>`, `<SelfContained>true</SelfContained>`).
   - *Why Unpackaged Self-Contained?*
     1. Avoids MSIX filesystem/AppData virtualization quirks when `yt-dlp` accesses `%APPDATA%\Mozilla\Firefox\Profiles` or `%LOCALAPPDATA%` browser cookie directories.

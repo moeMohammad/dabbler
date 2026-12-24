@@ -12,17 +12,18 @@ use std::time::Instant;
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::sync::{mpsc, watch};
 
-use crate::config::ensure_dir_writable;
+use crate::config::{ensure_dir_writable, AppPaths};
+use crate::cookies::discovery::check_macos_firefox;
 use crate::engine::args::build_yt_dlp_args;
 use crate::engine::hints::derive_error_hint;
 use crate::engine::process::ManagedProcess;
 use crate::engine::progress::{
     format_processing_message, parse_stderr_line, parse_stdout_line, ParsedStderrLine,
-    ParsedStdoutLine, ProgressThrottler, ProgressUpdate,
+    ParsedStdoutLine, ProgressThrottler, ProgressUpdate, StreamProgress,
 };
 use crate::engine::staging::{commit_staged_file, OutputDirCommitLocks, StagingGuard};
 use crate::error::CoreError;
-use crate::models::{CookieSource, DownloadRequest, JobState};
+use crate::models::{BrowserKind, CookieSource, DownloadRequest, JobState};
 use crate::sidecars::SidecarManager;
 
 pub struct ExecutionContext {
@@ -34,6 +35,7 @@ pub struct ExecutionContext {
 
 pub trait EngineCallbacks: Send + Sync {
     fn on_log(&self, line: String);
+    fn on_item_start(&self, _title: Option<String>, _index: Option<u32>, _count: Option<u32>) {}
     fn on_state_change(&self, state: JobState, status_message: String);
     fn on_progress(&self, update: ProgressUpdate, status_message: String);
     fn on_file_committed(&self, final_path: PathBuf, title_hint: String);
@@ -66,18 +68,20 @@ pub struct DownloadEngine {
     sidecars: Arc<SidecarManager>,
     commit_locks: Arc<OutputDirCommitLocks>,
     fallback_staging_root: PathBuf,
+    home_dir: PathBuf,
 }
 
 impl DownloadEngine {
     pub fn new(
         sidecars: Arc<SidecarManager>,
         commit_locks: Arc<OutputDirCommitLocks>,
-        fallback_staging_root: PathBuf,
+        paths: &AppPaths,
     ) -> Self {
         Self {
             sidecars,
             commit_locks,
-            fallback_staging_root,
+            fallback_staging_root: paths.fallback_staging_root(),
+            home_dir: paths.home_dir.clone(),
         }
     }
 
@@ -101,6 +105,21 @@ impl DownloadEngine {
             JobState::Preparing,
             format!("Preparing {} download...", ctx.request.target.as_str()),
         );
+
+        let macos_firefox = cfg!(target_os = "macos")
+            && ctx.cookie_source.as_ref().and_then(CookieSource::browser)
+                == Some(BrowserKind::Firefox);
+        if macos_firefox {
+            if let Err(err) = check_macos_firefox(&self.home_dir) {
+                callbacks.on_log(hints::FIREFOX_UNAVAILABLE.into());
+                return DownloadOutcome::Failed {
+                    error: hints::FIREFOX_UNAVAILABLE.into(),
+                    hint: Some(hints::firefox_hint(err.kind()).into()),
+                    output_files,
+                    primary_title,
+                };
+            }
+        }
 
         let tools = match self.sidecars.resolve_for_download(ctx.request.target) {
             Ok(t) => t,
@@ -225,6 +244,7 @@ impl DownloadEngine {
         let dir_lock = self.commit_locks.lock_for(&ctx.output_dir);
         let mut taken_stems: HashSet<String> = HashSet::new();
         let mut throttler = ProgressThrottler::default();
+        let mut streams = StreamProgress::default();
         let mut current_phase = JobState::Preparing;
         let mut last_error_line: Option<String> = None;
         let mut commit_error: Option<CoreError> = None;
@@ -246,7 +266,14 @@ impl DownloadEngine {
                     match stream_line {
                         StreamLine::Stdout(raw_line) => {
                             match parse_stdout_line(&raw_line) {
-                                ParsedStdoutLine::Progress(update) => {
+                                ParsedStdoutLine::ItemStart { index, count, streams: total, title } => {
+                                    streams = StreamProgress::new(total);
+                                    current_phase = JobState::Preparing;
+                                    throttler.reset();
+                                    callbacks.on_item_start(title, index, count);
+                                }
+                                ParsedStdoutLine::Progress(mut update) => {
+                                    streams.apply(&mut update);
                                     if update.status == "finished" {
                                         let msg = format_processing_message(
                                             ctx.request.target,
@@ -257,16 +284,11 @@ impl DownloadEngine {
                                         callbacks.on_state_change(JobState::Processing, msg.to_string());
                                         callbacks.on_log(msg.to_string());
                                     } else if update.status == "downloading" {
-                                        let entering_downloading = current_phase != JobState::Downloading;
-                                        let now = Instant::now();
-                                        if entering_downloading {
+                                        if current_phase != JobState::Downloading {
                                             current_phase = JobState::Downloading;
-                                            // Reset & stamp throttler so phase transition emits immediately.
                                             throttler.reset();
-                                            let _ = throttler.should_emit(now);
-                                            let msg = update.format_downloading_message();
-                                            callbacks.on_progress(update, msg);
-                                        } else if throttler.should_emit(now) {
+                                        }
+                                        if throttler.should_emit(Instant::now()) {
                                             let msg = update.format_downloading_message();
                                             callbacks.on_progress(update, msg);
                                         }
@@ -337,8 +359,14 @@ impl DownloadEngine {
                                     callbacks.on_log(line);
                                 }
                                 ParsedStderrLine::Error { formatted, raw } => {
-                                    last_error_line = Some(raw);
-                                    callbacks.on_log(formatted);
+                                    if macos_firefox && hints::is_firefox_database_error(&raw) {
+                                        // Access may change between the check and the sidecar read.
+                                        last_error_line = Some(hints::FIREFOX_UNAVAILABLE.into());
+                                        callbacks.on_log(hints::FIREFOX_UNAVAILABLE.into());
+                                    } else {
+                                        last_error_line = Some(raw);
+                                        callbacks.on_log(formatted);
+                                    }
                                 }
                                 ParsedStderrLine::Log(line) => {
                                     callbacks.on_log(line);
@@ -405,7 +433,11 @@ impl DownloadEngine {
                 .map(|c| format!("yt-dlp exited with status {c}"))
                 .unwrap_or_else(|| "yt-dlp terminated unexpectedly".to_string());
             let error = last_error_line.unwrap_or(code_desc);
-            let hint = derive_error_hint(&error, ctx.request.target, ctx.cookie_source.as_ref());
+            let hint = if macos_firefox && error == hints::FIREFOX_UNAVAILABLE {
+                Some(hints::firefox_hint(std::io::ErrorKind::Other).into())
+            } else {
+                derive_error_hint(&error, ctx.request.target, ctx.cookie_source.as_ref())
+            };
             callbacks.on_log(format!("Download failed: {error}"));
             return DownloadOutcome::Failed {
                 error,

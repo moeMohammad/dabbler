@@ -53,7 +53,7 @@ If macOS instead reports that the app is *damaged*, remove the download quaranti
 xattr -dr com.apple.quarantine /Applications/Dabbler.app
 ```
 
-Only do this for builds downloaded from this repository's [GitHub Releases](https://github.com/moeMohammad/dabbler/releases) — verify the file against the published `SHA256SUMS` first. You can also build and install from source with `./scripts/install-macos.sh`. The Windows installer is likewise unsigned, so SmartScreen may show *"Windows protected your PC"*; choose **More info → Run anyway**.
+Only do this for builds downloaded from this repository's [GitHub Releases](https://github.com/moeMohammad/dabbler/releases) — verify the file against the published `SHA256SUMS` first. You can also build and install from source with `./scripts/install-macos.sh`. The installer verifies that the signed Deno binary can run JavaScript before replacing the installed app. The Windows installer is likewise unsigned, so SmartScreen may show *"Windows protected your PC"*; choose **More info → Run anyway**.
 
 ## Repository Structure
 
@@ -66,6 +66,7 @@ dabbler/
 ├── CHANGELOG.md                        # User-facing change log (release notes source)
 ├── THIRD_PARTY_LICENSES.md             # Sidecar & dependency license notices
 ├── IMPLEMENTATION.md                   # Phased implementation roadmap (Phases 0–7)
+├── TODO.md                             # Open tasks by platform
 ├── Cargo.toml                          # Rust workspace root (downloader-core, downloader-ffi, linux app)
 ├── rust-toolchain.toml                 # Pinned stable Rust toolchain
 ├── docs/
@@ -106,6 +107,7 @@ dabbler/
 - [AGENTS.md](AGENTS.md) — Engineering guardrails and mandatory living-documentation workflow.
 - [CLAUDE.md](CLAUDE.md) — Claude Code entrypoint enforcing documentation synchronization.
 - [IMPLEMENTATION.md](IMPLEMENTATION.md) — Complete phased implementation plan and migration checklist from the legacy Python prototype.
+- [TODO.md](TODO.md) — Open tasks and implementation prompts by platform.
 - [CHANGELOG.md](CHANGELOG.md) — User-facing changes per release (Keep a Changelog).
 - [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) — Attribution and license compliance notices for `yt-dlp`, `ffmpeg`/`ffprobe`, `deno`, and Rust/UI dependencies.
 

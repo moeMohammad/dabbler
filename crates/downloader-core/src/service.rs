@@ -104,7 +104,7 @@ impl DownloaderService {
         let engine = Arc::new(DownloadEngine::new(
             Arc::clone(&sidecars),
             commit_locks,
-            paths.fallback_staging_root(),
+            &paths,
         ));
 
         let queue = QueueManager::new(

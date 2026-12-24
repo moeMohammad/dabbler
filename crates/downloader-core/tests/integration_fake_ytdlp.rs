@@ -315,6 +315,168 @@ fn main() {{
     service.shutdown();
 }
 
+#[cfg(target_os = "macos")]
+#[test]
+fn macos_firefox_checks_profile_on_each_attempt_and_sanitizes_sidecar_failure() {
+    let temp = TempDir::new().unwrap();
+    let paths = AppPaths::from_test_root(temp.path());
+    let profile = paths
+        .home_dir
+        .join("Library")
+        .join("Application Support")
+        .join("Firefox")
+        .join("Profiles")
+        .join("test.default");
+    let bin = temp.path().join("bin");
+    install_mock_sidecars(
+        &bin,
+        r#"#!/bin/sh
+if [ "$1" = "--version" ]; then echo "2026.12.10"; exit 0; fi
+for arg in "$@"; do
+    if [ "$arg" = "--cookies-from-browser" ]; then
+        echo "ERROR: could not find firefox cookies database in 'private-profile-path'" >&2
+        exit 1
+    fi
+done
+echo payload > 0001__id__Public.mp4
+printf '__UD_FILE__0001__id__Public.mp4\n'
+"#,
+    );
+    let service = DownloaderService::new_with_paths(paths, Some(bin), None).unwrap();
+    wait_for_sidecars_ready(&service);
+    let mut request = DownloadRequest {
+        target: DownloadTarget::YouTube,
+        url: "https://youtu.be/example".into(),
+        output_dir: None,
+        youtube_mode: YouTubeMode::Video,
+        resolution: VideoResolution::P720,
+        cookies: CookieConfig::FirefoxDefault,
+    };
+    let job = service.enqueue_download(request.clone()).unwrap();
+    let missing = wait_for_job_terminal(&service, &job.id);
+    assert_eq!(missing.state, JobState::Failed);
+    assert!(missing.error_hint.unwrap().contains("Open Firefox"));
+    fs::create_dir_all(&profile).unwrap();
+    service.retry_job(&job.id).unwrap();
+    let empty = wait_for_job_terminal(&service, &job.id);
+    assert!(empty.error_hint.unwrap().contains("Open Firefox"));
+
+    // A synthetic placeholder only. The mock never opens it.
+    fs::write(profile.join("cookies.sqlite"), []).unwrap();
+    service.retry_job(&job.id).unwrap();
+    let failed = wait_for_job_terminal(&service, &job.id);
+    assert_eq!(
+        failed.error.as_deref(),
+        Some("Firefox cookies are unavailable.")
+    );
+    assert!(failed.error_hint.unwrap().contains("privacy settings"));
+    assert!(failed
+        .logs
+        .iter()
+        .all(|line| !line.contains("private-profile-path")));
+    assert!(failed
+        .logs
+        .iter()
+        .any(|line| line.contains("Using browser cookies from: firefox")));
+
+    request.cookies = CookieConfig::None;
+    let public = service.enqueue_download(request).unwrap();
+    let done = wait_for_job_terminal(&service, &public.id);
+    assert_eq!(done.state, JobState::Completed);
+    assert_eq!(done.output_files.len(), 1);
+    service.shutdown();
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn playlist_publishes_each_title_and_stream_progress_before_commit() {
+    let temp = TempDir::new().unwrap();
+    let bin = temp.path().join("bin");
+    install_mock_sidecars(
+        &bin,
+        r#"#!/bin/sh
+if [ "$1" = "--version" ]; then echo "2026.12.10"; exit 0; fi
+for arg in "$@"; do
+    case "$arg" in
+        --progress) progress=yes ;;
+        before_dl:__UD_ITEM__*'%(title)j') items=yes ;;
+    esac
+done
+[ "$progress" = yes ] && [ "$items" = yes ] || exit 1
+printf '__UD_ITEM__1\t2\t["v","a"]\t"First"\n'
+printf '__UD_PROG__downloading\t60%%\t10MiB\tNA\t1MiB/s\t00:04\t1\t2\n'
+printf '__UD_PROG__finished\t100%%\n'
+sleep 0.12
+printf '__UD_PROG__downloading\t20%%\t1MiB\tNA\t1MiB/s\t00:01\t1\t2\n'
+printf '__UD_PROG__finished\t100%%\n'
+echo payload > 0001__one__First.mp4
+printf '__UD_FILE__0001__one__First.mp4\n'
+printf '__UD_ITEM__2\t2\t[]\t"Second\\tclip\\n\\u2605"\n'
+printf '__UD_PROG__downloading\t40%%\tNA\tNA\tNA\tNA\t2\t2\n'
+printf '__UD_PROG__finished\t100%%\n'
+echo payload > 0002__two__Second.mp4
+printf '__UD_FILE__0002__two__Second.mp4\n'
+"#,
+    );
+    let listener = RecordingListener::new();
+    let service = DownloaderService::new_with_paths(
+        AppPaths::from_test_root(temp.path()),
+        Some(bin),
+        Some(listener.clone()),
+    )
+    .unwrap();
+    wait_for_sidecars_ready(&service);
+    let job = service
+        .enqueue_download(DownloadRequest {
+            target: DownloadTarget::YouTube,
+            url: "https://www.youtube.com/playlist?list=PL123".into(),
+            output_dir: Some(temp.path().join("downloads").to_string_lossy().into_owned()),
+            youtube_mode: YouTubeMode::Video,
+            resolution: VideoResolution::P1080,
+            cookies: CookieConfig::None,
+        })
+        .unwrap();
+    let done = wait_for_job_terminal(&service, &job.id);
+    assert_eq!(done.state, JobState::Completed, "{:?}", done.logs);
+    assert_eq!(done.output_files.len(), 2);
+    assert_eq!(done.title.as_deref(), Some("First"));
+    let events = listener.snapshot();
+    let snapshots: Vec<_> = events
+        .iter()
+        .filter_map(|event| match event {
+            DownloaderEvent::JobUpdated { job } => Some(job),
+            _ => None,
+        })
+        .collect();
+    let transfers: Vec<_> = snapshots
+        .iter()
+        .filter(|j| j.state == JobState::Downloading)
+        .map(|j| (j.title.as_deref(), j.percent, j.output_files.len()))
+        .collect();
+    assert_eq!(
+        transfers,
+        [
+            (Some("First"), Some(30.0), 0),
+            (Some("First"), Some(60.0), 0),
+            (Some("Second clip ★"), Some(40.0), 1),
+        ]
+    );
+    let second = snapshots
+        .iter()
+        .find(|j| j.playlist_index == Some(2))
+        .unwrap();
+    assert_eq!(second.state, JobState::Preparing);
+    assert_eq!(second.title.as_deref(), Some("Second clip ★"));
+    assert_eq!(second.playlist_count, Some(2));
+    assert!(
+        second.percent.is_none()
+            && second.total_size.is_none()
+            && second.speed.is_none()
+            && second.eta.is_none()
+    );
+    service.shutdown();
+}
+
 #[test]
 fn queue_cancellation_cleans_staging_and_blocks_update_while_active() {
     let temp = TempDir::new().unwrap();

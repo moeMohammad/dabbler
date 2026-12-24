@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use regex::Regex;
 
-use crate::engine::args::{FILE_SENTINEL, POST_SENTINEL, PROG_SENTINEL};
+use crate::engine::args::{FILE_SENTINEL, ITEM_SENTINEL, POST_SENTINEL, PROG_SENTINEL};
 use crate::models::{DownloadTarget, YouTubeMode};
 
 pub const MIN_PROGRESS_EMIT_INTERVAL: Duration = Duration::from_millis(100);
@@ -73,6 +73,12 @@ impl ProgressUpdate {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum ParsedStdoutLine {
+    ItemStart {
+        index: Option<u32>,
+        count: Option<u32>,
+        streams: usize,
+        title: Option<String>,
+    },
     Progress(ProgressUpdate),
     PostProcess {
         status: String,
@@ -109,6 +115,33 @@ pub fn parse_stdout_line(raw_line: &str) -> ParsedStdoutLine {
     let trimmed = cleaned.trim();
     if trimmed.is_empty() {
         return ParsedStdoutLine::Empty;
+    }
+
+    if let Some(rest) = trimmed.strip_prefix(ITEM_SENTINEL) {
+        // JSON escaping keeps tabs and newlines in a title inside one field.
+        let mut fields = rest.splitn(4, '\t');
+        let index = fields.next().and_then(parse_u32_field).filter(|i| *i > 0);
+        let count = fields.next().and_then(parse_u32_field).filter(|n| *n > 0);
+        let streams = fields
+            .next()
+            .and_then(|s| serde_json::from_str::<Vec<serde::de::IgnoredAny>>(s).ok())
+            .map_or(1, |formats| formats.len().max(1));
+        let title = fields
+            .next()
+            .and_then(|s| serde_json::from_str::<String>(s).ok())
+            .map(|s| {
+                strip_ansi(&s)
+                    .split_whitespace()
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            })
+            .filter(|s| !s.is_empty());
+        return ParsedStdoutLine::ItemStart {
+            index,
+            count,
+            streams,
+            title,
+        };
     }
 
     if let Some(rest) = trimmed.strip_prefix(PROG_SENTINEL) {
@@ -182,6 +215,36 @@ pub fn parse_stderr_line(raw_line: &str) -> ParsedStderrLine {
     }
 
     ParsedStderrLine::Log(trimmed.to_string())
+}
+
+/// yt-dlp reports a separate 0–100% and "finished" for each selected stream.
+#[derive(Default)]
+pub(super) struct StreamProgress {
+    total: usize,
+    finished: usize,
+}
+
+impl StreamProgress {
+    pub(super) fn new(total: usize) -> Self {
+        Self { total, finished: 0 }
+    }
+
+    pub(super) fn apply(&mut self, update: &mut ProgressUpdate) {
+        if self.total <= 1 {
+            return;
+        }
+        if update.status == "finished" {
+            self.finished += 1;
+            if self.finished < self.total {
+                update.status = "downloading".into();
+                update.percent = Some(100.0 * self.finished as f32 / self.total as f32);
+            }
+        } else if update.status == "downloading" {
+            update.percent = update
+                .percent
+                .map(|pct| (100.0 * self.finished as f32 + pct) / self.total as f32);
+        }
+    }
 }
 
 /// Enforces `<= 10 Hz` progress event emission while allowing phase transitions immediately.

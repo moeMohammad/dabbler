@@ -82,6 +82,10 @@ After creating a new `.md` file, immediately register it in:
 - Mark tasks `[x]` only when implemented **and** verified with automated tests/checks.
 - If implementation reveals a constraint that changes the plan (e.g., an upstream `yt-dlp` or OS API quirk), update both the relevant spec and `IMPLEMENTATION.md` immediately and explain the rationale.
 
+### Rule E — Maintain `TODO.md`
+- Keep open tasks under the appropriate macOS, Windows or Linux heading in [TODO.md](TODO.md). Preserve all three headings even when empty.
+- Once a task is implemented and verified against its acceptance criteria on the affected platform, delete that item and its prompt in the same change. Keep partial or unverified tasks open. Record verification in the work summary.
+
 ---
 
 ## 3. Documentation Index
@@ -92,6 +96,7 @@ After creating a new `.md` file, immediately register it in:
 | [AGENTS.md](AGENTS.md) | Canonical agent operating manual, invariants, and living-documentation protocol |
 | [CLAUDE.md](CLAUDE.md) | Claude Code instructions enforcing `AGENTS.md` and documentation sync discipline |
 | [IMPLEMENTATION.md](IMPLEMENTATION.md) | Phased build roadmap (Phases 0–7), migration checklist from the legacy Python prototype, and verification gates |
+| [TODO.md](TODO.md) | Open tasks and implementation prompts by platform |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Master system architecture, workspace layout, data flow, state machine, concurrency, and error model |
 | [docs/specs/DOWNLOAD_ENGINE.md](docs/specs/DOWNLOAD_ENGINE.md) | `yt-dlp` command assembly (YouTube MP4/MP3, Instagram), collision-free staging/renaming, queue, cancellation, progress parsing, ANSI stripping, error hints |
 | [docs/specs/COOKIES_AND_AUTH.md](docs/specs/COOKIES_AND_AUTH.md) | Cross-platform browser cookie resolution (Firefox default + Chromium/Safari/Snap/Flatpak + Netscape `cookies.txt`) and OS permission constraints |

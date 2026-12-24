@@ -370,6 +370,62 @@ final class DownloaderStoreTests: XCTestCase {
         XCTAssertEqual(store.urlInput, "not-a-url")
     }
 
+    func testPlaylistTitleAndOverallProgressFollowCurrentItem() {
+        let spy = SpyPlatformBridge()
+        let store = DownloaderStore(client: MockDownloaderClient(), platform: spy)
+        var job = JobSnapshot.stub(
+            title: "First", state: .downloading, percent: 40, playlistIndex: 1, playlistCount: 2
+        )
+        store.handle(.jobUpdated(job: job))
+        XCTAssertEqual(store.heroPercentText, "20.0%")
+        XCTAssertEqual(store.statusPhaseLabel, "Item 1 of 2 · Downloading")
+        XCTAssertEqual(spy.lastDockUpdate?.percent, 20)
+
+        job.state = .processing
+        store.handle(.jobUpdated(job: job))
+        XCTAssertEqual(store.heroPercentText, "50.0%")
+        XCTAssertEqual(spy.lastDockUpdate?.percent, 50)
+
+        job.outputFiles = ["First.mp4"]
+        job.playlistIndex = 2
+        job.state = .preparing
+        job.percent = nil
+        job.title = nil
+        store.handle(.jobUpdated(job: job))
+        XCTAssertEqual(store.statusCardJob?.displayTitle, "Item 2 of 2")
+        XCTAssertEqual(store.heroPercentText, "50.0%")
+
+        job.title = "Second"
+        job.state = .downloading
+        job.percent = 30
+        store.handle(.jobUpdated(job: job))
+        XCTAssertEqual(store.statusCardJob?.displayTitle, "Second")
+        XCTAssertEqual(store.filteredSessionJobs.first?.displayTitle, "Second")
+        XCTAssertEqual(store.filteredSessionJobs.first?.rowStatusSummary, "Item 2 of 2 · 65%")
+        XCTAssertEqual(store.heroPercentText, "65.0%")
+        XCTAssertEqual(spy.lastDockUpdate?.percent, 65)
+        job.state = .processing
+        store.handle(.jobUpdated(job: job))
+        XCTAssertEqual(store.heroPercentText, "99.9%")
+        job.state = .completed
+        store.handle(.jobUpdated(job: job))
+        XCTAssertEqual(store.heroPercentText, "100%")
+        XCTAssertEqual(spy.lastDockUpdate?.isActive, false)
+    }
+
+    func testUnknownPlaylistLengthAndSingleFileProgress() {
+        var job = JobSnapshot.stub(state: .downloading, percent: 32, playlistIndex: 3)
+        XCTAssertEqual(job.itemLabel, "Item 3")
+        XCTAssertEqual(job.displayPercent, 32)
+        job.playlistIndex = nil
+        XCTAssertNil(job.itemLabel)
+        XCTAssertEqual(job.displayPercent, 32)
+        job.percent = nil
+        XCTAssertNil(job.displayPercent)
+        job.state = .processing
+        XCTAssertNil(job.displayPercent)
+    }
+
     func testEventHandlingProgressCommitCompletionFailureAndSidecars() {
         let client = MockDownloaderClient()
         let spy = SpyPlatformBridge()
@@ -619,6 +675,65 @@ final class DownloaderStoreTests: XCTestCase {
         store.selectedQueueFilter = .history
         XCTAssertEqual(store.filteredSessionJobs.map(\.id), ["done-2", "done-1"])
         XCTAssertEqual(store.filteredHistoryEntries.map(\.id), ["hist-1"])
+    }
+
+    func testUnavailableFirefoxOffersExplicitAnonymousRetryWithoutChangingDefaults() {
+        let client = MockDownloaderClient()
+        client.settings.defaultUseFirefoxCookies = true
+        let store = DownloaderStore(client: client, platform: SpyPlatformBridge())
+        let job = JobSnapshot.stub(
+            formatSummary: "MP4 720p", outputDir: "/Users/test/Videos", state: .failed,
+            error: "Firefox cookies are unavailable.",
+            errorHint: "macOS blocked access to your Firefox profile. Review Privacy & Security."
+        )
+        store.handle(.jobUpdated(job: job))
+        XCTAssertEqual(store.statusPhaseLabel, "Download failed")
+        XCTAssertEqual(store.retryLabel(for: job), "Retry with Firefox")
+        XCTAssertTrue(client.enqueueRequests.isEmpty)
+        XCTAssertFalse(store.canOfferFirefoxCookieRecovery(for: job))
+        store.retryWithoutCookies(job: job)
+        XCTAssertFalse(store.useFirefoxCookies)
+        XCTAssertTrue(client.settings.defaultUseFirefoxCookies)
+        XCTAssertEqual(client.enqueueRequests.count, 1)
+        XCTAssertEqual(client.enqueueRequests.first?.cookies, CookieConfig.none)
+        XCTAssertEqual(client.enqueueRequests.first?.url, job.url)
+        XCTAssertEqual(client.enqueueRequests.first?.outputDir, job.outputDir)
+        XCTAssertEqual(client.enqueueRequests.first?.resolution, .p720)
+        XCTAssertTrue(client.retriedJobIds.isEmpty)
+    }
+
+    func testFirefoxFailureRetryUsesUpdatedSelectionAndOtherFailuresKeepOriginalRequest() {
+        let client = MockDownloaderClient()
+        let store = DownloaderStore(client: client, platform: SpyPlatformBridge())
+        let job = JobSnapshot.stub(
+            id: "failed", formatSummary: "MP3 192K", state: .failed,
+            error: "Firefox cookies are unavailable.", errorHint: "Open Firefox."
+        )
+        store.handle(.jobUpdated(job: job))
+        XCTAssertFalse(store.canOfferFirefoxCookieRecovery(for: job))
+        XCTAssertEqual(store.retryLabel(for: job), "Retry Without Cookies")
+        store.retryJob(job.id)
+        XCTAssertEqual(client.enqueueRequests.last?.cookies, CookieConfig.none)
+        store.selectAlternateBrowser(.brave)
+        XCTAssertEqual(store.retryLabel(for: job), "Retry with Brave")
+        store.retryJob(job.id)
+        XCTAssertEqual(client.enqueueRequests.last?.cookies, .browser(browser: .brave))
+        XCTAssertEqual(client.enqueueRequests.last?.youtubeMode, .audioMp3)
+        store.selectAdvancedCookieMode(.cookieFile)
+        store.retryJob(job.id)
+        XCTAssertNotNil(store.inlineError)
+        XCTAssertEqual(client.enqueueRequests.count, 2)
+        store.setCookieFilePath("/tmp/test-cookies.txt")
+        store.retryJob(job.id)
+        XCTAssertEqual(client.enqueueRequests.last?.cookies, .cookieFile(path: "/tmp/test-cookies.txt"))
+        store.setUseFirefoxCookies(true)
+        store.retryJob(job.id)
+        XCTAssertEqual(client.retriedJobIds, [job.id])
+        store.setUseFirefoxCookies(false)
+        let other = JobSnapshot.stub(id: "other", state: .failed, error: "Network unavailable")
+        store.handle(.jobUpdated(job: other))
+        store.retryJob(other.id)
+        XCTAssertEqual(client.retriedJobIds, [job.id, other.id])
     }
 
     func testSwitchToFirefoxCookiesAndRetryEnablesFirefoxAndReenqueues() {

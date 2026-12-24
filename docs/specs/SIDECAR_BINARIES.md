@@ -1,7 +1,7 @@
 # Sidecar Binaries Specification
 
 - **Status**: Active
-- **Last Updated**: 2026-12-13
+- **Last Updated**: 2026-12-24
 - **Scope**: `crates/downloader-core/src/sidecars/`, `scripts/fetch-sidecars.py`
 - **Related Docs**: [ARCHITECTURE.md](../ARCHITECTURE.md), [DOWNLOAD_ENGINE.md](DOWNLOAD_ENGINE.md), [MACOS.md](../platforms/MACOS.md), [WINDOWS.md](../platforms/WINDOWS.md), [LINUX.md](../platforms/LINUX.md)
 
@@ -105,5 +105,6 @@ Because YouTube and Instagram frequently change site internals, users must be ab
 ## 6. Security & Code-Signing Considerations
 
 - **macOS Notarization**: All bundled binaries inside `Contents/Resources/bin/` (`yt-dlp` signed with `YtDlpEntitlements.plist` granting `disable-library-validation` for PyInstaller's extracted Python framework, plus `ffmpeg`, `ffprobe`, `deno`) MUST be signed with Developer ID Application + hardened runtime (`codesign --options runtime`) before notarizing the `.app`/`.dmg`. User-updated `yt-dlp` stored in `~/Library/Application Support/Dabbler/bin/` runs outside the signed app bundle (which works because the app is non-sandboxed and verifies upstream SHA-256 checksums).
+- **macOS Deno** — Re-sign Deno with `DenoEntitlements.plist` for the [JIT entitlement](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.security.cs.allow-jit). Without it V8 can fail with `Failed to reserve virtual memory for CodeRange` even when the version probe succeeds. The local installer records the signed size and verified version of all four executables, including `ffprobe`. The installer and macOS packaging workflow run `scripts/check-macos-deno.sh` against the bundled executable. It checks a JavaScript result from stdin in an isolated cache with network fetching disabled. Startup still uses the existing version and manifest probes.
 - **Windows**: Ship sidecars in `<InstallDir>\bin\`, sign executables where certificates are available, and document SmartScreen behavior for unsigned dev builds.
 - **Linux**: Avoid executing binaries from `noexec`-mounted `/tmp`; always place updated sidecars in `$XDG_DATA_HOME/dabbler/bin/`.

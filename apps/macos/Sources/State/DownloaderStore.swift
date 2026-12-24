@@ -446,33 +446,23 @@ final class DownloaderStore {
 
     var heroPercentText: String {
         guard let job = statusCardJob else { return "—" }
-        switch job.state {
-        case .completed:
-            return "100%"
-        case .preparing, .processing:
-            return "…"
-        case .downloading:
-            if let percent = job.percent {
-                return String(format: "%.1f%%", min(max(percent, 0), 100))
-            }
-            return "…"
-        case .queued:
-            return "—"
-        case .failed, .cancelled:
-            if let percent = job.percent {
-                return String(format: "%.1f%%", min(max(percent, 0), 100))
-            }
-            return "—"
+        if job.state == .completed { return "100%" }
+        if let percent = job.displayPercent {
+            return String(format: "%.1f%%", percent)
         }
+        return job.state.isActive ? "…" : "—"
     }
 
     var statusPhaseLabel: String {
         guard let job = statusCardJob else { return "Ready when you are." }
-        var message = job.statusMessage.isEmpty ? job.state.pillLabel : job.statusMessage
-        if let idx = job.playlistIndex, let count = job.playlistCount, count > 1 {
-            message += " (Item \(idx) of \(count))"
+        if job.firefoxCookiesUnavailable { return "Download failed" }
+        // Size and speed already appear on the metadata line.
+        let phase = job.state == .downloading || job.statusMessage.isEmpty
+            ? job.state.quietStatusLabel : job.statusMessage
+        if job.state.isActive, let item = job.itemLabel {
+            return "\(item) · \(phase)"
         }
-        return message
+        return phase
     }
 
     var statusPillLabel: String {
@@ -682,16 +672,17 @@ final class DownloaderStore {
         }
     }
 
+    private func validateCookieSelection() -> Bool {
+        guard advancedCookieMode == .cookieFile, effectiveCookieConfig == .none else { return true }
+        let message = "Select a Netscape cookies.txt file or switch Advanced Cookies to None."
+        inlineError = message
+        platform.announceAccessibility(message)
+        return false
+    }
+
     func submitDownload() {
         inlineError = nil
-
-        if advancedCookieMode == .cookieFile &&
-            cookieFilePath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            let message = "Select a Netscape cookies.txt file or switch Advanced Cookies to None."
-            inlineError = message
-            platform.announceAccessibility(message)
-            return
-        }
+        guard validateCookieSelection() else { return }
 
         let trimmedOutDir = outputDirInput.trimmingCharacters(in: .whitespacesAndNewlines)
         let request = DownloadRequestDto(
@@ -737,8 +728,24 @@ final class DownloaderStore {
         }
     }
 
+    func retryLabel(for job: JobSnapshot) -> String {
+        guard job.firefoxCookiesUnavailable else { return "Retry" }
+        if advancedCookieMode == .cookieFile { return "Retry with Cookie File" }
+        switch effectiveCookieConfig {
+        case .none: return "Retry Without Cookies"
+        case .firefoxDefault: return "Retry with Firefox"
+        case .browser, .cookieFile: return "Retry with \(activeAdvancedCookieBadge ?? "Selected Cookies")"
+        }
+    }
+
     func retryJob(_ jobId: String) {
         inlineError = nil
+        if let job = jobs.first(where: { $0.id == jobId }), job.firefoxCookiesUnavailable,
+           effectiveCookieConfig != .firefoxDefault {
+            guard validateCookieSelection() else { return }
+            reenqueue(job, cookies: effectiveCookieConfig)
+            return
+        }
         do {
             let snapshot = try client.retryJob(jobId: jobId)
             upsertJob(snapshot)
@@ -752,10 +759,18 @@ final class DownloaderStore {
     }
 
     func switchToFirefoxCookiesAndRetry(job: JobSnapshot) {
-        inlineError = nil
         setUseFirefoxCookies(true)
         selectedTarget = job.target
+        reenqueue(job, cookies: .firefoxDefault)
+    }
 
+    func retryWithoutCookies(job: JobSnapshot) {
+        setUseFirefoxCookies(false)
+        selectAdvancedCookieMode(.none)
+        reenqueue(job, cookies: .none)
+    }
+
+    private func reenqueue(_ job: JobSnapshot, cookies: CookieConfig) {
         let inferredMode: YouTubeMode
         if job.formatSummary.localizedCaseInsensitiveContains("MP3") {
             inferredMode = .audioMp3
@@ -783,14 +798,15 @@ final class DownloaderStore {
             outputDir: trimmedOutDir.isEmpty ? nil : trimmedOutDir,
             youtubeMode: inferredMode,
             resolution: inferredResolution,
-            cookies: .firefoxDefault
+            cookies: cookies
         )
 
         do {
             let snapshot = try client.enqueueDownload(request: request)
             upsertJob(snapshot)
             featuredJobId = snapshot.id
-            showToast("Retrying with Firefox cookies")
+            if cookies == .firefoxDefault { showToast("Retrying with Firefox cookies") }
+            if cookies == .none { showToast("Retrying without cookies") }
             syncDockProgress()
         } catch let error as FfiError {
             let message = error.userMessage
@@ -1180,8 +1196,7 @@ final class DownloaderStore {
             platform.updateDockProgress(percent: nil, isActive: false)
             return
         }
-        let percent = active.state == .downloading ? active.percent.map(Double.init) : nil
-        platform.updateDockProgress(percent: percent, isActive: true)
+        platform.updateDockProgress(percent: active.displayPercent, isActive: true)
     }
 }
 

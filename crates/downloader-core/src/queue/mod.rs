@@ -481,6 +481,20 @@ struct QueueEngineCallbacks {
     job_id: String,
 }
 
+impl QueueEngineCallbacks {
+    fn update_job(&self, update: impl FnOnce(&mut JobRecord)) {
+        let job = {
+            let mut inner = self.queue.inner.lock().expect("queue lock poisoned");
+            let Some(job) = inner.jobs.iter_mut().find(|j| j.id == self.job_id) else {
+                return;
+            };
+            update(job);
+            job.snapshot()
+        };
+        self.queue.emit(DownloaderEvent::JobUpdated { job });
+    }
+}
+
 impl EngineCallbacks for QueueEngineCallbacks {
     fn on_log(&self, line: String) {
         let clean = {
@@ -499,58 +513,50 @@ impl EngineCallbacks for QueueEngineCallbacks {
         }
     }
 
+    fn on_item_start(&self, title: Option<String>, index: Option<u32>, count: Option<u32>) {
+        self.update_job(|j| {
+            j.title = title;
+            j.playlist_index = index;
+            j.playlist_count = count;
+            j.state = JobState::Preparing;
+            j.status_message = "Preparing…".into();
+            j.percent = None;
+            j.total_size = None;
+            j.speed = None;
+            j.eta = None;
+        });
+    }
+
     fn on_state_change(&self, state: JobState, status_message: String) {
-        let snap = {
-            let mut inner = self.queue.inner.lock().expect("queue lock poisoned");
-            inner
-                .jobs
-                .iter_mut()
-                .find(|j| j.id == self.job_id)
-                .map(|j| {
-                    j.state = state;
-                    j.status_message = status_message;
-                    j.snapshot()
-                })
-        };
-        if let Some(job) = snap {
-            self.queue.emit(DownloaderEvent::JobUpdated { job });
-        }
+        self.update_job(|j| {
+            j.state = state;
+            j.status_message = status_message;
+        });
     }
 
     fn on_progress(&self, update: ProgressUpdate, status_message: String) {
-        let snap = {
-            let mut inner = self.queue.inner.lock().expect("queue lock poisoned");
-            inner
-                .jobs
-                .iter_mut()
-                .find(|j| j.id == self.job_id)
-                .map(|j| {
-                    j.state = JobState::Downloading;
-                    j.status_message = status_message;
-                    if update.percent.is_some() {
-                        j.percent = update.percent;
-                    }
-                    if update.total.is_some() {
-                        j.total_size = update.total;
-                    }
-                    if update.speed.is_some() {
-                        j.speed = update.speed;
-                    }
-                    if update.eta.is_some() {
-                        j.eta = update.eta;
-                    }
-                    if update.playlist_index.is_some() {
-                        j.playlist_index = update.playlist_index;
-                    }
-                    if update.playlist_count.is_some() {
-                        j.playlist_count = update.playlist_count;
-                    }
-                    j.snapshot()
-                })
-        };
-        if let Some(job) = snap {
-            self.queue.emit(DownloaderEvent::JobUpdated { job });
-        }
+        self.update_job(|j| {
+            j.state = JobState::Downloading;
+            j.status_message = status_message;
+            if update.percent.is_some() {
+                j.percent = update.percent;
+            }
+            if update.total.is_some() {
+                j.total_size = update.total;
+            }
+            if update.speed.is_some() {
+                j.speed = update.speed;
+            }
+            if update.eta.is_some() {
+                j.eta = update.eta;
+            }
+            if update.playlist_index.is_some() {
+                j.playlist_index = update.playlist_index;
+            }
+            if update.playlist_count.is_some() {
+                j.playlist_count = update.playlist_count;
+            }
+        });
     }
 
     fn on_file_committed(&self, final_path: PathBuf, title_hint: String) {

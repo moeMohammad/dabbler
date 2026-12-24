@@ -49,6 +49,7 @@ This project maintains a living documentation architecture. **You are required t
 - [AGENTS.md](AGENTS.md) — Canonical agent rules & living-docs mandate
 - [README.md](README.md) — Project overview & repo map
 - [IMPLEMENTATION.md](IMPLEMENTATION.md) — Phased implementation plan & verification gates
+- [TODO.md](TODO.md) — Open tasks and implementation prompts by platform
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Master architecture & concurrency model
 - [docs/specs/DOWNLOAD_ENGINE.md](docs/specs/DOWNLOAD_ENGINE.md) — Download engine, queue, collision-free playlists, progress & errors
 - [docs/specs/COOKIES_AND_AUTH.md](docs/specs/COOKIES_AND_AUTH.md) — Cross-platform browser cookie resolution & OS auth pitfalls

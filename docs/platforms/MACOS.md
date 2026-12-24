@@ -1,7 +1,7 @@
 # macOS Platform Architecture & Structure
 
 - **Status**: Active
-- **Last Updated**: 2026-12-17
+- **Last Updated**: 2026-12-24
 - **Scope**: `apps/macos/`
 - **Related Docs**: [ARCHITECTURE.md](../ARCHITECTURE.md), [FFI_CONTRACT.md](../specs/FFI_CONTRACT.md), [UI_UX_SPEC.md](../specs/UI_UX_SPEC.md), [COOKIES_AND_AUTH.md](../specs/COOKIES_AND_AUTH.md), [SIDECAR_BINARIES.md](../specs/SIDECAR_BINARIES.md), [APP_UPDATES.md](../specs/APP_UPDATES.md)
 
@@ -65,6 +65,7 @@ apps/macos/
 │       ├── Assets.xcassets/                 # AppIcon (16..1024px), AccentColor
 │       ├── Info.plist                       # Bundle ID, LSMinimumSystemVersion (14.0)
 │       ├── Entitlements.plist               # Hardened runtime flags (non-sandboxed!)
+│       ├── DenoEntitlements.plist           # V8 JIT permission for Deno only
 │       ├── YtDlpEntitlements.plist          # Hardened runtime entitlements for PyInstaller yt-dlp sidecar
 │       └── bin/                             # Bundled signed sidecars (gitignored; populated by fetch-sidecars.py)
 │           ├── yt-dlp
@@ -97,6 +98,14 @@ final class CoreEventBridge: DownloaderEventListener, @unchecked Sendable {
 ```
 - Never performs heavy work or synchronous locks on the Rust callback thread.
 - `DownloaderStore` is `@MainActor @Observable`, ensuring every SwiftUI view updates seamlessly on the main run loop.
+
+### Playlist snapshots
+
+The Swift binding receives each entry’s title, index, count and per-entry percent through the existing `JobUpdated` event. Rust combines split streams. `JobSnapshot.displayPercent` scales this value for a known playlist and feeds the status card, Downloads sidebar and Dock, including the interval between items. See [transfer status](../specs/UI_UX_SPEC.md#33-minimal-transfer-status-section-middle-of-left-main-pane). The committed file list and history title keep their existing semantics.
+
+### Firefox cookie recovery
+
+When Firefox is unavailable, display the core’s explanation once. The header and Downloads row label the retry with the selected source. Keeping Firefox selected retries the original job and repeats the metadata check. Switching sources creates a new request for the same URL, format and output folder. **Retry Without Cookies** clears the current form’s cookie selection and submits that job anonymously. The saved default remains unchanged. **Open Privacy Settings** opens the existing macOS privacy pane on an access denial. No permissions are changed by the app.
 
 ### 3.2 Bundled Sidecars Lookup
 On startup, `DownloaderStore` passes:
@@ -133,17 +142,20 @@ The full behavior (feed, install strategy, state machine, copy) is defined in [A
 
 ## 5. Signing, Entitlements & Notarization
 
-### 5.1 Entitlements (`Entitlements.plist` & `YtDlpEntitlements.plist`)
+### 5.1 Entitlements
 - Main app (`Entitlements.plist`): `com.apple.security.app-sandbox`: **`false`** (required for browser cookies & updated sidecar execution); Hardened Runtime enabled (`--options runtime`).
 - Bundled `yt-dlp` (`YtDlpEntitlements.plist`): `com.apple.security.cs.disable-library-validation`: **`true`** and `com.apple.security.cs.allow-unsigned-executable-memory`: **`true`** — required because official `yt-dlp_macos` is a PyInstaller single-file binary that extracts and `dlopen`s its embedded `Python.framework` under Hardened Runtime.
+- Bundled Deno (`DenoEntitlements.plist`) receives only [`com.apple.security.cs.allow-jit`](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.security.cs.allow-jit) when re-signed locally or with Developer ID. V8 needs this permission to reserve its code range under Hardened Runtime. The app and other tools do not inherit it.
 
 ### 5.2 Signing Order (Critical for Notarization)
 Sign inside-out before creating the `.dmg`:
-1. Sign every sidecar binary in `Contents/Resources/bin/` (`yt-dlp` with `--entitlements Sources/Resources/YtDlpEntitlements.plist`, plus `ffmpeg`, `ffprobe`, `deno`) with `--force --options runtime --timestamp --sign "Developer ID Application: ..."`.
+1. Sign every sidecar binary in `Contents/Resources/bin/` (`yt-dlp` with `--entitlements Sources/Resources/YtDlpEntitlements.plist`, Deno with `--entitlements Sources/Resources/DenoEntitlements.plist`, plus `ffmpeg` and `ffprobe` without entitlements) with `--force --options runtime --timestamp --sign "Developer ID Application: ..."`.
 2. Sign any embedded frameworks (none today).
 3. Sign the outer `Dabbler.app` bundle.
 4. Package into a stylized `.dmg` (`create-dmg` / `hdiutil`) and sign the `.dmg`.
 5. Submit via `xcrun notarytool submit ... --wait` and run `xcrun stapler staple`.
+
+The local installer runs `scripts/check-macos-deno.sh` after signing the sidecars and before replacing the installed app. The local manifest records post-sign sizes and versions for yt-dlp, Deno, ffmpeg and ffprobe. CI runs the same offline JavaScript test before creating the DMG, including when Developer ID signing is skipped. A successful `deno --version` alone does not exercise V8.
 
 ### 5.3 App Updates & Packaging
 - **Primary Distribution**: Apple Silicon `Dabbler-<version>-arm64.dmg` attached to GitHub Releases (built on the arm64 `macos-15` runner with `ARCHS=arm64` and arm64-only sidecars from `fetch-sidecars.py --arch arm64`). `.github/workflows/macos.yml` performs Developer ID signing & notarization only when the `MACOS_SIGNING_*` / `APPLE_*` secrets are configured; until then the `.dmg` ships ad-hoc signed and un-notarized.

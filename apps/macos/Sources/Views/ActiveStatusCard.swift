@@ -66,7 +66,7 @@ struct ActiveStatusCard: View {
                     .foregroundStyle(percentColor(for: job.state, palette: palette))
                     .accessibilityLabel("Download progress \(store.heroPercentText)")
 
-                Text(phaseSubtitle(for: job))
+                Text(store.statusPhaseLabel)
                     .font(.system(size: 12.5, weight: .regular))
                     .foregroundStyle(palette.textSecondary)
                     .lineLimit(1)
@@ -111,11 +111,11 @@ struct ActiveStatusCard: View {
             .buttonStyle(QuietTextButtonStyle(palette: palette, tint: palette.accentPrimary))
             .help("Reveal downloaded file in Finder")
         } else if job.state == .failed || job.state == .cancelled {
-            Button("Retry") {
+            Button(store.retryLabel(for: job)) {
                 store.retryJob(job.id)
             }
             .buttonStyle(QuietTextButtonStyle(palette: palette, tint: palette.accentPrimary))
-            .help("Retry download")
+            .help(store.retryLabel(for: job))
         }
     }
 
@@ -138,10 +138,12 @@ struct ActiveStatusCard: View {
             }
 
             HStack(spacing: 12) {
-                Button("Retry") {
-                    store.retryJob(job.id)
+                if job.firefoxCookiesUnavailable && (store.useFirefoxCookies || store.advancedCookieMode != .none) {
+                    Button("Retry Without Cookies") {
+                        store.retryWithoutCookies(job: job)
+                    }
+                    .buttonStyle(QuietTextButtonStyle(palette: palette, tint: palette.accentPrimary))
                 }
-                .buttonStyle(QuietTextButtonStyle(palette: palette, tint: palette.textPrimary))
 
                 if store.canOfferFirefoxCookieRecovery(for: job) {
                     Button("Use Firefox Cookies & Retry") {
@@ -151,7 +153,7 @@ struct ActiveStatusCard: View {
                     .help("Enable Firefox cookies and re-enqueue this download")
                 }
 
-                if job.isSafariFullDiskAccessHint {
+                if job.isSafariFullDiskAccessHint || (job.firefoxCookiesUnavailable && job.errorHint?.contains("Privacy & Security") == true) {
                     Button("Open Privacy Settings") {
                         store.openFullDiskAccessSettings()
                     }
@@ -162,14 +164,6 @@ struct ActiveStatusCard: View {
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(palette.dangerBg, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-    }
-
-    private func phaseSubtitle(for job: JobSnapshot) -> String {
-        var message = job.statusMessage.isEmpty ? job.state.quietStatusLabel : job.statusMessage
-        if let idx = job.playlistIndex, let count = job.playlistCount, count > 1 {
-            message += " · Item \(idx) of \(count)"
-        }
-        return message
     }
 
     private func displayMetaLine(for job: JobSnapshot) -> String {
@@ -214,38 +208,22 @@ struct ActiveStatusCard: View {
     }
 }
 
-// MARK: - Flat 4pt Progress Bar (Zero Gradient)
+// MARK: - Shared transfer and sidebar progress bar
 
-private struct FlatProgressBar: View {
+struct FlatProgressBar: View {
     let job: JobSnapshot
     let palette: StudioPalette
     let reduceMotion: Bool
+    var height: CGFloat = 4
 
     @State private var indeterminatePhase: CGFloat = 0
 
     private var isIndeterminate: Bool {
-        switch job.state {
-        case .preparing, .processing:
-            return true
-        case .downloading:
-            return job.percent == nil
-        case .queued, .completed, .failed, .cancelled:
-            return false
-        }
+        job.state.isActive && job.displayPercent == nil
     }
 
     private var fraction: Double {
-        switch job.state {
-        case .completed:
-            return 1.0
-        case .queued:
-            return 0.0
-        case .downloading, .failed, .cancelled:
-            let pct = Double(job.percent ?? 0)
-            return min(max(pct / 100.0, 0), 1.0)
-        case .preparing, .processing:
-            return 0.0
-        }
+        (job.displayPercent ?? 0) / 100
     }
 
     private var fillColor: Color {
@@ -266,13 +244,13 @@ private struct FlatProgressBar: View {
             let width = max(geo.size.width, 1)
 
             ZStack(alignment: .leading) {
-                RoundedRectangle(cornerRadius: 2, style: .continuous)
+                RoundedRectangle(cornerRadius: height / 2, style: .continuous)
                     .fill(palette.borderHairline)
 
                 if isIndeterminate {
                     let barWidth = width * 0.30
                     let travel = max(width - barWidth, 0)
-                    RoundedRectangle(cornerRadius: 2, style: .continuous)
+                    RoundedRectangle(cornerRadius: height / 2, style: .continuous)
                         .fill(fillColor)
                         .frame(width: barWidth)
                         .offset(x: reduceMotion ? travel * 0.5 : travel * indeterminatePhase)
@@ -287,14 +265,14 @@ private struct FlatProgressBar: View {
                             indeterminatePhase = 0
                         }
                 } else {
-                    RoundedRectangle(cornerRadius: 2, style: .continuous)
+                    RoundedRectangle(cornerRadius: height / 2, style: .continuous)
                         .fill(fillColor)
                         .frame(width: width * fraction)
                         .animation(reduceMotion ? nil : .linear(duration: 0.12), value: fraction)
                 }
             }
         }
-        .frame(height: 4)
+        .frame(height: height)
         .accessibilityHidden(true)
     }
 }

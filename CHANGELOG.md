@@ -15,6 +15,9 @@ and the release workflow publishes that section as the GitHub release notes.
 - Windows: the installer and portable ZIP now include a `licenses` folder with Dabbler's MIT license, third-party notices, the Microsoft Windows App SDK and WebView2 license terms, and FFmpeg's LGPL/GPL texts. The installer shows a license agreement page before installing.
 
 ### Fixed
+- Fixed a macOS crash in the bundled Deno runtime that could leave YouTube downloads with only images available and a “Requested format is not available” error.
+- macOS now explains when Firefox cookies are missing or inaccessible. You can retry a public link without cookies or choose another source without re-entering the URL.
+- macOS now shows the current YouTube playlist title and item number. The main progress bar, Downloads sidebar and Dock advance as files download and retain playlist progress during processing.
 - `THIRD_PARTY_LICENSES.md` now lists the Windows App SDK as proprietary Microsoft terms (it said MIT), and the BtbN FFmpeg builds as LGPL-3.0-or-later (it said LGPL-2.1).
 
 ## [0.1.0] - 2026-12-17

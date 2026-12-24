@@ -7,6 +7,7 @@ on:
       - "crates/**"
       - "apps/macos/**"
       - "scripts/gen-swift-bindings.sh"
+      - "scripts/check-macos-deno.sh"
       - "scripts/fetch-sidecars.py"
       - ".github/workflows/macos.yml"
   pull_request:
@@ -15,6 +16,7 @@ on:
       - "crates/**"
       - "apps/macos/**"
       - "scripts/gen-swift-bindings.sh"
+      - "scripts/check-macos-deno.sh"
       - "scripts/fetch-sidecars.py"
       - ".github/workflows/macos.yml"
   workflow_call:
@@ -141,6 +143,10 @@ jobs:
                 codesign --force --options runtime --timestamp \
                   --entitlements apps/macos/Sources/Resources/YtDlpEntitlements.plist \
                   --sign "${SIGNING_IDENTITY}" "${bin}"
+              elif [[ "$(basename "${bin}")" == "deno" ]]; then
+                codesign --force --options runtime --timestamp \
+                  --entitlements apps/macos/Sources/Resources/DenoEntitlements.plist \
+                  --sign "${SIGNING_IDENTITY}" "${bin}"
               else
                 codesign --force --options runtime --timestamp --sign "${SIGNING_IDENTITY}" "${bin}"
               fi
@@ -170,6 +176,9 @@ jobs:
             --sign "${SIGNING_IDENTITY}" \
             "${APP_PATH}"
           codesign --verify --deep --strict --verbose=2 "${APP_PATH}"
+
+      - name: Check bundled Deno can execute JavaScript
+        run: ./scripts/check-macos-deno.sh apps/macos/build/Release/Dabbler.app/Contents/Resources/bin/deno
 
       - name: Package .dmg
         env:

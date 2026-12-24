@@ -1,7 +1,7 @@
 # Implementation Plan
 
 - **Status**: Active Roadmap (Phases 0–6, Quiet Workbench Overhaul & Pure-GTK4 DE-Adaptive Linux UI Complete; v1 Ready for Tagged Release)
-- **Last Updated**: 2026-12-17
+- **Last Updated**: 2026-12-24
 - **Scope**: End-to-end delivery of `downloader-core`, `downloader-ffi`, macOS (SwiftUI), Windows (WinUI 3), and Linux (pure GTK4 DE-adaptive)
 - **Related Docs**: [AGENTS.md](AGENTS.md), [ARCHITECTURE.md](docs/ARCHITECTURE.md), [FFI_CONTRACT.md](docs/specs/FFI_CONTRACT.md)
 
@@ -99,6 +99,8 @@ This table tracks how every feature and hard-won fix from the legacy Python/Fast
 - [x] Build native macOS `Settings` window (`General` + `Tools` tabs with `Check for yt-dlp Updates`).
 - [x] Wire native integrations: keyboard shortcuts (`Cmd+L`, `Cmd+Shift+V`, `Cmd+1/2`, `Cmd+O`, `Cmd+Shift+D`, `Cmd+Shift+L`, `Cmd+,`, `Cmd+.`), `NSDockTile` progress bar, `UNUserNotificationCenter` alerts, drag-and-drop URL handling, Light/Dark/System theme (`NSApp.appearance`), High Contrast & Reduced Motion compliance.
 - [x] Write Swift unit tests (`DownloaderStoreTests`, `AdvancedCookiesStateTests` — **22/22 XCTests passing** with 0 warnings under Swift 6 strict concurrency).
+- [x] macOS playlist feedback (2026-12-24). Enable explicit progress because `--print` suppresses download updates by default. Read each title before transfer, combine split streams in Rust and show overall progress in SwiftUI and the Dock. Verified with local yt-dlp fixtures, Rust integration tests and XCTest. Windows and Linux follow-ups are in [TODO.md](TODO.md).
+- [x] macOS Firefox recovery (2026-12-24). Check profile metadata on the download worker, distinguish missing profiles from blocked access and offer retries without cookies or with a different selection. Verified using isolated profile fixtures, a permission-denied directory, Swift store tests and a local reinstall.
 
 **Verification Gate**: `xcodebuild test` passes; manual QA verifies YouTube MP4 (1080p/720p/480p), YouTube MP3, duplicate-title playlist, Instagram anonymous + Firefox cookies, cancellation, Reveal in Finder, and `yt-dlp` self-update on macOS.
 
@@ -139,6 +141,7 @@ This table tracks how every feature and hard-won fix from the legacy Python/Fast
 **Goal**: Automate reproducible, signed, user-friendly installers for all three operating systems.
 
 - [x] **macOS** (`.github/workflows/macos.yml`): Apple Silicon (`arm64`) `.app` build with arm64 sidecars (*2026-12-17: switched from universal2 to arm64-only release builds*), XCTest + SwiftPM smoke tests, optional inside-out Developer ID signing & notarization/stapling, and `.dmg` packaging (Sparkle `appcast.xml` & Homebrew Cask follow first public tag).
+- [x] macOS Deno signing (2026-12-24). The version check passed even when V8 could not reserve its code range. Grant JIT to Deno when re-signing and run an offline JavaScript check before local install and DMG packaging. Reproduced the old crash and verified the corrected ad-hoc build on Apple Silicon. Developer ID signing requires the release credentials.
 - [x] **Windows** (`.github/workflows/windows.yml`): Self-contained `win-x64` publish, C# UniFFI binding generation + xUnit tests, Inno Setup per-user installer (`UniversalDownloader.iss`), and portable ZIP packaging (winget manifest follows first public tag; Authenticode signing dropped by owner decision on 2026-12-17, releases ship unsigned).
 - [x] **Linux** (`.github/workflows/linux.yml`): Headless GTK4/Libadwaita `xvfb-run` tests, `.desktop`/AppStream/Flatpak validation, and `x86_64` AppImage packaging alongside Flathub-ready Flatpak manifest (`apps/linux/packaging/flatpak/`).
 - [x] Add `THIRD_PARTY_LICENSES.md` covering `yt-dlp` (Unlicense), `ffmpeg`/`ffprobe` (LGPL-3.0+ BtbN `lgpl` builds, built with `--enable-version3` — corrected from LGPL-2.1+ on 2026-12-17 — + GPL-3.0 macOS `ffmpeg-static` compliance notice), `deno` (MIT), and Rust/UI dependencies, registered across all doc indices.

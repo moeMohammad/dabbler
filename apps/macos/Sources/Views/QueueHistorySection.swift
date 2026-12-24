@@ -147,6 +147,7 @@ struct QueueHistorySection: View {
                     onCancel: { store.cancelJob(job.id) },
                     onReveal: { store.revealInFinder(paths: job.outputFiles, fallbackDirectory: job.outputDir) },
                     onCopyURL: { store.copyURL(job.url) },
+                    retryLabel: store.retryLabel(for: job),
                     onRetry: { store.retryJob(job.id) },
                     onRemove: { store.removeJob(job.id) }
                 )
@@ -211,6 +212,7 @@ private struct QuietSessionRow: View {
     let onCancel: () -> Void
     let onReveal: () -> Void
     let onCopyURL: () -> Void
+    let retryLabel: String
     let onRetry: () -> Void
     let onRemove: () -> Void
 
@@ -238,7 +240,7 @@ private struct QuietSessionRow: View {
                 )
 
                 if job.state.isActive {
-                    flatMicroProgressBar
+                    FlatProgressBar(job: job, palette: palette, reduceMotion: reduceMotion, height: 2)
                         .padding(.top, 3)
                 }
             }
@@ -281,8 +283,8 @@ private struct QuietSessionRow: View {
                         Image(systemName: "arrow.clockwise")
                     }
                     .buttonStyle(QuietIconButtonStyle(palette: palette))
-                    .help("Retry download")
-                    .accessibilityLabel("Retry \(job.displayTitle)")
+                    .help(retryLabel)
+                    .accessibilityLabel("\(retryLabel) for \(job.displayTitle)")
 
                     Button(action: onCopyURL) {
                         Image(systemName: "link")
@@ -310,28 +312,6 @@ private struct QuietSessionRow: View {
         .onHover { hovering in
             isHovered = hovering
         }
-    }
-
-    private var flatMicroProgressBar: some View {
-        let fraction: Double = {
-            if job.state == .downloading, let pct = job.percent {
-                return min(max(Double(pct) / 100.0, 0.04), 1.0)
-            }
-            return 0.32
-        }()
-
-        return GeometryReader { geo in
-            ZStack(alignment: .leading) {
-                RoundedRectangle(cornerRadius: 1, style: .continuous)
-                    .fill(palette.borderHairline)
-                RoundedRectangle(cornerRadius: 1, style: .continuous)
-                    .fill(palette.accentPrimary)
-                    .frame(width: max(geo.size.width * fraction, 6))
-                    .animation(reduceMotion ? nil : .linear(duration: 0.12), value: fraction)
-            }
-        }
-        .frame(height: 2)
-        .accessibilityHidden(true)
     }
 }
 

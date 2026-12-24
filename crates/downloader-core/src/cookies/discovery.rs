@@ -231,28 +231,51 @@ pub fn chromium_profile_with_cookies(root: &Path) -> Option<PathBuf> {
     best.map(|(_, path)| path)
 }
 
-/// Find the most recently modified Firefox profile directory containing `cookies.sqlite`.
-fn firefox_profile_with_cookies(root: &Path) -> Option<PathBuf> {
-    let entries = fs::read_dir(root).ok()?;
-    let mut best: Option<(SystemTime, PathBuf)> = None;
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if !path.is_dir() {
-            continue;
-        }
-        let cookies_db = path.join("cookies.sqlite");
-        if let Ok(meta) = fs::metadata(&cookies_db) {
-            if meta.is_file() {
-                let mtime = meta.modified().unwrap_or(SystemTime::UNIX_EPOCH);
-                match &best {
-                    None => best = Some((mtime, path)),
-                    Some((best_time, _)) if mtime > *best_time => best = Some((mtime, path)),
-                    _ => {}
-                }
-            }
+/// Check metadata only, on the download worker after Firefox was explicitly selected.
+/// A privacy denial can otherwise look like an empty profile folder to yt-dlp.
+pub(crate) fn check_macos_firefox(home: &Path) -> std::io::Result<()> {
+    let roots =
+        browser_data_candidates(BrowserKind::Firefox, TargetOs::MacOs, home, &HashMap::new())
+            .map_err(std::io::Error::other)?;
+    for root in roots {
+        if firefox_profile_with_cookies(&root.path)?.is_some() {
+            return Ok(());
         }
     }
-    best.map(|(_, path)| path)
+    Err(std::io::ErrorKind::NotFound.into())
+}
+
+/// Prefer a usable profile even if a sibling profile is inaccessible.
+fn firefox_profile_with_cookies(root: &Path) -> std::io::Result<Option<PathBuf>> {
+    let mut best: Option<(SystemTime, PathBuf)> = None;
+    let mut failure = None;
+    for entry in fs::read_dir(root)? {
+        let path = match entry {
+            Ok(entry) => entry.path(),
+            Err(err) => {
+                failure = Some(err);
+                continue;
+            }
+        };
+        match fs::metadata(path.join("cookies.sqlite")) {
+            Ok(meta) if meta.is_file() => {
+                let mtime = meta.modified().unwrap_or(SystemTime::UNIX_EPOCH);
+                if best.as_ref().is_none_or(|(time, _)| mtime > *time) {
+                    best = Some((mtime, path));
+                }
+            }
+            Err(err) if err.kind() == std::io::ErrorKind::PermissionDenied => failure = Some(err),
+            Err(err) if err.kind() != std::io::ErrorKind::NotFound && path.is_dir() => {
+                failure = Some(err)
+            }
+            _ => {}
+        }
+    }
+    match (best, failure) {
+        (Some((_, path)), _) => Ok(Some(path)),
+        (None, Some(err)) => Err(err),
+        (None, None) => Ok(None),
+    }
 }
 
 /// Resolve an explicit profile path override to pass to `yt-dlp`, or `None` for native passthrough.
@@ -291,7 +314,7 @@ pub fn resolve_browser_profile(
             .iter()
             .filter(|c| !matches!(c.installation, "xdg" | "legacy"))
         {
-            if let Some(profile_dir) = firefox_profile_with_cookies(&alt.path) {
+            if let Ok(Some(profile_dir)) = firefox_profile_with_cookies(&alt.path) {
                 return Ok(Some(profile_dir));
             }
         }

@@ -1,7 +1,7 @@
 # Browser Cookies & Authentication Specification
 
 - **Status**: Active
-- **Last Updated**: 2026-12-12
+- **Last Updated**: 2026-12-24
 - **Scope**: `crates/downloader-core/src/cookies/`
 - **Related Docs**: [ARCHITECTURE.md](../ARCHITECTURE.md), [DOWNLOAD_ENGINE.md](DOWNLOAD_ENGINE.md), [UI_UX_SPEC.md](UI_UX_SPEC.md)
 
@@ -88,7 +88,9 @@ Carrying forward the cross-platform design refined in the legacy Python prototyp
 
 ### 4.1 Firefox & Safari (Non-Chromium)
 - **Firefox**:
-  - On macOS and Windows, return `profile = None` so `yt-dlp` uses its native Firefox profile finder (`profiles.ini`).
+  - macOS and Windows pass `profile = None` for native yt-dlp discovery.
+  - On macOS only, the worker checks the standard Firefox Profiles directory for a regular `cookies.sqlite` before launching yt-dlp for a Firefox request. This metadata check runs on each attempt, including Retry. It never opens the database. A usable sibling profile takes precedence over an inaccessible one. The startup browser list remains a directory hint.
+  - A missing database, blocked access and other lookup failures receive distinct guidance. The user can review access, choose another cookie source or explicitly retry a public link without cookies. Dabbler never changes authentication automatically.
   - On Linux, if a native (`xdg` or `legacy`) Firefox directory exists, return `profile = None`; if **only** a Snap or Flatpak Firefox profile directory exists, pass the resolved profile container path to `yt-dlp` if needed (tested against current `yt-dlp` native Snap/Flatpak probing).
 - **Safari (macOS only)**:
   - Always return `profile = None` (`--cookies-from-browser safari`).
@@ -112,6 +114,7 @@ Each platform guide and `engine/hints.rs` must account for real-world OS constra
 
 | Platform | Browser | Known Constraint | Mitigation |
 |---|---|---|---|
+| **macOS** | Firefox | Privacy restrictions can hide an existing profile from the downloader. | Explain the permission issue, offer Open Privacy Settings and let the user retry without cookies. |
 | **macOS** | Safari | Protected by TCC (`~/Library/Containers/com.apple.Safari/...` requires **Full Disk Access**). | Surface a clear inline guidance alert with a deep-link button to `x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles`, or recommend Firefox. |
 | **macOS** | Chromium (Chrome/Brave/Edge) | Triggers macOS Keychain access dialog (`"yt-dlp wants to use your confidential information stored in 'Chrome Safe Storage'"`). | Explain expected prompt in UI tooltip; Firefox avoids Keychain prompts entirely. |
 | **macOS** | App Sandbox | Sandboxed Mac App Store apps cannot read browser profile folders at all. | Ship macOS app **non-sandboxed**, Developer ID signed & notarized (see [MACOS.md](../platforms/MACOS.md)). |
@@ -128,7 +131,8 @@ Unit tests in `crates/downloader-core/src/cookies/` must mirror and expand the l
 - Linux Snap & Flatpak Chromium installs when native is missing -> returns exact `<alt-root>/<Profile>` path.
 - Chromium `Network/Cookies` subdir discovery.
 - Multiple Chromium profiles (`Default` vs `Profile 1`) -> selects newest `mtime`.
-- macOS and Windows stock/missing installs -> returns `None`.
+- macOS and Windows stock/missing installs -> returns `None` for the native profile override.
+- macOS Firefox worker checks cover missing and empty folders, access-denied guidance, a database disappearing during download and an explicit cookie-free retry.
 - Windows Opera resolves under `%APPDATA%` (roaming), whereas Chrome/Brave/Edge/Vivaldi resolve under `%LOCALAPPDATA%`.
 - `safari` appears in `supported_browsers("macos")` and NEVER in Linux or Windows.
 - Mutual-exclusivity validation rejects `browser + cookie_file` and rejects nonexistent `cookie_file`.

@@ -1,7 +1,7 @@
 # Download Engine Specification
 
 - **Status**: Active
-- **Last Updated**: 2026-12-13
+- **Last Updated**: 2026-12-24
 - **Scope**: `crates/downloader-core/src/engine/`, `crates/downloader-core/src/queue/`
 - **Related Docs**: [ARCHITECTURE.md](../ARCHITECTURE.md), [COOKIES_AND_AUTH.md](COOKIES_AND_AUTH.md), [SIDECAR_BINARIES.md](SIDECAR_BINARIES.md), [FFI_CONTRACT.md](FFI_CONTRACT.md)
 
@@ -64,7 +64,15 @@ Key design rationales:
 - `--no-config`: Prevents unpredictable user `~/.config/yt-dlp/config` files from overriding app format, output template, or cookie flags.
 - `--no-color`: Avoids ANSI escape clutter at the source (we still run ANSI stripping on all stderr/stdout lines defensively).
 - `--no-warnings` is intentionally **omitted** so extractor warnings (e.g., JS challenge or cookie notices) surface in the Activity Log just as in the legacy prototype.
-- `--progress-template` and `--print after_move:` emit machine-parseable, sentinel-prefixed lines (`__UD_PROG__`, `__UD_POST__`, `__UD_FILE__`) to stdout.
+- `--progress-template` and `--print after_move:` emit machine-readable records. The bundled macOS binary sends download and file records to stdout and can send postprocessor diagnostics to stderr. The final stream’s `finished` record also signals processing.
+
+On macOS, add `--progress` to restore live download output suppressed by the implicit quiet mode of `--print`. For YouTube video and MP3, also request one record before each entry downloads.
+
+```text
+--print before_dl:__UD_ITEM__%(playlist_index)s\t%(n_entries,playlist_count)s\t%(requested_formats.:.format_id)j\t%(title)j
+```
+
+The format ID list and title use JSON escaping so embedded tabs or newlines cannot split the record. Windows and Linux retain their existing arguments pending [native verification](../../TODO.md).
 
 ### 3.2 YouTube Video (`YouTubeMode::Video`)
 ```text
@@ -108,11 +116,12 @@ Key design rationales:
 
 1. **ANSI Stripping**: Every line is stripped using regex `\x1b\[[0-?]*[ -/]*[@-~]` before parsing or emitting to logs.
 2. **Sentinel Routing (stdout)**:
+   - `__UD_ITEM__` resets throttling and publishes a Preparing snapshot immediately. Replace the active title and playlist position, clear the previous percent, size, speed and ETA, and preserve committed files. A missing or empty format list means one stream. Terminal snapshots and history retain the first saved stem when available.
    - Lines starting with `__UD_PROG__`: Parsed into `ProgressUpdate` (`percent: Option<f32>`, `total: Option<String>`, `speed: Option<String>`, `eta: Option<String>`, `playlist_index: Option<u32>`, `playlist_count: Option<u32>`).
-     - Phase transitions to `DownloadPhase::Downloading`.
+     - `downloading` enters `JobState::Downloading`. Each requested stream contributes an equal share of the current entry’s percentage. For split video and audio, the first `finished` ends only the video stream. The final `finished` enters `JobState::Processing` immediately.
      - Formatted human log summary (`Downloading: 50.0% of 10.2MiB at 2.4MiB/s`) is optionally throttled; raw progress callbacks are throttled to `<= 10 Hz` (100ms minimum interval) to keep UI threads idle.
    - Lines starting with `__UD_POST__`:
-     - Phase transitions immediately (unthrottled) to `DownloadPhase::Processing`.
+     - Phase transitions immediately (unthrottled) to `JobState::Processing`.
      - Message maps cleanly:
        - YouTube Audio MP3 -> `"Done downloading, now converting audio..."`
        - YouTube Video -> `"Done downloading, now merging video/audio..."`
@@ -186,6 +195,7 @@ Before surfacing a `Failed` job to the UI, `hints.rs` inspects the cleaned `yt-d
 
 | Pattern (case-insensitive) | Context | Enriched User Hint |
 |---|---|---|
+| Firefox profile missing or inaccessible, including `could not find firefox cookies database` | macOS with Firefox cookies selected | The worker checks metadata before spawning. Use `Firefox cookies are unavailable.` with guidance for a missing database or blocked access. Normalize matching sidecar errors before logging or saving history. |
 | `could not copy chrome cookie database` | Any Chromium browser cookie source | `"Close <browser> completely, wait a few seconds, then retry. Alternatively, switch to Firefox cookies or export a Netscape cookies.txt file in Advanced Cookies."` |
 | `failed to decrypt with dpapi` | Windows + browser cookies | `"Windows could not decrypt <browser> cookies (modern Chromium uses App-Bound Encryption). Enable Firefox cookies instead, or import a Netscape cookies.txt file in Advanced Cookies."` |
 | `operation not permitted` / `cookies.binarycookies` | macOS + Safari cookies | `"macOS blocked access to Safari cookies. Grant Full Disk Access to Dabbler in System Settings > Privacy & Security, or use Firefox cookies instead."` |
@@ -200,7 +210,7 @@ Before surfacing a `Failed` job to the UI, `hints.rs` inspects the cleaned `yt-d
 
 Every implementation of `engine/` and `queue/` must include automated Rust tests covering:
 - Exact `yt-dlp` argv generation for YouTube MP4 (1080/720/480), YouTube MP3 (192K), Instagram anonymous, Instagram with Firefox cookies, browser profile path cookies, and `cookies.txt`.
-- Structured progress parsing (`__UD_PROG__`, `__UD_POST__`, `__UD_FILE__`) and ANSI escape stripping.
+- Structured progress parsing (`__UD_ITEM__`, `__UD_PROG__`, `__UD_POST__`, `__UD_FILE__`) and ANSI escape stripping.
 - Collision-free staging & commit:
   - 3 playlist videos all titled `"same"` -> `same.mp4`, `same1.mp4`, `same2.mp4`.
   - Pre-existing `"same.mp4"` on disk preserved intact while new download saves as `"same1.mp4"`.

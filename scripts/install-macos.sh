@@ -98,6 +98,8 @@ for tool in yt-dlp ffmpeg ffprobe deno; do
   chmod +x "${APP_BIN_DIR}/${tool}"
   if [ "${tool}" = "yt-dlp" ]; then
     codesign --force --sign - --options runtime --entitlements "${YTDLP_ENTITLEMENTS}" "${APP_BIN_DIR}/${tool}"
+  elif [ "${tool}" = "deno" ]; then
+    codesign --force --sign - --options runtime --entitlements "${MACOS_DIR}/Sources/Resources/DenoEntitlements.plist" "${APP_BIN_DIR}/${tool}"
   else
     codesign --force --sign - --options runtime "${APP_BIN_DIR}/${tool}"
   fi
@@ -106,14 +108,16 @@ done
 # Verify signed sidecars once at build time and record verified versions + post-sign sizes
 # into sidecars-manifest.json before sealing the app signature so first-launch startup probe is instant.
 echo "==> Verifying signed sidecars and stamping sidecars-manifest.json..."
+"${ROOT_DIR}/scripts/check-macos-deno.sh" "${APP_BIN_DIR}/deno"
 YTDLP_VER="$("${APP_BIN_DIR}/yt-dlp" --version)"
 FFMPEG_VER="$("${APP_BIN_DIR}/ffmpeg" -version | head -n 1)"
+FFPROBE_VER="$("${APP_BIN_DIR}/ffprobe" -version | head -n 1)"
 DENO_VER="$("${APP_BIN_DIR}/deno" --version | head -n 1)"
-if [ -z "${YTDLP_VER}" ] || [ -z "${FFMPEG_VER}" ] || [ -z "${DENO_VER}" ]; then
+if [ -z "${YTDLP_VER}" ] || [ -z "${FFMPEG_VER}" ] || [ -z "${FFPROBE_VER}" ] || [ -z "${DENO_VER}" ]; then
   echo "ERROR: Sidecar verification returned empty version output." >&2
   exit 1
 fi
-python3 - "${APP_BIN_DIR}" "${YTDLP_VER}" "${FFMPEG_VER}" "${DENO_VER}" <<'PY'
+python3 - "${APP_BIN_DIR}" "${YTDLP_VER}" "${FFMPEG_VER}" "${FFPROBE_VER}" "${DENO_VER}" <<'PY'
 import json
 import sys
 from pathlib import Path
@@ -122,7 +126,8 @@ bin_dir = Path(sys.argv[1])
 versions = {
     "yt-dlp": sys.argv[2].strip(),
     "ffmpeg": sys.argv[3].strip(),
-    "deno": sys.argv[4].strip(),
+    "ffprobe": sys.argv[4].strip(),
+    "deno": sys.argv[5].strip(),
 }
 manifest_path = bin_dir / "sidecars-manifest.json"
 if manifest_path.is_file():
@@ -181,6 +186,7 @@ echo "==> Verifying installed bundle signature..."
 codesign --verify --deep --strict "${INSTALL_PATH}"
 echo "    yt-dlp : ${YTDLP_VER}"
 echo "    ffmpeg : ${FFMPEG_VER}"
+echo "    ffprobe: ${FFPROBE_VER}"
 echo "    deno   : ${DENO_VER}"
 echo "==> Installed cleanly at: ${INSTALL_PATH}"
 
