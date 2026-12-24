@@ -10,6 +10,9 @@ and the release workflow publishes that section as the GitHub release notes.
 
 ## [Unreleased]
 
+### Changed
+- Linux: the window uses less CPU while downloads are running, especially with long playlists or a long download history.
+
 ## [0.2.0] - 2026-12-25
 
 ### Added
