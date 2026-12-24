@@ -1,7 +1,7 @@
 # Download Engine Specification
 
 - **Status**: Active
-- **Last Updated**: 2026-12-24
+- **Last Updated**: 2026-12-25
 - **Scope**: `crates/downloader-core/src/engine/`, `crates/downloader-core/src/queue/`
 - **Related Docs**: [ARCHITECTURE.md](../ARCHITECTURE.md), [COOKIES_AND_AUTH.md](COOKIES_AND_AUTH.md), [SIDECAR_BINARIES.md](SIDECAR_BINARIES.md), [FFI_CONTRACT.md](FFI_CONTRACT.md)
 
@@ -159,7 +159,7 @@ When orchestrating the standalone `yt-dlp` binary from Rust, we achieve **identi
    - Acquire the `OutputDirCommitLock` (per-directory mutex shared across active workers).
    - Compute `unique_stem = resolve_unique_stem(output_dir, desired_stem, &mut taken_stems)`:
      - Start with `candidate = desired_stem`, `suffix = 0`.
-     - Check whether `candidate` is in `taken_stems` **OR** any existing file in `output_dir` has stem equal to `candidate` (using **exact string stem comparison**, NOT glob patterns — completely avoiding `[v2]` bracket bugs!).
+     - Check whether `candidate` is in `taken_stems` **OR** any existing file in `output_dir` has stem equal to `candidate` (using **exact string stem comparison**, NOT glob patterns — completely avoiding `[v2]` bracket bugs!). Directories don't count. Entry types come from the directory listing, so only symlinks cost a `stat`.
      - Comparison is **case-insensitive** on macOS and Windows (`candidate.to_lowercase()`) and **case-sensitive** on Linux.
      - While occupied: `suffix += 1`, `candidate = format!("{desired_stem}{suffix}")` (yielding `same.mp4`, `same1.mp4`, `same2.mp4` — exact parity with the legacy prototype).
    - Record `unique_stem` in `taken_stems`.

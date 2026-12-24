@@ -10,6 +10,9 @@ and the release workflow publishes that section as the GitHub release notes.
 
 ## [Unreleased]
 
+### Changed
+- Saving each file of a playlist is faster when the download folder already holds many files, most noticeably on network drives.
+
 ## [0.2.0] - 2026-12-25
 
 ### Added
