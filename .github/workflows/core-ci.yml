@@ -16,6 +16,12 @@ on:
 permissions:
   contents: read
 
+# A newer push to the same branch or PR cancels the older run. Release builds always pass `ref`, so
+# each gets its own group and is never cancelled.
+concurrency:
+  group: core-ci-${{ inputs.ref && github.run_id || github.ref }}
+  cancel-in-progress: true
+
 env:
   CARGO_TERM_COLOR: always
 

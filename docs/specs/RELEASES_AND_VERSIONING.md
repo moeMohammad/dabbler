@@ -26,7 +26,7 @@ This document is the complete playbook for versioning and releasing Dabbler. An 
 - **Pre-release suffixes live only in the tag.** Files always carry plain `X.Y.Z` (Windows `AssemblyVersion` cannot hold a suffix). `v0.2.0-rc.1`, `v0.2.0-rc.2` and `v0.2.0` are all built from commits whose files say `0.2.0`. The bump script refuses suffixed input.
 - **Any tag containing `-` is published as a GitHub pre-release.** It never becomes "Latest", so the repo's sidebar and `releases/latest` keep pointing at the newest stable version.
 - **macOS build number** (`CURRENT_PROJECT_VERSION` → `CFBundleVersion`) is a monotonically increasing integer that the bump script increments on every bump. Never reset or decrement it.
-- **Dev/CI builds** that aren't from a tag are labelled `0.1.0-dev.<run>` (Linux/macOS) by the platform workflows. They're never published.
+- **Dev/CI builds** that aren't from a tag are labelled `0.1.0-dev.<run>` (Linux/macOS) by the platform workflows. They're never published. A newer push to the same branch or PR cancels the older run, so an intermediate `main` commit can show as cancelled. Release builds are never cancelled this way.
 
 ---
 
