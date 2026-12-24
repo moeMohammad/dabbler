@@ -10,6 +10,8 @@ and the release workflow publishes that section as the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-25
+
 ### Added
 - In-app updates: Dabbler now checks GitHub for new releases at launch and every 12 hours. A slim banner offers the new version, and **Update** downloads and checksum-verifies it. **Restart to update** installs it and reopens Dabbler, with no manual download. This works for the macOS app, the Windows installer version and the Linux AppImage. Other builds, such as the Windows portable ZIP, get a link to the release page. Settings has a new "App Updates" group with a **Check for Updates** button and an automatic-check toggle, and macOS adds **Check for Updates…** to the app menu.
 - Windows: the installer and portable ZIP now include a `licenses` folder with Dabbler's MIT license, third-party notices, the Microsoft Windows App SDK and WebView2 license terms, and FFmpeg's LGPL/GPL texts. The installer shows a license agreement page before installing.
@@ -36,5 +38,6 @@ First public release.
 - Bundled `yt-dlp`, `ffmpeg`/`ffprobe` and `deno`, so nothing else needs to be installed; `yt-dlp` updates itself with checksum verification.
 - Download queue with cancellation, progress, history, and a collapsible Downloads sidebar.
 
-[Unreleased]: https://github.com/moeMohammad/dabbler/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/moeMohammad/dabbler/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/moeMohammad/dabbler/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/moeMohammad/dabbler/releases/tag/v0.1.0
