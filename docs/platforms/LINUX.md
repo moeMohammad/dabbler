@@ -1,7 +1,7 @@
 # Linux Platform Architecture & Structure
 
 - **Status**: Active
-- **Last Updated**: 2026-12-24
+- **Last Updated**: 2026-12-25
 - **Scope**: `apps/linux/`
 - **Related Docs**: [ARCHITECTURE.md](../ARCHITECTURE.md), [ADR-0002](../decisions/0002-pure-gtk4-de-adaptive-linux-ui.md), [FFI_CONTRACT.md](../specs/FFI_CONTRACT.md), [UI_UX_SPEC.md](../specs/UI_UX_SPEC.md), [COOKIES_AND_AUTH.md](../specs/COOKIES_AND_AUTH.md), [SIDECAR_BINARIES.md](../specs/SIDECAR_BINARIES.md)
 
@@ -39,7 +39,7 @@ apps/linux/
 │   │   ├── desktop.rs                       # GTK-free DE detection (`DesktopEnvironment`), chrome policy & WCAG AA portal accent math
 │   │   ├── model.rs                         # GTK-free presenter model (QueueFilter, restrained log classifier, Firefox retry, reveal fallback)
 │   │   ├── bridge.rs                        # Subscribes to DownloaderService events -> async-channel -> glib MainContext
-│   │   └── store.rs                         # Main-thread UI store syncing widgets, filter tabs, Firefox retry recovery, queue & settings
+│   │   └── store.rs                         # Main-thread UI store (shares one `Rc<UiModel>` with listeners, never a copy per event) syncing widgets, filter tabs, Firefox retry recovery, queue & settings
 │   ├── ui/
 │   │   ├── mod.rs
 │   │   ├── clamp_bin.rs                     # Pure-GTK4 centered max-width container (`660px`, replacing `Adw.Clamp`)
