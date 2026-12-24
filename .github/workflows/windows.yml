@@ -63,12 +63,15 @@ jobs:
           "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
       - name: Install Rust toolchain (x86_64-pc-windows-msvc)
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: x86_64-pc-windows-msvc
+        # Version and components come from rust-toolchain.toml.
+        run: rustup toolchain install
 
       - name: Cache Cargo artifacts
         uses: Swatinem/rust-cache@v2
+        with:
+          # PRs and tags restore main's cache. Their own copies are unreadable elsewhere and only
+          # push main's out of the 10 GB limit.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Cache uniffi-bindgen-cs binary
         uses: actions/cache@v4

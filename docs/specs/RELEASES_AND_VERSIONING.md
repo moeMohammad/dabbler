@@ -153,6 +153,12 @@ Release candidates carry the suffix in file names too (`Dabbler-0.2.0-rc.1-x64.e
 
 Adding a platform or architecture: add the build to the platform workflow, follow the naming pattern `Dabbler-<version>-<arch>.<ext>`, add a row to the downloads table in `release.yml`, this table, and the README, and treat it as a MINOR bump.
 
+### 7.1 Rust toolchain and CI caches
+
+- `rust-toolchain.toml` pins an exact Rust version, and every workflow installs it with `rustup toolchain install`. Cargo caches are keyed on the compiler, so a floating `stable` empties all of them on each Rust release (about 33 extra job-minutes on 2026-12-24).
+- To upgrade Rust, change `channel` in its own commit. The first run on `main` rebuilds the caches.
+- Only `main` saves Cargo caches (`save-if`). PRs and tags restore them. A PR that changes `Cargo.lock` or the toolchain recompiles the affected crates on each push until it merges.
+
 ---
 
 ## 8. Not Yet in Place

@@ -76,7 +76,7 @@ downloader/
 ├── CHANGELOG.md                       # User-facing change log; source of release notes
 ├── Cargo.toml                         # Cargo workspace: downloader-core, downloader-ffi, apps/linux
 ├── Cargo.lock
-├── rust-toolchain.toml                # Pinned stable Rust channel & components
+├── rust-toolchain.toml                # Exact Rust version & components (CI and rustup)
 ├── crates/
 │   ├── downloader-core/
 │   │   ├── Cargo.toml
