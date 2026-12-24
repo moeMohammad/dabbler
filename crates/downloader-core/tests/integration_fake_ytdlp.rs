@@ -387,7 +387,7 @@ printf '__UD_FILE__0001__id__Public.mp4\n'
     service.shutdown();
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 #[test]
 fn playlist_publishes_each_title_and_stream_progress_before_commit() {
     let temp = TempDir::new().unwrap();

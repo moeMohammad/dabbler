@@ -438,8 +438,14 @@ impl MainWindowController {
         // Wire sub-panel controllers from the shared Blueprint builder.
         let hero = HeroCardController::new(&builder, &window, Rc::clone(&store));
         let advanced_cookies = AdvancedCookiesController::new(&builder, &window, Rc::clone(&store));
-        let status = StatusCardController::new(&builder, &window, Rc::clone(&store));
-        let queue = QueueSectionController::new(&builder, &window, Rc::clone(&store));
+        let status =
+            StatusCardController::new(&builder, &window, Rc::clone(&store), Rc::clone(&appearance));
+        let queue = QueueSectionController::new(
+            &builder,
+            &window,
+            Rc::clone(&store),
+            Rc::clone(&appearance),
+        );
         let activity_log = ActivityLogController::new(&builder, Rc::clone(&store), &appearance);
         // Self-update banner above the capture area (docs/specs/APP_UPDATES.md §5).
         let update_banner = UpdateBannerController::new(&window, Rc::clone(&store));

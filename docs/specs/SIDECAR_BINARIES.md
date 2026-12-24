@@ -70,6 +70,7 @@ On startup, `SidecarManager::new_with_cache()` avoids repeating slow cold PyInst
      - `ffmpeg -version` (first line only, timeout `10s`)
      - `deno --version` (first line only, timeout `10s`)
    - Probing distinguishes `ProbeOutcome::Ok(version)`, `ProbeOutcome::TimedOut`, and `ProbeOutcome::Failed`: a corrupt/unrunnable user-updated `yt-dlp` override (`Failed`) is automatically removed so bundled `yt-dlp` takes over, whereas a slow `TimedOut` probe **never** deletes a user override.
+   - On macOS and Linux a probe retries for up to about 500 ms when the OS reports the executable as busy (`ETXTBSY`). A process forked while the file was being written can hold its write handle for a moment, so this is not a corrupt binary and must not remove a user override.
    - If spawning `yt-dlp` fails during a download, its cached probe entry is invalidated immediately so the next check re-probes live.
 
 It emits `DownloaderEvent::SidecarStatusChanged(SidecarStatus)` reporting:

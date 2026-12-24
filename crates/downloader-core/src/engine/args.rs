@@ -123,7 +123,7 @@ pub fn build_yt_dlp_args(
     args.push(AFTER_MOVE_PRINT_TEMPLATE.into());
 
     // --print implies quiet mode. Opt in per platform as its UI is verified.
-    if cfg!(target_os = "macos") {
+    if cfg!(any(target_os = "macos", target_os = "linux")) {
         args.push("--progress".into());
         if request.target == DownloadTarget::YouTube {
             args.push("--print".into());
@@ -285,6 +285,11 @@ mod tests {
             assert!(args.contains(&"vivaldi:/browser/profile".to_string()));
             assert_eq!(args[args.len() - 2], "--");
             assert_eq!(args[args.len() - 1], "https://youtube.com/watch?v=123");
+
+            // Live progress is enabled only where the native UI has been verified.
+            let live = cfg!(any(target_os = "macos", target_os = "linux"));
+            assert_eq!(args.contains(&"--progress".to_string()), live);
+            assert_eq!(args.contains(&BEFORE_DOWNLOAD_TEMPLATE.to_string()), live);
         }
     }
 
@@ -340,6 +345,7 @@ mod tests {
         assert!(!anon.contains(&"--js-runtimes".to_string()));
         assert!(!anon.contains(&"--remote-components".to_string()));
         assert!(!anon.contains(&"--cookies-from-browser".to_string()));
+        assert!(!anon.contains(&BEFORE_DOWNLOAD_TEMPLATE.to_string()));
 
         let ff = as_strings(&build_yt_dlp_args(
             &req,

@@ -23,6 +23,8 @@ pub const PROBE_TIMEOUT: Duration = Duration::from_secs(10);
 /// Generous timeout for standalone PyInstaller `yt-dlp` binaries (`yt-dlp_macos`, `yt-dlp.exe`,
 /// `yt-dlp_linux`), whose first-run unpack + OS AV/Gatekeeper scan regularly exceeds 5–10 seconds.
 pub const YT_DLP_PROBE_TIMEOUT: Duration = Duration::from_secs(30);
+const BUSY_PROBE_RETRIES: u32 = 20;
+const BUSY_PROBE_RETRY_DELAY: Duration = Duration::from_millis(25);
 
 const PROBE_CACHE_SCHEMA_VERSION: u32 = 1;
 const SIDECARS_MANIFEST_FILE_NAME: &str = "sidecars-manifest.json";
@@ -892,7 +894,21 @@ pub async fn probe_binary_version_outcome(
         cmd.creation_flags(CREATE_NO_WINDOW);
     }
 
-    let output = match tokio::time::timeout(timeout, cmd.output()).await {
+    let run = async {
+        let mut attempts_left = BUSY_PROBE_RETRIES;
+        loop {
+            match cmd.output().await {
+                // A process forked while this binary was being written can hold the write handle
+                // for a moment (ETXTBSY), e.g. right after an update. The binary itself is fine.
+                Err(err) if attempts_left > 0 && is_executable_busy(&err) => {
+                    attempts_left -= 1;
+                    tokio::time::sleep(BUSY_PROBE_RETRY_DELAY).await;
+                }
+                result => break result,
+            }
+        }
+    };
+    let output = match tokio::time::timeout(timeout, run).await {
         Ok(Ok(output)) => output,
         Ok(Err(_)) => return ProbeOutcome::Failed,
         Err(_) => {
@@ -918,6 +934,16 @@ pub async fn probe_binary_version_outcome(
         Some(line) => ProbeOutcome::Ok(line),
         None => ProbeOutcome::Failed,
     }
+}
+
+#[cfg(unix)]
+fn is_executable_busy(err: &std::io::Error) -> bool {
+    err.raw_os_error() == Some(libc::ETXTBSY)
+}
+
+#[cfg(not(unix))]
+fn is_executable_busy(_err: &std::io::Error) -> bool {
+    false
 }
 
 fn executable_metadata(path: &Path) -> Option<fs::Metadata> {
@@ -1168,6 +1194,23 @@ mod tests {
             fs::read_to_string(&counter_file).unwrap().lines().count(),
             2
         );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn probe_waits_for_a_binary_that_is_still_open_for_writing() {
+        let temp = TempDir::new().unwrap();
+        let path = write_fake_bin(temp.path(), "yt-dlp", "2026.12.10");
+        let writer = fs::OpenOptions::new().append(true).open(&path).unwrap();
+        let release = tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(60)).await;
+            drop(writer);
+        });
+        assert_eq!(
+            probe_binary_version(&path, &["--version"]).await.as_deref(),
+            Some("2026.12.10")
+        );
+        release.await.unwrap();
     }
 
     #[cfg(unix)]
