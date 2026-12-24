@@ -1,7 +1,7 @@
 # Releases & Versioning
 
 - **Status**: Active
-- **Last Updated**: 2026-12-24
+- **Last Updated**: 2026-12-25
 - **Scope**: Version numbers across `crates/*`, `apps/macos`, `apps/windows`, `apps/linux`; `CHANGELOG.md`; `scripts/bump-version.py`; `.github/workflows/release.yml` and the platform build workflows it calls
 - **Related Docs**: [ARCHITECTURE.md](../ARCHITECTURE.md), [AGENTS.md](../../AGENTS.md), [CHANGELOG.md](../../CHANGELOG.md), [MACOS.md](../platforms/MACOS.md), [WINDOWS.md](../platforms/WINDOWS.md), [LINUX.md](../platforms/LINUX.md), [SIDECAR_BINARIES.md](SIDECAR_BINARIES.md)
 
@@ -12,7 +12,7 @@ This document is the complete playbook for versioning and releasing Dabbler. An 
 ## 1. Current State
 
 - **Current Version**: `0.2.0`
-- **Latest stable release**: [v0.1.0](https://github.com/moeMohammad/dabbler/releases/tag/v0.1.0) (2026-12-17)
+- **Latest stable release**: [v0.2.0](https://github.com/moeMohammad/dabbler/releases/tag/v0.2.0) (2026-12-25)
 - **Source of truth**: `[workspace.package].version` in the root `Cargo.toml`. Print it with `python3 scripts/bump-version.py current`. The "Current Version" line above is rewritten by the bump script; update the "Latest stable release" line by hand after each stable release is published.
 - **Phase**: pre-1.0 (`0.y.z`). See §3.2 for what that changes.
 
