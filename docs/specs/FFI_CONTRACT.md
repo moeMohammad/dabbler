@@ -218,7 +218,7 @@ pub struct AppUpdateInstallResult {
 }
 ```
 
-On macOS and Linux, the Rust parser emits `ParsedStdoutLine::ItemStart` and calls `EngineCallbacks::on_item_start` for each YouTube entry. Both are internal to Rust. The existing `JobUpdated` snapshot carries the active `title`, one-based `playlist_index`, optional `playlist_count` and current entry’s `percent` across selected streams. A new entry clears transfer metrics. The terminal title still uses the first committed stem when available. The UniFFI record layout and callback interface are unchanged.
+The Rust parser emits `ParsedStdoutLine::ItemStart` and calls `EngineCallbacks::on_item_start` for each YouTube entry. Both are internal to Rust. The existing `JobUpdated` snapshot carries the active `title`, one-based `playlist_index`, optional `playlist_count` and current entry’s `percent` across selected streams. A new entry clears transfer metrics. The terminal title still uses the first committed stem when available. The UniFFI record layout and callback interface are unchanged.
 
 The Rust-only `DownloadEngine::new` takes `&AppPaths` for the staging root and the user home used by macOS Firefox checks. No paths are added to UniFFI. For a failed macOS Firefox lookup, `JobSnapshot.error` carries the stable summary `Firefox cookies are unavailable.` and `error_hint` explains recovery. Swift uses the summary to label retry actions and the `Privacy & Security` hint for the settings link.
 

@@ -387,11 +387,11 @@ printf '__UD_FILE__0001__id__Public.mp4\n'
     service.shutdown();
 }
 
-#[cfg(any(target_os = "macos", target_os = "linux"))]
 #[test]
 fn playlist_publishes_each_title_and_stream_progress_before_commit() {
     let temp = TempDir::new().unwrap();
     let bin = temp.path().join("bin");
+    #[cfg(unix)]
     install_mock_sidecars(
         &bin,
         r#"#!/bin/sh
@@ -416,6 +416,42 @@ printf '__UD_PROG__downloading\t40%%\tNA\tNA\tNA\tNA\t2\t2\n'
 printf '__UD_PROG__finished\t100%%\n'
 echo payload > 0002__two__Second.mp4
 printf '__UD_FILE__0002__two__Second.mp4\n'
+"#,
+    );
+    #[cfg(windows)]
+    install_mock_windows_sidecars(
+        &bin,
+        r#"
+use std::{env, fs, process, thread, time::Duration};
+
+fn main() {
+    let args: Vec<String> = env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("--version") {
+        println!("2026.12.10");
+        return;
+    }
+    let progress = args.iter().any(|a| a == "--progress");
+    let items = args
+        .iter()
+        .any(|a| a.starts_with("before_dl:__UD_ITEM__") && a.ends_with("%(title)j"));
+    let utf8 = args.windows(2).any(|a| a == ["--encoding", "utf-8"]);
+    if !(progress && items && utf8) {
+        process::exit(1);
+    }
+    println!("__UD_ITEM__1\t2\t[\"v\",\"a\"]\t\"First\"");
+    println!("__UD_PROG__downloading\t60%\t10MiB\tNA\t1MiB/s\t00:04\t1\t2");
+    println!("__UD_PROG__finished\t100%");
+    thread::sleep(Duration::from_millis(120));
+    println!("__UD_PROG__downloading\t20%\t1MiB\tNA\t1MiB/s\t00:01\t1\t2");
+    println!("__UD_PROG__finished\t100%");
+    fs::write("0001__one__First.mp4", "payload").unwrap();
+    println!("__UD_FILE__0001__one__First.mp4");
+    println!("__UD_ITEM__2\t2\t[]\t\"Second\\tclip\\n\\u2605\"");
+    println!("__UD_PROG__downloading\t40%\tNA\tNA\tNA\tNA\t2\t2");
+    println!("__UD_PROG__finished\t100%");
+    fs::write("0002__two__Second \u{2605}.mp4", "payload").unwrap();
+    println!("__UD_FILE__0002__two__Second \u{2605}.mp4");
+}
 "#,
     );
     let listener = RecordingListener::new();

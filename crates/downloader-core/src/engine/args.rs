@@ -122,13 +122,18 @@ pub fn build_yt_dlp_args(
     args.push("--print".into());
     args.push(AFTER_MOVE_PRINT_TEMPLATE.into());
 
-    // --print implies quiet mode. Opt in per platform as its UI is verified.
-    if cfg!(any(target_os = "macos", target_os = "linux")) {
-        args.push("--progress".into());
-        if request.target == DownloadTarget::YouTube {
-            args.push("--print".into());
-            args.push(BEFORE_DOWNLOAD_TEMPLATE.into());
-        }
+    // --print implies quiet mode, which would also hide download progress.
+    args.push("--progress".into());
+    if request.target == DownloadTarget::YouTube {
+        args.push("--print".into());
+        args.push(BEFORE_DOWNLOAD_TEMPLATE.into());
+    }
+
+    // yt-dlp.exe writes piped output in the ANSI code page, which drops characters from file paths
+    // and is not valid UTF-8.
+    if cfg!(windows) {
+        args.push("--encoding".into());
+        args.push("utf-8".into());
     }
 
     // Target-specific flags (DOWNLOAD_ENGINE.md §3.2 - §3.4)
@@ -286,10 +291,10 @@ mod tests {
             assert_eq!(args[args.len() - 2], "--");
             assert_eq!(args[args.len() - 1], "https://youtube.com/watch?v=123");
 
-            // Live progress is enabled only where the native UI has been verified.
-            let live = cfg!(any(target_os = "macos", target_os = "linux"));
-            assert_eq!(args.contains(&"--progress".to_string()), live);
-            assert_eq!(args.contains(&BEFORE_DOWNLOAD_TEMPLATE.to_string()), live);
+            assert!(args.contains(&"--progress".to_string()));
+            assert!(args.contains(&BEFORE_DOWNLOAD_TEMPLATE.to_string()));
+            let utf8 = args.windows(2).any(|a| a == ["--encoding", "utf-8"]);
+            assert_eq!(utf8, cfg!(windows));
         }
     }
 

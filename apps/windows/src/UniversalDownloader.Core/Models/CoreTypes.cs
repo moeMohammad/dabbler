@@ -367,6 +367,76 @@ public static class DisplayFormatters
     public static bool IsTerminalState(JobState state) =>
         state is JobState.Completed or JobState.Failed or JobState.Cancelled;
 
+    /// <summary>
+    /// <c>Item 2 of 4</c> for a known multi-item playlist, <c>Item 2</c> when its length is unknown.
+    /// </summary>
+    public static string? FormatItemLabel(JobSnapshot job)
+    {
+        if (job.PlaylistIndex is not { } index || index == 0)
+        {
+            return null;
+        }
+
+        if (job.PlaylistCount is { } count && count >= index)
+        {
+            return count > 1 ? $"Item {index} of {count}" : null;
+        }
+
+        return $"Item {index}";
+    }
+
+    /// <summary>
+    /// Overall percentage shown by the readout, both progress bars and the taskbar
+    /// (<c>null</c> = not measurable). Each entry of a known playlist gets the same share, and
+    /// finished shares stay visible while a file is processed and the next entry is prepared.
+    /// </summary>
+    public static double? ResolveDisplayPercent(JobSnapshot job)
+    {
+        switch (job.State)
+        {
+            case JobState.Completed:
+                return 100d;
+            case JobState.Queued:
+                return null;
+        }
+
+        double? itemPercent = job.Percent is { } p ? Math.Clamp(p, 0f, 100f) : null;
+        if (job.PlaylistIndex is not { } index || job.PlaylistCount is not { } count ||
+            count <= 1 || index == 0 || index > count)
+        {
+            return job.State is JobState.Preparing or JobState.Processing ? null : itemPercent;
+        }
+
+        var current = job.State == JobState.Processing ? 100d : itemPercent;
+        if (index == 1 && current is null)
+        {
+            return null;
+        }
+
+        return Math.Min((((index - 1) * 100d) + (current ?? 0d)) / count, 99.9d);
+    }
+
+    public static string FormatDisplayTitle(JobSnapshot job)
+    {
+        if (!string.IsNullOrWhiteSpace(job.Title))
+        {
+            return job.Title!;
+        }
+
+        if (IsActiveState(job.State) && FormatItemLabel(job) is { } itemLabel)
+        {
+            return itemLabel;
+        }
+
+        return FormatFallbackTitle(job.OutputFiles, job.Url);
+    }
+
+    public static string FormatFallbackTitle(IReadOnlyList<string> outputFiles, string url)
+    {
+        var fileName = outputFiles.Count > 0 ? ExtractFileName(outputFiles[0]) : string.Empty;
+        return string.IsNullOrWhiteSpace(fileName) ? url : fileName;
+    }
+
     public static string FormatHeroPercent(JobSnapshot? job)
     {
         if (job is null)
@@ -374,16 +444,17 @@ public static class DisplayFormatters
             return "—";
         }
 
-        return job.State switch
+        if (job.State == JobState.Completed)
         {
-            JobState.Completed => "100%",
-            JobState.Downloading when job.Percent is { } p =>
-                $"{Math.Clamp(p, 0f, 100f):0.0}%",
-            JobState.Preparing or JobState.Processing or JobState.Queued => "…",
-            JobState.Failed or JobState.Cancelled when job.Percent is { } p =>
-                $"{Math.Clamp(p, 0f, 100f):0.0}%",
-            _ => "—",
-        };
+            return "100%";
+        }
+
+        if (ResolveDisplayPercent(job) is { } percent)
+        {
+            return $"{percent:0.0}%";
+        }
+
+        return job.State is JobState.Failed or JobState.Cancelled ? "—" : "…";
     }
 
     public static string FormatStatePill(JobState? state) =>
@@ -400,13 +471,25 @@ public static class DisplayFormatters
             _ => "Idle",
         };
 
-    public static string FormatRowStatusText(JobState state, float? percent) =>
+    public static string FormatRowStatusText(JobSnapshot job)
+    {
+        var percent = ResolveDisplayPercent(job);
+        if (IsActiveState(job.State) && FormatItemLabel(job) is { } itemLabel)
+        {
+            // Round down so an unfinished playlist never reads 100%.
+            return percent is { } overall ? $"{itemLabel} · {Math.Floor(overall):0}%" : itemLabel;
+        }
+
+        return job.State == JobState.Downloading && percent is { } p
+            ? $"Downloading {p:0}%"
+            : FormatRowStatusText(job.State);
+    }
+
+    public static string FormatRowStatusText(JobState state) =>
         state switch
         {
             JobState.Queued => "Queued",
             JobState.Preparing => "Preparing",
-            JobState.Downloading when percent is { } p =>
-                $"Downloading {Math.Clamp(p, 0f, 100f):0}%",
             JobState.Downloading => "Downloading",
             JobState.Processing => "Processing",
             JobState.Completed => "Completed",
@@ -422,7 +505,16 @@ public static class DisplayFormatters
             return "Ready when you are.";
         }
 
-        if (!string.IsNullOrWhiteSpace(job.StatusMessage))
+        var phase = FormatPhase(job);
+        return IsActiveState(job.State) && FormatItemLabel(job) is { } itemLabel
+            ? $"{itemLabel} · {phase}"
+            : phase;
+    }
+
+    private static string FormatPhase(JobSnapshot job)
+    {
+        // Size and speed already appear on the metadata line.
+        if (job.State != JobState.Downloading && !string.IsNullOrWhiteSpace(job.StatusMessage))
         {
             return job.StatusMessage;
         }
@@ -449,9 +541,9 @@ public static class DisplayFormatters
                 : $"Saving to {fallbackOutputDir}";
         }
 
-        if (job.State is JobState.Downloading or JobState.Preparing or JobState.Processing)
+        if (job.State == JobState.Downloading)
         {
-            var parts = new List<string>(4);
+            var parts = new List<string>(3);
             if (!string.IsNullOrWhiteSpace(job.TotalSize))
             {
                 parts.Add(job.TotalSize!);
@@ -465,11 +557,6 @@ public static class DisplayFormatters
             if (!string.IsNullOrWhiteSpace(job.Eta))
             {
                 parts.Add($"ETA {job.Eta}");
-            }
-
-            if (job.PlaylistIndex is { } index && job.PlaylistCount is { } count && count > 1)
-            {
-                parts.Add($"Item {index} of {count}");
             }
 
             if (parts.Count > 0)

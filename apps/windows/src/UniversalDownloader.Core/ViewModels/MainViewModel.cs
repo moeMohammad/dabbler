@@ -424,32 +424,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public JobState? DisplayedJobState => DisplayedJob?.State;
 
-    public string DisplayedJobTitle
-    {
-        get
-        {
-            if (DisplayedJob is null)
-            {
-                return string.Empty;
-            }
-
-            if (!string.IsNullOrWhiteSpace(DisplayedJob.Title))
-            {
-                return DisplayedJob.Title!;
-            }
-
-            if (DisplayedJob.OutputFiles.Count > 0)
-            {
-                var fileName = DisplayFormatters.ExtractFileName(DisplayedJob.OutputFiles[0]);
-                if (!string.IsNullOrWhiteSpace(fileName))
-                {
-                    return fileName;
-                }
-            }
-
-            return DisplayedJob.Url;
-        }
-    }
+    public string DisplayedJobTitle =>
+        DisplayedJob is { } job ? DisplayFormatters.FormatDisplayTitle(job) : string.Empty;
 
     public string DisplayedJobUrl => DisplayedJob?.Url ?? string.Empty;
 
@@ -462,27 +438,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public bool IsIndeterminateProgress =>
         DisplayedJob is { } job &&
-        (job.State is JobState.Preparing or JobState.Processing ||
-         (job.State == JobState.Downloading && job.Percent is null));
+        DisplayFormatters.IsActiveState(job.State) &&
+        DisplayFormatters.ResolveDisplayPercent(job) is null;
 
-    public double ProgressBarValue
-    {
-        get
-        {
-            if (DisplayedJob is null)
-            {
-                return 0d;
-            }
-
-            return DisplayedJob.State switch
-            {
-                JobState.Completed => 100d,
-                JobState.Downloading when DisplayedJob.Percent is { } p => Math.Clamp(p, 0f, 100f),
-                JobState.Failed or JobState.Cancelled when DisplayedJob.Percent is { } p => Math.Clamp(p, 0f, 100f),
-                _ => 0d,
-            };
-        }
-    }
+    public double ProgressBarValue =>
+        DisplayedJob is { } job ? DisplayFormatters.ResolveDisplayPercent(job) ?? 0d : 0d;
 
     public TransferTone DisplayedProgressTone => DisplayFormatters.ResolveProgressTone(DisplayedJob);
 
@@ -1362,6 +1322,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
+        // Progress arrives up to 10 times a second and rarely brings new log lines.
+        if (logs.SequenceEqual(_activityLogLines.Select(l => l.Text), StringComparer.Ordinal))
+        {
+            return;
+        }
+
         var classified = new List<TerminalLogLine>(logs.Count);
         foreach (var log in logs)
         {
@@ -1385,14 +1351,18 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         switch (displayed.State)
         {
             case JobState.Preparing:
-            case JobState.Processing:
-                _taskbar.SetProgressState(TaskbarProgressState.Indeterminate);
-                break;
-
             case JobState.Downloading:
-                _taskbar.SetProgressState(TaskbarProgressState.Normal);
-                var percent = (ulong)Math.Round(Math.Clamp(displayed.Percent ?? 0f, 0f, 100f) * 10d);
-                _taskbar.SetProgressValue(percent, 1000UL);
+            case JobState.Processing:
+                if (DisplayFormatters.ResolveDisplayPercent(displayed) is { } percent)
+                {
+                    _taskbar.SetProgressState(TaskbarProgressState.Normal);
+                    _taskbar.SetProgressValue((ulong)Math.Round(percent * 10d), 1000UL);
+                }
+                else
+                {
+                    _taskbar.SetProgressState(TaskbarProgressState.Indeterminate);
+                }
+
                 break;
 
             case JobState.Failed:
@@ -1437,14 +1407,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 continue;
             }
 
-            desiredItems.Add(new QueueItemViewModel(history));
+            desiredItems.Add(
+                existingById.TryGetValue(history.Id, out var row) && row.IsHistoryEntry
+                    ? row
+                    : new QueueItemViewModel(history));
         }
 
-        QueueAndHistoryItems.Clear();
-        foreach (var item in desiredItems)
-        {
-            QueueAndHistoryItems.Add(item);
-        }
+        SyncRows(QueueAndHistoryItems, desiredItems);
 
         TotalItemCount = QueueAndHistoryItems.Count;
         ActiveItemCount = QueueAndHistoryItems.Count(i => i.IsActiveOrQueued);
@@ -1463,23 +1432,53 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private void ApplyQueueFilter()
     {
-        FilteredQueueAndHistoryItems.Clear();
-        foreach (var item in QueueAndHistoryItems)
-        {
-            var include = SelectedQueueFilter switch
+        var included = QueueAndHistoryItems
+            .Where(item => SelectedQueueFilter switch
             {
                 QueueFilter.Active => item.IsActiveOrQueued,
                 QueueFilter.History => !item.IsActiveOrQueued,
                 _ => true,
-            };
+            })
+            .ToList();
+        SyncRows(FilteredQueueAndHistoryItems, included);
 
-            if (include)
+        HasFilteredQueueItems = FilteredQueueAndHistoryItems.Count > 0;
+    }
+
+    /// <summary>
+    /// Applies only the differences. Resetting the list on every progress update would recreate its
+    /// rows and drop a click in progress, hover and keyboard focus.
+    /// </summary>
+    private static void SyncRows(
+        ObservableCollection<QueueItemViewModel> rows,
+        List<QueueItemViewModel> desired)
+    {
+        var kept = desired.ToHashSet();
+        for (var i = rows.Count - 1; i >= 0; i--)
+        {
+            if (!kept.Contains(rows[i]))
             {
-                FilteredQueueAndHistoryItems.Add(item);
+                rows.RemoveAt(i);
             }
         }
 
-        HasFilteredQueueItems = FilteredQueueAndHistoryItems.Count > 0;
+        for (var i = 0; i < desired.Count; i++)
+        {
+            if (i < rows.Count && ReferenceEquals(rows[i], desired[i]))
+            {
+                continue;
+            }
+
+            var current = rows.IndexOf(desired[i]);
+            if (current >= 0)
+            {
+                rows.Move(current, i);
+            }
+            else
+            {
+                rows.Insert(i, desired[i]);
+            }
+        }
     }
 
     private static QueueItemViewModel GetOrUpdateRow(

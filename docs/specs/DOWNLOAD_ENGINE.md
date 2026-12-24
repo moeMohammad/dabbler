@@ -58,21 +58,25 @@ Subprocesses are **never** invoked through a system shell. `downloader-core` bui
 --progress-template download:__UD_PROG__%(progress.status)s\t%(progress._percent_str)s\t%(progress._total_bytes_str)s\t%(progress._total_bytes_estimate_str)s\t%(progress._speed_str)s\t%(progress._eta_str)s\t%(info.playlist_index)s\t%(info.n_entries)s
 --progress-template postprocess:__UD_POST__%(progress.status)s\t%(progress.postprocessor)s
 --print after_move:__UD_FILE__%(filepath)s
+--progress
+--encoding utf-8          # Windows only
 ```
 
 Key design rationales:
 - `--no-config`: Prevents unpredictable user `~/.config/yt-dlp/config` files from overriding app format, output template, or cookie flags.
 - `--no-color`: Avoids ANSI escape clutter at the source (we still run ANSI stripping on all stderr/stdout lines defensively).
 - `--no-warnings` is intentionally **omitted** so extractor warnings (e.g., JS challenge or cookie notices) surface in the Activity Log just as in the legacy prototype.
-- `--progress-template` and `--print after_move:` emit machine-readable records. The bundled macOS and Linux binaries send download and file records to stdout and can send postprocessor diagnostics to stderr. The final stream’s `finished` record also signals processing.
+- `--progress-template` and `--print after_move:` emit machine-readable records. The bundled binaries send download and file records to stdout and can send postprocessor diagnostics to stderr. The final stream’s `finished` record also signals processing.
+- `--progress`: Restores live download output suppressed by the implicit quiet mode of `--print`.
+- `--encoding utf-8` (Windows only): `yt-dlp.exe` otherwise writes to pipes in the ANSI code page and drops characters it cannot represent. yt-dlp replaces `:` in file names with the full-width `：`, so the reported `after_move` path would not match the staged file and the job would fail.
 
-On macOS and Linux, add `--progress` to restore live download output suppressed by the implicit quiet mode of `--print`. For YouTube video and MP3, also request one record before each entry downloads.
+For YouTube video and MP3, also request one record before each entry downloads.
 
 ```text
 --print before_dl:__UD_ITEM__%(playlist_index)s\t%(n_entries,playlist_count)s\t%(requested_formats.:.format_id)j\t%(title)j
 ```
 
-The format ID list and title use JSON escaping so embedded tabs or newlines cannot split the record. Windows retains its existing arguments pending [native verification](../../TODO.md#windows).
+The format ID list and title use JSON escaping so embedded tabs or newlines cannot split the record.
 
 ### 3.2 YouTube Video (`YouTubeMode::Video`)
 ```text

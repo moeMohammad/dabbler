@@ -247,10 +247,11 @@ public sealed class MainViewModelTests : IDisposable
         _client.Emit(new DownloaderEvent.JobUpdated(downloading));
 
         Assert.False(vm.IsIndeterminateProgress);
-        Assert.Equal("64.2%", vm.HeroPercentText);
-        Assert.Equal("42.8MiB · 3.4MiB/s · ETA 00:12 · Item 2 of 5", vm.MetaLineText);
+        Assert.Equal("32.8%", vm.HeroPercentText);
+        Assert.Equal("Item 2 of 5 · Downloading", vm.StatusPhaseLabel);
+        Assert.Equal("42.8MiB · 3.4MiB/s · ETA 00:12", vm.MetaLineText);
         Assert.Equal(TaskbarProgressState.Normal, _taskbar.LastState);
-        Assert.Equal(642UL, _taskbar.LastCompleted);
+        Assert.Equal(328UL, _taskbar.LastCompleted);
         Assert.Equal(1000UL, _taskbar.LastTotal);
 
         // Appended logs + committed file
@@ -278,6 +279,180 @@ public sealed class MainViewModelTests : IDisposable
         vm.RevealDisplayedJob();
         Assert.Single(_explorer.Calls);
         Assert.Equal(@"C:\Users\Tester\Downloads\clip.mp4", _explorer.Calls[0].FilePath);
+    }
+
+    /// <summary>Checks that the card, Downloads row and taskbar agree; <c>null</c> = indeterminate.</summary>
+    private void AssertProgress(MainViewModel vm, string title, string percentText, double? percent, string rowStatus)
+    {
+        var row = vm.QueueAndHistoryItems[0];
+        Assert.Equal(title, vm.DisplayedJobTitle);
+        Assert.Equal(title, row.DisplayTitle);
+        Assert.Equal(percentText, vm.HeroPercentText);
+        Assert.Equal(rowStatus, row.RowStatusText);
+        Assert.Equal(percent is null, vm.IsIndeterminateProgress);
+        Assert.Equal(percent is null, row.IsRowProgressIndeterminate);
+        Assert.Equal(percent ?? 0d, vm.ProgressBarValue, 3);
+        Assert.Equal(percent ?? 0d, row.RowProgressValue, 3);
+        if (!row.IsActive)
+        {
+            Assert.Equal(TaskbarProgressState.NoProgress, _taskbar.LastState);
+        }
+        else if (percent is { } p)
+        {
+            Assert.Equal(TaskbarProgressState.Normal, _taskbar.LastState);
+            Assert.Equal((ulong)Math.Round(p * 10d), _taskbar.LastCompleted);
+            Assert.Equal(1000UL, _taskbar.LastTotal);
+        }
+        else
+        {
+            Assert.Equal(TaskbarProgressState.Indeterminate, _taskbar.LastState);
+        }
+    }
+
+    [Fact]
+    public void Playlist_TitleAndOverallProgressFollowTheCurrentItem()
+    {
+        using var vm = CreateInitializedViewModel();
+        void Emit(JobSnapshot snapshot) => _client.Emit(new DownloaderEvent.JobUpdated(snapshot));
+
+        var job = CreateSnapshot("pl", JobState.Preparing, statusMessage: "Preparing…") with
+        {
+            Title = "First",
+            PlaylistIndex = 1,
+            PlaylistCount = 2,
+        };
+        Emit(job);
+        AssertProgress(vm, "First", "…", null, "Item 1 of 2");
+
+        job = job with
+        {
+            State = JobState.Downloading,
+            StatusMessage = "Downloading: 40.0% of 10MiB at 1MiB/s",
+            Percent = 40f,
+        };
+        Emit(job);
+        AssertProgress(vm, "First", "20.0%", 20d, "Item 1 of 2 · 20%");
+        Assert.Equal("Item 1 of 2 · Downloading", vm.StatusPhaseLabel);
+
+        // Merging or converting holds the finished share.
+        job = job with { State = JobState.Processing, StatusMessage = "Merging video and audio..." };
+        Emit(job);
+        AssertProgress(vm, "First", "50.0%", 50d, "Item 1 of 2 · 50%");
+        Assert.Equal("Item 1 of 2 · Merging video and audio...", vm.StatusPhaseLabel);
+
+        // The next item replaces the title before any transfer, even with a file saved already.
+        job = job with
+        {
+            Title = null,
+            State = JobState.Preparing,
+            StatusMessage = "Preparing…",
+            Percent = null,
+            PlaylistIndex = 2,
+            OutputFiles = [@"C:\Users\Tester\Downloads\First.mp4"],
+        };
+        Emit(job);
+        AssertProgress(vm, "Item 2 of 2", "50.0%", 50d, "Item 2 of 2 · 50%");
+
+        job = job with { Title = "Second", State = JobState.Downloading, Percent = 30f };
+        Emit(job);
+        AssertProgress(vm, "Second", "65.0%", 65d, "Item 2 of 2 · 65%");
+
+        // Never 100% before the whole playlist is done.
+        job = job with { State = JobState.Processing };
+        Emit(job);
+        AssertProgress(vm, "Second", "99.9%", 99.9d, "Item 2 of 2 · 99%");
+
+        Emit(job with { State = JobState.Completed, Percent = 100f });
+        AssertProgress(vm, "Second", "100%", 100d, "Completed");
+        Assert.False(vm.QueueAndHistoryItems[0].ShowRowProgress);
+    }
+
+    [Theory]
+    [InlineData(3u, null, "Item 3 · 32%", "Item 3 · Downloading", "Item 3")]
+    [InlineData(1u, 1u, "Downloading 32%", "Downloading", "Processing")]
+    [InlineData(null, null, "Downloading 32%", "Downloading", "Processing")]
+    public void UnknownPlaylistLengthAndSingleFiles_UseItemProgress(
+        uint? index, uint? count, string rowStatus, string phase, string processingRowStatus)
+    {
+        using var vm = CreateInitializedViewModel();
+        var job = CreateSnapshot("one", JobState.Downloading, percent: 32f) with
+        {
+            Title = "Clip",
+            PlaylistIndex = index,
+            PlaylistCount = count,
+        };
+        _client.Emit(new DownloaderEvent.JobUpdated(job));
+        AssertProgress(vm, "Clip", "32.0%", 32d, rowStatus);
+        Assert.Equal(phase, vm.StatusPhaseLabel);
+
+        _client.Emit(new DownloaderEvent.JobUpdated(job with { State = JobState.Processing }));
+        AssertProgress(vm, "Clip", "…", null, processingRowStatus);
+    }
+
+    [Fact]
+    public void CancelledPlaylist_KeepsOverallProgressAndRetryStartsClean()
+    {
+        using var vm = CreateInitializedViewModel();
+        var job = CreateSnapshot("pl", JobState.Cancelled, percent: 20f, statusMessage: "Cancelled") with
+        {
+            Title = "Third",
+            PlaylistIndex = 3,
+            PlaylistCount = 4,
+        };
+        _client.Emit(new DownloaderEvent.JobUpdated(job));
+        AssertProgress(vm, "Third", "55.0%", 55d, "Cancelled");
+        Assert.Equal("Cancelled", vm.StatusPhaseLabel);
+
+        _client.Emit(new DownloaderEvent.JobUpdated(CreateSnapshot("pl", JobState.Queued)));
+        Assert.Equal("…", vm.HeroPercentText);
+        Assert.Equal(0d, vm.ProgressBarValue);
+        Assert.False(vm.IsIndeterminateProgress);
+        Assert.Equal("Queued", vm.QueueAndHistoryItems[0].RowStatusText);
+    }
+
+    [Fact]
+    public void ProgressUpdates_KeepDownloadsRowsAndLogInPlace()
+    {
+        _client.History.Add(new HistoryEntryDto(
+            Id: "h-1",
+            Target: DownloadTarget.YouTube,
+            Url: "https://youtube.com/watch?v=h1",
+            Title: "Older",
+            FormatSummary: "MP4 1080p",
+            OutputDir: @"C:\Downloads",
+            OutputFiles: [@"C:\Downloads\older.mp4"],
+            State: JobState.Completed,
+            ErrorMessage: null,
+            UsedCookies: false,
+            CreatedAtMs: 50,
+            FinishedAtMs: 80));
+        using var vm = CreateInitializedViewModel();
+        var first = CreateSnapshot("a", JobState.Downloading, percent: 10f) with { CreatedAtMs = 100, Logs = ["line 1"] };
+        var second = CreateSnapshot("b", JobState.Queued) with { CreatedAtMs = 200 };
+        _client.Emit(new DownloaderEvent.QueueChanged([first, second]));
+
+        var rows = vm.FilteredQueueAndHistoryItems.ToArray();
+        Assert.Equal(["a", "b", "h-1"], rows.Select(r => r.Id));
+        var listChanges = 0;
+        var logChanges = 0;
+        vm.QueueAndHistoryItems.CollectionChanged += (_, _) => listChanges++;
+        vm.FilteredQueueAndHistoryItems.CollectionChanged += (_, _) => listChanges++;
+        vm.PropertyChanged += (_, e) => logChanges += e.PropertyName == nameof(vm.ActivityLogLines) ? 1 : 0;
+
+        _client.Emit(new DownloaderEvent.JobUpdated(first with { Percent = 20f }));
+        _client.Emit(new DownloaderEvent.JobUpdated(first with { State = JobState.Processing }));
+        Assert.Equal(0, listChanges);
+        Assert.Equal(0, logChanges);
+
+        // Finishing the first job moves the existing rows instead of recreating them.
+        _client.Emit(new DownloaderEvent.JobUpdated(first with { State = JobState.Completed }));
+        Assert.True(listChanges > 0);
+        Assert.Equal([rows[1], rows[0], rows[2]], vm.FilteredQueueAndHistoryItems);
+
+        vm.SelectQueueFilter(QueueFilter.Active);
+        Assert.Equal([rows[1]], vm.FilteredQueueAndHistoryItems);
+        vm.SelectQueueFilter(QueueFilter.All);
+        Assert.Equal([rows[1], rows[0], rows[2]], vm.FilteredQueueAndHistoryItems);
     }
 
     [Fact]
@@ -553,7 +728,7 @@ public sealed class MainViewModelTests : IDisposable
         };
         _client.Emit(new DownloaderEvent.JobUpdated(downloading));
         Assert.Equal(TransferTone.Accent, vm.DisplayedProgressTone);
-        Assert.Equal("42.8MiB · 3.4MiB/s · ETA 00:12 · Item 2 of 8", vm.TransferMetadataLine);
+        Assert.Equal("42.8MiB · 3.4MiB/s · ETA 00:12", vm.TransferMetadataLine);
 
         // Completed -> Success tone + Saved file summary
         var completedOne = downloading with

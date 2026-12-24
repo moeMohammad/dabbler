@@ -171,7 +171,7 @@ sequenceDiagram
         ENG->>FS: Check profile metadata and report missing or blocked access before launch
     end
     ENG->>FS: Create <output_dir>/.downloader-tmp/<job_id>/
-    ENG->>PROC: Spawn yt-dlp (argv, staging cwd, structured progress, macOS/Linux YouTube before_dl & after_move prints)
+    ENG->>PROC: Spawn yt-dlp (argv, staging cwd, structured progress, YouTube before_dl & after_move prints)
     loop Streaming stdout & stderr
         PROC-->>ENG: Structured progress line / warning / error
         ENG-->>UI: JobUpdated (progress <= 10 Hz, immediate item/phase changes) & JobLogAppended
