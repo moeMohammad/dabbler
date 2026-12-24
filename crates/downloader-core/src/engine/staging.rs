@@ -232,7 +232,13 @@ pub fn resolve_unique_stem_with_case(
     for entry in entries.flatten() {
         let path = entry.path();
         // Skip directories (e.g., `.downloader-tmp`); check files/symlinks for stem collisions.
-        if path.is_dir() {
+        // The directory listing already carries each entry's type, so only symlinks (which may point
+        // at a directory) need a `stat`. This runs once per committed file, over the whole folder.
+        let is_dir = match entry.file_type() {
+            Ok(kind) if !kind.is_symlink() => kind.is_dir(),
+            _ => path.is_dir(),
+        };
+        if is_dir {
             continue;
         }
         if let Some(stem) = path.file_stem() {
@@ -476,6 +482,42 @@ mod tests {
         let cs =
             resolve_unique_stem_with_case(temp.path(), "myvideo", &mut taken_cs, false).unwrap();
         assert_eq!(cs, "myvideo");
+    }
+
+    #[test]
+    fn directories_do_not_reserve_stems() {
+        let temp = TempDir::new().unwrap();
+        fs::create_dir(temp.path().join("clip")).unwrap();
+
+        let stem = resolve_unique_stem(temp.path(), "clip", &mut HashSet::new()).unwrap();
+        assert_eq!(stem, "clip");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn symlinks_reserve_stems_unless_they_point_at_a_directory() {
+        use std::os::unix::fs::symlink;
+
+        let temp = TempDir::new().unwrap();
+        let elsewhere = TempDir::new().unwrap();
+        fs::write(elsewhere.path().join("real.mp4"), b"x").unwrap();
+        symlink(elsewhere.path(), temp.path().join("dir")).unwrap();
+        symlink(
+            elsewhere.path().join("real.mp4"),
+            temp.path().join("file.mp4"),
+        )
+        .unwrap();
+        symlink(
+            elsewhere.path().join("missing.mp4"),
+            temp.path().join("dangling.mp4"),
+        )
+        .unwrap();
+
+        let resolve =
+            |stem: &str| resolve_unique_stem(temp.path(), stem, &mut HashSet::new()).unwrap();
+        assert_eq!(resolve("dir"), "dir");
+        assert_eq!(resolve("file"), "file1");
+        assert_eq!(resolve("dangling"), "dangling1");
     }
 
     #[test]
