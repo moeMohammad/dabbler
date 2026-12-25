@@ -82,10 +82,13 @@ The format ID list and title use JSON escaping so embedded tabs or newlines cann
 ```text
 --js-runtimes deno:<resolved_deno_path>
 --remote-components ejs:github
--f bestvideo[height=<RES>]+bestaudio/bestvideo[height<=<RES>]+bestaudio/best[height<=<RES>]/best
+-f bestvideo+bestaudio/best
+-S res:<RES>
 --merge-output-format mp4
 -o %(autonumber)04d__%(id)s__%(title)s.%(ext)s
 ```
+
+`-S res:<RES>` picks the largest format at or below `<RES>`, or the smallest above it when there is none. `res` is the smaller dimension, so vertical videos such as Shorts get the chosen resolution (1080p is `1080x1920`). Don't filter on `height`: that picks `608x1080`.
 
 ### 3.3 YouTube Audio (`YouTubeMode::AudioMp3`)
 ```text
@@ -157,10 +160,11 @@ When orchestrating the standalone `yt-dlp` binary from Rust, we achieve **identi
 3. **Atomic Commit on `__UD_FILE__<staged_path>`**:
    - Strip the leading `<4-digit-autonumber>__<id>__` prefix from the staged filename to obtain `(desired_stem, ext)`.
    - Acquire the `OutputDirCommitLock` (per-directory mutex shared across active workers).
-   - Compute `unique_stem = resolve_unique_stem(output_dir, desired_stem, &mut taken_stems)`:
+   - Compute `unique_stem = resolve_unique_stem(output_dir, desired_stem, ext, &mut taken_stems)`:
      - Start with `candidate = desired_stem`, `suffix = 0`.
      - Check whether `candidate` is in `taken_stems` **OR** any existing file in `output_dir` has stem equal to `candidate` (using **exact string stem comparison**, NOT glob patterns — completely avoiding `[v2]` bracket bugs!). Directories don't count. Entry types come from the directory listing, so only symlinks cost a `stat`.
      - Comparison is **case-insensitive** on macOS and Windows (`candidate.to_lowercase()`) and **case-sensitive** on Linux.
+     - A candidate is also taken when `<output_dir>/<candidate>.<ext>` exists on disk. Filesystems treat more names as equal than the comparison above does (on default APFS: composed and decomposed accents, `ß` and `ss`), and the move would silently replace that file.
      - While occupied: `suffix += 1`, `candidate = format!("{desired_stem}{suffix}")` (yielding `same.mp4`, `same1.mp4`, `same2.mp4` — exact parity with the legacy prototype).
    - Record `unique_stem` in `taken_stems`.
    - If `unique_stem != desired_stem`, emit log line:

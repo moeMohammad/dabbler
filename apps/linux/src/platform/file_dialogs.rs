@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use gtk::prelude::*;
 use gtk::{gio, FileDialog, FileFilter};
 
-/// Present a native folder picker dialog (delegates to XDG FileChooser Portal on Wayland/Flatpak).
+/// Present a native folder picker dialog (delegates to XDG FileChooser Portal on Wayland).
 pub fn pick_output_folder<W, F>(parent: &W, initial_dir: Option<&str>, on_selected: F)
 where
     W: IsA<gtk::Window>,

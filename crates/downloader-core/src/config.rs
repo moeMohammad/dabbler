@@ -9,10 +9,7 @@ use crate::error::CoreError;
 use crate::models::AppSettings;
 
 pub const APP_DISPLAY_DIR_NAME: &str = "Dabbler";
-pub const LEGACY_APP_DISPLAY_DIR_NAME: &str = "Snatch";
-pub const LEGACY_UNIVERSAL_DIR_NAME: &str = "Universal Downloader";
 pub const LINUX_APP_DIR_NAME: &str = "dabbler";
-pub const LEGACY_LINUX_APP_DIR_NAME: &str = "snatch";
 pub const SETTINGS_FILE_NAME: &str = "settings.json";
 pub const HISTORY_DB_FILE_NAME: &str = "history.db";
 pub const SIDECAR_PROBE_CACHE_FILE_NAME: &str = "sidecar-probe-cache.json";
@@ -21,7 +18,6 @@ pub const SIDECAR_PROBE_CACHE_FILE_NAME: &str = "sidecar-probe-cache.json";
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AppPaths {
     pub config_dir: PathBuf,
-    pub legacy_config_dir: Option<PathBuf>,
     pub data_dir: PathBuf,
     pub cache_dir: PathBuf,
     pub home_dir: PathBuf,
@@ -38,49 +34,30 @@ impl AppPaths {
         let default_output_dir = default_output_dir_from_system(&home_dir);
 
         #[cfg(target_os = "macos")]
-        let (config_dir, legacy_config_dir, data_dir, cache_dir) = {
+        let (config_dir, data_dir, cache_dir) = {
             let app_support = base_dirs.config_dir().join(APP_DISPLAY_DIR_NAME);
-            let legacy_snatch = base_dirs.config_dir().join(LEGACY_APP_DISPLAY_DIR_NAME);
-            let legacy = if legacy_snatch.join(SETTINGS_FILE_NAME).exists() {
-                Some(legacy_snatch)
-            } else {
-                Some(base_dirs.config_dir().join(LEGACY_UNIVERSAL_DIR_NAME))
-            };
             let cache = base_dirs.cache_dir().join(APP_DISPLAY_DIR_NAME);
-            (app_support.clone(), legacy, app_support, cache)
+            (app_support.clone(), app_support, cache)
         };
 
         #[cfg(target_os = "windows")]
-        let (config_dir, legacy_config_dir, data_dir, cache_dir) = {
+        let (config_dir, data_dir, cache_dir) = {
             let config = base_dirs.config_dir().join(APP_DISPLAY_DIR_NAME);
-            let legacy_snatch = base_dirs.config_dir().join(LEGACY_APP_DISPLAY_DIR_NAME);
-            let legacy = if legacy_snatch.join(SETTINGS_FILE_NAME).exists() {
-                Some(legacy_snatch)
-            } else {
-                Some(base_dirs.config_dir().join(LEGACY_UNIVERSAL_DIR_NAME))
-            };
             let data = base_dirs.data_local_dir().join(APP_DISPLAY_DIR_NAME);
             let cache = data.join("Cache");
-            (config, legacy, data, cache)
+            (config, data, cache)
         };
 
         #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-        let (config_dir, legacy_config_dir, data_dir, cache_dir) = {
+        let (config_dir, data_dir, cache_dir) = {
             let config = base_dirs.config_dir().join(LINUX_APP_DIR_NAME);
-            let legacy_snatch = base_dirs.config_dir().join(LEGACY_LINUX_APP_DIR_NAME);
-            let legacy = if legacy_snatch.join(SETTINGS_FILE_NAME).exists() {
-                Some(legacy_snatch)
-            } else {
-                Some(base_dirs.config_dir().join(LEGACY_UNIVERSAL_DIR_NAME))
-            };
             let data = base_dirs.data_local_dir().join(LINUX_APP_DIR_NAME);
             let cache = base_dirs.cache_dir().join(LINUX_APP_DIR_NAME);
-            (config, legacy, data, cache)
+            (config, data, cache)
         };
 
         Ok(Self {
             config_dir,
-            legacy_config_dir,
             data_dir,
             cache_dir,
             home_dir,
@@ -95,7 +72,6 @@ impl AppPaths {
         let _ = fs::create_dir_all(&downloads);
         Self {
             config_dir: root.join("config"),
-            legacy_config_dir: Some(root.join("legacy-config")),
             data_dir: root.join("data"),
             cache_dir: root.join("cache"),
             home_dir,
@@ -105,12 +81,6 @@ impl AppPaths {
 
     pub fn settings_path(&self) -> PathBuf {
         self.config_dir.join(SETTINGS_FILE_NAME)
-    }
-
-    pub fn legacy_settings_path(&self) -> Option<PathBuf> {
-        self.legacy_config_dir
-            .as_ref()
-            .map(|dir| dir.join(SETTINGS_FILE_NAME))
     }
 
     pub fn history_db_path(&self) -> PathBuf {
@@ -166,28 +136,11 @@ pub fn expand_tilde(raw: &str, home_dir: &Path) -> PathBuf {
     PathBuf::from(trimmed)
 }
 
-/// Load `settings.json` with graceful corrupt-JSON fallback and legacy `tools` import.
-pub fn load_settings(
-    settings_path: &Path,
-    legacy_settings_path: Option<&Path>,
-    fallback_output_dir: &Path,
-) -> AppSettings {
+/// Load `settings.json`, falling back to defaults if it is missing or unreadable.
+pub fn load_settings(settings_path: &Path, fallback_output_dir: &Path) -> AppSettings {
     let fallback_str = fallback_output_dir.to_string_lossy().to_string();
-
-    if let Some(loaded) = try_read_settings_file(settings_path, &fallback_str) {
-        return loaded;
-    }
-
-    // If primary settings.json does not exist yet, try importing legacy tools settings.json
-    if !settings_path.exists() {
-        if let Some(legacy_path) = legacy_settings_path {
-            if let Some(imported) = try_read_settings_file(legacy_path, &fallback_str) {
-                return imported;
-            }
-        }
-    }
-
-    AppSettings::default().normalized(&fallback_str)
+    try_read_settings_file(settings_path, &fallback_str)
+        .unwrap_or_else(|| AppSettings::default().normalized(&fallback_str))
 }
 
 fn try_read_settings_file(path: &Path, fallback_output_dir: &str) -> Option<AppSettings> {
@@ -365,7 +318,7 @@ mod tests {
         };
 
         save_settings(&expected, &settings_path).unwrap();
-        let loaded = load_settings(&settings_path, None, &fallback);
+        let loaded = load_settings(&settings_path, &fallback);
         assert_eq!(loaded, expected);
 
         // Ensure trailing newline & no leftover temp files.
@@ -384,36 +337,31 @@ mod tests {
         let fallback = temp.path().join("Downloads");
         fs::write(&settings_path, "{ not valid json !!!").unwrap();
 
-        let loaded = load_settings(&settings_path, None, &fallback);
+        let loaded = load_settings(&settings_path, &fallback);
         assert_eq!(loaded.output_dir, fallback.to_string_lossy());
         assert_eq!(loaded.max_concurrent_downloads, 1);
         assert_eq!(loaded.schema_version, 1);
     }
 
     #[test]
-    fn legacy_tools_settings_json_imports_output_dir() {
+    fn missing_fields_take_defaults() {
+        // Settings written by an older release lack the fields added since.
         let temp = TempDir::new().unwrap();
-        let primary = temp
-            .path()
-            .join("universal-downloader")
-            .join("settings.json");
-        let legacy = temp
-            .path()
-            .join("Universal Downloader")
-            .join("settings.json");
-        fs::create_dir_all(legacy.parent().unwrap()).unwrap();
+        let settings_path = temp.path().join("settings.json");
         fs::write(
-            &legacy,
-            "{\n  \"output_dir\": \"/custom/legacy/videos\"\n}\n",
+            &settings_path,
+            "{\n  \"output_dir\": \"/custom/videos\"\n}\n",
         )
         .unwrap();
 
-        let fallback = temp.path().join("Downloads");
-        let loaded = load_settings(&primary, Some(&legacy), &fallback);
-        assert_eq!(loaded.output_dir, "/custom/legacy/videos");
-        assert_eq!(loaded.schema_version, 1);
-        assert_eq!(loaded.theme, ThemePreference::System);
-        assert_eq!(loaded.max_concurrent_downloads, 1);
+        let loaded = load_settings(&settings_path, &temp.path().join("Downloads"));
+        assert_eq!(
+            loaded,
+            AppSettings {
+                output_dir: "/custom/videos".to_string(),
+                ..AppSettings::default()
+            }
+        );
     }
 
     #[test]

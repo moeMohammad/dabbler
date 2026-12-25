@@ -134,7 +134,7 @@ downloader/
         ├── core-ci.yml                # Rust clippy, fmt, unit/integration tests on macOS/Win/Linux
         ├── macos.yml                  # SwiftUI build, unit tests, DMG (notarized when signing secrets set)
         ├── windows.yml                # WinUI 3 build, C# tests, Inno Setup / portable ZIP
-        ├── linux.yml                  # GTK4 build, tests, Flatpak & AppImage
+        ├── linux.yml                  # GTK4 build, tests & AppImage
         └── release.yml                # Tagged multi-platform release publishing
 ```
 

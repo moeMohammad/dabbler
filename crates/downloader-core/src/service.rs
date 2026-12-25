@@ -1,3 +1,4 @@
+use std::future::Future;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
@@ -25,9 +26,12 @@ use crate::models::{
     DownloadTarget, DownloaderEvent, EventListener, HistoryEntry, JobSnapshot, SidecarStatus,
 };
 use crate::queue::QueueManager;
-use crate::sidecars::updater::{update_yt_dlp, UpdateOutcome};
+use crate::sidecars::updater::{auto_check_due, update_yt_dlp, UpdateOutcome};
 use crate::sidecars::SidecarManager;
 
+/// How often to look whether the daily automatic `yt-dlp` update is due. Shorter than a day so a
+/// check skipped for an active download, or while offline, is made up soon after.
+const YT_DLP_AUTO_CHECK_POLL_INTERVAL: Duration = Duration::from_secs(60 * 60);
 const SHUTDOWN_DRAIN_TIMEOUT: Duration = Duration::from_millis(1600);
 const RUNTIME_SHUTDOWN_TIMEOUT: Duration = Duration::from_millis(300);
 
@@ -74,11 +78,7 @@ impl DownloaderService {
             })?;
         let rt_handle = runtime.handle().clone();
 
-        let settings = load_settings(
-            &paths.settings_path(),
-            paths.legacy_settings_path().as_deref(),
-            &paths.default_output_dir,
-        );
+        let settings = load_settings(&paths.settings_path(), &paths.default_output_dir);
 
         let history = Arc::new(HistoryStore::open(&paths.history_db_path())?);
         let sidecars = Arc::new(SidecarManager::new_with_cache(
@@ -387,34 +387,8 @@ impl DownloaderService {
 
         self.rt_handle.spawn(async move {
             let current_version = sidecars.cached_status().yt_dlp.version;
-            let update_result =
-                update_yt_dlp(sidecars.user_bin_dir(), current_version.as_deref(), || {
-                    queue.has_active_downloads()
-                })
-                .await;
-
-            if let Ok(UpdateOutcome::Updated {
-                ref new_version,
-                ref path,
-            }) = update_result
-            {
-                sidecars.record_verified_probe(path, new_version);
-            }
-
-            let mut status = sidecars.probe_all().await;
-            match update_result {
-                Ok(UpdateOutcome::AlreadyUpToDate { version }) => {
-                    status.summary_message = format!("yt-dlp is already up to date ({version})");
-                }
-                Ok(UpdateOutcome::Updated { new_version, .. }) => {
-                    status.summary_message = format!("Updated yt-dlp to {new_version}");
-                }
-                Err(err) => {
-                    status.summary_message = format!("yt-dlp update failed: {err}");
-                }
-            }
-
-            sidecars.set_cached_status(status.clone());
+            let result = run_yt_dlp_update(&sidecars, &queue, current_version.as_deref()).await;
+            let status = refresh_after_yt_dlp_update(&sidecars, &result).await;
             flag.store(false, Ordering::Release);
             if let Some(sender) = tx {
                 let _ = sender.send(DownloaderEvent::SidecarStatusChanged { status });
@@ -422,6 +396,66 @@ impl DownloaderService {
         });
 
         Ok(())
+    }
+
+    /// Launch + hourly look at whether the daily automatic `yt-dlp` update is due
+    /// (docs/specs/SIDECAR_BINARIES.md §5).
+    fn start_automatic_yt_dlp_updates(self: &Arc<Self>) {
+        let weak = Arc::downgrade(self);
+        self.rt_handle.spawn(async move {
+            tokio::time::sleep(AUTO_CHECK_INITIAL_DELAY).await;
+            loop {
+                let Some(service) = weak.upgrade() else { break };
+                if service.is_shutdown.load(Ordering::Acquire) {
+                    break;
+                }
+                let update = service.begin_automatic_yt_dlp_update();
+                drop(service);
+                if let Some(update) = update {
+                    update.await;
+                }
+                tokio::time::sleep(YT_DLP_AUTO_CHECK_POLL_INTERVAL).await;
+            }
+        });
+    }
+
+    /// The automatic update to run now, or `None` if it is switched off, not due, or would get in
+    /// the way of a download or another update. Silent unless it installs a new version.
+    fn begin_automatic_yt_dlp_update(&self) -> Option<impl Future<Output = ()> + Send + 'static> {
+        if !self.get_settings().auto_check_yt_dlp_updates
+            || !auto_check_due(self.sidecars.user_bin_dir())
+            || self.queue.has_active_downloads()
+            || self.update_in_progress.swap(true, Ordering::AcqRel)
+        {
+            return None;
+        }
+
+        let sidecars = Arc::clone(&self.sidecars);
+        let queue = Arc::clone(&self.queue);
+        let tx = self.clone_event_tx();
+        let flag = Arc::clone(&self.update_in_progress);
+        Some(async move {
+            // The startup probe may still be running.
+            let mut current_version = sidecars.cached_status().yt_dlp.version;
+            if current_version.is_none() {
+                current_version = sidecars.probe_all().await.yt_dlp.version;
+            }
+            // Without a version to compare, the update would download the same release every day.
+            if let Some(current) = current_version {
+                let result = run_yt_dlp_update(&sidecars, &queue, Some(&current)).await;
+                match &result {
+                    Ok(UpdateOutcome::Updated { .. }) => {
+                        let status = refresh_after_yt_dlp_update(&sidecars, &result).await;
+                        if let Some(sender) = tx {
+                            let _ = sender.send(DownloaderEvent::SidecarStatusChanged { status });
+                        }
+                    }
+                    Ok(UpdateOutcome::AlreadyUpToDate { .. }) => {}
+                    Err(err) => tracing::warn!("Automatic yt-dlp update failed: {err}"),
+                }
+            }
+            flag.store(false, Ordering::Release);
+        })
     }
 
     // ---------------------------------------------------------------------------------------
@@ -436,12 +470,14 @@ impl DownloaderService {
         self.app_updater.state()
     }
 
-    /// Start the launch + periodic automatic update checks (idempotent). UIs call this once
-    /// after their first window is up. Each tick re-reads `auto_check_app_updates`.
+    /// Start the launch + periodic automatic update checks for Dabbler and for `yt-dlp`
+    /// (idempotent). UIs call this once after their first window is up. Each tick re-reads
+    /// `auto_check_app_updates` / `auto_check_yt_dlp_updates`.
     pub fn start_automatic_app_update_checks(self: &Arc<Self>) {
         if self.auto_update_checks_started.swap(true, Ordering::AcqRel) {
             return;
         }
+        self.start_automatic_yt_dlp_updates();
         self.app_updater.clean_stale_downloads();
         let weak = Arc::downgrade(self);
         self.rt_handle.spawn(async move {
@@ -593,5 +629,70 @@ impl DownloaderService {
 impl Drop for DownloaderService {
     fn drop(&mut self) {
         self.shutdown();
+    }
+}
+
+async fn run_yt_dlp_update(
+    sidecars: &SidecarManager,
+    queue: &QueueManager,
+    current_version: Option<&str>,
+) -> Result<UpdateOutcome, CoreError> {
+    let result = update_yt_dlp(sidecars.user_bin_dir(), current_version, || {
+        queue.has_active_downloads()
+    })
+    .await;
+    if let Ok(UpdateOutcome::Updated { new_version, path }) = &result {
+        sidecars.record_verified_probe(path, new_version);
+    }
+    result
+}
+
+async fn refresh_after_yt_dlp_update(
+    sidecars: &SidecarManager,
+    result: &Result<UpdateOutcome, CoreError>,
+) -> SidecarStatus {
+    let mut status = sidecars.probe_all().await;
+    status.summary_message = match result {
+        Ok(UpdateOutcome::AlreadyUpToDate { version }) => {
+            format!("yt-dlp is already up to date ({version})")
+        }
+        Ok(UpdateOutcome::Updated { new_version, .. }) => {
+            format!("Updated yt-dlp to {new_version}")
+        }
+        Err(err) => format!("yt-dlp update failed: {err}"),
+    };
+    sidecars.set_cached_status(status.clone());
+    status
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn automatic_yt_dlp_update_respects_setting_throttle_and_running_update() {
+        let temp = tempfile::TempDir::new().unwrap();
+        let service =
+            DownloaderService::new_with_paths(AppPaths::from_test_root(temp.path()), None, None)
+                .unwrap();
+        let set_enabled = |enabled| {
+            let mut settings = service.get_settings();
+            settings.auto_check_yt_dlp_updates = enabled;
+            service.update_settings(settings).unwrap();
+        };
+
+        set_enabled(false);
+        assert!(service.begin_automatic_yt_dlp_update().is_none());
+
+        set_enabled(true);
+        let last_check = service.sidecars.user_bin_dir().join(".last-update-check");
+        std::fs::create_dir_all(last_check.parent().unwrap()).unwrap();
+        std::fs::write(&last_check, "").unwrap();
+        assert!(service.begin_automatic_yt_dlp_update().is_none());
+
+        std::fs::remove_file(&last_check).unwrap();
+        assert!(service.begin_automatic_yt_dlp_update().is_some());
+        // That update now counts as running, so a second one must not start.
+        assert!(service.begin_automatic_yt_dlp_update().is_none());
     }
 }

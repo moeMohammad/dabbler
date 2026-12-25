@@ -13,6 +13,14 @@ and the release workflow publishes that section as the GitHub release notes.
 ### Changed
 - Saving each file of a playlist is faster when the download folder already holds many files.
 - Linux: the window uses less CPU while downloads are running, especially with long playlists or a long download history.
+- Settings from “Snatch” and the original “Universal Downloader” prototype are no longer imported on first launch.
+
+### Fixed
+- YouTube Shorts and other vertical videos now download at the chosen resolution. Choosing 1080p used to save 608×1080 instead of 1080×1920.
+- A download no longer replaces an existing file whose name differs only in ways the disk ignores, such as how an accented letter is encoded. It is saved under a numbered name instead.
+- Linux: **Retry** and **Use Firefox Cookies & Retry** in the main window no longer crash the app.
+- **Check for yt-dlp updates automatically** now works. The setting was on by default but did nothing; Dabbler now updates yt-dlp in the background at most once a day, never during a download.
+- Updating yt-dlp on a slow connection no longer fails after two minutes.
 
 ## [0.2.0] - 2026-12-25
 

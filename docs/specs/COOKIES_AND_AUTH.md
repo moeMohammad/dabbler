@@ -120,7 +120,6 @@ Each platform guide and `engine/hints.rs` must account for real-world OS constra
 | **macOS** | App Sandbox | Sandboxed Mac App Store apps cannot read browser profile folders at all. | Ship macOS app **non-sandboxed**, Developer ID signed & notarized (see [MACOS.md](../platforms/MACOS.md)). |
 | **Windows** | Chromium (Chrome/Edge v127+) | Chromium locks `Cookies` exclusively while running **and** enforces App-Bound Encryption (`v20`) which breaks DPAPI decryption in `yt-dlp`. | Recommend **Firefox cookies** as the primary option; detect DPAPI and locked-DB errors in `hints.rs` and guide users to close the browser, switch to Firefox, or export a Netscape `cookies.txt` file. |
 | **Windows** | MSIX Virtualization | Packaged MSIX apps virtualize `%LOCALAPPDATA%` / `%APPDATA%`, which can hide browser profiles. | Ship Windows app as **unpackaged, self-contained** WinUI 3 (see [WINDOWS.md](../platforms/WINDOWS.md)). |
-| **Linux** | Flatpak Packaging | Default Flatpak sandbox blocks reading `~/.mozilla/firefox` and browser config dirs. | Document explicit read-only filesystem permissions (or user-documented Flatseal opt-in) for browser cookie directories in [LINUX.md](../platforms/LINUX.md), and support `cookies.txt` via XDG File Chooser Portal inside strict sandboxes. |
 
 ---
 

@@ -321,7 +321,7 @@ impl DownloaderClient {
     // App self-update (docs/specs/APP_UPDATES.md §4)
     pub fn current_app_version(&self) -> String;
     pub fn get_app_update_state(&self) -> AppUpdateState;
-    pub fn start_automatic_app_update_checks(&self);       // once, after the main window shows
+    pub fn start_automatic_app_update_checks(&self);       // once, after the main window shows; also covers yt-dlp
     pub fn check_for_app_update(&self, user_initiated: bool);
     pub fn download_app_update(&self) -> Result<(), FfiError>;
     pub fn install_app_update(&self) -> Result<AppUpdateInstallResult, FfiError>; // BLOCKING

@@ -91,7 +91,7 @@ Dabbler invokes sidecar binaries strictly as **separate standalone subprocesses*
 ### Linux (`apps/linux`)
 - **`gtk4-rs` (`gtk4`, `gio`, `glib`, `gdk4`, `pango`, `cairo-rs`)**: MIT License (<https://github.com/gtk-rs/gtk4-rs>).
 - **`libadwaita-rs`**: MIT License (<https://gitlab.gnome.org/World/Rust/libadwaita-rs>).
-- **GTK 4 & Libadwaita** (system/Flatpak runtime libraries): LGPL-2.1-or-later.
+- **GTK 4 & Libadwaita** (system runtime libraries): LGPL-2.1-or-later.
 - **`async-channel`**: Apache-2.0 OR MIT.
 - **`blueprint-compiler`** (build-time UI template compiler): LGPL-3.0-or-later.
 - **`appimagetool`** (build-time packaging): MIT License.

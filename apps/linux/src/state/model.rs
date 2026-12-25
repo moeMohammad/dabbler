@@ -170,7 +170,6 @@ pub struct UiModel {
     pub downloads_sidebar_open: bool,
     pub selected_log_job_id: Option<String>,
     pub activity_log_expanded: bool,
-    pub is_flatpak: bool,
     /// Self-update state from `DownloaderEvent::AppUpdateStateChanged` (`docs/specs/APP_UPDATES.md`).
     pub app_update: AppUpdateState,
     pub current_app_version: String,
@@ -187,7 +186,6 @@ impl UiModel {
         sidecar_status: SidecarStatus,
         jobs: Vec<JobSnapshot>,
         history: Vec<HistoryEntry>,
-        is_flatpak: bool,
     ) -> Self {
         let default_other_browser = alternate_browsers(&browsers)
             .into_iter()
@@ -215,7 +213,6 @@ impl UiModel {
             downloads_sidebar_open: false,
             selected_log_job_id: None,
             activity_log_expanded: false,
-            is_flatpak,
             app_update: AppUpdateState::Idle,
             current_app_version: downloader_core::CURRENT_APP_VERSION.to_string(),
             update_dismissed_version: None,
@@ -1295,24 +1292,14 @@ fn display_title(title: Option<&str>, primary_file: Option<&str>, url: &str) -> 
 }
 
 /// Resolve the bundled sidecar binary directory on Linux following `docs/platforms/LINUX.md` §3:
-/// 1. Flatpak (`/.flatpak-info` exists) -> `/app/bin`
-/// 2. AppImage (`APPDIR` env var set) -> `$APPDIR/usr/bin`
-/// 3. Adjacent to executable -> `<exe_dir>/bin`
-/// 4. Distro install -> `/usr/lib/dabbler/bin` (fallback `/usr/lib/snatch/bin` or `/usr/lib/universal-downloader/bin`)
-/// 5. Dev source tree fallback -> `./apps/linux/bin`
+/// 1. AppImage (`APPDIR` env var set) -> `$APPDIR/usr/bin`
+/// 2. Adjacent to executable -> `<exe_dir>/bin`
+/// 3. Dev source tree fallback -> `./apps/linux/bin`
 pub fn resolve_linux_bundled_bin_dir(
-    flatpak_info_exists: bool,
     appdir_env: Option<&str>,
     exe_dir: Option<&Path>,
     dir_exists: impl Fn(&Path) -> bool,
 ) -> Option<PathBuf> {
-    if flatpak_info_exists {
-        let flatpak_bin = PathBuf::from("/app/bin");
-        if dir_exists(&flatpak_bin) {
-            return Some(flatpak_bin);
-        }
-    }
-
     if let Some(appdir) = appdir_env.map(str::trim).filter(|s| !s.is_empty()) {
         let appimage_bin = PathBuf::from(appdir).join("usr").join("bin");
         if dir_exists(&appimage_bin) {
@@ -1327,19 +1314,6 @@ pub fn resolve_linux_bundled_bin_dir(
         }
     }
 
-    let distro_bin = PathBuf::from("/usr/lib/dabbler/bin");
-    if dir_exists(&distro_bin) {
-        return Some(distro_bin);
-    }
-    let legacy_snatch_bin = PathBuf::from("/usr/lib/snatch/bin");
-    if dir_exists(&legacy_snatch_bin) {
-        return Some(legacy_snatch_bin);
-    }
-    let legacy_distro_bin = PathBuf::from("/usr/lib/universal-downloader/bin");
-    if dir_exists(&legacy_distro_bin) {
-        return Some(legacy_distro_bin);
-    }
-
     let dev_bin = PathBuf::from("apps/linux/bin");
     if dir_exists(&dev_bin) {
         return Some(dev_bin);
@@ -1348,21 +1322,13 @@ pub fn resolve_linux_bundled_bin_dir(
     None
 }
 
-/// Detect whether the process is currently executing inside a Flatpak sandbox.
-pub fn is_running_in_flatpak() -> bool {
-    Path::new("/.flatpak-info").exists()
-}
-
 /// Convenience helper invoking [`resolve_linux_bundled_bin_dir`] against the live filesystem.
 pub fn detect_bundled_bin_dir() -> Option<PathBuf> {
-    let flatpak = is_running_in_flatpak();
     let appdir = std::env::var("APPDIR").ok();
     let exe_dir = std::env::current_exe()
         .ok()
         .and_then(|p| p.parent().map(Path::to_path_buf));
-    resolve_linux_bundled_bin_dir(flatpak, appdir.as_deref(), exe_dir.as_deref(), |p| {
-        p.is_dir()
-    })
+    resolve_linux_bundled_bin_dir(appdir.as_deref(), exe_dir.as_deref(), |p| p.is_dir())
 }
 
 /// Resolved filesystem target for "Reveal in Files" per `docs/specs/SETTINGS_AND_STORAGE.md` §3.2.
@@ -1475,7 +1441,6 @@ mod tests {
             SidecarStatus::checking(),
             Vec::new(),
             Vec::new(),
-            false,
         )
     }
 
@@ -1815,31 +1780,24 @@ mod tests {
 
     #[test]
     fn bundled_sidecar_resolution_precedence() {
-        let p = resolve_linux_bundled_bin_dir(
-            true,
-            Some("/tmp/appdir"),
-            Some(Path::new("/usr/bin")),
-            |dir| dir == Path::new("/app/bin"),
+        let appimage = Path::new("/tmp/.mount_UD/usr/bin");
+        let sibling = Path::new("/opt/ud/bin");
+        let dev = Path::new("apps/linux/bin");
+        let resolve = |existing: &[&Path]| {
+            resolve_linux_bundled_bin_dir(
+                Some("/tmp/.mount_UD"),
+                Some(Path::new("/opt/ud")),
+                |dir| existing.contains(&dir),
+            )
+        };
+
+        assert_eq!(
+            resolve(&[appimage, sibling, dev]).as_deref(),
+            Some(appimage)
         );
-        assert_eq!(p, Some(PathBuf::from("/app/bin")));
-
-        let p = resolve_linux_bundled_bin_dir(
-            false,
-            Some("/tmp/.mount_UD"),
-            Some(Path::new("/usr/bin")),
-            |dir| dir == Path::new("/tmp/.mount_UD/usr/bin"),
-        );
-        assert_eq!(p, Some(PathBuf::from("/tmp/.mount_UD/usr/bin")));
-
-        let p = resolve_linux_bundled_bin_dir(false, None, Some(Path::new("/opt/ud")), |dir| {
-            dir == Path::new("/opt/ud/bin") || dir == Path::new("/usr/lib/universal-downloader/bin")
-        });
-        assert_eq!(p, Some(PathBuf::from("/opt/ud/bin")));
-
-        let p = resolve_linux_bundled_bin_dir(false, None, Some(Path::new("/usr/bin")), |dir| {
-            dir == Path::new("/usr/lib/universal-downloader/bin")
-        });
-        assert_eq!(p, Some(PathBuf::from("/usr/lib/universal-downloader/bin")));
+        assert_eq!(resolve(&[sibling, dev]).as_deref(), Some(sibling));
+        assert_eq!(resolve(&[dev]).as_deref(), Some(dev));
+        assert_eq!(resolve(&[]), None);
     }
 
     #[test]

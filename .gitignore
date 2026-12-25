@@ -43,9 +43,6 @@ apps/windows/installer/Output/
 
 # Linux packaging outputs
 *.AppImage
-*.flatpak
-.flatpak-builder/
-repo/
 
 # Python
 __pycache__/

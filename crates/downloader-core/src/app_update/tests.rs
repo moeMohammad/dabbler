@@ -119,7 +119,7 @@ fn detects_appimage_target_only_with_env() {
 }
 
 /// Minimal HTTP/1.1 server serving fixed bodies by path.
-async fn serve(routes: HashMap<String, Vec<u8>>) -> String {
+pub(crate) async fn serve(routes: HashMap<String, Vec<u8>>) -> String {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     let routes = Arc::new(routes);

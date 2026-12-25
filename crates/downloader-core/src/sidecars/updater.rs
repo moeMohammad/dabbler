@@ -16,12 +16,16 @@ use crate::sidecars::manifest::{
 use crate::sidecars::{is_executable_file, probe_binary_version};
 
 const UPDATE_HTTP_TIMEOUT: Duration = Duration::from_secs(20);
-const DOWNLOAD_HTTP_TIMEOUT: Duration = Duration::from_secs(120);
+/// The binary download has no total deadline: a slow link that keeps sending data may finish.
+const DOWNLOAD_CONNECT_TIMEOUT: Duration = Duration::from_secs(20);
+const DOWNLOAD_READ_TIMEOUT: Duration = Duration::from_secs(60);
+/// Automatic checks ask GitHub at most this often.
+const AUTO_CHECK_MIN_AGE: Duration = Duration::from_secs(24 * 60 * 60);
+const LAST_CHECK_FILE_NAME: &str = ".last-update-check";
 const USER_AGENT: &str = concat!("Dabbler/", env!("CARGO_PKG_VERSION"));
 
-fn build_http_client(timeout: Duration) -> Result<Client, CoreError> {
-    http_client_builder()
-        .timeout(timeout)
+fn build_http_client(builder: reqwest::ClientBuilder) -> Result<Client, CoreError> {
+    builder
         .build()
         .map_err(|err| CoreError::SidecarUpdateFailed(format!("HTTP client error: {err}")))
 }
@@ -84,6 +88,17 @@ struct GitHubAsset {
     browser_download_url: String,
 }
 
+/// Whether an automatic check may ask GitHub again. Any check GitHub answered counts, including
+/// manual ones; a check that never got an answer (offline) does not.
+pub fn auto_check_due(user_bin_dir: &Path) -> bool {
+    let last_check = fs::metadata(user_bin_dir.join(LAST_CHECK_FILE_NAME))
+        .and_then(|meta| meta.modified())
+        .ok()
+        // `elapsed` fails for a time in the future (the clock was set back): check again.
+        .and_then(|modified| modified.elapsed().ok());
+    last_check.is_none_or(|age| age >= AUTO_CHECK_MIN_AGE)
+}
+
 /// Safely self-update `yt-dlp` into `<user_bin_dir>/yt-dlp(.exe)` with SHA-256 verification,
 /// `--version` smoke test, and atomic swap with `.prev` rollback.
 pub async fn update_yt_dlp(
@@ -115,7 +130,7 @@ pub async fn update_yt_dlp_from_release_url(
         ));
     }
 
-    let api_client = build_http_client(UPDATE_HTTP_TIMEOUT)?;
+    let api_client = build_http_client(http_client_builder().timeout(UPDATE_HTTP_TIMEOUT))?;
 
     let release: GitHubRelease = api_client
         .get(release_api_url)
@@ -140,6 +155,10 @@ pub async fn update_yt_dlp_from_release_url(
         .map_err(|err| {
             CoreError::SidecarUpdateFailed(format!("Invalid release metadata JSON: {err}"))
         })?;
+
+    let last_check_path = user_bin_dir.join(LAST_CHECK_FILE_NAME);
+    let _ = fs::create_dir_all(user_bin_dir)
+        .and_then(|()| fs::write(&last_check_path, &release.tag_name));
 
     if let Some(current) = current_version {
         if compare_yt_dlp_versions(current, &release.tag_name) != Ordering::Less {
@@ -209,6 +228,8 @@ pub async fn update_yt_dlp_from_release_url(
     })?;
 
     let staging_dir = user_bin_dir.join(".staging");
+    // Quitting during an earlier update leaves its partial binary behind.
+    let _ = fs::remove_dir_all(&staging_dir);
     fs::create_dir_all(&staging_dir).map_err(|err| {
         CoreError::InternalIo(format!(
             "Could not create sidecar update staging dir {}: {err}",
@@ -219,7 +240,11 @@ pub async fn update_yt_dlp_from_release_url(
     let staged_ext = if cfg!(windows) { ".exe" } else { "" };
     let staged_path = staging_dir.join(format!("yt-dlp-update-{}{staged_ext}", Uuid::new_v4()));
 
-    let download_client = build_http_client(DOWNLOAD_HTTP_TIMEOUT)?;
+    let download_client = build_http_client(
+        http_client_builder()
+            .connect_timeout(DOWNLOAD_CONNECT_TIMEOUT)
+            .read_timeout(DOWNLOAD_READ_TIMEOUT),
+    )?;
 
     let mut response = download_client
         .get(&target_asset.browser_download_url)
@@ -243,7 +268,10 @@ pub async fn update_yt_dlp_from_release_url(
         })?;
         while let Some(chunk) = response.chunk().await.map_err(|err| {
             let _ = fs::remove_file(&staged_path);
-            CoreError::SidecarUpdateFailed(format!("Download stream interrupted: {err}"))
+            CoreError::SidecarUpdateFailed(format!(
+                "Download stream interrupted: {}",
+                format_error_chain(&err)
+            ))
         })? {
             if let Err(err) = out.write_all(&chunk).await {
                 let _ = fs::remove_file(&staged_path);
@@ -260,22 +288,28 @@ pub async fn update_yt_dlp_from_release_url(
         }
     }
 
-    if has_active_downloads() {
-        let _ = fs::remove_file(&staged_path);
-        return Err(CoreError::SidecarUpdateBlocked(
-            "A download started while fetching yt-dlp update; aborting binary swap.".to_string(),
-        ));
+    let result = install_verified_binary(
+        user_bin_dir,
+        &staged_path,
+        &expected_sha256,
+        has_active_downloads,
+    )
+    .await;
+    if matches!(result, Err(CoreError::SidecarUpdateBlocked(_))) {
+        // Nothing was installed, so don't make the next automatic check wait a day.
+        let _ = fs::remove_file(&last_check_path);
     }
-
-    install_verified_binary(user_bin_dir, &staged_path, &expected_sha256).await
+    result
 }
 
 /// Verify checksum, set executable permissions, smoke-test `--version`, and atomically swap
-/// into `<user_bin_dir>/yt-dlp(.exe)` with `.prev` rollback on failure.
+/// into `<user_bin_dir>/yt-dlp(.exe)` with `.prev` rollback on failure. Refuses the swap if a
+/// download started in the meantime.
 pub async fn install_verified_binary(
     user_bin_dir: &Path,
     staged_path: &Path,
     expected_sha256: &str,
+    has_active_downloads: impl Fn() -> bool,
 ) -> Result<UpdateOutcome, CoreError> {
     if let Err(err) = verify_file_sha256(staged_path, expected_sha256) {
         let _ = fs::remove_file(staged_path);
@@ -296,6 +330,14 @@ pub async fn install_verified_binary(
             ));
         }
     };
+
+    // Checked after the smoke test, which can take 10 s or more on a cold PyInstaller unpack.
+    if has_active_downloads() {
+        let _ = fs::remove_file(staged_path);
+        return Err(CoreError::SidecarUpdateBlocked(
+            "A download started while fetching yt-dlp update; aborting binary swap.".to_string(),
+        ));
+    }
 
     fs::create_dir_all(user_bin_dir).map_err(|err| {
         let _ = fs::remove_file(staged_path);
@@ -370,8 +412,11 @@ fn set_executable_permissions(_path: &Path) -> Result<(), CoreError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::app_update::tests::serve;
     #[cfg(unix)]
     use crate::sidecars::manifest::compute_file_sha256;
+    use sha2::{Digest, Sha256};
+    use std::collections::HashMap;
     use tempfile::TempDir;
 
     #[cfg(unix)]
@@ -398,7 +443,7 @@ mod tests {
         write_mock_yt_dlp(&staged, "2026.12.10");
         let sha = compute_file_sha256(&staged).unwrap();
 
-        let outcome = install_verified_binary(&user_bin, &staged, &sha)
+        let outcome = install_verified_binary(&user_bin, &staged, &sha, || false)
             .await
             .unwrap();
         assert_eq!(
@@ -438,6 +483,7 @@ mod tests {
             &user_bin,
             &staged,
             "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+            || false,
         )
         .await
         .unwrap_err();
@@ -466,9 +512,95 @@ mod tests {
         assert!(matches!(err, CoreError::SidecarUpdateBlocked(_)));
     }
 
+    const ASSET: &str = "yt-dlp_test";
+
+    /// Serves a release `2026.12.10` whose asset is `binary`; returns the release URL.
+    async fn serve_release(binary: Vec<u8>) -> String {
+        let sums = format!("{}  {ASSET}\n", hex::encode(Sha256::digest(&binary)));
+        let files = serve(HashMap::from([
+            ("/sums".to_string(), sums.into_bytes()),
+            ("/asset".to_string(), binary),
+        ]))
+        .await;
+        let release = format!(
+            r#"{{"tag_name":"2026.12.10","assets":[
+                {{"name":"{YT_DLP_SUMS_ASSET_NAME}","browser_download_url":"{files}/sums"}},
+                {{"name":"{ASSET}","browser_download_url":"{files}/asset"}}]}}"#
+        );
+        let api = serve(HashMap::from([(
+            "/release".to_string(),
+            release.into_bytes(),
+        )]))
+        .await;
+        format!("{api}/release")
+    }
+
+    #[tokio::test]
+    async fn answered_checks_are_throttled_for_a_day_and_offline_ones_are_not() {
+        let temp = TempDir::new().unwrap();
+        let user_bin = temp.path().join("bin");
+        assert!(auto_check_due(&user_bin));
+
+        let offline = "http://127.0.0.1:1/release";
+        update_yt_dlp_from_release_url(&user_bin, Some("2026.12.10"), offline, ASSET, || false)
+            .await
+            .unwrap_err();
+        assert!(auto_check_due(&user_bin));
+
+        let url = serve_release(Vec::new()).await;
+        let outcome =
+            update_yt_dlp_from_release_url(&user_bin, Some("2026.12.10"), &url, ASSET, || false)
+                .await
+                .unwrap();
+        assert!(matches!(outcome, UpdateOutcome::AlreadyUpToDate { .. }));
+        assert!(!auto_check_due(&user_bin));
+
+        let stamp = fs::File::options()
+            .write(true)
+            .open(user_bin.join(LAST_CHECK_FILE_NAME))
+            .unwrap();
+        let now = std::time::SystemTime::now();
+        stamp.set_modified(now - AUTO_CHECK_MIN_AGE).unwrap();
+        assert!(auto_check_due(&user_bin));
+        // A clock that was set back must not postpone updates indefinitely.
+        stamp.set_modified(now + AUTO_CHECK_MIN_AGE).unwrap();
+        assert!(auto_check_due(&user_bin));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn update_dropped_for_a_download_stays_due_and_then_installs() {
+        let temp = TempDir::new().unwrap();
+        let user_bin = temp.path().join("bin");
+        let leftover = user_bin.join(".staging").join("yt-dlp-update-interrupted");
+        fs::create_dir_all(leftover.parent().unwrap()).unwrap();
+        fs::write(&leftover, "partial").unwrap();
+        let url = serve_release(b"#!/bin/sh\necho 2026.12.10\n".to_vec()).await;
+
+        // Idle when the update starts, busy by the time it would swap the binary.
+        let checks = std::cell::Cell::new(0);
+        let err =
+            update_yt_dlp_from_release_url(&user_bin, Some("2026.01.01"), &url, ASSET, || {
+                checks.set(checks.get() + 1);
+                checks.get() > 1
+            })
+            .await
+            .unwrap_err();
+        assert!(matches!(err, CoreError::SidecarUpdateBlocked(_)));
+        assert!(auto_check_due(&user_bin));
+        assert_eq!(fs::read_dir(user_bin.join(".staging")).unwrap().count(), 0);
+
+        let outcome =
+            update_yt_dlp_from_release_url(&user_bin, Some("2026.01.01"), &url, ASSET, || false)
+                .await
+                .unwrap();
+        assert!(matches!(outcome, UpdateOutcome::Updated { .. }));
+        assert!(!auto_check_due(&user_bin));
+    }
+
     #[test]
     fn build_http_client_succeeds_and_formats_nested_error_chains() {
-        let client = build_http_client(Duration::from_secs(5));
+        let client = build_http_client(http_client_builder());
         assert!(client.is_ok());
 
         #[derive(Debug)]

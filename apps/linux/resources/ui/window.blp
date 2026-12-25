@@ -389,25 +389,6 @@ Gtk.ApplicationWindow main_window {
                           styles ["flat"]
                         }
                       }
-
-                      Gtk.Box flatpak_cookie_hint_row {
-                        orientation: vertical;
-                        spacing: 2;
-                        visible: false;
-
-                        Gtk.Label {
-                          label: "Flatpak Sandbox";
-                          xalign: 0;
-                          styles ["quiet-setting-title"]
-                        }
-
-                        Gtk.Label {
-                          label: "Firefox profile access is preconfigured. For Chromium browsers inside Flatpak, grant read-only access via Flatseal or use a cookies.txt file.";
-                          xalign: 0;
-                          wrap: true;
-                          styles ["quiet-setting-subtitle"]
-                        }
-                      }
                     };
                   }
                 }

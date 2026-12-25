@@ -22,7 +22,6 @@ SKIP_DIRS = {
     "DerivedData",
     "bin",
     "obj",
-    ".flatpak-builder",
     "__pycache__",
     ".venv",
 }

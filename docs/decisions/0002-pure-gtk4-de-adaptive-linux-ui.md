@@ -33,5 +33,5 @@ Remove `libadwaita` from `apps/linux` and build the Linux frontend on **pure GTK
 
 - Single Rust crate and single ELF binary adapts cleanly across GNOME, KDE Plasma, XFCE, Cinnamon, MATE, COSMIC, and tiling compositors.
 - Drops the `libadwaita-1` build and runtime dependency across `.deb`, AppImage, and CI (`ubuntu-24.04`).
-- Flatpak manifest adds `--filesystem=xdg-config/gtk-4.0:ro` so KDE Plasma's `kde-gtk-config` colors pass into sandboxed runs.
+- *(Superseded 2026-12-25: Linux ships as an AppImage only; the Flatpak manifest and `.deb` metadata were removed.)* Flatpak manifest adds `--filesystem=xdg-config/gtk-4.0:ro` so KDE Plasma's `kde-gtk-config` colors pass into sandboxed runs.
 - Custom `ClampBin` and responsive inline/overlay sidebar code are owned directly in `apps/linux/src/ui/` and covered by automated unit and headless GTK4 smoke tests.

@@ -16,8 +16,7 @@ use downloader_core::{
 
 use crate::state::app_update::state_info;
 use crate::state::model::{
-    detect_bundled_bin_dir, is_running_in_flatpak, toggle_theme_preference, AdvancedCookieMode,
-    QueueFilter, UiModel,
+    detect_bundled_bin_dir, toggle_theme_preference, AdvancedCookieMode, QueueFilter, UiModel,
 };
 
 type StateListener = Box<dyn Fn(&UiModel) -> bool>;
@@ -58,16 +57,8 @@ impl DownloaderStore {
         let sidecar_status = service.get_sidecar_status();
         let jobs = service.list_jobs();
         let history = service.list_history(200).unwrap_or_default();
-        let is_flatpak = is_running_in_flatpak();
 
-        let model = UiModel::new(
-            settings,
-            browsers,
-            sidecar_status,
-            jobs,
-            history,
-            is_flatpak,
-        );
+        let model = UiModel::new(settings, browsers, sidecar_status, jobs, history);
 
         Rc::new(Self {
             service,

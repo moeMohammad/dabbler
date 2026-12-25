@@ -150,14 +150,12 @@ pub fn build_yt_dlp_args(
 
             match request.youtube_mode {
                 YouTubeMode::Video => {
-                    let res = request.resolution.as_height_str();
                     args.push("-f".into());
-                    args.push(
-                        format!(
-                            "bestvideo[height={res}]+bestaudio/bestvideo[height<={res}]+bestaudio/best[height<={res}]/best"
-                        )
-                        .into(),
-                    );
+                    args.push("bestvideo+bestaudio/best".into());
+                    // `res` is the smaller dimension, so 1080p means 1080x1920 for vertical videos.
+                    // A `height` filter would pick 608x1080.
+                    args.push("-S".into());
+                    args.push(format!("res:{}", request.resolution.as_height_str()).into());
                     args.push("--merge-output-format".into());
                     args.push("mp4".into());
                 }
@@ -251,7 +249,7 @@ mod tests {
 
     #[test]
     fn builds_youtube_video_args_for_1080_720_480() {
-        for (res, expected_height) in [
+        for (res, expected_res) in [
             (VideoResolution::P1080, "1080"),
             (VideoResolution::P720, "720"),
             (VideoResolution::P480, "480"),
@@ -283,9 +281,12 @@ mod tests {
             assert!(args.contains(&"ejs:github".to_string()));
             assert!(args.contains(&"--merge-output-format".to_string()));
             assert!(args.contains(&"mp4".to_string()));
-            assert!(args.contains(&format!(
-                "bestvideo[height={expected_height}]+bestaudio/bestvideo[height<={expected_height}]+bestaudio/best[height<={expected_height}]/best"
-            )));
+            assert!(args
+                .windows(2)
+                .any(|a| a == ["-f", "bestvideo+bestaudio/best"]));
+            assert!(args
+                .windows(2)
+                .any(|a| a[0] == "-S" && a[1] == format!("res:{expected_res}")));
             assert!(args.contains(&"--cookies-from-browser".to_string()));
             assert!(args.contains(&"vivaldi:/browser/profile".to_string()));
             assert_eq!(args[args.len() - 2], "--");

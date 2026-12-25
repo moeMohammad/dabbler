@@ -44,7 +44,6 @@ VERSION_FILES: list[tuple[str, str, str]] = [
     ("apps/windows/Directory.Build.props", r"<FileVersion>([^<]+)</FileVersion>", "{v4}"),
     ("apps/windows/src/UniversalDownloader/app.manifest", r'<assemblyIdentity version="([^"]+)"', "{v4}"),
     ("apps/windows/installer/UniversalDownloader.iss", r'#define MyAppVersion "([^"]+)"', "{v}"),
-    ("apps/linux/packaging/deb/control", r"(?m)^Version: (\S+)$", "{v}"),
     ("apps/linux/data/io.github.moemohammad.Dabbler.metainfo.xml.in", r'<release version="([^"]+)"', "{v}"),
     ("docs/specs/RELEASES_AND_VERSIONING.md", r"\*\*Current Version\*\*: `([^`]+)`", "{v}"),
 ]

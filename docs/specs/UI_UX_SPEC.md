@@ -152,7 +152,7 @@ Sits directly on the flat primary canvas (`surface.primary`) with **no outer car
    - **Inline Advanced Cookies Disclosure** (collapsed by default):
      - Indented cleanly beneath Row 2 with a subtle `2px` left vertical hairline (not a boxed card):
        - Flat segmented mode selector: `None` | `Other Browser` | `cookies.txt`.
-       - `Other Browser`: native browser picker from `supported_browsers()` (marking installed browsers with `Detected`; Safari on macOS only) + calm 1-line OS note (macOS Safari `Open Privacy Settings` link & Keychain note; Windows DPAPI/lock note; Linux Flatpak note when in Flatpak).
+       - `Other Browser`: native browser picker from `supported_browsers()` (marking installed browsers with `Detected`; Safari on macOS only) + calm 1-line OS note (macOS Safari `Open Privacy Settings` link & Keychain note; Windows DPAPI/lock note).
        - `cookies.txt`: muted truncated path + quiet `Choose…` and `Clear` actions.
      - Enforces strict visual mutual exclusivity (`Firefox cookies` on resets Advanced to `None`; selecting an Advanced source unchecks `Firefox cookies`).
 
@@ -254,7 +254,7 @@ Clean native grouped preferences across two tabs/pages (no heavy visual chrome):
 2. **Tools (Managed Sidecars)**:
    - Clean summary row showing health status, summary message, **`Refresh`** / **`Re-check`**, and matte **`Check for yt-dlp Updates`** button (with inline spinner while updating).
    - Clean rows for **`yt-dlp`**, **`FFmpeg / FFprobe`**, and **`Deno (YouTube EJS)`**: availability check/warning icon, tabular version string (`Updated` muted label when `is_user_updated`), and selectable monospace resolved path.
-   - Toggle: `"Check for yt-dlp updates automatically"` (SHA-256 verified).
+   - Toggle: `"Check for yt-dlp updates automatically"` (installs at most daily and silently, SHA-256 verified).
    - **App Updates** group (Dabbler itself): `Version X.Y.Z` row with a **`Check for Updates`** button and a one-line status (`Checking…`, `Dabbler is up to date.`, `Version X is available.`, progress or the error). Toggle: `"Check for Dabbler updates automatically"`. See [APP_UPDATES.md §5](APP_UPDATES.md).
 
 ### 3.7 App Update Banner
