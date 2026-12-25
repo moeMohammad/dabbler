@@ -37,6 +37,11 @@ and the release workflow publishes that section as the GitHub release notes.
 - Windows: screen readers now say which source, format, resolution, cookie, appearance and filter option is selected.
 - Windows: Narrator now announces form errors and the automatic switch between YouTube and Instagram.
 - Windows: the installer no longer offers an “all users” option, which installed Dabbler into a single user’s private folder.
+- Linux: on GTK 4.20 and later, Dabbler no longer shows a light, low-contrast window when following a dark system.
+- Linux: when a preference can’t be saved, Preferences now says why and the control returns to the saved value.
+- Linux: switching to another window while typing a folder path no longer creates and saves the half-typed folder.
+- Linux: **Clear** on the History tab now also removes downloads finished in this session.
+- Linux: screen readers now announce the name of each switch, dropdown and number field in Preferences and Advanced Cookies.
 - Linux: **Retry** and **Use Firefox Cookies & Retry** in the main window no longer crash the app.
 - **Check for yt-dlp updates automatically** now works. The setting was on by default but did nothing; Dabbler now updates yt-dlp in the background at most once a day, never during a download.
 - Updating yt-dlp on a slow connection no longer fails after two minutes.

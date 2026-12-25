@@ -160,7 +160,7 @@ Sits directly on the flat primary canvas (`surface.primary`) with **no outer car
    - Clean flat `semantic.dangerBg` strip (`8pt` radius, `10pt 12pt` padding, no harsh outline) with subtle error icon, selectable error text in `semantic.danger`, and assertive screen-reader announcement.
 
 5. **Clean Action Footer**:
-   - **Left — Quiet Destination Selector**: Small muted folder icon + clean editable/middle-truncated path (`~/Downloads`, commits on `Enter`/blur via `set_output_dir()`) + subtle borderless **`Change…`** (or `Browse…`) button (`Cmd+O` / `Ctrl+O`). Not enclosed in a heavy bordered capsule.
+   - **Left — Quiet Destination Selector**: Small muted folder icon + clean editable/middle-truncated path (`~/Downloads`, commits on `Enter`/blur via `set_output_dir()`; on Linux, switching to another window keeps a half-typed path as a draft) + subtle borderless **`Change…`** (or `Browse…`) button (`Cmd+O` / `Ctrl+O`). Not enclosed in a heavy bordered capsule.
    - **Right — Single Matte Primary CTA Button**:
      - `38–40pt` height, `9pt` radius, `18pt` horizontal padding, solid `cta.bg` fill with `cta.fg` semibold label (**no gradient, no glow shadow**).
      - Exact dynamic labels preserved:
@@ -221,7 +221,7 @@ Starts **collapsed (`false`)** by default so the app launches clean and focused.
 
 1. **Header (`20pt` horizontal padding)**:
    - `"Downloads"` (`14pt` Semibold, `text.primary`) on the left.
-   - Quiet borderless **`Clear`** action or menu (`Clear Done` / `Clear History`) on the right (visible only when clearable items exist).
+   - Quiet borderless **`Clear`** action or menu (`Clear Done` / `Clear History`) on the right (visible only when clearable items exist). On Linux, **Clear** on the History tab removes everything it lists: finished session jobs and saved history.
 2. **Minimal Filter Tabs**:
    - Three clean horizontal text tabs: **`All`** · **`Active`** · **`History`** (with quiet inline counts, e.g., `All 5`, `Active 1`, `History 4`).
    - Active tab uses `text.primary` Semibold with a crisp `2px` bottom underline (or ultra-subtle `surface.hover` fill) — **no outer boxed container, no colored dots**.
@@ -242,6 +242,8 @@ Starts **collapsed (`false`)** by default so the app launches clean and focused.
    - Centered muted copy (`"No downloads yet"`, `"No active downloads"`, `"No history yet"`) in `text.tertiary` — calm and uncluttered.
 
 ### 3.6 Settings / Preferences Window
+On Linux, a change that can't be saved puts its control back to the saved value and shows the reason at the top of Preferences.
+
 Clean native grouped preferences across two tabs/pages (no heavy visual chrome):
 
 1. **General**:
@@ -353,7 +355,7 @@ Every foreground/background pair meets **WCAG AA (`>= 4.5:1` text, `>= 3:1` cont
 ### 5.3 Linux (`apps/linux/` — Pure GTK4 >= 4.14 DE-Adaptive, Rust + Blueprint `.blp`)
 - **Strict Version Guardrail (Ubuntu 24.04 / CI Compatibility)**:
   - `Cargo.toml` pins `gtk4` (`v4_14`) with **zero Libadwaita dependency** (see [ADR-0002](../decisions/0002-pure-gtk4-de-adaptive-linux-ui.md)).
-  - **DO NOT use GTK 4.16+ CSS** (`color-mix()`, CSS `--custom-properties`, `@media (prefers-color-scheme: ...)`). On GTK 4.20+, `AppearanceMonitor` probes `gtk-interface-color-scheme` dynamically at runtime (falling back to `gtk-application-prefer-dark-theme` on GTK 4.14).
+  - **DO NOT use GTK 4.16+ CSS** (`color-mix()`, CSS `--custom-properties`, `@media (prefers-color-scheme: ...)`). On GTK 4.20+, `AppearanceMonitor` sets `gtk-interface-color-scheme` to the effective `dark` or `light` (never `default`, which GTK's stock theme renders light), and uses `gtk-application-prefer-dark-theme` on GTK 4.14.
   - Use strictly pure GTK 4.14 primitives: `Gtk.ApplicationWindow` (`default-width: 720; default-height: 600; width-request: 540;`), DE-adaptive `Gtk.HeaderBar` (attached via `window.set_titlebar` on GNOME CSD; kept inline as a slim `.ssd-toolbar` with `show-title-buttons: false` on KDE Plasma / XFCE / Cinnamon / Tiling WMs so KWin/Xfwm/Muffin draws a real native SSD titlebar), responsive `Gtk.Overlay` + `Gtk.Revealer` inline (`>= 820px`) / overlay (`< 820px`) Downloads sidebar driven by `GdkSurface::layout`, custom pure-GTK4 `ClampBin` (`660px` max width), `Gtk.Overlay` transient toast pill, linked `Gtk.ToggleButton` groups, `Gtk.CheckButton`, `Gtk.Revealer`, `Gtk.ProgressBar`, `Gtk.Spinner`, `Gtk.DropTarget`, `Gtk.Expander`, `Gtk.DropDown`, `Gtk.Switch`, `Gtk.SpinButton`, and a transient `Gtk.Window` Preferences window.
 - **Minimal Flat DE-Adaptive CSS (`resources/style.css`)**:
   - Sync `.de-gnome`/`.de-kde`/`.de-traditional`/`.de-tiling`/`.de-other`, `.theme-dark`/`.theme-light`, `.theme-follows-system`, `.high-contrast`, and `.reduced-motion` classes via `AppearanceMonitor` (`org.freedesktop.portal.Settings` `org.freedesktop.appearance` + `gtk::Settings`).
@@ -361,7 +363,6 @@ Every foreground/background pair meets **WCAG AA (`>= 4.5:1` text, `>= 3:1` cont
   - On non-GNOME desktops when matching OS appearance (`.theme-follows-system`), inherit native GTK4 theme surfaces (`@theme_bg_color`, `@theme_base_color`, `@theme_fg_color`, `@borders` — e.g., Breeze-GTK on KDE Plasma) alongside DE-appropriate corner radii; when forcing the opposite Light/Dark mode, fall back cleanly to Dabbler's self-contained WCAG AA palette.
   - Keep `4px` flat solid `status_progress_bar` and `2px` flat row progress hairline; keep restrained `Gtk.TextTag` error/warning tinting only inside `log_text_view`.
 - **Compatibility Guardrails**:
-  - **Preserve all 10 `tests/gtk_smoke.rs` widget IDs**: `main_window`, `toast_overlay`, `url_entry`, `advanced_cookies_expander`, `status_progress_bar`, `activity_log_expander`, `preferences_dialog`, `pref_update_ytdlp_btn`, `queue_row`, `row_reveal_btn`.
   - Keep existing `state::model` & `state::desktop` unit tests passing (`cargo test -p universal-downloader-linux --no-default-features`): keep `ToolChipView.label` test-compatible while hiding the header button on `Ready`/`Checking` (`show_tool_status_in_header()`, showing only on `Updating` or `Degraded`/`Missing`, and never showing a `"YouTube & Instagram"` header subtitle). Use authentic `16×16` monochrome symbolic SVGs (`ud-instagram-symbolic.svg` rounded-square camera + centered lens + top-right dot, paired with `ud-youtube-symbolic.svg`) registered in `resources.gresource.xml`.
 
 ---
