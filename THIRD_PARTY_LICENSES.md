@@ -34,14 +34,15 @@ Dabbler invokes sidecar binaries strictly as **separate standalone subprocesses*
 - **Project**: <https://ffmpeg.org>
 - **Role**: Stream muxing (`bestvideo + bestaudio` -> MP4) and MP3 audio extraction (`192 kbps`).
 - **Windows & Linux Builds**:
-  - **Source**: [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds) (`lgpl` static build variant by default in `scripts/fetch-sidecars.py --ffmpeg-license lgpl`).
-  - **License**: **GNU Lesser General Public License v3.0 or later (LGPL-3.0-or-later)**. BtbN's `lgpl` variant is configured with `--enable-version3` (`variants/defaults-lgpl.sh`, shipping `COPYING.LGPLv3` as the archive's `LICENSE.txt`), so it is LGPL v3, not v2.1. With `--ffmpeg-license gpl` the build is GPL-3.0-or-later.
-  - **Known gap (exact corresponding source)**: `scripts/fetch-sidecars.py` downloads the moving `ffmpeg-master-latest-*` asset from the `latest` release tag, so the shipped binary's exact source revision is not pinned or recorded by Dabbler (it is visible only in the `ffmpeg -version` string, e.g. `N-<n>-g<commit>`). Recommended: pin a dated BtbN autobuild tag (e.g. `autobuild-YYYY-MM-DD-HH-MM`) with its SHA-256, and attach or mirror the matching FFmpeg source and BtbN build scripts with each Dabbler release, because BtbN prunes old autobuilds.
+  - **Source**: [FFmpeg-Builds](https://github.com/FFmpeg-Builds/FFmpeg-Builds) (formerly `BtbN/FFmpeg-Builds`) (`lgpl` static build variant by default in `scripts/fetch-sidecars.py --ffmpeg-license lgpl`).
+  - **License**: **GNU Lesser General Public License v3.0 or later (LGPL-3.0-or-later)**. The `lgpl` variant is configured with `--enable-version3` (`variants/defaults-lgpl.sh`, shipping `COPYING.LGPLv3` as the archive's `LICENSE.txt`), so it is LGPL v3, not v2.1. With `--ffmpeg-license gpl` the build is GPL-3.0-or-later.
+  - **Exact version**: `N-129410-g7deb6639f9` (FFmpeg commit `7deb6639f9`) from release `autobuild-2026-11-30-12-45`, pinned with its SHA-256 in `scripts/fetch-sidecars.py`.
+  - **Known gap (corresponding source)**: Dabbler does not yet attach or mirror the matching FFmpeg source and build scripts with each release. Upstream keeps this build for two years.
 - **macOS Builds**:
   - **Source**: [eugeneware/ffmpeg-static](https://github.com/eugeneware/ffmpeg-static) release `b6.1.1` (`ffmpeg-darwin-arm64`, `ffprobe-darwin-arm64`, `ffmpeg-darwin-x64`, `ffprobe-darwin-x64`).
   - **License**: **GNU General Public License (GPL) v3.0** (matching upstream `darwin-*.LICENSE` distributed with `ffmpeg-static`).
 - **Source Code & Compliance Notice**:
-  - Complete corresponding source code, configure flags, and build scripts for FFmpeg builds are publicly available from <https://ffmpeg.org/download.html>, <https://github.com/BtbN/FFmpeg-Builds>, and <https://github.com/eugeneware/ffmpeg-static> (release `b6.1.1`).
+  - Complete corresponding source code, configure flags, and build scripts for FFmpeg builds are publicly available from <https://ffmpeg.org/download.html>, <https://github.com/FFmpeg-Builds/FFmpeg-Builds>, and <https://github.com/eugeneware/ffmpeg-static> (release `b6.1.1`).
   - Because `ffmpeg` and `ffprobe` are executed strictly as independent external executables over OS process boundaries, Dabbler's own source code remains MIT-licensed while shipped FFmpeg executables remain governed by their respective LGPL/GPL licenses.
 
 ### Deno
