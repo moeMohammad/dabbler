@@ -140,12 +140,16 @@ pub fn present_preferences_dialog(
     let syncing = Rc::new(Cell::new(false));
 
     {
-        let dialog_ref = dialog.clone();
+        // The button belongs to the dialog, so a strong reference would keep a closed dialog alive.
+        let dialog_weak = dialog.downgrade();
         let store = Rc::clone(&store);
         browse_folder_btn.connect_clicked(move |_| {
+            let Some(dialog) = dialog_weak.upgrade() else {
+                return;
+            };
             let current = store.snapshot().settings.output_dir;
             let store = Rc::clone(&store);
-            pick_output_folder(&dialog_ref, &current, move |path| {
+            pick_output_folder(&dialog, &current, move |path| {
                 store.commit_output_dir(path.to_string_lossy().into_owned());
             });
         });

@@ -294,6 +294,12 @@ fn verify_live_window_controller_interactions() {
     );
     verify_preferences_accessibility(dialog.upcast_ref());
     verify_failed_preference_save(&dialog, &store, &cfg_dir);
+    dialog.close();
+    let dialog_weak = dialog.downgrade();
+    drop(dialog);
+    wait_until("closed Preferences freed", || {
+        dialog_weak.upgrade().is_none()
+    });
 
     // Drain any pending main-context callbacks briefly, then shut down cleanly.
     let ctx = glib::MainContext::default();
