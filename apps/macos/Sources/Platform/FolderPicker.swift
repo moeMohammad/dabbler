@@ -32,7 +32,6 @@ enum FolderPicker {
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
         panel.allowedContentTypes = [.plainText]
-        panel.allowsOtherFileTypes = true
 
         if let initialPath, !initialPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             let expanded = (initialPath as NSString).expandingTildeInPath

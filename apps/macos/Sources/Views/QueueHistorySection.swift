@@ -3,7 +3,6 @@ import SwiftUI
 
 struct QueueHistorySection: View {
     @Bindable var store: DownloaderStore
-    var isSidebarMode: Bool = false
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
@@ -30,19 +29,16 @@ struct QueueHistorySection: View {
 
             if visibleCount == 0 {
                 emptyState(palette: palette)
-                    .frame(maxWidth: .infinity, maxHeight: isSidebarMode ? .infinity : nil)
-            } else if isSidebarMode {
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
                 ScrollView {
                     rowStack(sessionJobs: sessionJobs, historyEntries: historyEntries, palette: palette)
                         .padding(.vertical, 6)
                 }
                 .frame(maxHeight: .infinity)
-            } else {
-                rowStack(sessionJobs: sessionJobs, historyEntries: historyEntries, palette: palette)
-                    .padding(.vertical, 6)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: isSidebarMode ? .infinity : nil, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     // MARK: - Header & Minimal Underline Tabs

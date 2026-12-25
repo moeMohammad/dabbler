@@ -130,22 +130,10 @@ struct StudioPalette: Sendable {
             : Color(red: 0.082, green: 0.502, blue: 0.239) // #15803D
     }
 
-    var successBg: Color {
-        isDark
-            ? Color(red: 0.290, green: 0.871, blue: 0.502).opacity(0.10)
-            : Color(red: 0.941, green: 0.992, blue: 0.957) // #F0FDF4
-    }
-
     var warning: Color {
         isDark
             ? Color(red: 0.984, green: 0.749, blue: 0.141) // #FBBF24
             : Color(red: 0.706, green: 0.325, blue: 0.035) // #B45309
-    }
-
-    var warningBg: Color {
-        isDark
-            ? Color(red: 0.984, green: 0.749, blue: 0.141).opacity(0.10)
-            : Color(red: 1.000, green: 0.984, blue: 0.922) // #FFFBEB
     }
 
     var danger: Color {
@@ -251,14 +239,13 @@ struct QuietTextButtonStyle: ButtonStyle {
 
 struct QuietIconButtonStyle: ButtonStyle {
     let palette: StudioPalette
-    var tint: Color?
     var size: CGFloat = 26
     @State private var isHovered = false
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 12.5, weight: .regular))
-            .foregroundStyle(tint ?? (isHovered ? palette.textPrimary : palette.textTertiary))
+            .foregroundStyle(isHovered ? palette.textPrimary : palette.textTertiary)
             .frame(width: size, height: size)
             .background(
                 RoundedRectangle(cornerRadius: 6, style: .continuous)

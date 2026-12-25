@@ -74,7 +74,7 @@ struct ContentView: View {
                         .frame(width: 1)
                         .ignoresSafeArea(edges: .bottom)
 
-                    QueueHistorySection(store: store, isSidebarMode: true)
+                    QueueHistorySection(store: store)
                         .frame(width: sidebarWidth)
                         .frame(maxHeight: .infinity, alignment: .top)
                         .background(palette.surfaceSidebar)
@@ -109,7 +109,7 @@ struct ContentView: View {
                         .fill(palette.borderHairline)
                         .frame(width: 1)
 
-                    QueueHistorySection(store: store, isSidebarMode: true)
+                    QueueHistorySection(store: store)
                         .frame(width: drawerWidth)
                         .frame(maxHeight: .infinity, alignment: .top)
                         .background(palette.surfaceSidebar)

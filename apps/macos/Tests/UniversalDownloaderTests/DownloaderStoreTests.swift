@@ -9,17 +9,10 @@ final class MockDownloaderClient: DownloaderCore.DownloaderClientProtocol, @unch
     var jobs: [JobSnapshot] = []
     var history: [HistoryEntryDto] = []
 
-    var detectedTargets: [String: DownloadTarget] = [:]
     var enqueueRequests: [DownloadRequestDto] = []
     var enqueueResult: Result<JobSnapshot, FfiError>?
-    var cancelledJobIds: [String] = []
     var retriedJobIds: [String] = []
-    var removedJobIds: [String] = []
-    var refreshSidecarsCalls = 0
-    var triggerUpdateCalls = 0
-    var triggerUpdateError: FfiError?
     var shutdownCalls = 0
-    var setOutputDirError: FfiError?
 
     // App self-update
     var appVersion = "1.2.0"
@@ -63,9 +56,7 @@ final class MockDownloaderClient: DownloaderCore.DownloaderClientProtocol, @unch
         )
     }
 
-    func cancelJob(jobId: String) throws {
-        cancelledJobIds.append(jobId)
-    }
+    func cancelJob(jobId: String) throws {}
 
     func checkForAppUpdate(userInitiated: Bool) {
         checkForAppUpdateCalls.append(userInitiated)
@@ -116,9 +107,6 @@ final class MockDownloaderClient: DownloaderCore.DownloaderClientProtocol, @unch
     }
 
     func detectTarget(url: String) -> DownloadTarget? {
-        if let mapped = detectedTargets[url] {
-            return mapped
-        }
         if url.contains("instagram.com") {
             return .instagram
         }
@@ -164,12 +152,9 @@ final class MockDownloaderClient: DownloaderCore.DownloaderClientProtocol, @unch
         jobs
     }
 
-    func refreshSidecars() {
-        refreshSidecarsCalls += 1
-    }
+    func refreshSidecars() {}
 
     func removeJob(jobId: String) throws {
-        removedJobIds.append(jobId)
         jobs.removeAll { $0.id == jobId }
     }
 
@@ -179,9 +164,6 @@ final class MockDownloaderClient: DownloaderCore.DownloaderClientProtocol, @unch
     }
 
     func setOutputDir(outputDir: String) throws -> String {
-        if let setOutputDirError {
-            throw setOutputDirError
-        }
         settings.outputDir = outputDir
         return outputDir
     }
@@ -194,12 +176,7 @@ final class MockDownloaderClient: DownloaderCore.DownloaderClientProtocol, @unch
         browsers
     }
 
-    func triggerYtDlpUpdate() throws {
-        triggerUpdateCalls += 1
-        if let triggerUpdateError {
-            throw triggerUpdateError
-        }
-    }
+    func triggerYtDlpUpdate() throws {}
 
     func updateSettings(settings: AppSettingsDto) throws -> AppSettingsDto {
         self.settings = settings
@@ -210,7 +187,6 @@ final class MockDownloaderClient: DownloaderCore.DownloaderClientProtocol, @unch
 @MainActor
 final class SpyPlatformBridge: PlatformBridge {
     var clipboardText: String?
-    var pickedOutputDir: String?
     var pickedCookieFile: String?
 
     var lastDockUpdate: (percent: Double?, isActive: Bool)?
@@ -221,15 +197,14 @@ final class SpyPlatformBridge: PlatformBridge {
     var copiedStrings: [String] = []
     var appliedThemes: [ThemePreference] = []
     var announcements: [String] = []
-    var openedFDACount = 0
     var openedURLs: [URL] = []
     var infoAlerts: [(title: String, message: String)] = []
     var relaunchRequests: [String?] = []
 
-    func pickOutputDirectory(initialPath: String?) -> String? { pickedOutputDir }
+    func pickOutputDirectory(initialPath: String?) -> String? { nil }
     func pickCookieFile(initialPath: String?) -> String? { pickedCookieFile }
     func revealInFinder(paths: [String], fallbackDirectory: String) {}
-    func openFullDiskAccessSettings() { openedFDACount += 1 }
+    func openFullDiskAccessSettings() {}
     func updateDockProgress(percent: Double?, isActive: Bool) { lastDockUpdate = (percent, isActive) }
     func notifyDockCompletion() { dockCompletionBounceCount += 1 }
     func resetDockProgress() { dockResetCount += 1 }
@@ -303,7 +278,7 @@ final class DownloaderStoreTests: XCTestCase {
         let store = DownloaderStore(client: client, platform: spy)
 
         XCTAssertEqual(store.selectedTarget, .youTube)
-        store.pasteURLFromClipboard(focusField: true)
+        store.pasteURLFromClipboard()
 
         XCTAssertEqual(store.selectedTarget, .instagram)
         XCTAssertEqual(store.urlInput, "https://www.instagram.com/reel/abc123/")
@@ -446,11 +421,9 @@ final class DownloaderStoreTests: XCTestCase {
         XCTAssertEqual(spy.lastDockUpdate?.isActive, true)
         XCTAssertEqual(spy.lastDockUpdate?.percent ?? -1, 64.2, accuracy: 0.05)
 
-        // 2. Log line appended & File committed
+        // 2. Log line appended
         store.handle(.jobLogAppended(jobId: "j1", line: "[download] 64.2%"))
-        store.handle(.fileCommitted(jobId: "j1", finalPath: "/Users/test/Downloads/video.mp4"))
         XCTAssertEqual(store.activityLogs, ["[download] 64.2%"])
-        XCTAssertEqual(store.statusCardJob?.outputFiles, ["/Users/test/Downloads/video.mp4"])
 
         // 3. Completed transition notifies Dock & NotificationCenter
         var completed = downloading
@@ -458,6 +431,7 @@ final class DownloaderStoreTests: XCTestCase {
         completed.percent = 100
         completed.outputFiles = ["/Users/test/Downloads/video.mp4"]
         store.handle(.jobUpdated(job: completed))
+        XCTAssertEqual(store.statusCardJob?.outputFiles, ["/Users/test/Downloads/video.mp4"])
         XCTAssertEqual(spy.dockCompletionBounceCount, 1)
         XCTAssertEqual(spy.completionNotifications.count, 1)
         XCTAssertEqual(spy.lastDockUpdate?.isActive, false)
@@ -480,53 +454,10 @@ final class DownloaderStoreTests: XCTestCase {
         XCTAssertTrue(store.isUpdatingYtDlp)
         XCTAssertEqual(store.sidecarStatus.health, .updating)
 
-        // 6. Shutdown is idempotent and resets Dock
-        store.shutdown()
+        // 6. Shutdown resets Dock
         store.shutdown()
         XCTAssertEqual(client.shutdownCalls, 1)
         XCTAssertEqual(spy.dockResetCount, 1)
-    }
-
-    func testHistoryReloadDeduplicatesSessionJobs() {
-        let client = MockDownloaderClient()
-        let store = DownloaderStore(client: client, platform: SpyPlatformBridge())
-
-        let sessionJob = JobSnapshot.stub(id: "same-id", state: .completed)
-        store.handle(.jobUpdated(job: sessionJob))
-
-        client.history = [
-            HistoryEntryDto(
-                id: "same-id",
-                target: .youTube,
-                url: sessionJob.url,
-                title: "Session Video",
-                formatSummary: "MP4 1080p",
-                outputDir: "/Users/test/Downloads",
-                outputFiles: ["/Users/test/Downloads/a.mp4"],
-                state: .completed,
-                errorMessage: nil,
-                usedCookies: false,
-                createdAtMs: 1,
-                finishedAtMs: 2
-            ),
-            HistoryEntryDto(
-                id: "older-id",
-                target: .instagram,
-                url: "https://instagram.com/reel/xyz/",
-                title: "Older Reel",
-                formatSummary: "Instagram",
-                outputDir: "/Users/test/Downloads",
-                outputFiles: ["/Users/test/Downloads/b.mp4"],
-                state: .completed,
-                errorMessage: nil,
-                usedCookies: true,
-                createdAtMs: 1,
-                finishedAtMs: 2
-            ),
-        ]
-
-        store.handle(.historyChanged)
-        XCTAssertEqual(store.recentHistoryEntries.map(\.id), ["older-id"])
     }
 
     func testCycleThemePersistsAndAppliesAppearance() {
@@ -538,37 +469,15 @@ final class DownloaderStoreTests: XCTestCase {
         store.cycleTheme()
         XCTAssertEqual(store.settings.theme, .light)
         XCTAssertEqual(client.settings.theme, .light)
-        XCTAssertEqual(store.preferredColorScheme, .light)
 
         store.cycleTheme()
         XCTAssertEqual(store.settings.theme, .dark)
-        XCTAssertEqual(store.preferredColorScheme, .dark)
 
         store.cycleTheme()
         XCTAssertEqual(store.settings.theme, .system)
-        XCTAssertNil(store.preferredColorScheme)
-        XCTAssertEqual(spy.appliedThemes, [.system, .light, .dark, .system])
-    }
-
-    func testSwitchLightDirectlyToSystemAndReapplyAppearance() {
-        let client = MockDownloaderClient()
-        let spy = SpyPlatformBridge()
-        let store = DownloaderStore(client: client, platform: spy)
-
-        var lightSettings = store.settings
-        lightSettings.theme = .light
-        store.updateSettings(lightSettings)
-        XCTAssertEqual(store.settings.theme, .light)
-        XCTAssertEqual(store.preferredColorScheme, .light)
-
-        var systemSettings = store.settings
-        systemSettings.theme = .system
-        store.updateSettings(systemSettings)
-        XCTAssertEqual(store.settings.theme, .system)
-        XCTAssertNil(store.preferredColorScheme)
 
         store.reapplyAppearance()
-        XCTAssertEqual(spy.appliedThemes, [.system, .light, .system, .system])
+        XCTAssertEqual(spy.appliedThemes, [.system, .light, .dark, .system, .system])
     }
 
     func testCoreEventBridgeBuffersPreAttachAndDeliversOnMainActor() async {
@@ -818,12 +727,6 @@ final class DownloaderStoreTests: XCTestCase {
         XCTAssertEqual(store.statusPillLabel, "Idle")
         XCTAssertEqual(store.statusMetaLineText, "Saving to /Users/test/Downloads")
 
-        // Quiet header status labels vs full chip labels
-        XCTAssertEqual(SidecarHealth.ready.quietHeaderLabel, "Ready")
-        XCTAssertEqual(SidecarHealth.checking.quietHeaderLabel, "Checking")
-        XCTAssertEqual(SidecarHealth.updating.quietHeaderLabel, "Updating…")
-        XCTAssertEqual(SidecarHealth.degraded.quietHeaderLabel, "Tools Issue")
-        XCTAssertEqual(SidecarHealth.missing.quietHeaderLabel, "Tools Issue")
         XCTAssertEqual(SidecarHealth.ready.chipLabel, "Tools: Ready")
 
         // Active & terminal row status summaries

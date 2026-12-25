@@ -20,7 +20,6 @@ struct UniversalDownloaderApp: App {
                 .frame(minWidth: 540, minHeight: 560)
                 .onAppear {
                     appDelegate.bind(store: store)
-                    store.reapplyAppearance()
                     // Idempotent: first check after ~8 s, then every 12 h (docs/specs/APP_UPDATES.md §4).
                     store.startAutomaticAppUpdateChecks()
                 }

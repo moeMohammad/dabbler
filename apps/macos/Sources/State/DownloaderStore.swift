@@ -2,7 +2,6 @@ import AppKit
 import DownloaderCore
 import Foundation
 import Observation
-import SwiftUI
 
 /// Abstraction over macOS AppKit / OS side effects so `DownloaderStore` stays 100% unit-testable.
 @MainActor
@@ -154,13 +153,9 @@ final class DownloaderStore {
 
     private let client: CoreDownloaderClient
     private let platform: PlatformBridge
-    private let eventBridge: CoreEventBridge?
 
-    private var previousJobStates: [String: JobState] = [:]
     private var featuredJobId: String?
     private var toastDismissTask: Task<Void, Never>?
-    private var hasShutDown = false
-    private var hasStartedAutomaticAppUpdateChecks = false
     /// Set by the app menu's "Check for Updates…" so an `UpToDate` / `Failed` result gets an alert.
     private var isAwaitingMenuUpdateCheckResult = false
 
@@ -220,7 +215,6 @@ final class DownloaderStore {
     ) {
         self.client = client
         self.platform = platform
-        self.eventBridge = eventBridge
         self.startupError = startupError
 
         let loadedSettings = client.getSettings()
@@ -246,9 +240,6 @@ final class DownloaderStore {
         self.selectedAlternateBrowser = nonFirefoxBrowsers.first(where: \.detected)?.kind
             ?? nonFirefoxBrowsers.first?.kind
 
-        for job in loadedJobs {
-            self.previousJobStates[job.id] = job.state
-        }
         self.featuredJobId = loadedJobs.first(where: { $0.state.isActive })?.id ?? loadedJobs.last?.id
 
         eventBridge?.attach(store: self)
@@ -288,10 +279,6 @@ final class DownloaderStore {
     }
 
     // MARK: - Computed Properties
-
-    var preferredColorScheme: ColorScheme? {
-        settings.theme.colorScheme
-    }
 
     var alternateBrowsers: [BrowserInfo] {
         supportedBrowsers.filter { $0.kind != .firefox }
@@ -372,20 +359,8 @@ final class DownloaderStore {
         activeAndQueuedJobs.count
     }
 
-    var activeQueueCount: Int {
-        activeAndQueuedCount
-    }
-
     var showClosedSidebarActiveBadge: Bool {
         !isDownloadsSidebarOpen && activeAndQueuedCount > 0
-    }
-
-    var historyQueueCount: Int {
-        finishedSessionJobs.count + recentHistoryEntries.count
-    }
-
-    var totalQueueAndHistoryCount: Int {
-        activeQueueCount + historyQueueCount
     }
 
     var filteredSessionJobs: [JobSnapshot] {
@@ -411,11 +386,11 @@ final class DownloaderStore {
     func count(for filter: QueueFilter) -> Int {
         switch filter {
         case .all:
-            return totalQueueAndHistoryCount
+            return activeAndQueuedCount + finishedSessionJobs.count + recentHistoryEntries.count
         case .active:
-            return activeQueueCount
+            return activeAndQueuedCount
         case .history:
-            return historyQueueCount
+            return finishedSessionJobs.count + recentHistoryEntries.count
         }
     }
 
@@ -559,10 +534,8 @@ final class DownloaderStore {
         }
     }
 
-    func pasteURLFromClipboard(focusField: Bool = false) {
-        if focusField {
-            requestURLFocus()
-        }
+    func pasteURLFromClipboard() {
+        requestURLFocus()
         guard let raw = platform.readClipboardString()?.trimmingCharacters(in: .whitespacesAndNewlines),
               !raw.isEmpty else {
             showToast("Clipboard is empty")
@@ -604,10 +577,6 @@ final class DownloaderStore {
             break
         case .otherBrowser:
             useFirefoxCookies = false
-            if selectedAlternateBrowser == nil {
-                selectedAlternateBrowser = alternateBrowsers.first(where: \.detected)?.kind
-                    ?? alternateBrowsers.first?.kind
-            }
         case .cookieFile:
             useFirefoxCookies = false
         }
@@ -616,23 +585,15 @@ final class DownloaderStore {
     func selectAlternateBrowser(_ browser: BrowserKind?) {
         inlineError = nil
         selectedAlternateBrowser = browser
-        if browser != nil {
-            useFirefoxCookies = false
-            advancedCookieMode = .otherBrowser
-        } else if advancedCookieMode == .otherBrowser {
-            advancedCookieMode = .none
-        }
+        useFirefoxCookies = false
+        advancedCookieMode = .otherBrowser
     }
 
     func setCookieFilePath(_ path: String) {
         inlineError = nil
         cookieFilePath = path
-        if !path.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            useFirefoxCookies = false
-            advancedCookieMode = .cookieFile
-        } else if advancedCookieMode == .cookieFile {
-            advancedCookieMode = .none
-        }
+        useFirefoxCookies = false
+        advancedCookieMode = .cookieFile
     }
 
     func chooseCookieFile() {
@@ -827,7 +788,6 @@ final class DownloaderStore {
         do {
             try client.removeJob(jobId: jobId)
             jobs.removeAll { $0.id == jobId }
-            previousJobStates.removeValue(forKey: jobId)
             if featuredJobId == jobId {
                 featuredJobId = jobs.last?.id
             }
@@ -930,23 +890,19 @@ final class DownloaderStore {
 
     // MARK: - App Self-Update Actions
 
-    /// Call once after the main window is shown; idempotent here and in the core.
+    /// Call once after the main window is shown; the core ignores repeated calls.
     func startAutomaticAppUpdateChecks() {
-        guard !hasStartedAutomaticAppUpdateChecks else { return }
-        hasStartedAutomaticAppUpdateChecks = true
         client.startAutomaticAppUpdateChecks()
     }
 
     /// `reportResultInAlert` is used by the app menu: an `UpToDate` / `Failed` result shows an alert.
-    func checkForAppUpdates(userInitiated: Bool = true, reportResultInAlert: Bool = false) {
+    func checkForAppUpdates(reportResultInAlert: Bool = false) {
         guard canCheckForAppUpdates else { return }
         appUpdateActionError = nil
-        if userInitiated {
-            // An explicit check re-surfaces a banner the user closed earlier this session.
-            dismissedAppUpdateVersion = nil
-        }
+        // An explicit check re-surfaces a banner the user closed earlier this session.
+        dismissedAppUpdateVersion = nil
         isAwaitingMenuUpdateCheckResult = reportResultInAlert
-        client.checkForAppUpdate(userInitiated: userInitiated)
+        client.checkForAppUpdate(userInitiated: true)
     }
 
     func downloadAppUpdate() {
@@ -1070,7 +1026,7 @@ final class DownloaderStore {
     func handle(_ event: DownloaderEvent) {
         switch event {
         case let .jobUpdated(job):
-            let previousState = previousJobStates[job.id]
+            let previousState = jobs.first(where: { $0.id == job.id })?.state
             upsertJob(job)
             if job.state.isActive || featuredJobId == nil || featuredJobId == job.id {
                 featuredJobId = job.id
@@ -1087,19 +1043,12 @@ final class DownloaderStore {
             }
             jobs[index] = updated
 
-        case let .fileCommitted(jobId, finalPath):
-            guard let index = jobs.firstIndex(where: { $0.id == jobId }) else { return }
-            var updated = jobs[index]
-            if !updated.outputFiles.contains(finalPath) {
-                updated.outputFiles.append(finalPath)
-            }
-            jobs[index] = updated
+        case .fileCommitted:
+            // The core follows this with a `jobUpdated` whose `outputFiles` has the new path.
+            break
 
         case let .queueChanged(updatedJobs):
             jobs = updatedJobs
-            for job in updatedJobs {
-                previousJobStates[job.id] = job.state
-            }
             if let active = updatedJobs.first(where: { $0.state.isActive }) {
                 featuredJobId = active.id
             } else if let featuredJobId, !updatedJobs.contains(where: { $0.id == featuredJobId }) {
@@ -1126,8 +1075,6 @@ final class DownloaderStore {
     // MARK: - Lifecycle
 
     func shutdown() {
-        guard !hasShutDown else { return }
-        hasShutDown = true
         toastDismissTask?.cancel()
         platform.resetDockProgress()
         client.shutdown()
@@ -1166,7 +1113,6 @@ final class DownloaderStore {
     }
 
     private func upsertJob(_ snapshot: JobSnapshot) {
-        previousJobStates[snapshot.id] = snapshot.state
         if let index = jobs.firstIndex(where: { $0.id == snapshot.id }) {
             jobs[index] = snapshot
         } else {

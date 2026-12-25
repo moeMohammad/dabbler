@@ -34,7 +34,6 @@ final class AppUpdateStoreTests: XCTestCase {
         XCTAssertFalse(store.isAppUpdateBannerVisible)
 
         store.startAutomaticAppUpdateChecks()
-        store.startAutomaticAppUpdateChecks()
         XCTAssertEqual(client.startAutomaticAppUpdateChecksCalls, 1)
     }
 
@@ -124,7 +123,7 @@ final class AppUpdateStoreTests: XCTestCase {
         // Dismiss again, then an explicit user check clears the dismissal.
         store.dismissAppUpdateBanner()
         XCTAssertFalse(store.isAppUpdateBannerVisible)
-        store.checkForAppUpdates(userInitiated: true)
+        store.checkForAppUpdates()
         XCTAssertEqual(client.checkForAppUpdateCalls, [true])
         XCTAssertNil(store.dismissedAppUpdateVersion)
         XCTAssertTrue(store.isAppUpdateBannerVisible)
@@ -206,7 +205,7 @@ final class AppUpdateStoreTests: XCTestCase {
         let store = DownloaderStore(client: client, platform: spy)
 
         // Up to date -> alert.
-        store.checkForAppUpdates(userInitiated: true, reportResultInAlert: true)
+        store.checkForAppUpdates(reportResultInAlert: true)
         store.handle(.appUpdateStateChanged(state: .checking))
         XCTAssertTrue(spy.infoAlerts.isEmpty)
         store.handle(.appUpdateStateChanged(state: .upToDate(currentVersion: "1.2.0")))
@@ -214,14 +213,14 @@ final class AppUpdateStoreTests: XCTestCase {
         XCTAssertEqual(spy.infoAlerts.last?.message, "Dabbler 1.2.0 is the latest version.")
 
         // Failed check -> alert with the core's message.
-        store.checkForAppUpdates(userInitiated: true, reportResultInAlert: true)
+        store.checkForAppUpdates(reportResultInAlert: true)
         store.handle(.appUpdateStateChanged(state: .checking))
         store.handle(.appUpdateStateChanged(state: .failed(message: "GitHub rate limit reached.", info: nil)))
         XCTAssertEqual(spy.infoAlerts.count, 2)
         XCTAssertEqual(spy.infoAlerts.last?.message, "GitHub rate limit reached.")
 
         // Available -> banner only, no alert.
-        store.checkForAppUpdates(userInitiated: true, reportResultInAlert: true)
+        store.checkForAppUpdates(reportResultInAlert: true)
         store.handle(.appUpdateStateChanged(state: .checking))
         store.handle(.appUpdateStateChanged(state: .available(info: AppUpdateInfo.stub())))
         XCTAssertEqual(spy.infoAlerts.count, 2)
@@ -229,7 +228,7 @@ final class AppUpdateStoreTests: XCTestCase {
 
         // Settings-initiated check never alerts.
         store.handle(.appUpdateStateChanged(state: .idle))
-        store.checkForAppUpdates(userInitiated: true)
+        store.checkForAppUpdates()
         store.handle(.appUpdateStateChanged(state: .upToDate(currentVersion: "1.2.0")))
         XCTAssertEqual(spy.infoAlerts.count, 2)
 
@@ -247,23 +246,10 @@ final class AppUpdateStoreTests: XCTestCase {
         store.handle(.appUpdateStateChanged(state: .downloading(info: info, downloadedBytes: 1, totalBytes: 2)))
         XCTAssertFalse(store.canCheckForAppUpdates)
 
-        store.checkForAppUpdates(userInitiated: true)
+        store.checkForAppUpdates()
         XCTAssertTrue(client.checkForAppUpdateCalls.isEmpty)
 
         store.handle(.appUpdateStateChanged(state: .failed(message: "boom", info: info)))
         XCTAssertTrue(store.canCheckForAppUpdates)
-    }
-
-    func testAutoCheckToggleRoundTripsThroughSettings() {
-        let client = MockDownloaderClient()
-        let store = DownloaderStore(client: client, platform: SpyPlatformBridge())
-        XCTAssertTrue(store.settings.autoCheckAppUpdates)
-
-        var updated = store.settings
-        updated.autoCheckAppUpdates = false
-        store.updateSettings(updated)
-
-        XCTAssertFalse(store.settings.autoCheckAppUpdates)
-        XCTAssertFalse(client.settings.autoCheckAppUpdates)
     }
 }

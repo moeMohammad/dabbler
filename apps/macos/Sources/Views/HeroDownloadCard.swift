@@ -120,7 +120,7 @@ struct HeroDownloadCard: View {
             }
 
             Button("Paste") {
-                store.pasteURLFromClipboard(focusField: true)
+                store.pasteURLFromClipboard()
             }
             .buttonStyle(QuietTextButtonStyle(palette: palette))
             .help("Paste URL from clipboard (⇧⌘V)")
