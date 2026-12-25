@@ -386,5 +386,6 @@ Every shortcut and accessibility guarantee remains intact across all 3 platforms
 ### Accessibility Baseline
 - Full keyboard-only navigation with crisp native focus rings across every control.
 - Explicit accessible names and tooltips on every icon-only button (`Clear`, `Reveal`, `Copy URL`, `Retry`, `Cancel`, `Remove`, `Theme`, `Settings`) and hidden visual form labels (`"Media URL"`, `"Format"`, `"Resolution"`, `"Output folder"`).
-- Live screen-reader announcements (`VoiceOver`, `Narrator`, `Orca`) for inline validation errors, download completion, and failures.
+- Segmented controls and filter tabs expose the current choice to assistive technology, not only by colour.
+- Live screen-reader announcements (`VoiceOver`, `Narrator`, `Orca`) for inline validation errors, download completion, and failures. On Windows, toasts announce completion and failure.
 - Strict respect for Reduced Motion (`accessibilityReduceMotion`, `UISettings.AnimationsEnabled`, `gtk-enable-animations`), High Contrast, and dynamic font scaling.

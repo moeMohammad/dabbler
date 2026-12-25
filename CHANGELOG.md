@@ -30,7 +30,13 @@ and the release workflow publishes that section as the GitHub release notes.
 - Linux: cookies from the Chromium snap, Ubuntu’s default Chromium, are found again.
 - macOS: clicking a finished or failed download in the sidebar now shows its details, error and log while other downloads are running.
 - macOS: after closing the “update is ready” banner, **Check for Updates** brings it back so you can still install the update.
-- macOS and Windows: **Use Firefox Cookies & Retry** stays available after you turn on Firefox cookies, as the hint asks. The plain **Retry** kept running without cookies.
+- **Use Firefox Cookies & Retry** stays available after you turn on Firefox cookies, as the hint asks. The plain **Retry** kept running without cookies.
+- Windows: **Use Firefox Cookies & Retry** keeps the failed download’s format and resolution instead of using whatever the form currently shows.
+- Windows: choosing cookies.txt without picking a file now shows an error instead of downloading without cookies.
+- Windows: clicking a download notification brings the running Dabbler window to the front instead of opening a second copy.
+- Windows: screen readers now say which source, format, resolution, cookie, appearance and filter option is selected.
+- Windows: Narrator now announces form errors and the automatic switch between YouTube and Instagram.
+- Windows: the installer no longer offers an “all users” option, which installed Dabbler into a single user’s private folder.
 - Linux: **Retry** and **Use Firefox Cookies & Retry** in the main window no longer crash the app.
 - **Check for yt-dlp updates automatically** now works. The setting was on by default but did nothing; Dabbler now updates yt-dlp in the background at most once a day, never during a download.
 - Updating yt-dlp on a slow connection no longer fails after two minutes.
