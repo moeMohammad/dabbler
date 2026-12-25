@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using Microsoft.UI;
+using Microsoft.UI.System;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using UniversalDownloader.Core.Abstractions;
@@ -32,6 +33,7 @@ public sealed partial class MainWindow : Window, IThemeService
 
     private readonly IntPtr _hwnd;
     private readonly AppWindow _appWindow;
+    private readonly ThemeSettings _themeSettings;
     private readonly MainViewModel _viewModel;
     private readonly string? _stressOutputDir;
     private readonly StressTestDownloaderClient? _stressClient;
@@ -47,6 +49,7 @@ public sealed partial class MainWindow : Window, IThemeService
         _hwnd = WindowNative.GetWindowHandle(this);
         var windowId = Win32Interop.GetWindowIdFromWindow(_hwnd);
         _appWindow = AppWindow.GetFromWindowId(windowId);
+        _themeSettings = ThemeSettings.CreateForWindowId(windowId);
 
         ConfigureWindowChrome();
 
@@ -95,6 +98,8 @@ public sealed partial class MainWindow : Window, IThemeService
         _viewModel.Initialize();
 
         RootGrid.ActualThemeChanged += (_, _) => UpdateTitleBarCaptionColors();
+        // Turning High Contrast on or off doesn't raise ActualThemeChanged.
+        _themeSettings.Changed += (_, _) => DispatcherQueue.TryEnqueue(UpdateTitleBarCaptionColors);
         RootGrid.Loaded += OnRootGridLoaded;
         Closed += OnWindowClosed;
     }
