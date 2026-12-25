@@ -271,6 +271,7 @@ fn verify_live_window_controller_interactions() {
     assert_eq!(appearance.state().is_dark, before_dark);
     verify_following_dark_system(&store, &appearance);
 
+    verify_reduced_motion(controller.window(), &store);
     verify_playlist_progress_widgets(controller.window(), &store);
     verify_retry_from_transfer_area(controller.window(), &store);
 
@@ -545,6 +546,26 @@ fn verify_retry_from_transfer_area(window: &gtk::ApplicationWindow, store: &Down
     assert!(store.snapshot().form_error.is_some());
 
     store.handle_event(DownloaderEvent::QueueChanged { jobs: Vec::new() });
+}
+
+/// Under Reduced Motion the form's rows and the update banner appear without sliding.
+fn verify_reduced_motion(window: &gtk::ApplicationWindow, store: &DownloaderStore) {
+    let root = window.upcast_ref::<gtk::Widget>();
+    let stage: gtk::Box = find(root, "left_stage").unwrap();
+    let banner = stage.first_child().and_downcast::<gtk::Revealer>().unwrap();
+    let revealers = [
+        find(root, "resolution_revealer").unwrap(),
+        find(root, "form_error_revealer").unwrap(),
+        banner,
+    ];
+    let settings = gtk::Settings::default().unwrap();
+    for (animations, duration) in [(false, 0), (true, 150)] {
+        settings.set_gtk_enable_animations(animations);
+        store.handle_event(DownloaderEvent::QueueChanged { jobs: Vec::new() });
+        for revealer in &revealers {
+            assert_eq!(revealer.transition_duration(), duration);
+        }
+    }
 }
 
 /// Playlist snapshots reach the transfer area and the Downloads row without replacing widgets.

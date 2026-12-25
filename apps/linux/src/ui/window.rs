@@ -367,13 +367,18 @@ impl MainWindowController {
         }
 
         // Wire sub-panel controllers from the shared Blueprint builder.
-        let hero = HeroCardController::new(&builder, &window, Rc::clone(&store));
+        let hero =
+            HeroCardController::new(&builder, &window, Rc::clone(&store), Rc::clone(&appearance));
         wire_advanced_cookies(&builder, &window, Rc::clone(&store));
         wire_status_card(&builder, &window, Rc::clone(&store), Rc::clone(&appearance));
         wire_queue_section(&builder, &window, Rc::clone(&store), Rc::clone(&appearance));
         let activity_log = ActivityLogController::new(&builder, Rc::clone(&store), &appearance);
         // Self-update banner above the capture area (docs/specs/APP_UPDATES.md §5).
-        left_stage.prepend(&build_update_banner(&window, Rc::clone(&store)));
+        left_stage.prepend(&build_update_banner(
+            &window,
+            Rc::clone(&store),
+            Rc::clone(&appearance),
+        ));
 
         // Drag-and-drop URL capture anywhere on the main window.
         install_url_drop_target(&window, Rc::clone(&store), Rc::clone(&hero));

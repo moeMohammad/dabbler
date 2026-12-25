@@ -10,9 +10,10 @@ use downloader_core::{DownloadTarget, VideoResolution, YouTubeMode};
 use gtk::prelude::*;
 use gtk::{
     accessible, gdk, gio, AccessibleAnnouncementPriority, Builder, Button, CheckButton, Entry,
-    EventControllerFocus, Label, Revealer, Settings, ToggleButton,
+    EventControllerFocus, Label, Revealer, ToggleButton,
 };
 
+use crate::platform::desktop::AppearanceMonitor;
 use crate::platform::file_dialogs::pick_output_folder;
 use crate::state::store::DownloaderStore;
 use crate::ui::{connect_segment, required};
@@ -28,6 +29,7 @@ impl HeroCardController {
         builder: &Builder,
         window: &gtk::ApplicationWindow,
         store: Rc<DownloaderStore>,
+        appearance: Rc<AppearanceMonitor>,
     ) -> Rc<Self> {
         let tab_youtube: ToggleButton = required(builder, "tab_youtube");
         let tab_instagram: ToggleButton = required(builder, "tab_instagram");
@@ -194,10 +196,11 @@ impl HeroCardController {
             }
             clear_url_btn.set_visible(!model.url_input.is_empty());
 
-            let animations_enabled = Settings::default()
-                .map(|s| s.is_gtk_enable_animations())
-                .unwrap_or(true);
-            let anim_ms = if animations_enabled { 150 } else { 0 };
+            let anim_ms = if appearance.state().reduced_motion {
+                0
+            } else {
+                150
+            };
 
             youtube_options_row.set_visible(model.show_youtube_format());
             resolution_revealer.set_transition_duration(anim_ms);
