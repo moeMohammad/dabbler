@@ -408,7 +408,7 @@ dependencies = [
 
 [[package]]
 name = "downloader-core"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "directories",
  "hex",
@@ -429,7 +429,7 @@ dependencies = [
 
 [[package]]
 name = "downloader-ffi"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "downloader-core",
  "serde_json",
@@ -2404,7 +2404,7 @@ dependencies = [
 
 [[package]]
 name = "universal-downloader-linux"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "async-channel",
  "downloader-core",

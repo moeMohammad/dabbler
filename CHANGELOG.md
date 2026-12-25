@@ -10,6 +10,8 @@ and the release workflow publishes that section as the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-25
+
 ### Changed
 - Windows and Linux: every build of Dabbler now contains the same, fixed FFmpeg version (30 November 2026) instead of whichever was newest that day.
 - Saving each file of a playlist is faster when the download folder already holds many files.
@@ -129,6 +131,7 @@ First public release.
 - Bundled `yt-dlp`, `ffmpeg`/`ffprobe` and `deno`, so nothing else needs to be installed; `yt-dlp` updates itself with checksum verification.
 - Download queue with cancellation, progress, history, and a collapsible Downloads sidebar.
 
-[Unreleased]: https://github.com/moeMohammad/dabbler/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/moeMohammad/dabbler/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/moeMohammad/dabbler/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/moeMohammad/dabbler/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/moeMohammad/dabbler/releases/tag/v0.1.0
