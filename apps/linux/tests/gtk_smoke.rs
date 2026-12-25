@@ -11,8 +11,8 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use downloader_core::{
-    DownloadTarget, DownloaderEvent, DownloaderService, JobSnapshot, JobState, VideoResolution,
-    YouTubeMode,
+    DownloadTarget, DownloaderEvent, DownloaderService, JobSnapshot, JobState, ThemePreference,
+    VideoResolution, YouTubeMode,
 };
 use gtk::prelude::*;
 use gtk::{gio, glib, Application, Builder, CssProvider};
@@ -266,6 +266,7 @@ fn verify_live_window_controller_interactions() {
     assert_ne!(appearance.state().is_dark, before_dark);
     store.toggle_theme(!before_dark);
     assert_eq!(appearance.state().is_dark, before_dark);
+    verify_following_dark_system(&store, &appearance);
 
     verify_playlist_progress_widgets(controller.window(), &store);
     verify_retry_from_transfer_area(controller.window(), &store);
@@ -290,6 +291,28 @@ fn verify_live_window_controller_interactions() {
     controller.window().close();
     store.shutdown();
     let _ = std::fs::remove_dir_all(&tmp_root);
+}
+
+/// GTK's own theme has to go dark with the app when it follows a dark system.
+fn verify_following_dark_system(store: &DownloaderStore, appearance: &AppearanceMonitor) {
+    let settings = gtk::Settings::default().unwrap();
+    let theme_before = settings.gtk_theme_name();
+    store.set_theme(ThemePreference::System);
+    settings.set_gtk_theme_name(Some("Adwaita-dark"));
+    assert!(appearance.state().is_dark && appearance.state().follows_system);
+
+    // GTK 4.20+ has `gtk-interface-color-scheme`; older versions only the prefer-dark flag.
+    if settings
+        .find_property("gtk-interface-color-scheme")
+        .is_some()
+    {
+        let scheme = settings.property_value("gtk-interface-color-scheme");
+        let (_, scheme) = glib::EnumValue::from_value(&scheme).unwrap();
+        assert_eq!(scheme.nick(), "dark");
+    } else {
+        assert!(settings.is_gtk_application_prefer_dark_theme());
+    }
+    settings.set_gtk_theme_name(theme_before.as_deref());
 }
 
 /// First descendant of `root` with the given Blueprint id.

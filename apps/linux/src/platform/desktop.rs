@@ -168,7 +168,6 @@ impl AppearanceMonitor {
 
     fn sync_gtk_prefer_dark(&self) {
         let effective_dark = self.state().is_dark;
-        let pref = self.theme_preference.get();
         let Some(settings) = Settings::default() else {
             return;
         };
@@ -178,11 +177,8 @@ impl AppearanceMonitor {
         // cleanly while GTK 4.20+ emits zero deprecation warnings.
         if let Some(pspec) = settings.find_property("gtk-interface-color-scheme") {
             if let Some(enum_class) = glib::EnumClass::with_type(pspec.value_type()) {
-                let nick = match (pref, effective_dark) {
-                    (ThemePreference::System, _) => "default",
-                    (_, true) => "dark",
-                    (_, false) => "light",
-                };
+                // Never "default": GTK renders its stock theme light for it, even on a dark system.
+                let nick = if effective_dark { "dark" } else { "light" };
                 if let Some(val) = enum_class.value_by_nick(nick) {
                     settings.set_property_from_value(
                         "gtk-interface-color-scheme",
