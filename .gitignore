@@ -14,12 +14,9 @@ apps/macos/Packages/DownloaderCore/Binaries/DownloaderCoreFFI.xcframework/
 apps/macos/Packages/DownloaderCore/.build/
 apps/macos/Packages/DownloaderCore/.swiftpm/
 apps/windows/src/UniversalDownloader/Native/downloader_ffi.dll
-apps/windows/src/UniversalDownloader/Native/downloader_ffi.pdb
 
 # macOS & Xcode
 apps/macos/Dabbler.xcodeproj/
-apps/macos/Snatch.xcodeproj/
-apps/macos/UniversalDownloader.xcodeproj/
 .DS_Store
 *.xcuserstate
 xcuserdata/
@@ -55,7 +52,6 @@ __pycache__/
 *.swp
 *.swo
 .env
-.env.local
 
 # Secrets, signing material & exported browser cookies (never commit)
 .env.*
@@ -66,7 +62,6 @@ __pycache__/
 *.key
 *.mobileprovision
 *.provisionprofile
-cookies.txt
 *cookies*.txt
 .claude/settings.local.json
 *.log

@@ -72,7 +72,6 @@ jobs:
     with:
       version: ${{ needs.prepare.outputs.version }}
       ref: ${{ needs.prepare.outputs.tag }}
-    secrets: inherit
 
   linux:
     needs: prepare
@@ -80,7 +79,6 @@ jobs:
     with:
       version: ${{ needs.prepare.outputs.version }}
       ref: ${{ needs.prepare.outputs.tag }}
-    secrets: inherit
 
   publish-release:
     name: Publish GitHub Release & Checksums

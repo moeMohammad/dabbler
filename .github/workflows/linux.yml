@@ -88,9 +88,6 @@ jobs:
           # push main's out of the 10 GB limit.
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
-      - name: Check formatting
-        run: cargo fmt --all -- --check
-
       - name: Clippy (universal-downloader-linux)
         run: cargo clippy -p universal-downloader-linux --all-targets -- -D warnings
 

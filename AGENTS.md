@@ -150,7 +150,7 @@ All versioning and release work follows **[docs/specs/RELEASES_AND_VERSIONING.md
 
 Whenever you make **any** code change, add a feature, fix a bug, update UI/assets, or modify core/FFI behavior, you **MUST rebuild and reinstall the native app on the current host platform** before declaring the task complete so the user's installed app immediately reflects the latest build:
 
-- **macOS**: Run `./scripts/install-macos.sh` (fetches any missing bundled sidecars, rebuilds the Rust UniFFI XCFramework & Swift bindings, regenerates `Dabbler.xcodeproj`, compiles the Release `Dabbler.app`, signs bundled sidecars, quits any running copy, removes any legacy `Snatch.app` or `Universal Downloader.app`, and reinstalls to `/Applications/Dabbler.app` — or `~/Applications/Dabbler.app` if `/Applications` is not writable).
+- **macOS**: Run `./scripts/install-macos.sh` (fetches any missing bundled sidecars, rebuilds the Rust UniFFI XCFramework & Swift bindings, regenerates `Dabbler.xcodeproj`, compiles the Release `Dabbler.app`, signs bundled sidecars, quits any running copy, and reinstalls to `/Applications/Dabbler.app` — or `~/Applications/Dabbler.app` if `/Applications` is not writable).
 - **Windows**: Run `pwsh scripts/gen-csharp-bindings.ps1`, publish the unpackaged self-contained WinUI 3 build (`dotnet publish apps/windows/src/UniversalDownloader/UniversalDownloader.csproj -c Release -r win-x64 --self-contained true`), and update the user's installed copy in `%LOCALAPPDATA%\Programs\Dabbler` (or re-run the Inno Setup installer).
 - **Linux**: Run `cargo build --release -p universal-downloader-linux` and reinstall the updated `dabbler` binary / desktop assets into the user's local install target (e.g., `~/.local/bin` or AppImage).
 

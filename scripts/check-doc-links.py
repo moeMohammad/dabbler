@@ -7,7 +7,6 @@ within the repository root, or status 1 if any broken or escaping links are foun
 
 from __future__ import annotations
 
-import argparse
 import re
 import sys
 from pathlib import Path
@@ -30,11 +29,6 @@ EXTERNAL_SCHEMES = (
     "http://",
     "https://",
     "mailto:",
-    "tel:",
-    "ftp://",
-    "file://",
-    "x-apple.systempreferences:",
-    "ms-settings:",
 )
 
 # Inline Markdown links and images: [label](target) or ![alt](target)
@@ -144,22 +138,7 @@ def check_file(md_path: Path, root: Path) -> tuple[int, list[str]]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(
-        description="Validate relative Markdown links across the repository."
-    )
-    parser.add_argument(
-        "--root",
-        type=Path,
-        default=Path(__file__).resolve().parent.parent,
-        help="Repository root directory (default: parent of scripts/).",
-    )
-    args = parser.parse_args()
-
-    root = args.root.resolve()
-    if not root.is_dir():
-        print(f"error: root directory not found: {root}", file=sys.stderr)
-        return 2
-
+    root = Path(__file__).resolve().parent.parent
     md_files = iter_markdown_files(root)
     total_checked = 0
     all_errors: list[str] = []

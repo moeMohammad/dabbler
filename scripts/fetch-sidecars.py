@@ -146,44 +146,22 @@ def _path_basename(raw_path: str) -> str:
 
 
 def parse_sha256sums(text: str, asset_name: str) -> str:
-    """Parse `<hex>  <filename>`, single-line `<hex>`, or PowerShell Get-FileHash files."""
+    """Parse `<hex>  <filename>` lines or one PowerShell Get-FileHash record."""
     lines = [line.strip() for line in text.splitlines() if line.strip()]
-    if len(lines) == 1 and len(lines[0].split()) == 1:
-        digest = lines[0].lower()
-        if HEX64_RE.fullmatch(digest):
-            return digest
 
     # PowerShell `Get-FileHash | Format-List` output (used by Windows Deno releases):
     #   Algorithm : SHA256
     #   Hash      : <64-HEX>
     #   Path      : C:\...\deno-x86_64-pc-windows-msvc.zip
-    ps_records: list[dict[str, str]] = []
-    current: dict[str, str] = {}
-    for line in lines:
-        if ":" in line:
-            key, val = line.split(":", 1)
-            key_norm = key.strip().lower()
-            if key_norm in ("algorithm", "hash", "path"):
-                if key_norm in current:
-                    ps_records.append(current)
-                    current = {}
-                current[key_norm] = val.strip()
-    if current:
-        ps_records.append(current)
-
-    for rec in ps_records:
-        if "hash" not in rec:
-            continue
-        algo = rec.get("algorithm", "SHA256").upper()
-        if algo != "SHA256":
-            continue
-        rec_path = rec.get("path", "")
-        if rec_path and _path_basename(rec_path) != asset_name:
-            continue
-        digest = rec["hash"].lower()
-        if not HEX64_RE.fullmatch(digest):
-            raise ValueError(f"Malformed SHA-256 digest for {asset_name}: {digest}")
-        return digest
+    record = {
+        key.strip().lower(): val.strip()
+        for key, sep, val in (line.partition(":") for line in lines)
+        if sep
+    }
+    if record.get("algorithm") == "SHA256" and _path_basename(record.get("path", "")) == asset_name:
+        digest = record.get("hash", "").lower()
+        if HEX64_RE.fullmatch(digest):
+            return digest
 
     # Standard GNU/BSD sha256sum format: `<64-hex>  [*]<filename>`
     for line in lines:
@@ -217,10 +195,8 @@ def plan_downloads(
             asset = "yt-dlp_macos"
         elif target_platform == "windows":
             asset = "yt-dlp_arm64.exe" if arch == "arm64" else "yt-dlp.exe"
-        elif target_platform == "linux":
-            asset = "yt-dlp_linux_aarch64" if arch == "arm64" else "yt-dlp_linux"
         else:
-            raise ValueError(f"Unsupported platform: {target_platform}")
+            asset = "yt-dlp_linux_aarch64" if arch == "arm64" else "yt-dlp_linux"
 
         if yt_dlp_version == "latest":
             base = "https://github.com/yt-dlp/yt-dlp/releases/latest/download"
@@ -390,7 +366,6 @@ def execute_plan(
 
     out_dir.mkdir(parents=True, exist_ok=True)
     manifest_entries: list[dict[str, object]] = []
-    checksum_cache: dict[str, str] = {}
 
     for plan in plans:
         dest_paths = [out_dir / name for name in plan.output_binaries]
@@ -404,14 +379,9 @@ def execute_plan(
         if plan.pinned_sha256 is not None:
             expected_sha256 = plan.pinned_sha256.lower()
         elif plan.checksum_url is not None:
-            if plan.checksum_url not in checksum_cache:
-                print(f"[checksum] fetching {plan.checksum_url}")
-                checksum_cache[plan.checksum_url] = http_get_bytes(
-                    plan.checksum_url, timeout=30
-                ).decode("utf-8")
-            expected_sha256 = parse_sha256sums(
-                checksum_cache[plan.checksum_url], plan.asset_name
-            )
+            print(f"[checksum] fetching {plan.checksum_url}")
+            checksums = http_get_bytes(plan.checksum_url, timeout=30).decode("utf-8")
+            expected_sha256 = parse_sha256sums(checksums, plan.asset_name)
         else:
             raise RuntimeError(f"No SHA-256 verification source configured for {plan.tool}")
 
@@ -440,12 +410,10 @@ def execute_plan(
                     extracted = extract_binaries_from_zip(
                         download_path, wanted, extract_dir
                     )
-                elif plan.archive_kind == "tar.xz":
+                else:
                     extracted = extract_binaries_from_tar(
                         download_path, wanted, extract_dir
                     )
-                else:
-                    raise ValueError(f"Unsupported archive format: {plan.archive_kind}")
 
                 missing = wanted - set(extracted.keys())
                 if missing:
@@ -465,7 +433,6 @@ def execute_plan(
             output_sizes = {
                 name: (out_dir / name).stat().st_size
                 for name in plan.output_binaries
-                if (out_dir / name).is_file()
             }
 
             entry: dict[str, object] = {
