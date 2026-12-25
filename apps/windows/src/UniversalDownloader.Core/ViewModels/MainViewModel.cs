@@ -639,8 +639,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             AdvancedCookieSource.OtherBrowser when SelectedBrowser is not null =>
                 new CookieConfig.Browser(SelectedBrowser.Kind),
-            AdvancedCookieSource.CookieFile when !string.IsNullOrWhiteSpace(CookieFilePath) =>
-                new CookieConfig.CookieFile(CookieFilePath.Trim()),
+            // An empty path goes through too, so core rejects it instead of downloading without cookies.
+            AdvancedCookieSource.CookieFile => new CookieConfig.CookieFile(CookieFilePath.Trim()),
             _ => new CookieConfig.None(),
         };
     }

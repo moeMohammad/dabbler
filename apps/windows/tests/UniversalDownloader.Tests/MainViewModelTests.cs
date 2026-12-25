@@ -197,6 +197,19 @@ public sealed class MainViewModelTests : IDisposable
     }
 
     [Fact]
+    public void StartDownload_CookieFileModeWithoutAFile_DoesNotFallBackToNoCookies()
+    {
+        using var vm = CreateInitializedViewModel();
+        vm.Url = "https://www.instagram.com/p/private123/";
+        vm.AdvancedCookieSource = AdvancedCookieSource.CookieFile;
+
+        vm.StartDownload();
+
+        var request = Assert.Single(_client.EnqueuedRequests);
+        Assert.Equal(new CookieConfig.CookieFile(string.Empty), request.Cookies);
+    }
+
+    [Fact]
     public void JobEvents_UpdateProgressTaskbarLogsAndNotifications()
     {
         using var vm = CreateInitializedViewModel();
