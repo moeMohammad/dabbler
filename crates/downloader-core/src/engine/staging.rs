@@ -200,16 +200,27 @@ fn normalize_stem(stem: &str, case_insensitive: bool) -> String {
     }
 }
 
-/// Compute a collision-free stem in `output_dir` using exact string stem comparison (never globs).
-/// Matches legacy `same`, `same1`, `same2` numbering and OS case-sensitivity semantics.
+fn file_name_from(stem: &str, ext: &str) -> String {
+    if ext.is_empty() {
+        stem.to_string()
+    } else {
+        format!("{stem}.{ext}")
+    }
+}
+
+/// Compute a stem for a new `<stem>.<ext>` in `output_dir` that no file there uses, by exact string
+/// comparison (never globs). Matches legacy `same`, `same1`, `same2` numbering and OS
+/// case-sensitivity semantics.
 pub fn resolve_unique_stem(
     output_dir: &Path,
     desired_stem: &str,
+    ext: &str,
     taken_stems: &mut HashSet<String>,
 ) -> Result<String, CoreError> {
     resolve_unique_stem_with_case(
         output_dir,
         desired_stem,
+        ext,
         taken_stems,
         platform_case_insensitive(),
     )
@@ -218,6 +229,7 @@ pub fn resolve_unique_stem(
 pub fn resolve_unique_stem_with_case(
     output_dir: &Path,
     desired_stem: &str,
+    ext: &str,
     taken_stems: &mut HashSet<String>,
     case_insensitive: bool,
 ) -> Result<String, CoreError> {
@@ -251,7 +263,15 @@ pub fn resolve_unique_stem_with_case(
     let mut candidate = desired_stem.to_string();
     loop {
         let key = normalize_stem(&candidate, case_insensitive);
-        if !taken_stems.contains(&key) && !existing_stems.contains(&key) {
+        // Filesystems also treat names as equal that differ here, such as composed and decomposed
+        // accents on APFS. Ask before the move, which would silently replace that file.
+        let on_disk = || {
+            output_dir
+                .join(file_name_from(&candidate, ext))
+                .symlink_metadata()
+                .is_ok()
+        };
+        if !taken_stems.contains(&key) && !existing_stems.contains(&key) && !on_disk() {
             taken_stems.insert(key);
             return Ok(candidate);
         }
@@ -292,13 +312,8 @@ pub fn commit_staged_file(
         .lock()
         .map_err(|_| CoreError::InternalIo("Output directory commit lock poisoned".to_string()))?;
 
-    let final_stem = resolve_unique_stem(output_dir, &desired_stem, taken_stems)?;
-    let final_name = if ext.is_empty() {
-        final_stem.clone()
-    } else {
-        format!("{final_stem}.{ext}")
-    };
-    let final_path = output_dir.join(&final_name);
+    let final_stem = resolve_unique_stem(output_dir, &desired_stem, &ext, taken_stems)?;
+    let final_path = output_dir.join(file_name_from(&final_stem, &ext));
 
     move_file_with_cross_device_fallback(staged_path, &final_path, output_dir)?;
 
@@ -468,19 +483,49 @@ mod tests {
         assert_eq!(fs::read(output_dir.join("same.mp4")).unwrap(), b"old-bytes");
     }
 
+    /// Pairs some filesystems (such as default APFS) store as one name and others keep apart.
+    /// Either way both files must survive.
+    #[test]
+    fn names_only_the_filesystem_treats_as_equal_are_not_overwritten() {
+        let pairs = [
+            ("Cafe\u{301}", "Caf\u{e9}"),
+            ("Stra\u{df}e", "Strasse"),
+            (
+                "\u{3bb}\u{3cc}\u{3b3}\u{3bf}\u{3c2}",
+                "\u{3bb}\u{3cc}\u{3b3}\u{3bf}\u{3c3}",
+            ),
+        ];
+        for (existing, new) in pairs {
+            let temp = TempDir::new().unwrap();
+            let output_dir = temp.path().join("out");
+            fs::create_dir_all(&output_dir).unwrap();
+            fs::write(output_dir.join(format!("{existing}.mp4")), "old").unwrap();
+            let staged = temp.path().join(format!("0001__a__{new}.mp4"));
+            fs::write(&staged, "new").unwrap();
+
+            let lock = Mutex::new(());
+            let committed =
+                commit_staged_file(&staged, &output_dir, &mut HashSet::new(), &lock).unwrap();
+
+            let old = fs::read_to_string(output_dir.join(format!("{existing}.mp4"))).unwrap();
+            assert_eq!(old, "old", "{existing} was overwritten by {new}");
+            assert_eq!(fs::read_to_string(committed.final_path).unwrap(), "new");
+        }
+    }
+
     #[test]
     fn case_sensitivity_rules_work_for_both_modes() {
         let temp = TempDir::new().unwrap();
         fs::write(temp.path().join("MyVideo.mp4"), b"existing").unwrap();
 
         let mut taken_ci = HashSet::new();
-        let ci =
-            resolve_unique_stem_with_case(temp.path(), "myvideo", &mut taken_ci, true).unwrap();
+        let ci = resolve_unique_stem_with_case(temp.path(), "myvideo", "mkv", &mut taken_ci, true)
+            .unwrap();
         assert_eq!(ci, "myvideo1");
 
         let mut taken_cs = HashSet::new();
-        let cs =
-            resolve_unique_stem_with_case(temp.path(), "myvideo", &mut taken_cs, false).unwrap();
+        let cs = resolve_unique_stem_with_case(temp.path(), "myvideo", "mkv", &mut taken_cs, false)
+            .unwrap();
         assert_eq!(cs, "myvideo");
     }
 
@@ -489,7 +534,7 @@ mod tests {
         let temp = TempDir::new().unwrap();
         fs::create_dir(temp.path().join("clip")).unwrap();
 
-        let stem = resolve_unique_stem(temp.path(), "clip", &mut HashSet::new()).unwrap();
+        let stem = resolve_unique_stem(temp.path(), "clip", "mp4", &mut HashSet::new()).unwrap();
         assert_eq!(stem, "clip");
     }
 
@@ -513,8 +558,9 @@ mod tests {
         )
         .unwrap();
 
-        let resolve =
-            |stem: &str| resolve_unique_stem(temp.path(), stem, &mut HashSet::new()).unwrap();
+        let resolve = |stem: &str| {
+            resolve_unique_stem(temp.path(), stem, "mp4", &mut HashSet::new()).unwrap()
+        };
         assert_eq!(resolve("dir"), "dir");
         assert_eq!(resolve("file"), "file1");
         assert_eq!(resolve("dangling"), "dangling1");
