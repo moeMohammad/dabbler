@@ -151,6 +151,7 @@ public sealed class CoreEventBridge : DownloaderEventListener
 - **Folder & File Pickers**: In unpackaged WinUI 3 apps, `FolderPicker` and `FileOpenPicker` MUST be initialized with the window HWND via `WinRT.Interop.InitializeWithWindow.Initialize(picker, hwnd)`.
 - **Reveal in Explorer**: Uses `Process.Start("explorer.exe", $"/select,\"{filePath}\"")` (or `SHOpenFolderAndSelectItems` P/Invoke for zero quoting edge cases with commas/quotes in titles!). Prefer `SHOpenFolderAndSelectItems` so filenames with quotes or commas never break argument parsing.
 - **Taskbar Progress**: Uses COM `ITaskbarList3` (`SetProgressState`, `SetProgressValue`) tied to `MainWindow`'s HWND — uses the same value as the main bar (`DisplayFormatters.ResolveDisplayPercent`). It shows a determinate bar whenever that value is known, including while a playlist item is merged or converted, an indeterminate sweep otherwise, and the red state on `Failed`. It clears on completion or cancellation.
+- **Toast Clicks**: `App.OnLaunched` subscribes to `AppNotificationManager.Default.NotificationInvoked` **before** calling `Register()`, and the handler restores and activates the main window on its `DispatcherQueue`. Without a handler at registration time, Windows App SDK starts a new `Dabbler.exe` for each click.
 - **Console Window Suppression**: `downloader-core` spawns `yt-dlp.exe`, `ffmpeg.exe`, and `deno.exe` with Win32 flag `CREATE_NO_WINDOW` (`0x08000000`) via `CommandExt::creation_flags` so no flashing black command prompt windows ever appear!
 
 ---
