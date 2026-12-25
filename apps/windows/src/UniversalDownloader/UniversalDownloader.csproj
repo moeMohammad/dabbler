@@ -40,60 +40,20 @@
        "Licensing review"). Every item is Exists()-guarded so a missing property/file never breaks the build.
        Link names deliberately contain no extra dots (MRT/PRI qualifier parsing). -->
   <ItemGroup>
-    <Content Include="$(MSBuildThisFileDirectory)..\..\..\..\LICENSE" Condition="Exists('$(MSBuildThisFileDirectory)..\..\..\..\LICENSE')">
-      <Link>licenses\LICENSE.txt</Link>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
-    </Content>
-    <Content Include="$(MSBuildThisFileDirectory)..\..\..\..\THIRD_PARTY_LICENSES.md" Condition="Exists('$(MSBuildThisFileDirectory)..\..\..\..\THIRD_PARTY_LICENSES.md')">
-      <Link>licenses\THIRD_PARTY_LICENSES.md</Link>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
-    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\..\..\LICENSE" Link="licenses\LICENSE.txt" CopyToOutputDirectory="PreserveNewest" Condition="Exists('$(MSBuildThisFileDirectory)..\..\..\..\LICENSE')" />
+    <Content Include="$(MSBuildThisFileDirectory)..\..\..\..\THIRD_PARTY_LICENSES.md" Link="licenses\THIRD_PARTY_LICENSES.md" CopyToOutputDirectory="PreserveNewest" Condition="Exists('$(MSBuildThisFileDirectory)..\..\..\..\THIRD_PARTY_LICENSES.md')" />
     <!-- Microsoft Windows App SDK runtime (proprietary Microsoft Software License Terms, §3 Distributable Code) -->
-    <Content Include="$(PkgMicrosoft_WindowsAppSDK)\license.txt" Condition="'$(PkgMicrosoft_WindowsAppSDK)' != '' And Exists('$(PkgMicrosoft_WindowsAppSDK)\license.txt')">
-      <Link>licenses\Microsoft-WindowsAppSDK-LICENSE.txt</Link>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
-    </Content>
-    <Content Include="$(PkgMicrosoft_WindowsAppSDK)\NOTICE.txt" Condition="'$(PkgMicrosoft_WindowsAppSDK)' != '' And Exists('$(PkgMicrosoft_WindowsAppSDK)\NOTICE.txt')">
-      <Link>licenses\Microsoft-WindowsAppSDK-NOTICE.txt</Link>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
-    </Content>
+    <Content Include="$(PkgMicrosoft_WindowsAppSDK)\license.txt" Link="licenses\Microsoft-WindowsAppSDK-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" Condition="'$(PkgMicrosoft_WindowsAppSDK)' != '' And Exists('$(PkgMicrosoft_WindowsAppSDK)\license.txt')" />
+    <Content Include="$(PkgMicrosoft_WindowsAppSDK)\NOTICE.txt" Link="licenses\Microsoft-WindowsAppSDK-NOTICE.txt" CopyToOutputDirectory="PreserveNewest" Condition="'$(PkgMicrosoft_WindowsAppSDK)' != '' And Exists('$(PkgMicrosoft_WindowsAppSDK)\NOTICE.txt')" />
     <!-- WebView2 SDK (BSD-3-Clause): Microsoft.Web.WebView2.Core(.Projection).dll are copied into the output -->
-    <Content Include="$(PkgMicrosoft_Web_WebView2)\LICENSE.txt" Condition="'$(PkgMicrosoft_Web_WebView2)' != '' And Exists('$(PkgMicrosoft_Web_WebView2)\LICENSE.txt')">
-      <Link>licenses\Microsoft-WebView2-LICENSE.txt</Link>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
-    </Content>
-    <Content Include="$(PkgMicrosoft_Web_WebView2)\NOTICE.txt" Condition="'$(PkgMicrosoft_Web_WebView2)' != '' And Exists('$(PkgMicrosoft_Web_WebView2)\NOTICE.txt')">
-      <Link>licenses\Microsoft-WebView2-NOTICE.txt</Link>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
-    </Content>
+    <Content Include="$(PkgMicrosoft_Web_WebView2)\LICENSE.txt" Link="licenses\Microsoft-WebView2-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" Condition="'$(PkgMicrosoft_Web_WebView2)' != '' And Exists('$(PkgMicrosoft_Web_WebView2)\LICENSE.txt')" />
+    <Content Include="$(PkgMicrosoft_Web_WebView2)\NOTICE.txt" Link="licenses\Microsoft-WebView2-NOTICE.txt" CopyToOutputDirectory="PreserveNewest" Condition="'$(PkgMicrosoft_Web_WebView2)' != '' And Exists('$(PkgMicrosoft_Web_WebView2)\NOTICE.txt')" />
     <!-- Self-contained .NET runtime (MIT): best-effort copy of the notices shipped at the root of the dotnet install -->
-    <Content Include="$(NetCoreRoot)\LICENSE.txt" Condition="'$(NetCoreRoot)' != '' And Exists('$(NetCoreRoot)\LICENSE.txt')">
-      <Link>licenses\dotnet-LICENSE.txt</Link>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
-    </Content>
-    <Content Include="$(NetCoreRoot)\ThirdPartyNotices.txt" Condition="'$(NetCoreRoot)' != '' And Exists('$(NetCoreRoot)\ThirdPartyNotices.txt')">
-      <Link>licenses\dotnet-ThirdPartyNotices.txt</Link>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
-    </Content>
+    <Content Include="$(NetCoreRoot)\LICENSE.txt" Link="licenses\dotnet-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" Condition="'$(NetCoreRoot)' != '' And Exists('$(NetCoreRoot)\LICENSE.txt')" />
+    <Content Include="$(NetCoreRoot)\ThirdPartyNotices.txt" Link="licenses\dotnet-ThirdPartyNotices.txt" CopyToOutputDirectory="PreserveNewest" Condition="'$(NetCoreRoot)' != '' And Exists('$(NetCoreRoot)\ThirdPartyNotices.txt')" />
     <!-- BtbN "lgpl" FFmpeg builds are configured with enable-version3 => LGPL-3.0-or-later (which incorporates GPL-3.0) -->
-    <Content Include="$(MSBuildThisFileDirectory)..\..\licenses\FFmpeg-COPYING-LGPLv3.txt" Condition="Exists('$(MSBuildThisFileDirectory)..\..\licenses\FFmpeg-COPYING-LGPLv3.txt')">
-      <Link>licenses\FFmpeg-COPYING-LGPLv3.txt</Link>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
-    </Content>
-    <Content Include="$(MSBuildThisFileDirectory)..\..\licenses\FFmpeg-COPYING-GPLv3.txt" Condition="Exists('$(MSBuildThisFileDirectory)..\..\licenses\FFmpeg-COPYING-GPLv3.txt')">
-      <Link>licenses\FFmpeg-COPYING-GPLv3.txt</Link>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
-    </Content>
+    <Content Include="$(MSBuildThisFileDirectory)..\..\licenses\FFmpeg-COPYING-LGPLv3.txt" Link="licenses\FFmpeg-COPYING-LGPLv3.txt" CopyToOutputDirectory="PreserveNewest" Condition="Exists('$(MSBuildThisFileDirectory)..\..\licenses\FFmpeg-COPYING-LGPLv3.txt')" />
+    <Content Include="$(MSBuildThisFileDirectory)..\..\licenses\FFmpeg-COPYING-GPLv3.txt" Link="licenses\FFmpeg-COPYING-GPLv3.txt" CopyToOutputDirectory="PreserveNewest" Condition="Exists('$(MSBuildThisFileDirectory)..\..\licenses\FFmpeg-COPYING-GPLv3.txt')" />
   </ItemGroup>
 
   <!-- Native Rust FFI DLL generated by scripts/gen-csharp-bindings.ps1 -->
