@@ -22,6 +22,7 @@ internal sealed record LayoutAuditResult(
     double ActualRootWidthDip,
     double ActualRootHeightDip,
     double RasterizationScale,
+    bool Clamped,
     bool SidebarOpen,
     string SidebarMode,
     string Theme,
