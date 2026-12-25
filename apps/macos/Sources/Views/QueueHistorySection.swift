@@ -198,6 +198,25 @@ struct QueueHistorySection: View {
     }
 }
 
+// MARK: - Row Action Button
+
+private struct RowActionButton: View {
+    let symbol: String
+    let help: String
+    let label: String
+    let palette: StudioPalette
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+        }
+        .buttonStyle(QuietIconButtonStyle(palette: palette))
+        .help(help)
+        .accessibilityLabel(label)
+    }
+}
+
 // MARK: - Session Row
 
 private struct QuietSessionRow: View {
@@ -245,56 +264,18 @@ private struct QuietSessionRow: View {
             HStack(spacing: 2) {
                 switch job.state {
                 case .queued, .preparing, .downloading, .processing:
-                    Button(action: onCancel) {
-                        Image(systemName: "xmark")
-                    }
-                    .buttonStyle(QuietIconButtonStyle(palette: palette))
-                    .help("Cancel download")
-                    .accessibilityLabel("Cancel \(job.displayTitle)")
+                    RowActionButton(symbol: "xmark", help: "Cancel download", label: "Cancel \(job.displayTitle)", palette: palette, action: onCancel)
 
                 case .completed:
-                    Button(action: onReveal) {
-                        Image(systemName: "folder")
-                    }
-                    .buttonStyle(QuietIconButtonStyle(palette: palette))
-                    .help("Reveal in Finder")
-                    .accessibilityLabel("Reveal \(job.displayTitle) in Finder")
-
-                    Button(action: onCopyURL) {
-                        Image(systemName: "link")
-                    }
-                    .buttonStyle(QuietIconButtonStyle(palette: palette))
-                    .help("Copy URL")
-                    .accessibilityLabel("Copy URL for \(job.displayTitle)")
-
-                    Button(action: onRemove) {
-                        Image(systemName: "trash")
-                    }
-                    .buttonStyle(QuietIconButtonStyle(palette: palette))
-                    .help("Remove from list")
-                    .accessibilityLabel("Remove \(job.displayTitle)")
+                    RowActionButton(symbol: "folder", help: "Reveal in Finder", label: "Reveal \(job.displayTitle) in Finder", palette: palette, action: onReveal)
 
                 case .failed, .cancelled:
-                    Button(action: onRetry) {
-                        Image(systemName: "arrow.clockwise")
-                    }
-                    .buttonStyle(QuietIconButtonStyle(palette: palette))
-                    .help(retryLabel)
-                    .accessibilityLabel("\(retryLabel) for \(job.displayTitle)")
+                    RowActionButton(symbol: "arrow.clockwise", help: retryLabel, label: "\(retryLabel) for \(job.displayTitle)", palette: palette, action: onRetry)
+                }
 
-                    Button(action: onCopyURL) {
-                        Image(systemName: "link")
-                    }
-                    .buttonStyle(QuietIconButtonStyle(palette: palette))
-                    .help("Copy URL")
-                    .accessibilityLabel("Copy URL for \(job.displayTitle)")
-
-                    Button(action: onRemove) {
-                        Image(systemName: "trash")
-                    }
-                    .buttonStyle(QuietIconButtonStyle(palette: palette))
-                    .help("Remove from list")
-                    .accessibilityLabel("Remove \(job.displayTitle)")
+                if job.state.isTerminal {
+                    RowActionButton(symbol: "link", help: "Copy URL", label: "Copy URL for \(job.displayTitle)", palette: palette, action: onCopyURL)
+                    RowActionButton(symbol: "trash", help: "Remove from list", label: "Remove \(job.displayTitle)", palette: palette, action: onRemove)
                 }
             }
         }
@@ -348,34 +329,12 @@ private struct QuietHistoryRow: View {
 
             HStack(spacing: 2) {
                 if entry.state == .completed {
-                    Button(action: onReveal) {
-                        Image(systemName: "folder")
-                    }
-                    .buttonStyle(QuietIconButtonStyle(palette: palette))
-                    .help("Reveal in Finder")
-                    .accessibilityLabel("Reveal \(entry.displayTitle) in Finder")
+                    RowActionButton(symbol: "folder", help: "Reveal in Finder", label: "Reveal \(entry.displayTitle) in Finder", palette: palette, action: onReveal)
                 } else {
-                    Button(action: onRetry) {
-                        Image(systemName: "arrow.clockwise")
-                    }
-                    .buttonStyle(QuietIconButtonStyle(palette: palette))
-                    .help("Load link to retry")
-                    .accessibilityLabel("Load \(entry.displayTitle) to retry")
+                    RowActionButton(symbol: "arrow.clockwise", help: "Load link to retry", label: "Load \(entry.displayTitle) to retry", palette: palette, action: onRetry)
                 }
-
-                Button(action: onCopyURL) {
-                    Image(systemName: "link")
-                }
-                .buttonStyle(QuietIconButtonStyle(palette: palette))
-                .help("Copy URL")
-                .accessibilityLabel("Copy URL for \(entry.displayTitle)")
-
-                Button(action: onRemove) {
-                    Image(systemName: "trash")
-                }
-                .buttonStyle(QuietIconButtonStyle(palette: palette))
-                .help("Remove from history")
-                .accessibilityLabel("Remove \(entry.displayTitle) from history")
+                RowActionButton(symbol: "link", help: "Copy URL", label: "Copy URL for \(entry.displayTitle)", palette: palette, action: onCopyURL)
+                RowActionButton(symbol: "trash", help: "Remove from history", label: "Remove \(entry.displayTitle) from history", palette: palette, action: onRemove)
             }
         }
         .padding(.horizontal, 20)

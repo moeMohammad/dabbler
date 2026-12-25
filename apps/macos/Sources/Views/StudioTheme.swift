@@ -258,6 +258,74 @@ struct QuietIconButtonStyle: ButtonStyle {
     }
 }
 
+// MARK: - Shared Segmented Track & Error Banner
+
+@MainActor
+func flatSegmentedTrack<T: Hashable>(
+    items: [T],
+    selection: T,
+    label: KeyPath<T, String>,
+    accessibilityPrefix: String,
+    monospacedDigits: Bool = false,
+    palette: StudioPalette,
+    onSelect: @escaping (T) -> Void
+) -> some View {
+    HStack(spacing: 2) {
+        ForEach(items, id: \.self) { item in
+            let isSelected = selection == item
+            Button {
+                onSelect(item)
+            } label: {
+                let text = Text(item[keyPath: label])
+                    .font(.system(size: 12.5, weight: isSelected ? .medium : .regular))
+                    .foregroundStyle(isSelected ? palette.textPrimary : palette.textSecondary)
+
+                Group {
+                    if monospacedDigits {
+                        text.monospacedDigit()
+                    } else {
+                        text
+                    }
+                }
+                .padding(.horizontal, 10)
+                .frame(height: 26)
+                .background {
+                    if isSelected {
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(palette.surfaceControlActive)
+                    }
+                }
+                .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(accessibilityPrefix) \(item[keyPath: label])")
+            .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+        }
+    }
+    .padding(3)
+    .frame(height: 32)
+    .background(palette.surfaceControl, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+    .fixedSize()
+}
+
+@MainActor
+func errorBanner(_ message: String, symbol: String = "exclamationmark.circle", palette: StudioPalette) -> some View {
+    HStack(spacing: 8) {
+        Image(systemName: symbol)
+            .font(.system(size: 13))
+            .foregroundStyle(palette.danger)
+        Text(message)
+            .font(.system(size: 12.5))
+            .foregroundStyle(palette.danger)
+            .textSelection(.enabled)
+        Spacer(minLength: 0)
+    }
+    .padding(.horizontal, 12)
+    .padding(.vertical, 10)
+    .background(palette.dangerBg, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+    .accessibilityElement(children: .combine)
+}
+
 // MARK: - Minimal Monochrome Source Vector Glyphs
 
 /// Crisp custom monochrome vector glyphs for YouTube (rounded-rect play) and Instagram

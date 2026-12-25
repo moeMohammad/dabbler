@@ -61,7 +61,7 @@ private struct ToolReadinessToolbarButton: View {
     }
 }
 
-private func toolIndicatorColor(for health: SidecarHealth, palette: StudioPalette) -> Color {
+func toolIndicatorColor(for health: SidecarHealth, palette: StudioPalette) -> Color {
     switch health {
     case .checking:
         return palette.textTertiary

@@ -42,7 +42,7 @@ apps/macos/
 │   │   ├── DownloaderStore.swift            # @MainActor @Observable view model owning DownloaderClient + toggleable sidebar, Firefox retry & app self-update state/actions
 │   │   └── CoreEventBridge.swift            # Implements DownloaderEventListener -> hops to @MainActor
 │   ├── Views/
-│   │   ├── StudioTheme.swift                # Minimal flat WCAG AA Light/Dark tokens (zero gradients/glows), matte CTA, quiet styles & SourceIconView vector glyphs
+│   │   ├── StudioTheme.swift                # Minimal flat WCAG AA Light/Dark tokens (zero gradients/glows), matte CTA, quiet styles, shared segmented track & error banner, SourceIconView vector glyphs
 │   │   ├── ContentView.swift                # Focused Quiet Workbench with toggleable right Downloads sidebar (inline >= 820 / overlay < 820), native titlebar & drag-and-drop
 │   │   ├── UpdateBannerView.swift           # App self-update banner above the hero card (Available / Downloading / Ready / Installing / Failed)
 │   │   ├── HeaderStatusView.swift           # Logo-free trailing toolbar: conditional Updating/Tools Issue status, Theme, Settings & Downloads Sidebar toggle (sidebar.right)

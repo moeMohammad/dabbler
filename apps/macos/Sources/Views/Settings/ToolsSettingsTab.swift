@@ -58,16 +58,6 @@ struct ToolsSettingsTab: View {
 
     private func summaryRow(palette: StudioPalette) -> some View {
         let health = store.sidecarStatus.health
-        let dotColor: Color = {
-            switch health {
-            case .ready: return palette.success
-            case .updating: return palette.accentPrimary
-            case .degraded: return palette.warning
-            case .missing: return palette.danger
-            case .checking: return palette.textTertiary
-            }
-        }()
-
         return HStack(alignment: .center, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
@@ -76,7 +66,7 @@ struct ToolsSettingsTab: View {
                             .controlSize(.mini)
                     } else {
                         Circle()
-                            .fill(dotColor)
+                            .fill(toolIndicatorColor(for: health, palette: palette))
                             .frame(width: 7, height: 7)
                     }
 
