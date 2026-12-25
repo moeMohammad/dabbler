@@ -47,7 +47,7 @@ impl ActivityLogController {
                 let (error, warning) = if state.is_dark {
                     ("#F87171", "#FBBF24")
                 } else {
-                    ("#DC2626", "#B45309")
+                    ("#B91C1C", "#B45309")
                 };
                 error_tag.set_foreground(Some(error));
                 warning_tag.set_foreground(Some(warning));

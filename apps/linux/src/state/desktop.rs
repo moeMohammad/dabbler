@@ -410,6 +410,35 @@ mod tests {
     use super::*;
 
     #[test]
+    fn stylesheet_text_colours_are_readable_on_every_surface() {
+        let css = include_str!("../../resources/style.css");
+        let token = |name: String| {
+            let (_, rest) = css
+                .split_once(&format!("@define-color qw_{name} #"))
+                .unwrap();
+            let rgb = u32::from_str_radix(&rest[..6], 16).unwrap();
+            let channel = |shift: u32| f64::from(rgb >> shift & 0xFF) / 255.0;
+            RgbColor {
+                r: channel(16),
+                g: channel(8),
+                b: channel(0),
+            }
+        };
+        for theme in ["light", "dark"] {
+            for text in ["text_primary", "text_secondary", "text_tertiary", "danger"] {
+                for surface in ["primary", "sidebar", "input", "control", "log_bg"] {
+                    let ratio = token(format!("{text}_{theme}"))
+                        .contrast_ratio(token(format!("{surface}_{theme}")));
+                    assert!(ratio >= 4.5, "{text} on {surface} ({theme}): {ratio:.2}");
+                }
+            }
+        }
+        let danger_notice =
+            token("danger_light".into()).contrast_ratio(token("danger_bg_light".into()));
+        assert!(danger_notice >= 4.5, "danger notice: {danger_notice:.2}");
+    }
+
+    #[test]
     fn desktop_environment_detection_handles_major_linux_des_and_overrides() {
         assert_eq!(
             detect_desktop_environment_from(None, Some("KDE"), Some("plasma")),

@@ -21,14 +21,14 @@
 @define-color qw_control_active_light #FFFFFF;
 @define-color qw_text_primary_light #111214;
 @define-color qw_text_secondary_light #5B616E;
-@define-color qw_text_tertiary_light #8A909E;
+@define-color qw_text_tertiary_light #666C7A;
 @define-color qw_cta_bg_light #18181B;
 @define-color qw_cta_hover_light #27272A;
 @define-color qw_cta_fg_light #FFFFFF;
 @define-color qw_accent_light #2563EB;
 @define-color qw_success_light #15803D;
 @define-color qw_warning_light #B45309;
-@define-color qw_danger_light #DC2626;
+@define-color qw_danger_light #B91C1C;
 @define-color qw_danger_bg_light #FEF2F2;
 @define-color qw_log_bg_light #F6F7F9;
 @define-color qw_log_text_light #27272A;
@@ -41,7 +41,7 @@
 @define-color qw_control_active_dark #272930;
 @define-color qw_text_primary_dark #F3F4F6;
 @define-color qw_text_secondary_dark #9CA3AF;
-@define-color qw_text_tertiary_dark #6B7280;
+@define-color qw_text_tertiary_dark #858C99;
 @define-color qw_cta_bg_dark #F4F4F5;
 @define-color qw_cta_hover_dark #FFFFFF;
 @define-color qw_cta_fg_dark #111214;
