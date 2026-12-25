@@ -77,6 +77,13 @@ extension FfiError {
     }
 }
 
+extension Error {
+    /// `FfiError.userMessage` for core errors, the system description for anything else.
+    var displayMessage: String {
+        (self as? FfiError)?.userMessage ?? localizedDescription
+    }
+}
+
 extension DownloadTarget {
     var displayName: String {
         switch self {
@@ -307,18 +314,6 @@ extension AppUpdateState {
         }
     }
 
-    /// Whether this state is ever represented by the update banner (before session dismissal).
-    var hasBanner: Bool {
-        switch self {
-        case .available, .downloading, .readyToInstall, .installing:
-            return true
-        case let .failed(_, info):
-            return info != nil
-        case .idle, .checking, .upToDate:
-            return false
-        }
-    }
-
     /// "{n}% ({x} MB of {y} MB)" while downloading; `nil` in any other state.
     var downloadProgressDetail: String? {
         guard case let .downloading(info, downloadedBytes, totalBytes) = self else { return nil }
@@ -410,23 +405,21 @@ extension BrowserInfo: @retroactive Identifiable {
     public var id: BrowserKind { kind }
 }
 
+private func nonBlankTitle(_ title: String?) -> String? {
+    guard let title, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+    return title
+}
+
+private func firstFileName(in outputFiles: [String]) -> String? {
+    guard let first = outputFiles.first, !first.isEmpty else { return nil }
+    return URL(fileURLWithPath: first).lastPathComponent
+}
+
 extension JobSnapshot {
-    var primaryFileName: String? {
-        guard let first = outputFiles.first, !first.isEmpty else { return nil }
-        return URL(fileURLWithPath: first).lastPathComponent
-    }
+    var primaryFileName: String? { firstFileName(in: outputFiles) }
 
     var displayTitle: String {
-        if let title, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return title
-        }
-        if state.isActive, let itemLabel {
-            return itemLabel
-        }
-        if let fileName = primaryFileName, !fileName.isEmpty {
-            return fileName
-        }
-        return url
+        nonBlankTitle(title) ?? (state.isActive ? itemLabel : nil) ?? primaryFileName ?? url
     }
 
     var isActiveOrQueued: Bool {
@@ -483,18 +476,7 @@ extension JobSnapshot {
 }
 
 extension HistoryEntryDto {
-    var primaryFileName: String? {
-        guard let first = outputFiles.first, !first.isEmpty else { return nil }
-        return URL(fileURLWithPath: first).lastPathComponent
-    }
-
     var displayTitle: String {
-        if let title, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return title
-        }
-        if let fileName = primaryFileName, !fileName.isEmpty {
-            return fileName
-        }
-        return url
+        nonBlankTitle(title) ?? firstFileName(in: outputFiles) ?? url
     }
 }

@@ -252,19 +252,12 @@ final class DownloaderStore {
         do {
             let client = try DownloaderClient(bundledBinDir: bundledBinDir, listener: bridge)
             return DownloaderStore(client: client, platform: platform, eventBridge: bridge)
-        } catch let error as FfiError {
-            return DownloaderStore(
-                client: FallbackOfflineClient(errorMessage: error.userMessage),
-                platform: platform,
-                eventBridge: nil,
-                startupError: error.userMessage
-            )
         } catch {
             return DownloaderStore(
-                client: FallbackOfflineClient(errorMessage: error.localizedDescription),
+                client: FallbackOfflineClient(errorMessage: error.displayMessage),
                 platform: platform,
                 eventBridge: nil,
-                startupError: error.localizedDescription
+                startupError: error.displayMessage
             )
         }
     }
@@ -444,40 +437,6 @@ final class DownloaderStore {
         return phase
     }
 
-    var statusMetaLineText: String {
-        guard let job = statusCardJob else {
-            return "Saving to \(settings.outputDir)"
-        }
-
-        if job.state == .downloading {
-            var parts: [String] = []
-            if let totalSize = job.totalSize, !totalSize.isEmpty {
-                parts.append(totalSize)
-            }
-            if let speed = job.speed, !speed.isEmpty {
-                parts.append(speed)
-            }
-            if let eta = job.eta, !eta.isEmpty {
-                parts.append("ETA \(eta)")
-            }
-            if let idx = job.playlistIndex, let count = job.playlistCount, count > 1 {
-                parts.append("Item \(idx) of \(count)")
-            }
-            if !parts.isEmpty {
-                return parts.joined(separator: " · ")
-            }
-        }
-
-        if job.state == .completed, !job.outputFiles.isEmpty {
-            if job.outputFiles.count == 1, let fileName = job.primaryFileName {
-                return "Saved \(fileName) to \(job.outputDir)"
-            }
-            return "Saved \(job.outputFiles.count) files to \(job.outputDir)"
-        }
-
-        return "Saving to \(job.outputDir)"
-    }
-
     /// Judged by the failed job, not the form: plain Retry reuses the job's own cookie choice, so
     /// ticking the Firefox checkbox must not take this button away.
     func canOfferFirefoxCookieRecovery(for job: JobSnapshot) -> Bool {
@@ -499,7 +458,7 @@ final class DownloaderStore {
     /// The update state to render in the main-window banner, or `nil` when the banner is hidden
     /// (`Idle`, `Checking`, `UpToDate`, `Failed` without info, or dismissed for this version).
     var visibleAppUpdateBannerState: AppUpdateState? {
-        guard appUpdateState.hasBanner, let info = appUpdateState.updateInfo else { return nil }
+        guard let info = appUpdateState.updateInfo else { return nil }
         if let dismissedAppUpdateVersion, dismissedAppUpdateVersion == info.latestVersion {
             return nil
         }
@@ -626,12 +585,10 @@ final class DownloaderStore {
             let resolved = try client.setOutputDir(outputDir: rawPath)
             outputDirInput = resolved
             settings.outputDir = resolved
-        } catch let error as FfiError {
-            let message = error.userMessage
+        } catch {
+            let message = error.displayMessage
             inlineError = message
             platform.announceAccessibility(message)
-        } catch {
-            inlineError = error.localizedDescription
         }
     }
 
@@ -663,23 +620,18 @@ final class DownloaderStore {
             showInStatusCard(snapshot.id)
             urlInput = ""
             syncDockProgress()
-        } catch let error as FfiError {
-            let message = error.userMessage
+        } catch {
+            let message = error.displayMessage
             inlineError = message
             platform.announceAccessibility(message)
-        } catch {
-            inlineError = error.localizedDescription
-            platform.announceAccessibility(error.localizedDescription)
         }
     }
 
     func cancelJob(_ jobId: String) {
         do {
             try client.cancelJob(jobId: jobId)
-        } catch let error as FfiError {
-            inlineError = error.userMessage
         } catch {
-            inlineError = error.localizedDescription
+            inlineError = error.displayMessage
         }
     }
 
@@ -714,10 +666,8 @@ final class DownloaderStore {
             upsertJob(snapshot)
             showInStatusCard(snapshot.id)
             syncDockProgress()
-        } catch let error as FfiError {
-            inlineError = error.userMessage
         } catch {
-            inlineError = error.localizedDescription
+            inlineError = error.displayMessage
         }
     }
 
@@ -771,13 +721,10 @@ final class DownloaderStore {
             if cookies == .firefoxDefault { showToast("Retrying with Firefox cookies") }
             if cookies == .none { showToast("Retrying without cookies") }
             syncDockProgress()
-        } catch let error as FfiError {
-            let message = error.userMessage
+        } catch {
+            let message = error.displayMessage
             inlineError = message
             platform.announceAccessibility(message)
-        } catch {
-            inlineError = error.localizedDescription
-            platform.announceAccessibility(error.localizedDescription)
         }
     }
 
@@ -799,10 +746,8 @@ final class DownloaderStore {
                 featuredJobId = jobs.last?.id
             }
             syncDockProgress()
-        } catch let error as FfiError {
-            inlineError = error.userMessage
         } catch {
-            inlineError = error.localizedDescription
+            inlineError = error.displayMessage
         }
     }
 
@@ -827,10 +772,8 @@ final class DownloaderStore {
         do {
             try client.deleteHistoryEntry(id: id)
             history.removeAll { $0.id == id }
-        } catch let error as FfiError {
-            inlineError = error.userMessage
         } catch {
-            inlineError = error.localizedDescription
+            inlineError = error.displayMessage
         }
     }
 
@@ -838,10 +781,8 @@ final class DownloaderStore {
         do {
             try client.clearHistory()
             history.removeAll()
-        } catch let error as FfiError {
-            inlineError = error.userMessage
         } catch {
-            inlineError = error.localizedDescription
+            inlineError = error.displayMessage
         }
     }
 
@@ -871,10 +812,8 @@ final class DownloaderStore {
             settings = persisted
             outputDirInput = persisted.outputDir
             platform.applyAppearance(persisted.theme)
-        } catch let error as FfiError {
-            settingsError = error.userMessage
         } catch {
-            settingsError = error.localizedDescription
+            settingsError = error.displayMessage
         }
     }
 
@@ -888,10 +827,8 @@ final class DownloaderStore {
         do {
             try client.triggerYtDlpUpdate()
             showToast("Checking for yt-dlp updates…")
-        } catch let error as FfiError {
-            settingsError = error.userMessage
         } catch {
-            settingsError = error.localizedDescription
+            settingsError = error.displayMessage
         }
     }
 
@@ -917,10 +854,8 @@ final class DownloaderStore {
         do {
             try client.downloadAppUpdate()
             appUpdateState = client.getAppUpdateState()
-        } catch let error as FfiError {
-            appUpdateActionError = error.userMessage
         } catch {
-            appUpdateActionError = error.localizedDescription
+            appUpdateActionError = error.displayMessage
         }
     }
 
@@ -943,7 +878,7 @@ final class DownloaderStore {
             case let .success(installResult):
                 self.platform.relaunchAndTerminate(relaunchPath: installResult.relaunchPath)
             case let .failure(error):
-                let message = (error as? FfiError)?.userMessage ?? error.localizedDescription
+                let message = error.displayMessage
                 // A failed install moves the core to `Failed { info }`, which the banner already
                 // shows; refusals (`UpdateBlocked`) leave the state alone, so show those inline.
                 let snapshot = client.getAppUpdateState()
@@ -964,10 +899,8 @@ final class DownloaderStore {
         do {
             try client.skipAppUpdateVersion(version: info.latestVersion)
             appUpdateState = client.getAppUpdateState()
-        } catch let error as FfiError {
-            appUpdateActionError = error.userMessage
         } catch {
-            appUpdateActionError = error.localizedDescription
+            appUpdateActionError = error.displayMessage
         }
     }
 

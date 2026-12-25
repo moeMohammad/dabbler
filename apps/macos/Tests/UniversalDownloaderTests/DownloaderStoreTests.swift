@@ -727,7 +727,6 @@ final class DownloaderStoreTests: XCTestCase {
         XCTAssertNil(store.statusCardJob)
         XCTAssertEqual(store.heroPercentText, "—")
         XCTAssertEqual(store.statusPhaseLabel, "Ready when you are.")
-        XCTAssertEqual(store.statusMetaLineText, "Saving to /Users/test/Downloads")
 
         XCTAssertEqual(SidecarHealth.ready.chipLabel, "Tools: Ready")
 

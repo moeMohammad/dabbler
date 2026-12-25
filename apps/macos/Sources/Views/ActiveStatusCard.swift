@@ -38,7 +38,7 @@ struct ActiveStatusCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Ready. Drop a link or press Command Shift V to paste. \(store.statusMetaLineText)")
+        .accessibilityLabel("Ready. Drop a link or press Command Shift V to paste. Saving to \(store.settings.outputDir)")
     }
 
     // MARK: - Active / Terminal State
