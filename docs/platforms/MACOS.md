@@ -137,7 +137,7 @@ The full behavior (feed, install strategy, state machine, copy) is defined in [A
 - **Theme Support**: Maps `ThemePreference` (`System`, `Light`, `Dark`) directly to `NSApp.appearance` (`nil`, `.aqua`, `.darkAqua`) and clears any per-window `window.appearance` overrides (re-applied on `applicationDidFinishLaunching` and window appear). Avoids SwiftUI's `.preferredColorScheme(_:)` on macOS windows, which gets stuck on `.light`/`.dark` when reverted back to `nil` (`System`).
 - **Reveal in Finder**: Calls `NSWorkspace.shared.activateFileViewerSelecting([fileURL])`, highlighting the exact saved `.mp4`/`.mp3` file in Finder (falling back to `NSWorkspace.shared.open(outputDirURL)` if moved, and to a toast if the folder is gone too).
 - **Dock Progress**: Updates `NSApp.dockTile` with a native thin progress bar during active downloads (redrawn only when the bar moves by at least 0.5% or changes mode) and bounces gently (`NSApp.requestUserAttention(.informationalRequest)`) when a download finishes while the app is unfocused.
-- **Notifications**: Optional macOS Notification Center alerts on download completion/failure when window is not key.
+- **Notifications**: Optional macOS Notification Center alerts on download completion/failure when the app is not active. The first alert asks for permission and is delivered once the user allows it.
 - **Drag & Drop / Clipboard**: Supports dropping a YouTube/Instagram URL onto the window (highlighting the window and URL input cleanly in the calm accent), plus a quiet borderless `Paste` action inside the URL field.
 
 ---
