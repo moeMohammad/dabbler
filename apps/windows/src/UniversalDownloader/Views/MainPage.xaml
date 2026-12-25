@@ -144,7 +144,7 @@
                                         Height="16"
                                         RadiusX="3"
                                         RadiusY="3"
-                                        Stroke="{x:Bind ViewModel.IsDownloadsSidebarOpen, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}"
+                                        Stroke="{x:Bind ViewModel.IsDownloadsSidebarOpen, Mode=OneWay, Converter={StaticResource BoolToTextBrushConverter}}"
                                         StrokeThickness="1.8"
                                         Fill="Transparent" />
                                     <Rectangle
@@ -152,7 +152,7 @@
                                         Canvas.Top="4.8"
                                         Width="1.8"
                                         Height="14.4"
-                                        Fill="{x:Bind ViewModel.IsDownloadsSidebarOpen, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}" />
+                                        Fill="{x:Bind ViewModel.IsDownloadsSidebarOpen, Mode=OneWay, Converter={StaticResource BoolToTextBrushConverter}}" />
                                 </Canvas>
                             </Viewbox>
 

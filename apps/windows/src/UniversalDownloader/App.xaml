@@ -21,6 +21,7 @@
                     <SolidColorBrush x:Key="InputSurfaceBrush" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="ControlTrackBrush" Color="#F1F2F5" />
                     <SolidColorBrush x:Key="ControlActiveBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="ControlActiveForegroundBrush" Color="#111214" />
                     <SolidColorBrush x:Key="SubtleHoverBrush" Color="#0A000000" />
 
                     <SolidColorBrush x:Key="HairlineBorderBrush" Color="#14000000" />
@@ -60,6 +61,7 @@
                     <SolidColorBrush x:Key="InputSurfaceBrush" Color="#1A1B1F" />
                     <SolidColorBrush x:Key="ControlTrackBrush" Color="#1C1D22" />
                     <SolidColorBrush x:Key="ControlActiveBrush" Color="#272930" />
+                    <SolidColorBrush x:Key="ControlActiveForegroundBrush" Color="#F3F4F6" />
                     <SolidColorBrush x:Key="SubtleHoverBrush" Color="#0DFFFFFF" />
 
                     <SolidColorBrush x:Key="HairlineBorderBrush" Color="#14FFFFFF" />
@@ -98,6 +100,7 @@
                     <SolidColorBrush x:Key="InputSurfaceBrush" Color="{ThemeResource SystemColorWindowColor}" />
                     <SolidColorBrush x:Key="ControlTrackBrush" Color="{ThemeResource SystemColorWindowColor}" />
                     <SolidColorBrush x:Key="ControlActiveBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="ControlActiveForegroundBrush" Color="{ThemeResource SystemColorHighlightTextColor}" />
                     <SolidColorBrush x:Key="SubtleHoverBrush" Color="{ThemeResource SystemColorHighlightColor}" />
 
                     <SolidColorBrush x:Key="HairlineBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
@@ -164,7 +167,8 @@
             <converters:SidecarHealthToHeaderBgConverter x:Key="SidecarHealthToHeaderBgConverter" />
             <converters:SidecarHealthToHeaderTextBrushConverter x:Key="SidecarHealthToHeaderTextBrushConverter" />
             <converters:BoolToBrushConverter x:Key="BoolToSegmentBackgroundConverter" TrueKey="ControlActiveBrush" />
-            <converters:BoolToBrushConverter x:Key="BoolToSegmentForegroundConverter" TrueKey="PrimaryTextBrush" FalseKey="SecondaryTextBrush" />
+            <converters:BoolToBrushConverter x:Key="BoolToSegmentForegroundConverter" TrueKey="ControlActiveForegroundBrush" FalseKey="SecondaryTextBrush" />
+            <converters:BoolToBrushConverter x:Key="BoolToTextBrushConverter" TrueKey="PrimaryTextBrush" FalseKey="SecondaryTextBrush" />
             <converters:SelectedNameConverter x:Key="SelectedNameConverter" />
             <converters:BoolToBrushConverter x:Key="BoolToSidebarButtonBgConverter" TrueKey="ControlTrackBrush" />
             <converters:BoolToBrushConverter x:Key="BoolToUnderlineBrushConverter" TrueKey="PrimaryTextBrush" />
