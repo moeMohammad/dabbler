@@ -719,6 +719,17 @@ pub fn format_sidecar_health_text(health: SidecarHealth) -> (&'static str, &'sta
     }
 }
 
+/// Screen-reader announcement for a job that has just completed or failed.
+pub fn finished_job_announcement(job: &JobSnapshot) -> String {
+    let title = live_job_title(job);
+    if job.state == JobState::Failed {
+        let reason = job.error.as_deref().unwrap_or("Unknown error");
+        format!("Download failed: {title}. {reason}")
+    } else {
+        format!("Download complete: {title}")
+    }
+}
+
 /// Classify an activity log line for tinting, by how `downloader-core` starts its error and warning
 /// lines. Titles and paths later in a line do not count.
 pub fn classify_terminal_line(line: &str) -> TerminalLineKind {
@@ -1710,6 +1721,21 @@ mod tests {
             .collect();
         assert_eq!(history_ids, vec!["done1", "hist-fail"]);
         assert_eq!(model.queue_empty_label(), "No history yet");
+    }
+
+    #[test]
+    fn announcements_name_the_finished_job() {
+        let mut job = sample_job("a", JobState::Completed, 1);
+        assert_eq!(
+            finished_job_announcement(&job),
+            "Download complete: Video a"
+        );
+        job.state = JobState::Failed;
+        job.error = Some("Login required".to_string());
+        assert_eq!(
+            finished_job_announcement(&job),
+            "Download failed: Video a. Login required"
+        );
     }
 
     #[test]

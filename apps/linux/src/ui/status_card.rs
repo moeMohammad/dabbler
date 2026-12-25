@@ -7,9 +7,8 @@ use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
 
-use downloader_core::JobState;
 use gtk::prelude::*;
-use gtk::{AccessibleAnnouncementPriority, Builder, Button, Label, Stack};
+use gtk::{Builder, Button, Label, Stack};
 
 use crate::platform::desktop::AppearanceMonitor;
 use crate::platform::file_manager::reveal_in_file_manager;
@@ -67,7 +66,6 @@ pub fn wire_status_card(
     let retry_job_id: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
     let reveal_target: Rc<RefCell<(Option<String>, Option<String>)>> =
         Rc::new(RefCell::new((None, None)));
-    let last_announced: Rc<RefCell<Option<(String, JobState)>>> = Rc::new(RefCell::new(None));
 
     {
         let store = Rc::clone(&store);
@@ -106,12 +104,7 @@ pub fn wire_status_card(
         *retry_job_id.borrow_mut() = view.retry_job_id.clone();
         *reveal_target.borrow_mut() = (view.reveal_file.clone(), view.reveal_output_dir.clone());
 
-        apply_status_card_view(
-            &view,
-            &widgets,
-            appearance.state().reduced_motion,
-            &last_announced,
-        );
+        apply_status_card_view(&view, &widgets, appearance.state().reduced_motion);
     });
 }
 
@@ -132,12 +125,7 @@ fn connect_job_action(
     });
 }
 
-fn apply_status_card_view(
-    view: &StatusCardView,
-    widgets: &StatusWidgets,
-    reduced_motion: bool,
-    last_announced: &Rc<RefCell<Option<(String, JobState)>>>,
-) {
+fn apply_status_card_view(view: &StatusCardView, widgets: &StatusWidgets, reduced_motion: bool) {
     widgets
         .mode_stack
         .set_transition_duration(if reduced_motion { 0 } else { 150 });
@@ -208,32 +196,5 @@ fn apply_status_card_view(
         widgets.error_box.set_visible(true);
     } else {
         widgets.error_box.set_visible(false);
-    }
-
-    // Screen-reader announcements for terminal states.
-    if let (Some(job_id), Some(state)) = (&view.active_job_id, view.job_state) {
-        if matches!(state, JobState::Completed | JobState::Failed) {
-            let key = (job_id.clone(), state);
-            let mut prev = last_announced.borrow_mut();
-            if prev.as_ref() != Some(&key) {
-                *prev = Some(key);
-                match state {
-                    JobState::Completed => {
-                        let msg = format!("Download complete: {}", view.job_title);
-                        widgets
-                            .phase_label
-                            .announce(&msg, AccessibleAnnouncementPriority::Medium);
-                    }
-                    JobState::Failed => {
-                        let reason = view.error_summary.as_deref().unwrap_or("Download failed.");
-                        let msg = format!("Download failed: {reason}");
-                        widgets
-                            .phase_label
-                            .announce(&msg, AccessibleAnnouncementPriority::High);
-                    }
-                    _ => {}
-                }
-            }
-        }
     }
 }

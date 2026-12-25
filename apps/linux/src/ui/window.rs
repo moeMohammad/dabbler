@@ -8,12 +8,12 @@ use std::cell::Cell;
 use std::rc::Rc;
 use std::time::Duration;
 
-use downloader_core::DownloadTarget;
+use downloader_core::{DownloadTarget, JobState};
 use gtk::prelude::*;
 use gtk::{
-    accessible, gdk, gio, glib, Application, ApplicationWindow, Builder, Button, DropTarget,
-    EventControllerKey, GestureClick, HeaderBar, Label, Revealer, ScrolledWindow, Spinner,
-    ToggleButton,
+    accessible, gdk, gio, glib, AccessibleAnnouncementPriority, Application, ApplicationWindow,
+    Builder, Button, DropTarget, EventControllerKey, GestureClick, HeaderBar, Label, Revealer,
+    ScrolledWindow, Spinner, ToggleButton,
 };
 
 use crate::platform::desktop::{apply_appearance_classes, AppearanceMonitor};
@@ -22,7 +22,8 @@ use crate::state::desktop::{
     auto_sidebar_open_on_width_change, should_use_overlay_sidebar, DesktopEnvironment,
 };
 use crate::state::model::{
-    extract_dropped_url, theme_icon_name, theme_tooltip, UiModel, RESOURCE_PREFIX,
+    extract_dropped_url, finished_job_announcement, theme_icon_name, theme_tooltip, UiModel,
+    RESOURCE_PREFIX,
 };
 use crate::state::store::DownloaderStore;
 use crate::ui::activity_log::ActivityLogController;
@@ -318,11 +319,20 @@ impl MainWindowController {
             });
         }
 
-        // 6. Desktop notifications when a download completes or fails in background.
+        // 6. Orca announcements for every finished download, and desktop notifications when it
+        // finishes in the background.
         {
             let app = app.clone();
             let window = window.clone();
+            // Not announced on the window: without an accessibility bus, GTK crashes on that.
+            let announcer: Label = required(&builder, "status_phase_label");
             store.set_notification_handler(move |job| {
+                let priority = if job.state == JobState::Failed {
+                    AccessibleAnnouncementPriority::High
+                } else {
+                    AccessibleAnnouncementPriority::Medium
+                };
+                announcer.announce(&finished_job_announcement(job), priority);
                 notify_job_finished(&app, &window, job);
             });
         }
