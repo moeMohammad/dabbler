@@ -122,6 +122,12 @@ impl DownloaderStore {
         RefMut::map(self.model.borrow_mut(), Rc::make_mut)
     }
 
+    /// Change the model, then show the change in every view.
+    fn mutate(&self, change: impl FnOnce(&mut UiModel)) {
+        change(&mut self.model_mut());
+        self.notify_all();
+    }
+
     pub fn emit_toast(&self, message: &str) {
         if let Some(handler) = self.toast_handler.borrow().as_ref() {
             handler(message);
@@ -204,14 +210,9 @@ impl DownloaderStore {
     // -------------------------------------------------------------------------
 
     pub fn set_target(&self, target: DownloadTarget) {
-        {
-            let mut model = self.model_mut();
-            if model.target == target {
-                return;
-            }
-            model.set_target(target);
+        if self.model.borrow().target != target {
+            self.mutate(|model| model.set_target(target));
         }
-        self.notify_all();
     }
 
     pub fn set_url(&self, url: String) {
@@ -230,74 +231,41 @@ impl DownloaderStore {
     }
 
     pub fn set_youtube_mode(&self, mode: YouTubeMode) {
-        {
-            let mut model = self.model_mut();
-            if model.youtube_mode == mode {
-                return;
-            }
-            model.set_youtube_mode(mode);
+        if self.model.borrow().youtube_mode != mode {
+            self.mutate(|model| model.set_youtube_mode(mode));
         }
-        self.notify_all();
     }
 
     pub fn set_resolution(&self, resolution: VideoResolution) {
-        {
-            let mut model = self.model_mut();
-            if model.resolution == resolution {
-                return;
-            }
-            model.set_resolution(resolution);
+        if self.model.borrow().resolution != resolution {
+            self.mutate(|model| model.set_resolution(resolution));
         }
-        self.notify_all();
     }
 
     pub fn set_firefox_cookies(&self, enabled: bool) {
-        {
-            let mut model = self.model_mut();
-            if model.firefox_cookies == enabled {
-                return;
-            }
-            model.set_firefox_cookies(enabled);
+        if self.model.borrow().firefox_cookies != enabled {
+            self.mutate(|model| model.set_firefox_cookies(enabled));
         }
-        self.notify_all();
     }
 
     pub fn set_advanced_cookie_mode(&self, mode: AdvancedCookieMode) {
-        {
-            let mut model = self.model_mut();
-            if model.advanced_cookie_mode == mode {
-                return;
-            }
-            model.set_advanced_cookie_mode(mode);
+        if self.model.borrow().advanced_cookie_mode != mode {
+            self.mutate(|model| model.set_advanced_cookie_mode(mode));
         }
-        self.notify_all();
     }
 
     pub fn set_other_browser(&self, browser: BrowserKind) {
-        {
-            let mut model = self.model_mut();
-            if model.selected_other_browser == Some(browser) {
-                return;
-            }
-            model.set_other_browser(browser);
+        if self.model.borrow().selected_other_browser != Some(browser) {
+            self.mutate(|model| model.set_other_browser(browser));
         }
-        self.notify_all();
     }
 
     pub fn set_cookie_file_path(&self, path: String) {
-        {
-            let mut model = self.model_mut();
-            model.set_cookie_file_path(path);
-        }
-        self.notify_all();
+        self.mutate(|model| model.set_cookie_file_path(path));
     }
 
     pub fn clear_cookie_file(&self) {
-        {
-            let mut model = self.model_mut();
-            model.clear_cookie_file();
-        }
-        self.notify_all();
+        self.mutate(|model| model.clear_cookie_file());
     }
 
     pub fn set_output_dir_draft(&self, path: String) {
@@ -307,53 +275,30 @@ impl DownloaderStore {
     }
 
     pub fn set_activity_log_expanded(&self, expanded: bool) {
-        {
-            let mut model = self.model_mut();
-            if model.activity_log_expanded == expanded {
-                return;
-            }
-            model.activity_log_expanded = expanded;
+        if self.model.borrow().activity_log_expanded != expanded {
+            self.mutate(|model| model.activity_log_expanded = expanded);
         }
-        self.notify_all();
     }
 
     pub fn set_queue_filter(&self, filter: QueueFilter) {
-        {
-            let mut model = self.model_mut();
-            if model.queue_filter == filter {
-                return;
-            }
-            model.set_queue_filter(filter);
+        if self.model.borrow().queue_filter != filter {
+            self.mutate(|model| model.set_queue_filter(filter));
         }
-        self.notify_all();
     }
 
     pub fn set_downloads_sidebar_open(&self, open: bool) {
-        {
-            let mut model = self.model_mut();
-            if model.downloads_sidebar_open == open {
-                return;
-            }
-            model.set_downloads_sidebar_open(open);
+        if self.model.borrow().downloads_sidebar_open != open {
+            self.mutate(|model| model.set_downloads_sidebar_open(open));
         }
-        self.notify_all();
     }
 
     pub fn toggle_downloads_sidebar(&self) {
-        {
-            let mut model = self.model_mut();
-            model.toggle_downloads_sidebar();
-        }
-        self.notify_all();
+        self.mutate(|model| model.toggle_downloads_sidebar());
     }
 
     /// Load a historical URL back into the Command Stage for editing or re-downloading.
     pub fn load_url_from_history(&self, target: DownloadTarget, url: String) {
-        {
-            let mut model = self.model_mut();
-            model.load_url_from_history(target, url);
-        }
-        self.notify_all();
+        self.mutate(|model| model.load_url_from_history(target, url));
         self.emit_toast("Loaded link into capture bar");
     }
 
@@ -364,21 +309,17 @@ impl DownloaderStore {
     pub fn commit_output_dir(&self, path: String) {
         match self.service.set_output_dir(path) {
             Ok(resolved) => {
-                {
-                    let mut model = self.model_mut();
+                self.mutate(|model| {
                     model.output_dir = resolved;
                     model.form_error = None;
                     model.settings_error = None;
-                }
-                self.notify_all();
+                });
             }
             Err(err) => {
-                {
-                    let mut model = self.model_mut();
+                self.mutate(|model| {
                     model.form_error = Some(err.to_string());
                     model.settings_error = Some(err.to_string());
-                }
-                self.notify_all();
+                });
             }
         }
     }
@@ -387,20 +328,14 @@ impl DownloaderStore {
         let request = self.model.borrow().build_download_request();
         match self.service.enqueue_download(request) {
             Ok(snapshot) => {
-                {
-                    let mut model = self.model_mut();
+                self.mutate(|model| {
                     model.url_input.clear();
                     model.form_error = None;
                     model.upsert_job(snapshot);
-                }
-                self.notify_all();
+                });
             }
             Err(err) => {
-                {
-                    let mut model = self.model_mut();
-                    model.form_error = Some(err.to_string());
-                }
-                self.notify_all();
+                self.mutate(|model| model.form_error = Some(err.to_string()));
             }
         }
     }
@@ -427,8 +362,7 @@ impl DownloaderStore {
     pub fn retry_job(&self, job_id: &str) {
         match self.service.retry_job(job_id) {
             Ok(snapshot) => {
-                self.model_mut().upsert_job(snapshot);
-                self.notify_all();
+                self.mutate(|model| model.upsert_job(snapshot));
             }
             Err(err) => {
                 self.emit_toast(&err.to_string());
@@ -447,20 +381,14 @@ impl DownloaderStore {
 
         match self.service.enqueue_download(request) {
             Ok(snapshot) => {
-                {
-                    let mut model = self.model_mut();
+                self.mutate(|model| {
                     model.form_error = None;
                     model.upsert_job(snapshot);
-                }
-                self.notify_all();
+                });
                 self.emit_toast("Enabled Firefox cookies & retrying");
             }
             Err(err) => {
-                {
-                    let mut model = self.model_mut();
-                    model.form_error = Some(err.to_string());
-                }
-                self.notify_all();
+                self.mutate(|model| model.form_error = Some(err.to_string()));
                 self.emit_toast(&err.to_string());
             }
         }
@@ -506,17 +434,14 @@ impl DownloaderStore {
     pub fn update_settings(&self, updated: AppSettings) {
         match self.service.update_settings(updated) {
             Ok(persisted) => {
-                {
-                    let mut model = self.model_mut();
+                self.mutate(|model| {
                     model.apply_settings(persisted);
                     model.settings_error = None;
-                }
-                self.notify_all();
+                });
             }
             Err(err) => {
-                self.model_mut().settings_error = Some(err.to_string());
-                // The control that was changed has to go back to the saved value.
-                self.notify_all();
+                // Also puts the control that was changed back to the saved value.
+                self.mutate(|model| model.settings_error = Some(err.to_string()));
                 self.emit_toast(&err.to_string());
             }
         }
@@ -566,12 +491,10 @@ impl DownloaderStore {
     }
 
     pub fn dismiss_update_banner(&self) {
-        {
-            let mut model = self.model_mut();
+        self.mutate(|model| {
             model.update_dismissed_version =
                 state_info(&model.app_update).map(|i| i.latest_version.clone());
-        }
-        self.notify_all();
+        });
     }
 
     pub fn update_release_url(&self) -> Option<String> {
@@ -591,8 +514,7 @@ impl DownloaderStore {
                     }
                 }
                 Ok(Err(CoreError::AppUpdateBlocked(message))) => {
-                    store.model_mut().update_inline_error = Some(message);
-                    store.notify_all();
+                    store.mutate(|model| model.update_inline_error = Some(message));
                 }
                 Ok(Err(_)) => {
                     // The core already pushed `AppUpdateState::Failed` with the message.
