@@ -58,7 +58,7 @@ Available/Failed ──skip_app_update_version(v)──▶ Idle
 - keep the previous state on network or API errors (they are silent, so offline or rate-limited users aren't nagged);
 - map an update whose version equals `settings.skipped_app_version` to `Idle`.
 
-A user-initiated check ignores the skipped version. Checks never interrupt `Downloading`, `ReadyToInstall` or `Installing`.
+A user-initiated check ignores the skipped version. One started while an automatic check is running takes that check over: it shows `Checking` at once and the result counts as user-initiated. Checks never interrupt `Downloading`, `ReadyToInstall` or `Installing`.
 
 ## 4. API (core `DownloaderService` = FFI `DownloaderClient`)
 
@@ -69,7 +69,7 @@ A user-initiated check ignores the skipped version. Checks never interrupt `Down
 | `start_automatic_app_update_checks()` | Idempotent. Call once after the main window is shown. Wipes stale downloads. First check after 8 s, then every 12 h, re-reading `auto_check_app_updates` each time. Also starts the automatic `yt-dlp` updates ([SIDECAR_BINARIES.md §5](SIDECAR_BINARIES.md)). |
 | `check_for_app_update(user_initiated: bool)` | Non-blocking |
 | `download_app_update() -> Result<()>` | Allowed from `Available` or `Failed { info: Some }` with `can_auto_install`. Otherwise returns `UpdateBlocked`. Non-blocking. |
-| `install_app_update() -> Result<AppUpdateInstallResult>` | **Blocking** (macOS copies a ~300 MB bundle), so call it off the UI thread. Refused with `UpdateBlocked` while downloads are active or when nothing is `ReadyToInstall`. On success the UI **must quit**, launching `relaunch_path` first when it is `Some` (macOS bundle or AppImage). On Windows it is `None`, because the installer relaunches Dabbler. |
+| `install_app_update() -> Result<AppUpdateInstallResult>` | **Blocking** (macOS copies a ~300 MB bundle), so call it off the UI thread. If the downloaded file has disappeared, the state becomes `Failed { info: Some }`, so it can be downloaded again. Refused with `UpdateBlocked` while downloads are active or when nothing is `ReadyToInstall`. On success the UI **must quit**, launching `relaunch_path` first when it is `Some` (macOS bundle or AppImage). On Windows it is `None`, because the installer relaunches Dabbler. |
 | `skip_app_update_version(version)` | Persists `skipped_app_version` (with any leading `v` stripped) and returns an offered update to `Idle` |
 
 Errors: `CoreError::AppUpdateBlocked` maps to `FfiError::UpdateBlocked` and `CoreError::AppUpdateFailed` maps to `FfiError::Internal`.
@@ -93,7 +93,7 @@ A thin progress bar appears under the message only while downloading. Details th
 | `Downloading` | "Downloading {latest}… {n}%" ("{x} MB of {y} MB"), plus a thin bar | none |
 | `ReadyToInstall` | "Dabbler {latest} is ready" | **Restart to update** (`install_app_update`) · ✕ |
 | `Installing` | "Installing update…" plus a spinner | none (controls disabled) |
-| `Failed { info: Some }` | "Update failed: {message}" (full message) | **Retry** (`download_app_update`) · Download (open `release_url`) · ✕ |
+| `Failed { info: Some }` | The core's message in full. It already says what failed, so the UIs add no prefix | **Retry** (`download_app_update`) · Download (open `release_url`) · ✕ |
 
 Hidden for `Idle`, `Checking`, `UpToDate`, `Failed { info: None }`, and after ✕ for the same version in this session. If **Restart to update** returns `UpdateBlocked` (active downloads), the refusal message is shown inline in the banner.
 

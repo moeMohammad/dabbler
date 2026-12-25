@@ -1,4 +1,5 @@
 using UniversalDownloader.Core.Abstractions;
+using UniversalDownloader.Core.Models;
 using Windows.Storage.Pickers;
 using WinRT.Interop;
 
@@ -27,8 +28,15 @@ public sealed class FolderPickerService : IFilePickerService
         picker.FileTypeFilter.Add("*");
         InitializeWithWindow.Initialize(picker, _hwnd);
 
-        var folder = await picker.PickSingleFolderAsync();
-        return folder?.Path;
+        try
+        {
+            var folder = await picker.PickSingleFolderAsync();
+            return folder?.Path;
+        }
+        catch (Exception ex)
+        {
+            throw PickerFailed(ex);
+        }
     }
 
     public async Task<string?> PickCookieFileAsync()
@@ -42,7 +50,21 @@ public sealed class FolderPickerService : IFilePickerService
         picker.FileTypeFilter.Add(".txt");
         InitializeWithWindow.Initialize(picker, _hwnd);
 
-        var file = await picker.PickSingleFileAsync();
-        return file?.Path;
+        try
+        {
+            var file = await picker.PickSingleFileAsync();
+            return file?.Path;
+        }
+        catch (Exception ex)
+        {
+            throw PickerFailed(ex);
+        }
     }
+
+    // The WinRT pickers fail with E_FAIL in an elevated process.
+    private static DownloaderException PickerFailed(Exception ex) =>
+        new(
+            DownloaderErrorKind.Internal,
+            "Windows couldn't open the picker. If Dabbler is running as administrator, start it normally and try again.",
+            ex);
 }

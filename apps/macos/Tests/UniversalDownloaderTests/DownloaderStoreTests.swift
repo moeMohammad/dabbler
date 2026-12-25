@@ -9,9 +9,13 @@ final class MockDownloaderClient: DownloaderCore.DownloaderClientProtocol, @unch
     var jobs: [JobSnapshot] = []
     var history: [HistoryEntryDto] = []
 
+    var setOutputDirError: FfiError?
+    var updateSettingsError: FfiError?
+    var triggerYtDlpUpdateError: FfiError?
     var enqueueRequests: [DownloadRequestDto] = []
     var enqueueResult: Result<JobSnapshot, FfiError>?
     var retriedJobIds: [String] = []
+    var cookieRetries: [(jobId: String, cookies: CookieConfig)] = []
     var shutdownCalls = 0
 
     // App self-update
@@ -167,7 +171,15 @@ final class MockDownloaderClient: DownloaderCore.DownloaderClientProtocol, @unch
         return JobSnapshot.stub(id: jobId, state: .queued)
     }
 
+    func retryJobWithCookies(jobId: String, cookies: CookieConfig) throws -> JobSnapshot {
+        cookieRetries.append((jobId, cookies))
+        return JobSnapshot.stub(id: "\(jobId)-retry", state: .queued)
+    }
+
     func setOutputDir(outputDir: String) throws -> String {
+        if let setOutputDirError {
+            throw setOutputDirError
+        }
         settings.outputDir = outputDir
         return outputDir
     }
@@ -180,9 +192,16 @@ final class MockDownloaderClient: DownloaderCore.DownloaderClientProtocol, @unch
         browsers
     }
 
-    func triggerYtDlpUpdate() throws {}
+    func triggerYtDlpUpdate() throws {
+        if let triggerYtDlpUpdateError {
+            throw triggerYtDlpUpdateError
+        }
+    }
 
     func updateSettings(settings: AppSettingsDto) throws -> AppSettingsDto {
+        if let updateSettingsError {
+            throw updateSettingsError
+        }
         self.settings = settings
         return settings
     }
@@ -192,6 +211,7 @@ final class MockDownloaderClient: DownloaderCore.DownloaderClientProtocol, @unch
 final class SpyPlatformBridge: PlatformBridge {
     var clipboardText: String?
     var pickedCookieFile: String?
+    var canReveal = true
 
     var lastDockUpdate: (percent: Double?, isActive: Bool)?
     var dockCompletionBounceCount = 0
@@ -207,7 +227,7 @@ final class SpyPlatformBridge: PlatformBridge {
 
     func pickOutputDirectory(initialPath: String?) -> String? { nil }
     func pickCookieFile(initialPath: String?) -> String? { pickedCookieFile }
-    func revealInFinder(paths: [String], fallbackDirectory: String) {}
+    func revealInFinder(paths: [String], fallbackDirectory: String) -> Bool { canReveal }
     func openFullDiskAccessSettings() {}
     func updateDockProgress(percent: Double?, isActive: Bool) { lastDockUpdate = (percent, isActive) }
     func notifyDockCompletion() { dockCompletionBounceCount += 1 }
@@ -601,16 +621,13 @@ final class DownloaderStoreTests: XCTestCase {
         store.handle(.jobUpdated(job: job))
         XCTAssertEqual(store.statusPhaseLabel, "Download failed")
         XCTAssertEqual(store.retryLabel(for: job), "Retry with Firefox")
-        XCTAssertTrue(client.enqueueRequests.isEmpty)
+        XCTAssertTrue(client.cookieRetries.isEmpty)
         XCTAssertFalse(store.canOfferFirefoxCookieRecovery(for: job))
         store.retryWithoutCookies(job: job)
         XCTAssertFalse(store.useFirefoxCookies)
         XCTAssertTrue(client.settings.defaultUseFirefoxCookies)
-        XCTAssertEqual(client.enqueueRequests.count, 1)
-        XCTAssertEqual(client.enqueueRequests.first?.cookies, CookieConfig.none)
-        XCTAssertEqual(client.enqueueRequests.first?.url, job.url)
-        XCTAssertEqual(client.enqueueRequests.first?.outputDir, job.outputDir)
-        XCTAssertEqual(client.enqueueRequests.first?.resolution, .p720)
+        XCTAssertEqual(client.cookieRetries.map(\.jobId), [job.id])
+        XCTAssertEqual(client.cookieRetries.first?.cookies, CookieConfig.none)
         XCTAssertTrue(client.retriedJobIds.isEmpty)
     }
 
@@ -625,19 +642,14 @@ final class DownloaderStoreTests: XCTestCase {
         XCTAssertFalse(store.canOfferFirefoxCookieRecovery(for: job))
         XCTAssertEqual(store.retryLabel(for: job), "Retry Without Cookies")
         store.retryJob(job.id)
-        XCTAssertEqual(client.enqueueRequests.last?.cookies, CookieConfig.none)
+        XCTAssertEqual(client.cookieRetries.last?.cookies, CookieConfig.none)
         store.selectAlternateBrowser(.brave)
         XCTAssertEqual(store.retryLabel(for: job), "Retry with Brave")
         store.retryJob(job.id)
-        XCTAssertEqual(client.enqueueRequests.last?.cookies, .browser(browser: .brave))
-        XCTAssertEqual(client.enqueueRequests.last?.youtubeMode, .audioMp3)
-        store.selectAdvancedCookieMode(.cookieFile)
-        store.retryJob(job.id)
-        XCTAssertNotNil(store.inlineError)
-        XCTAssertEqual(client.enqueueRequests.count, 2)
+        XCTAssertEqual(client.cookieRetries.last?.cookies, .browser(browser: .brave))
         store.setCookieFilePath("/tmp/test-cookies.txt")
         store.retryJob(job.id)
-        XCTAssertEqual(client.enqueueRequests.last?.cookies, .cookieFile(path: "/tmp/test-cookies.txt"))
+        XCTAssertEqual(client.cookieRetries.last?.cookies, .cookieFile(path: "/tmp/test-cookies.txt"))
         store.setUseFirefoxCookies(true)
         store.retryJob(job.id)
         XCTAssertEqual(client.retriedJobIds, [job.id])
@@ -648,7 +660,7 @@ final class DownloaderStoreTests: XCTestCase {
         XCTAssertEqual(client.retriedJobIds, [job.id, other.id])
     }
 
-    func testSwitchToFirefoxCookiesAndRetryEnablesFirefoxAndReenqueues() {
+    func testSwitchToFirefoxCookiesAndRetryEnablesFirefoxAndRetries() {
         let client = MockDownloaderClient()
         let spy = SpyPlatformBridge()
         let store = DownloaderStore(client: client, platform: spy)
@@ -680,43 +692,9 @@ final class DownloaderStoreTests: XCTestCase {
         XCTAssertEqual(store.selectedTarget, .instagram)
         XCTAssertTrue(store.canOfferFirefoxCookieRecovery(for: failedJob))
 
-        XCTAssertEqual(client.enqueueRequests.count, 1)
-        let retriedRequest = client.enqueueRequests[0]
-        XCTAssertEqual(retriedRequest.target, .instagram)
-        XCTAssertEqual(retriedRequest.url, "https://www.instagram.com/reel/private123/")
-        XCTAssertEqual(retriedRequest.outputDir, "/Users/test/Videos")
-        XCTAssertEqual(retriedRequest.cookies, .firefoxDefault)
+        XCTAssertEqual(client.cookieRetries.map(\.jobId), [failedJob.id])
+        XCTAssertEqual(client.cookieRetries.first?.cookies, .firefoxDefault)
         XCTAssertEqual(store.toastMessage, "Retrying with Firefox cookies")
-    }
-
-    func testSwitchToFirefoxCookiesAndRetryInfersYouTubeFormatAndResolution() {
-        let client = MockDownloaderClient()
-        let store = DownloaderStore(client: client, platform: SpyPlatformBridge())
-
-        let failedMp3 = JobSnapshot.stub(
-            id: "failed-mp3",
-            target: .youTube,
-            url: "https://youtube.com/watch?v=abc",
-            formatSummary: "MP3 192k",
-            state: .failed,
-            errorHint: "Sign in to confirm you're not a bot. Try Firefox cookies."
-        )
-        store.switchToFirefoxCookiesAndRetry(job: failedMp3)
-        XCTAssertEqual(client.enqueueRequests.last?.youtubeMode, .audioMp3)
-        XCTAssertEqual(client.enqueueRequests.last?.cookies, .firefoxDefault)
-
-        store.setUseFirefoxCookies(false)
-        let failed720 = JobSnapshot.stub(
-            id: "failed-720",
-            target: .youTube,
-            url: "https://youtube.com/watch?v=def",
-            formatSummary: "MP4 720p",
-            state: .failed,
-            errorHint: "Use Firefox cookies."
-        )
-        store.switchToFirefoxCookiesAndRetry(job: failed720)
-        XCTAssertEqual(client.enqueueRequests.last?.youtubeMode, .video)
-        XCTAssertEqual(client.enqueueRequests.last?.resolution, .p720)
     }
 
     func testIdlePresenterPropertiesQuietLabelsAndLogClassification() {
@@ -737,9 +715,12 @@ final class DownloaderStoreTests: XCTestCase {
         XCTAssertEqual(JobSnapshot.stub(state: .completed).rowStatusSummary, "Completed")
         XCTAssertEqual(JobSnapshot.stub(state: .failed).rowStatusSummary, "Failed")
 
-        // Restrained log line classification (only ERROR and WARNING highlighted)
-        XCTAssertEqual(TerminalLineKind.classify("ERROR: Video unavailable"), .error)
-        XCTAssertEqual(TerminalLineKind.classify("WARNING: Falling back to standard format"), .warning)
+        // Restrained log line classification (only the core's error and warning lines highlighted)
+        XCTAssertEqual(TerminalLineKind.classify("yt-dlp error: Video unavailable"), .error)
+        XCTAssertEqual(TerminalLineKind.classify("Download failed: ERROR: Video unavailable"), .error)
+        XCTAssertEqual(TerminalLineKind.classify("File commit failed: disk full"), .error)
+        XCTAssertEqual(TerminalLineKind.classify("yt-dlp warning: Falling back to standard format"), .warning)
+        XCTAssertEqual(TerminalLineKind.classify("Output: /Users/test/NIGHT TERROR"), .plain)
         XCTAssertEqual(TerminalLineKind.classify("[download]  64.2% of 42.8MiB at 3.4MiB/s ETA 00:12"), .plain)
         XCTAssertEqual(TerminalLineKind.classify("[Merger] Merging formats into \"out.mp4\""), .plain)
         XCTAssertEqual(TerminalLineKind.classify("[youtube] Extracting URL"), .plain)
@@ -839,5 +820,67 @@ final class DownloaderStoreTests: XCTestCase {
         store.urlInput = "https://youtube.com/watch?v=dQw4w9WgXcQ"
         store.submitDownload()
         XCTAssertNotEqual(store.statusCardJob?.id, "failed")
+    }
+
+    func testRevealInFinderSaysWhenFileAndFolderAreGone() {
+        let spy = SpyPlatformBridge()
+        let store = DownloaderStore(client: MockDownloaderClient(), platform: spy)
+
+        store.revealInFinder(paths: ["/x/a.mp4"], fallbackDirectory: "/x")
+        XCTAssertNil(store.toastMessage)
+
+        spy.canReveal = false
+        store.revealInFinder(paths: ["/x/a.mp4"], fallbackDirectory: "/x")
+        XCTAssertEqual(store.toastMessage, "The file and its folder are no longer available")
+
+        let gone = NSTemporaryDirectory() + UUID().uuidString
+        XCTAssertFalse(FinderBridge.reveal(paths: [gone + "/a.mp4"], fallbackDirectory: gone))
+    }
+
+    func testMenuAndToolbarFailuresShowAToastInTheMainWindow() {
+        let client = MockDownloaderClient()
+        let store = DownloaderStore(client: client, platform: SpyPlatformBridge())
+
+        client.triggerYtDlpUpdateError = .UpdateBlocked(message: "Cannot update yt-dlp while downloads are active.")
+        store.triggerYtDlpUpdate()
+        XCTAssertEqual(store.toastMessage, "Cannot update yt-dlp while downloads are active.")
+        XCTAssertEqual(store.settingsError, "Cannot update yt-dlp while downloads are active.")
+
+        client.updateSettingsError = .Internal(message: "Could not save settings.")
+        store.cycleTheme()
+        XCTAssertEqual(store.toastMessage, "Could not save settings.")
+        XCTAssertEqual(store.settings.theme, .system)
+    }
+
+    func testChangingASettingKeepsATypedOutputFolder() {
+        let client = MockDownloaderClient()
+        let store = DownloaderStore(client: client, platform: SpyPlatformBridge())
+
+        store.outputDirInput = "/Users/test/Vid"
+        store.cycleTheme()
+        XCTAssertEqual(store.outputDirInput, "/Users/test/Vid")
+        store.handle(.settingsChanged(settings: client.settings))
+        XCTAssertEqual(store.outputDirInput, "/Users/test/Vid")
+
+        // Without a draft the field follows the saved folder.
+        store.commitOutputDir("/Users/test/Videos")
+        client.settings.outputDir = "/Users/test/Movies"
+        store.handle(.settingsChanged(settings: client.settings))
+        XCTAssertEqual(store.outputDirInput, "/Users/test/Movies")
+    }
+
+    func testOutputFolderErrorShowsInMainWindowAndSettings() {
+        let client = MockDownloaderClient()
+        client.setOutputDirError = .OutputDirectoryUnavailable(message: "Folder is not writable.")
+        let store = DownloaderStore(client: client, platform: SpyPlatformBridge())
+
+        store.commitOutputDir("/nope")
+        XCTAssertEqual(store.inlineError, "Folder is not writable.")
+        XCTAssertEqual(store.settingsError, "Folder is not writable.")
+
+        client.setOutputDirError = nil
+        store.commitOutputDir("/Users/test/Videos")
+        XCTAssertNil(store.inlineError)
+        XCTAssertNil(store.settingsError)
     }
 }

@@ -183,7 +183,7 @@ pub fn update_banner(
                 vec![BannerAction::DownloadManually]
             };
             UpdateBanner {
-                message: format!("Update failed: {message}"),
+                message: message.clone(),
                 tooltip: Some(message.clone()),
                 progress: None,
                 busy: false,
@@ -314,10 +314,11 @@ mod tests {
         assert!(b.is_error && b.message == "Finish downloads first.");
 
         let failed = AppUpdateState::Failed {
-            message: "Checksum verification failed".into(),
+            message: "Update download failed: checksum mismatch".into(),
             info: Some(info(true)),
         };
         let b = update_banner(&failed, None, None).unwrap();
+        assert_eq!(b.message, "Update download failed: checksum mismatch");
         assert_eq!(
             b.actions,
             vec![BannerAction::Retry, BannerAction::DownloadManually]

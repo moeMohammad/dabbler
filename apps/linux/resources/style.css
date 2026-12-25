@@ -21,14 +21,14 @@
 @define-color qw_control_active_light #FFFFFF;
 @define-color qw_text_primary_light #111214;
 @define-color qw_text_secondary_light #5B616E;
-@define-color qw_text_tertiary_light #8A909E;
+@define-color qw_text_tertiary_light #666C7A;
 @define-color qw_cta_bg_light #18181B;
 @define-color qw_cta_hover_light #27272A;
 @define-color qw_cta_fg_light #FFFFFF;
 @define-color qw_accent_light #2563EB;
 @define-color qw_success_light #15803D;
 @define-color qw_warning_light #B45309;
-@define-color qw_danger_light #DC2626;
+@define-color qw_danger_light #B91C1C;
 @define-color qw_danger_bg_light #FEF2F2;
 @define-color qw_log_bg_light #F6F7F9;
 @define-color qw_log_text_light #27272A;
@@ -41,7 +41,7 @@
 @define-color qw_control_active_dark #272930;
 @define-color qw_text_primary_dark #F3F4F6;
 @define-color qw_text_secondary_dark #9CA3AF;
-@define-color qw_text_tertiary_dark #6B7280;
+@define-color qw_text_tertiary_dark #858C99;
 @define-color qw_cta_bg_dark #F4F4F5;
 @define-color qw_cta_hover_dark #FFFFFF;
 @define-color qw_cta_fg_dark #111214;
@@ -219,7 +219,8 @@ window.theme-light .tool-status-issue .tool-status-dot {
   background-color: @qw_danger_light;
 }
 
-window.theme-dark button.tool-status-issue {
+window.theme-dark button.tool-status-issue,
+window.theme-dark button.tool-status-issue:hover {
   color: @qw_danger_dark;
   background-color: rgba(248, 113, 113, 0.10);
 }
@@ -351,6 +352,15 @@ window.theme-dark entry.url-entry {
   caret-color: @qw_text_primary_dark;
 }
 
+entry.url-entry > text > placeholder {
+  color: @qw_text_tertiary_light;
+  opacity: 1;
+}
+
+window.theme-dark entry.url-entry > text > placeholder {
+  color: @qw_text_tertiary_dark;
+}
+
 entry.url-entry:focus-within {
   outline: none;
   box-shadow: none;
@@ -373,6 +383,16 @@ checkbutton.quiet-check > label {
 
 window.theme-dark checkbutton.quiet-check {
   color: @qw_text_primary_dark;
+}
+
+expander-widget > box > title {
+  padding: 4px 0;
+  border-radius: 6px;
+  color: @qw_text_secondary_light;
+}
+
+window.theme-dark expander-widget > box > title {
+  color: @qw_text_secondary_dark;
 }
 
 .quiet-expander-title {
@@ -541,6 +561,12 @@ button.matte-cta-sm {
   padding: 4px 12px;
   border-radius: 8px;
   font-size: 0.88em;
+}
+
+/* These two set their own colours, which GTK does not dim for a disabled button. */
+button.matte-cta-sm:disabled,
+button.quiet-text-btn:disabled {
+  opacity: 0.45;
 }
 
 /* Self-update banner (docs/specs/APP_UPDATES.md §5): accent-tinted, flat, no outline */

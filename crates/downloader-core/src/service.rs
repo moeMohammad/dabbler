@@ -21,7 +21,7 @@ use crate::engine::DownloadEngine;
 use crate::error::CoreError;
 use crate::history::HistoryStore;
 use crate::models::{
-    AppSettings, AppUpdateInstallResult, AppUpdateState, BrowserInfo, CookieSource,
+    AppSettings, AppUpdateInstallResult, AppUpdateState, BrowserInfo, CookieConfig, CookieSource,
     DownloadRequest, DownloadTarget, DownloaderEvent, EventListener, HistoryEntry, JobSnapshot,
     SidecarStatus,
 };
@@ -171,21 +171,15 @@ impl DownloaderService {
 
         let mut persisted = normalized;
         persisted.output_dir = resolved_out.to_string_lossy().into_owned();
-        // `skipped_app_version` is core-managed (see `skip_app_update_version`); FFI DTOs don't carry it.
-        persisted.skipped_app_version = current.skipped_app_version;
-
-        save_settings(&persisted, &self.paths.settings_path())?;
-
-        let allow_system_changed = {
-            let mut guard = self.settings.write().expect("settings lock poisoned");
-            let changed = guard.allow_system_binaries != persisted.allow_system_binaries;
-            *guard = persisted.clone();
-            changed
-        };
+        let persisted = self.change_settings(|settings| {
+            // `skipped_app_version` is core-managed (see `skip_app_update_version`); FFI DTOs don't carry it.
+            persisted.skipped_app_version = settings.skipped_app_version.take();
+            *settings = persisted;
+        })?;
 
         self.sidecars
             .set_allow_system_binaries(persisted.allow_system_binaries);
-        if allow_system_changed {
+        if current.allow_system_binaries != persisted.allow_system_binaries {
             self.refresh_sidecars();
         }
         self.queue
@@ -199,54 +193,59 @@ impl DownloaderService {
     }
 
     pub fn set_output_dir(&self, output_dir: String) -> Result<String, CoreError> {
-        let trimmed = output_dir.trim();
-        if trimmed.is_empty() {
+        if output_dir.trim().is_empty() {
             return Err(CoreError::OutputDirectoryUnavailable(
                 "Output directory cannot be empty.".to_string(),
             ));
         }
 
-        let resolved = expand_tilde(trimmed, &self.paths.home_dir);
+        let resolved = expand_tilde(&output_dir, &self.paths.home_dir);
         ensure_dir_writable(&resolved)?;
         let resolved_str = resolved.to_string_lossy().into_owned();
 
-        let updated = {
-            let mut guard = self.settings.write().expect("settings lock poisoned");
-            guard.output_dir = resolved_str.clone();
-            guard.clone()
-        };
-
-        save_settings(&updated, &self.paths.settings_path())?;
-        self.emit(DownloaderEvent::SettingsChanged { settings: updated });
+        let settings = self.change_settings(|s| s.output_dir = resolved_str.clone())?;
+        self.emit(DownloaderEvent::SettingsChanged { settings });
 
         Ok(resolved_str)
     }
 
-    pub fn enqueue_download(&self, mut request: DownloadRequest) -> Result<JobSnapshot, CoreError> {
-        if self.is_shutdown.load(Ordering::Acquire) {
-            return Err(CoreError::InternalIo(
-                "Downloader service is shutting down.".to_string(),
-            ));
-        }
+    /// Save the changed settings, then use them, so a failed save changes nothing.
+    fn change_settings(
+        &self,
+        change: impl FnOnce(&mut AppSettings),
+    ) -> Result<AppSettings, CoreError> {
+        let mut current = self.settings.write().expect("settings lock poisoned");
+        let mut changed = current.clone();
+        change(&mut changed);
+        save_settings(&changed, &self.paths.settings_path())?;
+        *current = changed.clone();
+        Ok(changed)
+    }
 
+    pub fn enqueue_download(&self, mut request: DownloadRequest) -> Result<JobSnapshot, CoreError> {
+        self.ensure_running()?;
         request.url = validate_url(&request.url, request.target)?;
 
         let (cookie_source, output_dir) = self.resolve_job_inputs(&request)?;
 
         let output_dir_str = output_dir.to_string_lossy().into_owned();
+        let mut save_error = None;
         if request.output_dir.is_some() && self.get_settings().output_dir != output_dir_str {
-            let updated = {
-                let mut guard = self.settings.write().expect("settings lock poisoned");
-                guard.output_dir = output_dir_str;
-                guard.clone()
-            };
-            let _ = save_settings(&updated, &self.paths.settings_path());
-            self.emit(DownloaderEvent::SettingsChanged { settings: updated });
+            match self.change_settings(|s| s.output_dir = output_dir_str) {
+                Ok(settings) => self.emit(DownloaderEvent::SettingsChanged { settings }),
+                Err(err) => save_error = Some(err),
+            }
         }
 
         let snapshot = self
             .queue
             .enqueue(request, output_dir, cookie_source, &self.rt_handle);
+        if let Some(err) = save_error {
+            self.queue.append_log(
+                &snapshot.id,
+                &format!("Not saved as the default folder: {err}"),
+            );
+        }
         Ok(snapshot)
     }
 
@@ -281,17 +280,38 @@ impl DownloaderService {
     }
 
     pub fn retry_job(&self, job_id: &str) -> Result<JobSnapshot, CoreError> {
-        if self.is_shutdown.load(Ordering::Acquire) {
-            return Err(CoreError::InternalIo(
-                "Downloader service is shutting down.".to_string(),
-            ));
-        }
-
+        self.ensure_running()?;
         let request = self.queue.job_request(job_id)?;
         let (cookie_source, output_dir) = self.resolve_job_inputs(&request)?;
 
         self.queue
             .retry_job(job_id, output_dir, cookie_source, &self.rt_handle)
+    }
+
+    /// Download a job's link again as a new job with other cookies. It keeps the job's format and
+    /// folder, and leaves the default folder alone.
+    pub fn retry_job_with_cookies(
+        &self,
+        job_id: &str,
+        cookies: CookieConfig,
+    ) -> Result<JobSnapshot, CoreError> {
+        self.ensure_running()?;
+        let mut request = self.queue.job_request(job_id)?;
+        request.output_dir = self.queue.get_job(job_id).map(|job| job.output_dir);
+        request.cookies = cookies;
+        let (cookie_source, output_dir) = self.resolve_job_inputs(&request)?;
+        Ok(self
+            .queue
+            .enqueue(request, output_dir, cookie_source, &self.rt_handle))
+    }
+
+    fn ensure_running(&self) -> Result<(), CoreError> {
+        if self.is_shutdown.load(Ordering::Acquire) {
+            return Err(CoreError::InternalIo(
+                "Downloader service is shutting down.".to_string(),
+            ));
+        }
+        Ok(())
     }
 
     pub fn remove_job(&self, job_id: &str) -> Result<(), CoreError> {
@@ -374,7 +394,7 @@ impl DownloaderService {
         self.rt_handle.spawn(async move {
             let current_version = sidecars.cached_status().yt_dlp.version;
             let result = run_yt_dlp_update(&sidecars, &queue, current_version.as_deref()).await;
-            let status = refresh_after_yt_dlp_update(&sidecars, &result).await;
+            let status = sidecars.probe_after_update(update_summary(&result)).await;
             flag.store(false, Ordering::Release);
             let _ = tx.send(DownloaderEvent::SidecarStatusChanged { status });
         });
@@ -430,7 +450,7 @@ impl DownloaderService {
                 // A failure stays silent: the installed yt-dlp still works, and the button in
                 // Settings reports errors.
                 if matches!(result, Ok(UpdateOutcome::Updated { .. })) {
-                    let status = refresh_after_yt_dlp_update(&sidecars, &result).await;
+                    let status = sidecars.probe_after_update(update_summary(&result)).await;
                     let _ = tx.send(DownloaderEvent::SidecarStatusChanged { status });
                 }
             }
@@ -536,12 +556,7 @@ impl DownloaderService {
                 "Version cannot be empty.".to_string(),
             ));
         }
-        let updated = {
-            let mut guard = self.settings.write().expect("settings lock poisoned");
-            guard.skipped_app_version = Some(trimmed);
-            guard.clone()
-        };
-        save_settings(&updated, &self.paths.settings_path())?;
+        self.change_settings(|s| s.skipped_app_version = Some(trimmed))?;
         let emit = self.update_emitter();
         self.app_updater.dismiss(&emit);
         Ok(())
@@ -608,12 +623,8 @@ async fn run_yt_dlp_update(
     result
 }
 
-async fn refresh_after_yt_dlp_update(
-    sidecars: &SidecarManager,
-    result: &Result<UpdateOutcome, CoreError>,
-) -> SidecarStatus {
-    let mut status = sidecars.probe_all().await;
-    status.summary_message = match result {
+fn update_summary(result: &Result<UpdateOutcome, CoreError>) -> String {
+    match result {
         Ok(UpdateOutcome::AlreadyUpToDate { version }) => {
             format!("yt-dlp is already up to date ({version})")
         }
@@ -621,9 +632,7 @@ async fn refresh_after_yt_dlp_update(
             format!("Updated yt-dlp to {new_version}")
         }
         Err(err) => format!("yt-dlp update failed: {err}"),
-    };
-    sidecars.set_cached_status(status.clone());
-    status
+    }
 }
 
 #[cfg(test)]
@@ -678,5 +687,35 @@ mod tests {
 
         settings.output_dir = drive.join("Other").to_string_lossy().into_owned();
         assert!(service.update_settings(settings).is_err());
+    }
+
+    #[test]
+    fn a_failed_save_leaves_the_settings_alone() {
+        let temp = tempfile::TempDir::new().unwrap();
+        let paths = AppPaths::from_test_root(temp.path());
+        // A folder in place of settings.json can't be replaced by a file.
+        std::fs::create_dir_all(paths.settings_path().join("x")).unwrap();
+        let service = DownloaderService::new_with_paths(paths, None, None).unwrap();
+        let before = service.get_settings();
+        let folder = temp.path().join("New").to_string_lossy().into_owned();
+
+        assert!(service.set_output_dir(folder.clone()).is_err());
+        assert!(service.skip_app_update_version("9.9.9".into()).is_err());
+        let job = service
+            .enqueue_download(DownloadRequest {
+                target: DownloadTarget::YouTube,
+                url: "https://youtu.be/x".into(),
+                output_dir: Some(folder.clone()),
+                youtube_mode: Default::default(),
+                resolution: Default::default(),
+                cookies: CookieConfig::None,
+            })
+            .unwrap();
+        assert_eq!(job.output_dir, folder);
+        assert_eq!(service.get_settings(), before);
+        let logs = service.get_job(&job.id).unwrap().logs;
+        assert!(logs
+            .iter()
+            .any(|line| line.starts_with("Not saved as the default folder: ")));
     }
 }

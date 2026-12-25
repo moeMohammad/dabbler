@@ -11,6 +11,7 @@ use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
 
+use downloader_core::models::MAX_LOG_LINES_PER_JOB;
 use downloader_core::{
     DownloadTarget, DownloaderEvent, DownloaderService, JobSnapshot, JobState, ThemePreference,
     VideoResolution, YouTubeMode,
@@ -215,6 +216,8 @@ fn verify_live_window_controller_interactions() {
     app.register(gio::Cancellable::NONE)
         .expect("failed to register test gtk::Application");
 
+    verify_sidebar_breakpoint_ignores_shadows(&app);
+
     let appearance = AppearanceMonitor::new();
     let (listener, events) = ChannelEventListener::pair();
     let service = DownloaderService::new(None, Some(listener))
@@ -269,6 +272,7 @@ fn verify_live_window_controller_interactions() {
     assert_eq!(appearance.state().is_dark, before_dark);
     verify_following_dark_system(&store, &appearance);
 
+    verify_reduced_motion(controller.window(), &store);
     verify_playlist_progress_widgets(controller.window(), &store);
     verify_retry_from_transfer_area(controller.window(), &store);
 
@@ -278,6 +282,8 @@ fn verify_live_window_controller_interactions() {
             store.handle_event(event);
         }
     });
+
+    verify_activity_log_updates(controller.window(), &store);
 
     present_preferences_dialog(controller.window(), Rc::clone(&store), &appearance, true);
     let dialog = gtk::Window::list_toplevels()
@@ -291,6 +297,12 @@ fn verify_live_window_controller_interactions() {
     );
     verify_preferences_accessibility(dialog.upcast_ref());
     verify_failed_preference_save(&dialog, &store, &cfg_dir);
+    dialog.close();
+    let dialog_weak = dialog.downgrade();
+    drop(dialog);
+    wait_until("closed Preferences freed", || {
+        dialog_weak.upgrade().is_none()
+    });
 
     // Drain any pending main-context callbacks briefly, then shut down cleanly.
     let ctx = glib::MainContext::default();
@@ -311,6 +323,28 @@ fn wait_until(what: &str, done: impl Fn() -> bool) {
         glib::MainContext::default().iteration(false);
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
+}
+
+/// GNOME draws the window's shadow or border itself, so its surface is wider than the window. Only
+/// the window's own width decides whether the Downloads sidebar opens by itself.
+fn verify_sidebar_breakpoint_ignores_shadows(app: &Application) {
+    // SAFETY: single-threaded GTK test binary with no concurrent env readers.
+    unsafe { std::env::set_var("DABBLER_DE", "gnome") };
+    let appearance = AppearanceMonitor::new();
+    unsafe { std::env::remove_var("DABBLER_DE") };
+    let service = DownloaderService::new(None, None).unwrap();
+    let store = DownloaderStore::new(service);
+    let controller = MainWindowController::new(app, Rc::clone(&store), appearance);
+    let window = controller.window();
+    window.set_default_size(820, 600);
+    window.present();
+    wait_until("window laid out", || window.width() > 0);
+    while glib::MainContext::default().iteration(false) {}
+
+    assert!(window.width() < 820 && window.surface().unwrap().width() >= 820);
+    assert!(!store.snapshot().downloads_sidebar_open);
+    window.destroy();
+    store.shutdown();
 }
 
 /// Leaving the folder field saves the path, but switching to another window while typing does not.
@@ -459,7 +493,13 @@ fn verify_following_dark_system(store: &DownloaderStore, appearance: &Appearance
     } else {
         assert!(settings.is_gtk_application_prefer_dark_theme());
     }
+
     settings.set_gtk_theme_name(theme_before.as_deref());
+
+    // That GTK setting alone makes a new start dark, before the portal answers.
+    store.set_theme(ThemePreference::Dark);
+    assert!(AppearanceMonitor::new().state().is_dark);
+    store.set_theme(ThemePreference::System);
 }
 
 /// First descendant of `root` with the given Blueprint id.
@@ -521,6 +561,96 @@ fn verify_retry_from_transfer_area(window: &gtk::ApplicationWindow, store: &Down
     assert!(store.snapshot().form_error.is_some());
 
     store.handle_event(DownloaderEvent::QueueChanged { jobs: Vec::new() });
+}
+
+/// Under Reduced Motion the form's rows and the update banner appear without sliding.
+fn verify_reduced_motion(window: &gtk::ApplicationWindow, store: &DownloaderStore) {
+    let root = window.upcast_ref::<gtk::Widget>();
+    let stage: gtk::Box = find(root, "left_stage").unwrap();
+    let banner = stage.first_child().and_downcast::<gtk::Revealer>().unwrap();
+    let revealers = [
+        find(root, "resolution_revealer").unwrap(),
+        find(root, "form_error_revealer").unwrap(),
+        banner,
+    ];
+    let settings = gtk::Settings::default().unwrap();
+    for (animations, duration) in [(false, 0), (true, 150)] {
+        settings.set_gtk_enable_animations(animations);
+        store.handle_event(DownloaderEvent::QueueChanged { jobs: Vec::new() });
+        for revealer in &revealers {
+            assert_eq!(revealer.transition_duration(), duration);
+        }
+    }
+}
+
+/// New lines leave the selection and reading position in the Activity Log alone, and the view only
+/// follows them from its bottom.
+fn verify_activity_log_updates(window: &gtk::ApplicationWindow, store: &DownloaderStore) {
+    // The expander holds the log only while it is open.
+    store.set_activity_log_expanded(true);
+    let root = window.upcast_ref::<gtk::Widget>();
+    let view: gtk::TextView = find(root, "log_text_view").unwrap();
+    let scroll: gtk::ScrolledWindow = find(root, "log_scroll").unwrap();
+    let (buffer, adj) = (view.buffer(), scroll.vadjustment());
+    let at_bottom = || adj.value() + adj.page_size() >= adj.upper() - 1.0;
+    let append = |line: String| {
+        let height = adj.upper();
+        store.handle_event(DownloaderEvent::JobLogAppended {
+            job_id: "smoke-log".to_string(),
+            line,
+        });
+        wait_until("log line laid out", || adj.upper() != height);
+    };
+
+    let mut job = playlist_job("smoke-log", 400);
+    job.logs = (0..MAX_LOG_LINES_PER_JOB - 6)
+        .map(|n| format!("ligne n° {n}"))
+        .collect();
+    store.handle_event(DownloaderEvent::QueueChanged { jobs: vec![job] });
+    wait_until("log laid out at its newest line", || {
+        adj.upper() > 4.0 * adj.page_size() && at_bottom()
+    });
+    for n in 0..3 {
+        append(format!("followed {n}"));
+        wait_until("log followed", at_bottom);
+    }
+
+    let selected = |buffer: &gtk::TextBuffer| {
+        let (start, end) = buffer.selection_bounds()?;
+        Some(buffer.text(&start, &end, false).to_string())
+    };
+    let line = |n| buffer.iter_at_line(n).unwrap();
+    buffer.select_range(&line(500), &line(501));
+    adj.set_value((adj.upper() / 2.0).floor());
+    let value = adj.value();
+    for n in 0..3 {
+        append(format!("read {n}"));
+    }
+    assert_eq!(selected(&buffer).as_deref(), Some("ligne n° 500\n"));
+    assert_eq!(adj.value(), value);
+
+    // At the core's cap the oldest line goes with each new one.
+    store.handle_event(DownloaderEvent::JobLogAppended {
+        job_id: "smoke-log".to_string(),
+        line: "past the cap".to_string(),
+    });
+    let text = buffer.text(&buffer.start_iter(), &buffer.end_iter(), false);
+    assert!(text.starts_with("ligne n° 1\n") && text.ends_with("read 2\npast the cap"));
+    assert_eq!(selected(&buffer).as_deref(), Some("ligne n° 500\n"));
+
+    // Back at the bottom the view follows again, also while the oldest lines go.
+    adj.set_value(adj.upper());
+    for n in 0..3 {
+        append(format!("wrapped {n} ").repeat(80));
+        wait_until("log followed at the cap", at_bottom);
+    }
+
+    store.handle_event(DownloaderEvent::QueueChanged { jobs: Vec::new() });
+    assert_eq!(
+        buffer.text(&buffer.start_iter(), &buffer.end_iter(), false),
+        "No activity output yet."
+    );
+    store.set_activity_log_expanded(false);
 }
 
 /// Playlist snapshots reach the transfer area and the Downloads row without replacing widgets.

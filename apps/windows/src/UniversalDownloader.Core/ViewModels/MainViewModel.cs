@@ -667,13 +667,18 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task BrowseOutputDirAsync()
     {
-        var picked = await _filePicker.PickFolderAsync(OutputDir);
-        if (string.IsNullOrWhiteSpace(picked))
+        try
         {
-            return;
+            var picked = await _filePicker.PickFolderAsync(OutputDir);
+            if (!string.IsNullOrWhiteSpace(picked))
+            {
+                CommitOutputDir(picked);
+            }
         }
-
-        CommitOutputDir(picked);
+        catch (DownloaderException ex)
+        {
+            FormError = ex.Message;
+        }
     }
 
     public void CommitOutputDir(string path)
@@ -681,6 +686,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         var targetDir = path.Trim();
         if (string.IsNullOrWhiteSpace(targetDir))
         {
+            OutputDir = _settings.OutputDir;
+            FormError = null;
             return;
         }
 
@@ -700,10 +707,17 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task BrowseCookieFileAsync()
     {
-        var picked = await _filePicker.PickCookieFileAsync();
-        if (!string.IsNullOrWhiteSpace(picked))
+        try
         {
-            CookieFilePath = picked;
+            var picked = await _filePicker.PickCookieFileAsync();
+            if (!string.IsNullOrWhiteSpace(picked))
+            {
+                CookieFilePath = picked;
+            }
+        }
+        catch (DownloaderException ex)
+        {
+            FormError = ex.Message;
         }
     }
 
@@ -790,37 +804,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         UseFirefoxCookies = true;
         if (DisplayedJob is { } failedJob)
         {
-            var (mode, resolution) = InferYouTubeFormat(failedJob.FormatSummary);
-            var request = new DownloadRequestDto(
-                Target: failedJob.Target,
-                Url: failedJob.Url,
-                OutputDir: string.IsNullOrWhiteSpace(failedJob.OutputDir) ? null : failedJob.OutputDir,
-                YouTubeMode: mode,
-                Resolution: resolution,
-                Cookies: new CookieConfig.FirefoxDefault());
-            try
-            {
-                var snapshot = _client.EnqueueDownload(request);
-                UpsertJobSnapshot(snapshot, notifyCompletion: false);
-                FormError = null;
-            }
-            catch (DownloaderException ex)
-            {
-                FormError = ex.Message;
-            }
+            Retry(() => _client.RetryJobWithCookies(failedJob.Id, new CookieConfig.FirefoxDefault()));
         }
     }
-
-    // JobSnapshot carries the requested format only as "MP4 720p" or "MP3 192k".
-    private (YouTubeMode Mode, VideoResolution Resolution) InferYouTubeFormat(string formatSummary) =>
-        formatSummary switch
-        {
-            _ when formatSummary.Contains("MP3", StringComparison.OrdinalIgnoreCase) => (YouTubeMode.AudioMp3, Resolution),
-            _ when formatSummary.Contains("1080", StringComparison.Ordinal) => (YouTubeMode.Video, VideoResolution.P1080),
-            _ when formatSummary.Contains("720", StringComparison.Ordinal) => (YouTubeMode.Video, VideoResolution.P720),
-            _ when formatSummary.Contains("480", StringComparison.Ordinal) => (YouTubeMode.Video, VideoResolution.P480),
-            _ => (YouTubeMode, Resolution),
-        };
 
     public void CancelItem(QueueItemViewModel? item)
     {
@@ -919,9 +905,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             _client.ClearHistory();
         }
-        catch (DownloaderException)
+        catch (DownloaderException ex)
         {
-            // Keep UI responsive even if history store is unavailable.
+            FormError = ex.Message;
         }
 
         ReloadHistory();
@@ -1031,12 +1017,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void RetryJobById(string jobId)
+    private void RetryJobById(string jobId) => Retry(() => _client.RetryJob(jobId));
+
+    private void Retry(Func<JobSnapshot> retry)
     {
         try
         {
-            var retried = _client.RetryJob(jobId);
-            UpsertJobSnapshot(retried, notifyCompletion: false);
+            UpsertJobSnapshot(retry(), notifyCompletion: false);
             FormError = null;
         }
         catch (DownloaderException ex)
@@ -1138,15 +1125,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private void ReloadHistory()
     {
-        _historyEntries.Clear();
         try
         {
             var entries = _client.ListHistory(DefaultHistoryLimit);
+            _historyEntries.Clear();
             _historyEntries.AddRange(entries);
         }
         catch (DownloaderException)
         {
-            // History retrieval error shouldn't block active downloads.
+            // Keep the entries already shown. "No history yet" would be wrong.
         }
 
         RefreshDerivedQueueState();

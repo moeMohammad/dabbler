@@ -68,6 +68,9 @@ internal sealed class UniFfiClientAdapter : CoreAbstractions.IDownloaderClient
     public CoreModels.JobSnapshot RetryJob(string jobId) =>
         Execute(() => ToCore(_nativeClient.RetryJob(jobId)));
 
+    public CoreModels.JobSnapshot RetryJobWithCookies(string jobId, CoreModels.CookieConfig cookies) =>
+        Execute(() => ToCore(_nativeClient.RetryJobWithCookies(jobId, ToNative(cookies))));
+
     public void RemoveJob(string jobId) =>
         Execute(() => _nativeClient.RemoveJob(jobId));
 

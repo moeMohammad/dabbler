@@ -20,6 +20,7 @@ import platform
 import re
 import shutil
 import stat
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -102,7 +103,8 @@ def github_request(url: str, method: str = "GET") -> urllib.request.Request:
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT}, method=method)
     token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
     if token:
-        req.add_header("Authorization", f"Bearer {token}")
+        # Unredirected: release downloads redirect to another host, which must not get the token.
+        req.add_unredirected_header("Authorization", f"Bearer {token}")
     return req
 
 
@@ -146,6 +148,26 @@ def resolve_latest_tag(repo: str) -> str:
     if not tag:
         raise RuntimeError(f"Failed to determine latest release tag for {repo}")
     return str(tag)
+
+
+def probe_version(binary: Path, tool: str) -> str:
+    """Return the version line the app would read, so it need not run the tool at first launch."""
+    flag = "--version" if tool == "deno" else "-version"
+    output = subprocess.run(
+        [str(binary), flag], check=True, capture_output=True, encoding="utf-8", timeout=60
+    ).stdout
+    return output.strip().splitlines()[0].strip()
+
+
+def read_manifest_entries(path: Path, target_platform: str, arch: str) -> list[dict[str, object]]:
+    """Return the entries of an earlier run for the same target, whose tools may be kept."""
+    try:
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    if (manifest.get("platform"), manifest.get("arch")) != (target_platform, arch):
+        return []
+    return manifest["entries"]
 
 
 def _path_basename(raw_path: str) -> str:
@@ -457,12 +479,23 @@ def execute_plan(
                 "outputs": list(plan.output_binaries),
                 "output_sizes": output_sizes,
             }
-            if plan.tool == "yt-dlp" and resolved_version != "latest":
-                entry["resolved_version"] = resolved_version
+            if plan.tool == "yt-dlp":
+                if resolved_version != "latest":
+                    entry["resolved_version"] = resolved_version
+            elif (target_platform, arch) == (detect_platform(), detect_arch()):
+                entry["resolved_version"] = probe_version(
+                    out_dir / plan.output_binaries[0], plan.tool
+                )
             manifest_entries.append(entry)
 
     if manifest_entries:
         manifest_path = out_dir / "sidecars-manifest.json"
+        fetched = {entry["tool"] for entry in manifest_entries}
+        manifest_entries += [
+            entry
+            for entry in read_manifest_entries(manifest_path, target_platform, arch)
+            if entry["tool"] not in fetched
+        ]
         manifest_data = {
             "platform": target_platform,
             "arch": arch,

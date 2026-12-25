@@ -186,7 +186,7 @@ struct ContentView: View {
             _ = urlProvider.loadObject(ofClass: URL.self) { url, _ in
                 guard let urlString = url?.absoluteString else { return }
                 Task { @MainActor in
-                    store.handleDroppedOrOpenedURL(urlString)
+                    store.handleDroppedURL(urlString)
                 }
             }
             return true
@@ -196,7 +196,7 @@ struct ContentView: View {
             _ = textProvider.loadObject(ofClass: String.self) { text, _ in
                 guard let text else { return }
                 Task { @MainActor in
-                    store.handleDroppedOrOpenedURL(text)
+                    store.handleDroppedURL(text)
                 }
             }
             return true

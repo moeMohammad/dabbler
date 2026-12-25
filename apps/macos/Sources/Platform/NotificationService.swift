@@ -4,19 +4,10 @@ import Foundation
 
 @MainActor
 final class NotificationService {
-    private var authorizationRequested = false
     private let isAvailable = Bundle.main.bundleURL.pathExtension == "app"
 
-    func requestAuthorizationIfNeeded() {
-        guard isAvailable, !authorizationRequested else { return }
-        authorizationRequested = true
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
-    }
-
     func postDownloadCompleted(title: String, outputSummary: String) {
-        guard isAvailable, shouldPostBackgroundAlert else { return }
-        requestAuthorizationIfNeeded()
-        enqueue(
+        post(
             identifier: "ud.completed.\(UUID().uuidString)",
             title: "Download Completed",
             body: "\(title)\n\(outputSummary)"
@@ -24,27 +15,27 @@ final class NotificationService {
     }
 
     func postDownloadFailed(title: String, reason: String) {
-        guard isAvailable, shouldPostBackgroundAlert else { return }
-        requestAuthorizationIfNeeded()
-        enqueue(
+        post(
             identifier: "ud.failed.\(UUID().uuidString)",
             title: "Download Failed",
             body: "\(title): \(reason)"
         )
     }
 
-    private var shouldPostBackgroundAlert: Bool {
-        guard let app = NSApp else { return false }
-        return !app.isActive
-    }
+    private func post(identifier: String, title: String, body: String) {
+        guard isAvailable, let app = NSApp, !app.isActive else { return }
 
-    private func enqueue(identifier: String, title: String, body: String) {
-        let content = UNMutableNotificationContent()
-        content.title = title
-        content.body = body
-        content.sound = .default
-
-        let request = UNNotificationRequest(identifier: identifier, content: content, trigger: nil)
-        UNUserNotificationCenter.current().add(request) { _ in }
+        // macOS refuses a notification added while its permission prompt is still open, so add it from
+        // the completion handler. Once the user has answered, the handler runs without a new prompt.
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { @Sendable granted, _ in
+            guard granted else { return }
+            let content = UNMutableNotificationContent()
+            content.title = title
+            content.body = body
+            content.sound = .default
+            UNUserNotificationCenter.current().add(
+                UNNotificationRequest(identifier: identifier, content: content, trigger: nil)
+            )
+        }
     }
 }

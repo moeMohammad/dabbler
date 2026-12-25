@@ -92,14 +92,13 @@ struct ActivityLogDisclosure: View {
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .strokeBorder(palette.borderHairline, lineWidth: 1)
             )
-            .onChange(of: lines.count) { _, newCount in
-                guard newCount > 0 else { return }
-                if reduceMotion {
-                    proxy.scrollTo(newCount - 1, anchor: .bottom)
-                } else {
-                    withAnimation(.easeOut(duration: 0.14)) {
-                        proxy.scrollTo(newCount - 1, anchor: .bottom)
-                    }
+            .onAppear {
+                proxy.scrollTo(lines.count - 1, anchor: .bottom)
+            }
+            // The lines themselves, because the count stops changing once the log is full.
+            .onChange(of: lines) { _, newLines in
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.14)) {
+                    proxy.scrollTo(newLines.count - 1, anchor: .bottom)
                 }
             }
         }

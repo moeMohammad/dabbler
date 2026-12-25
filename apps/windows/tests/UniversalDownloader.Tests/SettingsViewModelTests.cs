@@ -103,6 +103,31 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
+    public void UpdateYtDlp_ClearsTheCheckingMessageWhenTheUpdateEnds()
+    {
+        var vm = CreateViewModel();
+        vm.UpdateYtDlpCommand.Execute(null);
+        vm.ApplySidecarStatus(_client.SidecarStatus with { Health = SidecarHealth.Updating });
+        Assert.True(vm.HasFeedback);
+
+        vm.ApplySidecarStatus(_client.SidecarStatus with { Health = SidecarHealth.Ready });
+
+        Assert.False(vm.HasFeedback);
+    }
+
+    [Fact]
+    public async Task BrowseOutputDirCommand_ShowsAnErrorWhenThePickerFails()
+    {
+        _filePicker.PickException = new DownloaderException(DownloaderErrorKind.Internal, "No picker.");
+        var vm = CreateViewModel();
+
+        await vm.BrowseOutputDirCommand.ExecuteAsync(null);
+
+        Assert.Equal("No picker.", vm.FeedbackMessage);
+        Assert.True(vm.IsFeedbackError);
+    }
+
+    [Fact]
     public async Task BrowseOutputDirCommand_UpdatesOutputDirFromPicker()
     {
         _filePicker.NextFolder = @"D:\PickedFolder";

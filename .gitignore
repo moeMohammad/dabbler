@@ -40,6 +40,7 @@ apps/windows/installer/Output/
 
 # Linux packaging outputs
 *.AppImage
+apps/linux/target-appimage/
 
 # Python
 __pycache__/

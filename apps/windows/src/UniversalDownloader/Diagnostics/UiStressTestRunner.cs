@@ -240,7 +240,7 @@ internal sealed class UiStressTestRunner
             _viewModel.Settings.SaveSettings();
         }
 
-        ResizeToDip(widthDip, heightDip);
+        var clamped = ResizeToDip(widthDip, heightDip);
         _viewModel.IsDownloadsSidebarOpen = sidebarOpen;
         await SettleAsync(160);
 
@@ -267,6 +267,7 @@ internal sealed class UiStressTestRunner
             ActualRootWidthDip: Math.Round(_root.ActualWidth, 1),
             ActualRootHeightDip: Math.Round(_root.ActualHeight, 1),
             RasterizationScale: Math.Round(scale, 2),
+            Clamped: clamped,
             SidebarOpen: sidebarOpen,
             SidebarMode: mode,
             Theme: App.CurrentThemeDictionaryKey,
@@ -284,7 +285,7 @@ internal sealed class UiStressTestRunner
         _viewModel.Settings.SelectTheme(theme);
         _viewModel.Settings.SaveSettings();
         _viewModel.IsDownloadsSidebarOpen = false;
-        ResizeToDip(widthDip, heightDip);
+        var clamped = ResizeToDip(widthDip, heightDip);
         await SettleAsync(160);
 
         _viewModel.Settings.LoadFromClient();
@@ -316,6 +317,7 @@ internal sealed class UiStressTestRunner
             ActualRootWidthDip: Math.Round(_root.ActualWidth, 1),
             ActualRootHeightDip: Math.Round(_root.ActualHeight, 1),
             RasterizationScale: Math.Round(scale, 2),
+            Clamped: clamped,
             SidebarOpen: false,
             SidebarMode: openToolsTab ? "Dialog:Tools" : "Dialog:General",
             Theme: App.CurrentThemeDictionaryKey,
@@ -323,18 +325,21 @@ internal sealed class UiStressTestRunner
             Violations: violations);
     }
 
-    private void ResizeToDip(int widthDip, int heightDip)
+    /// <summary>Returns whether the monitor was too small for the requested size.</summary>
+    private bool ResizeToDip(int widthDip, int heightDip)
     {
         var scale = _root.XamlRoot?.RasterizationScale ?? 1.0;
         // Clamp target to current monitor work area so Windows never silently truncates a 1600x900 test on a smaller screen
         var displayArea = DisplayArea.GetFromWindowId(_appWindow.Id, DisplayAreaFallback.Nearest);
         var targetW = (int)Math.Round(widthDip * scale);
         var targetH = (int)Math.Round(heightDip * scale);
+        var clamped = false;
 
         if (displayArea is not null)
         {
             var maxW = Math.Max(400, displayArea.WorkArea.Width - 24);
             var maxH = Math.Max(400, displayArea.WorkArea.Height - 24);
+            clamped = targetW > maxW || targetH > maxH;
             targetW = Math.Min(targetW, maxW);
             targetH = Math.Min(targetH, maxH);
         }
@@ -349,6 +354,8 @@ internal sealed class UiStressTestRunner
         {
             _appWindow.Resize(new SizeInt32(targetW, targetH));
         }
+
+        return clamped;
     }
 
     private async Task SettleAsync(int delayMs)
@@ -497,13 +504,15 @@ internal sealed class UiStressTestRunner
 
         var totalErrors = results.Sum(r => r.Violations.Count(v => v.Severity == "Error"));
         var totalWarnings = results.Sum(r => r.Violations.Count(v => v.Severity == "Warning"));
-        var passedScenarios = results.Count(r => r.Violations.Count == 0);
+        var clampedScenarios = results.Count(r => r.Clamped);
+        var passedScenarios = results.Count(r => !r.Clamped && r.Violations.Count == 0);
 
         var sb = new StringBuilder();
         sb.AppendLine("# Dabbler Windows UI Stress Test Report");
         sb.AppendLine();
         sb.AppendLine(CultureInfo.InvariantCulture, $"- **Scenarios Run**: {results.Count}");
-        sb.AppendLine(CultureInfo.InvariantCulture, $"- **Clean Scenarios**: {passedScenarios}/{results.Count}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"- **Clean Scenarios**: {passedScenarios}/{results.Count - clampedScenarios}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"- **Clamped to the Monitor (not counted as clean)**: {clampedScenarios}");
         sb.AppendLine(CultureInfo.InvariantCulture, $"- **Total Errors**: {totalErrors}");
         sb.AppendLine(CultureInfo.InvariantCulture, $"- **Total Warnings**: {totalWarnings}");
         sb.AppendLine();
@@ -515,14 +524,16 @@ internal sealed class UiStressTestRunner
             var errs = r.Violations.Count(v => v.Severity == "Error");
             var warns = r.Violations.Count(v => v.Severity == "Warning");
             sb.AppendLine(CultureInfo.InvariantCulture,
-                $"| `{r.ScenarioName}` | {r.RequestedWidthDip}×{r.RequestedHeightDip} | {r.ActualRootWidthDip:F1}×{r.ActualRootHeightDip:F1} | {r.RasterizationScale:F2}x | {r.SidebarMode} | {r.Theme} | {errs} | {warns} |");
+                $"| `{r.ScenarioName}` | {r.RequestedWidthDip}×{r.RequestedHeightDip}{(r.Clamped ? " (clamped)" : "")} | {r.ActualRootWidthDip:F1}×{r.ActualRootHeightDip:F1} | {r.RasterizationScale:F2}x | {r.SidebarMode} | {r.Theme} | {errs} | {warns} |");
         }
 
         sb.AppendLine();
         var failing = results.Where(r => r.Violations.Count > 0).ToList();
         if (failing.Count == 0)
         {
-            sb.AppendLine("All scenarios passed with **0** layout violations.");
+            sb.AppendLine(clampedScenarios == 0
+                ? "All scenarios passed with **0** layout violations."
+                : "**0** layout violations, but the clamped scenarios did not run at their requested size.");
         }
         else
         {

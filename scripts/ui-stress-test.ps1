@@ -41,16 +41,22 @@ if (-not (Test-Path $exePath)) {
     throw "Could not locate built Dabbler.exe at expected path: $exePath"
 }
 
-if (Test-Path $OutputDir) {
-    Remove-Item -Path $OutputDir -Recurse -Force
-}
 New-Item -ItemType Directory -Path $OutputDir -Force | Out-Null
+# Remove only the reports of an earlier run: the folder may hold other files. Screenshots are overwritten.
+foreach ($name in "report.json", "report.md", "crash.txt") {
+    $oldReport = Join-Path $OutputDir $name
+    if (Test-Path -LiteralPath $oldReport) {
+        Remove-Item -LiteralPath $oldReport -Force
+    }
+}
 
 Write-Host "==> Launching live UI stress test suite..." -ForegroundColor Cyan
 Write-Host "    Binary : $exePath"
 Write-Host "    Output : $OutputDir"
 
-$proc = Start-Process -FilePath $exePath -ArgumentList @("--ui-stress-test", $OutputDir) -PassThru -Wait
+# Start-Process doesn't quote arguments, and a trailing backslash would escape the closing quote.
+$quotedOutputDir = '"' + ($OutputDir -replace '\\+$', '$0$0') + '"'
+$proc = Start-Process -FilePath $exePath -ArgumentList @("--ui-stress-test", $quotedOutputDir) -PassThru -Wait
 $exitCode = $proc.ExitCode
 
 $crashFile = Join-Path $OutputDir "crash.txt"
@@ -63,7 +69,7 @@ if (Test-Path $crashFile) {
 $reportMd = Join-Path $OutputDir "report.md"
 if (Test-Path $reportMd) {
     Write-Host ""
-    Get-Content $reportMd
+    Get-Content -Encoding UTF8 $reportMd
     Write-Host ""
     Write-Host "Screenshots saved to: $(Join-Path $OutputDir 'screenshots')" -ForegroundColor Cyan
 } else {

@@ -135,6 +135,8 @@ pub struct AppUpdater {
     prepared: Mutex<Option<PreparedUpdate>>,
     downloaded_path: Mutex<Option<PathBuf>>,
     busy: AtomicBool,
+    /// The check now running, and whether the user is waiting for its result.
+    running_check: Mutex<Option<bool>>,
     updates_dir: PathBuf,
     release_api_url: String,
     current_version: String,
@@ -180,6 +182,7 @@ impl AppUpdater {
             prepared: Mutex::new(None),
             downloaded_path: Mutex::new(None),
             busy: AtomicBool::new(false),
+            running_check: Mutex::new(None),
             updates_dir,
             release_api_url,
             current_version,
@@ -237,15 +240,29 @@ impl AppUpdater {
             }
             return;
         }
-        if !self.try_begin() {
-            return;
-        }
         let previous = self.state();
+        {
+            let mut running = self.running_check.lock().expect("check poisoned");
+            if let Some(user_waiting) = running.as_mut() {
+                // Turn the running automatic check into one the user sees the result of.
+                if user_initiated && !*user_waiting {
+                    *user_waiting = true;
+                    self.set_state(AppUpdateState::Checking, emit);
+                }
+                return;
+            }
+            if !self.try_begin() {
+                return;
+            }
+            *running = Some(user_initiated);
+        }
         if user_initiated {
             self.set_state(AppUpdateState::Checking, emit);
         }
 
         let result = self.fetch_latest().await;
+        let mut running = self.running_check.lock().expect("check poisoned");
+        let user_initiated = running.take().unwrap_or(user_initiated);
         let next = match result {
             Ok(CheckOutcome::UpToDate) => {
                 *self.prepared.lock().expect("prepared poisoned") = None;
@@ -510,15 +527,6 @@ impl AppUpdater {
         let target = self.install_target.clone().ok_or_else(|| {
             CoreError::AppUpdateBlocked("This copy of Dabbler can't update itself.".to_string())
         })?;
-        let downloaded = self
-            .downloaded_path
-            .lock()
-            .expect("download path poisoned")
-            .clone()
-            .filter(|p| p.is_file())
-            .ok_or_else(|| {
-                CoreError::AppUpdateFailed("The downloaded update file is missing.".to_string())
-            })?;
         if !self.try_begin() {
             return Err(CoreError::AppUpdateBlocked(
                 "An update operation is already running.".to_string(),
@@ -526,7 +534,18 @@ impl AppUpdater {
         }
 
         self.set_state(AppUpdateState::Installing { info: info.clone() }, emit);
-        let result = install::install_update(&target, &downloaded, &self.updates_dir);
+        let downloaded = self
+            .downloaded_path
+            .lock()
+            .expect("download path poisoned")
+            .take()
+            .filter(|path| path.is_file());
+        let result = match downloaded {
+            Some(path) => install::install_update(&target, &path, &self.updates_dir),
+            None => Err(CoreError::AppUpdateFailed(
+                "The downloaded file is missing.".to_string(),
+            )),
+        };
         // On success keep `Installing` so the UI stays locked while it quits.
         if let Err(err) = &result {
             self.set_state(

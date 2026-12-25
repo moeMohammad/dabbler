@@ -1,6 +1,5 @@
 import AppKit
 import Foundation
-import UniformTypeIdentifiers
 
 @MainActor
 enum FolderPicker {
@@ -31,7 +30,6 @@ enum FolderPicker {
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
-        panel.allowedContentTypes = [.plainText]
 
         if let initialPath, !initialPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             let expanded = (initialPath as NSString).expandingTildeInPath

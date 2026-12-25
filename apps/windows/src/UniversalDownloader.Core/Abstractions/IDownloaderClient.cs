@@ -29,6 +29,7 @@ public interface IDownloaderClient : IDisposable
     JobSnapshot? GetJob(string jobId);
     void CancelJob(string jobId);
     JobSnapshot RetryJob(string jobId);
+    JobSnapshot RetryJobWithCookies(string jobId, CookieConfig cookies);
     void RemoveJob(string jobId);
     void ClearFinishedJobs();
 

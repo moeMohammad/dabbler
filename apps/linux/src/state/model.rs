@@ -134,7 +134,8 @@ pub struct QueueRowItem {
     pub show_micro_progress: bool,
     pub primary_file: Option<String>,
     pub output_dir: String,
-    pub created_at_ms: i64,
+    /// When a finished row finished, otherwise when the job was added.
+    pub sort_at_ms: i64,
     pub can_cancel: bool,
     pub can_reveal: bool,
     pub can_retry: bool,
@@ -268,46 +269,6 @@ impl UiModel {
         self.form_error = None;
     }
 
-    /// 1-click error recovery: enables `Firefox cookies` (resetting Advanced Cookies to `None`
-    /// for visual mutual exclusivity) and builds a re-enqueue `DownloadRequest` using
-    /// `CookieConfig::FirefoxDefault` for the specified failed job.
-    pub fn switch_to_firefox_cookies_and_retry(&mut self, job_id: &str) -> Option<DownloadRequest> {
-        let job = self.jobs.iter().find(|j| j.id == job_id)?.clone();
-        self.set_firefox_cookies(true);
-        self.target = job.target;
-
-        let (youtube_mode, resolution) = infer_youtube_options_from_format_summary(
-            &job.format_summary,
-            self.youtube_mode,
-            self.resolution,
-        );
-        if job.target == DownloadTarget::YouTube {
-            self.youtube_mode = youtube_mode;
-            self.resolution = resolution;
-        }
-
-        let trimmed_out = job.output_dir.trim();
-        let output_dir = if trimmed_out.is_empty() {
-            let fallback = self.output_dir.trim();
-            if fallback.is_empty() {
-                None
-            } else {
-                Some(fallback.to_string())
-            }
-        } else {
-            Some(trimmed_out.to_string())
-        };
-
-        Some(DownloadRequest {
-            target: job.target,
-            url: job.url,
-            output_dir,
-            youtube_mode,
-            resolution,
-            cookies: CookieConfig::FirefoxDefault,
-        })
-    }
-
     pub fn set_youtube_mode(&mut self, mode: YouTubeMode) {
         self.youtube_mode = mode;
         self.form_error = None;
@@ -393,15 +354,10 @@ impl UiModel {
     /// Build a `DownloadRequest` from current form state. Validation is performed by
     /// `downloader-core` when enqueued.
     pub fn build_download_request(&self) -> DownloadRequest {
-        let trimmed_out = self.output_dir.trim();
         DownloadRequest {
             target: self.target,
             url: self.url_input.clone(),
-            output_dir: if trimmed_out.is_empty() {
-                None
-            } else {
-                Some(trimmed_out.to_string())
-            },
+            output_dir: Some(self.output_dir.clone()),
             youtube_mode: self.youtube_mode,
             resolution: self.resolution,
             cookies: self.effective_cookie_config(),
@@ -613,7 +569,7 @@ pub fn format_browser_option(info: BrowserInfo) -> String {
 }
 
 /// One-click header theme toggle: always flips the *visible* appearance. `effective_is_dark` is
-/// what the window shows right now (`adw::StyleManager::is_dark()`), so a `System` preference
+/// what the window shows right now (`AppearanceState::is_dark`), so a `System` preference
 /// resolves to the opposite of the current OS appearance instead of needing an extra click.
 /// "Follow system" remains available in Preferences > Appearance.
 pub fn toggle_theme_preference(effective_is_dark: bool) -> ThemePreference {
@@ -763,15 +719,36 @@ pub fn format_sidecar_health_text(health: SidecarHealth) -> (&'static str, &'sta
     }
 }
 
-/// Classify an activity log line for tinting.
+/// Screen-reader announcement for a job that has just completed or failed.
+pub fn finished_job_announcement(job: &JobSnapshot) -> String {
+    let title = live_job_title(job);
+    if job.state == JobState::Failed {
+        let reason = job.error.as_deref().unwrap_or("Unknown error");
+        format!("Download failed: {title}. {reason}")
+    } else {
+        format!("Download complete: {title}")
+    }
+}
+
+/// Classify an activity log line for tinting, by how `downloader-core` starts its error and warning
+/// lines. Titles and paths later in a line do not count.
 pub fn classify_terminal_line(line: &str) -> TerminalLineKind {
-    if line.contains("ERROR") {
+    const ERROR_PREFIXES: [&str; 3] = ["yt-dlp error:", "Download failed:", "File commit failed:"];
+    if ERROR_PREFIXES.iter().any(|prefix| line.starts_with(prefix)) {
         TerminalLineKind::Error
-    } else if line.contains("WARNING") {
+    } else if line.starts_with("yt-dlp warning:") {
         TerminalLineKind::Warning
     } else {
         TerminalLineKind::Default
     }
+}
+
+/// How many of the first `shown` log lines are gone in `lines`, which holds the other shown lines
+/// followed by new ones. All of them when the two have nothing in common, as for another job.
+pub fn trimmed_log_lines(shown: &[String], lines: &[String]) -> usize {
+    (0..shown.len())
+        .find(|&trimmed| lines.starts_with(&shown[trimmed..]))
+        .unwrap_or(shown.len())
 }
 
 /// Quiet disclosure row title for the Activity Log (`"Activity Log"` or `"Activity Log (12)"`).
@@ -799,29 +776,6 @@ pub fn extract_dropped_url(raw: &str) -> Option<String> {
 /// that could not be read do not say "Firefox cookies" and are not offered the same thing again.
 pub fn should_offer_firefox_cookie_retry(error_hint: Option<&str>) -> bool {
     error_hint.is_some_and(|hint| hint.to_ascii_lowercase().contains("firefox cookies"))
-}
-
-/// Infer YouTube format & resolution from a job's `format_summary` (e.g. `"MP3 192k"`, `"MP4 720p"`)
-/// so 1-click retries preserve the failed job's requested format without extra core fields.
-pub fn infer_youtube_options_from_format_summary(
-    summary: &str,
-    fallback_mode: YouTubeMode,
-    fallback_resolution: VideoResolution,
-) -> (YouTubeMode, VideoResolution) {
-    let lower = summary.to_ascii_lowercase();
-    if lower.contains("mp3") || lower.contains("audio") {
-        return (YouTubeMode::AudioMp3, fallback_resolution);
-    }
-    if lower.contains("1080") {
-        return (YouTubeMode::Video, VideoResolution::P1080);
-    }
-    if lower.contains("720") {
-        return (YouTubeMode::Video, VideoResolution::P720);
-    }
-    if lower.contains("480") {
-        return (YouTubeMode::Video, VideoResolution::P480);
-    }
-    (fallback_mode, fallback_resolution)
 }
 
 fn progress_bar_css_class(state: JobState) -> &'static str {
@@ -1077,6 +1031,11 @@ pub fn build_queue_and_recent_rows(
         seen_ids.insert(job.id.clone());
         let primary_file = job.output_files.first().cloned();
         let (_, status_css_class) = row_status_text_and_class(job.state);
+        // Only the history entry knows when a live job finished.
+        let finished_at = history
+            .iter()
+            .find(|entry| job.state.is_terminal() && entry.id == job.id)
+            .map(|entry| entry.finished_at_ms);
 
         let item = QueueRowItem {
             id: job.id.clone(),
@@ -1093,7 +1052,7 @@ pub fn build_queue_and_recent_rows(
             show_micro_progress: job.state.is_active(),
             primary_file: primary_file.clone(),
             output_dir: job.output_dir.clone(),
-            created_at_ms: job.created_at_ms,
+            sort_at_ms: finished_at.unwrap_or(job.created_at_ms),
             can_cancel: job.state == JobState::Queued || job.state.is_active(),
             can_reveal: job.state == JobState::Completed,
             can_retry: matches!(job.state, JobState::Failed | JobState::Cancelled),
@@ -1130,7 +1089,7 @@ pub fn build_queue_and_recent_rows(
             show_micro_progress: false,
             primary_file: primary_file.clone(),
             output_dir: entry.output_dir.clone(),
-            created_at_ms: entry.finished_at_ms.max(entry.created_at_ms),
+            sort_at_ms: entry.finished_at_ms.max(entry.created_at_ms),
             can_cancel: false,
             can_reveal: entry.state == JobState::Completed,
             can_retry: matches!(entry.state, JobState::Failed | JobState::Cancelled),
@@ -1139,9 +1098,9 @@ pub fn build_queue_and_recent_rows(
     }
 
     // Active jobs first, then queued in FIFO order.
-    active_and_queued.sort_by_key(|row| (!row.state.is_active(), row.created_at_ms));
+    active_and_queued.sort_by_key(|row| (!row.state.is_active(), row.sort_at_ms));
     // Finished live jobs & recent history sorted newest first.
-    finished_rows.sort_by_key(|row| std::cmp::Reverse(row.created_at_ms));
+    finished_rows.sort_by_key(|row| std::cmp::Reverse(row.sort_at_ms));
 
     active_and_queued.extend(finished_rows);
     active_and_queued
@@ -1219,7 +1178,7 @@ pub fn resolve_reveal_target(
             return Some(RevealTarget::File(file.to_path_buf()));
         }
     }
-    if !output_dir.as_os_str().is_empty() {
+    if !output_dir.as_os_str().is_empty() && exists(output_dir) {
         return Some(RevealTarget::Folder(output_dir.to_path_buf()));
     }
     None
@@ -1606,7 +1565,8 @@ mod tests {
                 error_message: None,
                 used_cookies: true,
                 created_at_ms: 100,
-                finished_at_ms: 150,
+                // Added first and finished before `done-live`, but after that one was added.
+                finished_at_ms: 230,
             },
         ];
 
@@ -1644,7 +1604,7 @@ mod tests {
     }
 
     #[test]
-    fn tool_chip_and_uri_formatting() {
+    fn tool_chip_formatting() {
         let ready = SidecarStatus {
             health: SidecarHealth::Ready,
             yt_dlp: ToolVersionInfo {
@@ -1689,14 +1649,15 @@ mod tests {
             Some(RevealTarget::File(file.to_path_buf()))
         );
         assert_eq!(
-            resolve_reveal_target(Some(file), dir, |_| false),
+            resolve_reveal_target(Some(file), dir, |p| p == dir),
             Some(RevealTarget::Folder(dir.to_path_buf()))
         );
+        assert_eq!(resolve_reveal_target(Some(file), dir, |_| false), None);
         assert_eq!(
             resolve_reveal_target(None, dir, |_| true),
             Some(RevealTarget::Folder(dir.to_path_buf()))
         );
-        assert_eq!(resolve_reveal_target(None, Path::new(""), |_| false), None);
+        assert_eq!(resolve_reveal_target(None, Path::new(""), |_| true), None);
     }
 
     #[test]
@@ -1772,18 +1733,54 @@ mod tests {
     }
 
     #[test]
-    fn restrained_log_classifier_and_disclosure_title() {
+    fn announcements_name_the_finished_job() {
+        let mut job = sample_job("a", JobState::Completed, 1);
         assert_eq!(
-            classify_terminal_line("ERROR: [instagram] Login required"),
-            TerminalLineKind::Error
+            finished_job_announcement(&job),
+            "Download complete: Video a"
         );
+        job.state = JobState::Failed;
+        job.error = Some("Login required".to_string());
         assert_eq!(
-            classify_terminal_line("WARNING: [youtube] Falling back to web client"),
+            finished_job_announcement(&job),
+            "Download failed: Video a. Login required"
+        );
+    }
+
+    #[test]
+    fn log_updates_keep_the_lines_still_shown() {
+        let lines = |text: &str| {
+            text.split_whitespace()
+                .map(String::from)
+                .collect::<Vec<_>>()
+        };
+        for (shown, new, trimmed) in [
+            ("", "a b", 0),
+            ("a b", "a b c", 0),
+            ("a b c", "b c d", 1),
+            ("a b", "x y", 2),
+            ("a b", "", 2),
+        ] {
+            assert_eq!(trimmed_log_lines(&lines(shown), &lines(new)), trimmed);
+        }
+    }
+
+    #[test]
+    fn restrained_log_classifier_and_disclosure_title() {
+        for line in [
+            "yt-dlp error: [instagram] Login required",
+            "Download failed: Login required",
+            "File commit failed: No space left on device",
+        ] {
+            assert_eq!(classify_terminal_line(line), TerminalLineKind::Error);
+        }
+        assert_eq!(
+            classify_terminal_line("yt-dlp warning: [youtube] Falling back to web client"),
             TerminalLineKind::Warning
         );
         // Normal download / merger lines remain calm default monochrome text.
         assert_eq!(
-            classify_terminal_line("[download]  64.2% of 42.8MiB at 3.4MiB/s ETA 00:12"),
+            classify_terminal_line("Saved: /home/me/Videos/WARNING - ERROR 404.mp4"),
             TerminalLineKind::Default
         );
         assert_eq!(
@@ -1796,15 +1793,9 @@ mod tests {
     }
 
     #[test]
-    fn switch_to_firefox_cookies_and_retry_enables_firefox_and_builds_request() {
+    fn firefox_retry_stays_when_its_checkbox_is_ticked() {
         let mut model = make_model();
-        model.set_advanced_cookie_mode(AdvancedCookieMode::OtherBrowser);
-        assert!(!model.firefox_cookies);
-
         let mut failed = sample_job("f1", JobState::Failed, 99);
-        failed.target = DownloadTarget::YouTube;
-        failed.format_summary = "MP3 192k".to_string();
-        failed.error = Some("Sign in to confirm you're not a bot".to_string());
         failed.error_hint = Some("Enable Firefox cookies and retry.".to_string());
         model.upsert_job(failed);
 
@@ -1812,15 +1803,6 @@ mod tests {
         // Ticking the checkbox, as the hint says, must not take the working retry away.
         model.set_firefox_cookies(true);
         assert!(model.status_card_view().show_firefox_cookie_retry);
-
-        let req = model
-            .switch_to_firefox_cookies_and_retry("f1")
-            .expect("should build retry request");
-        assert!(model.firefox_cookies);
-        assert_eq!(model.advanced_cookie_mode, AdvancedCookieMode::None);
-        assert_eq!(req.cookies, CookieConfig::FirefoxDefault);
-        assert_eq!(req.youtube_mode, YouTubeMode::AudioMp3);
-        assert_eq!(req.url, "https://youtube.com/watch?v=f1");
     }
 
     #[test]

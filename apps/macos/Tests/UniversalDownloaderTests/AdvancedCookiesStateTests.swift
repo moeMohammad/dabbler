@@ -60,17 +60,10 @@ final class AdvancedCookiesStateTests: XCTestCase {
         XCTAssertEqual(store.effectiveCookieConfig, .firefoxDefault)
     }
 
-    func testEmptyCookieFileModeShowsInlineErrorOnSubmit() {
-        let client = MockDownloaderClient()
-        let store = DownloaderStore(client: client, platform: SpyPlatformBridge())
-
-        store.urlInput = "https://youtube.com/watch?v=dQw4w9WgXcQ"
+    func testEmptyCookieFileModeIsLeftForTheCoreToReject() {
+        let store = DownloaderStore(client: MockDownloaderClient(), platform: SpyPlatformBridge())
         store.selectAdvancedCookieMode(.cookieFile)
-        store.cookieFilePath = "   "
-        store.submitDownload()
-
-        XCTAssertNotNil(store.inlineError)
-        XCTAssertTrue(client.enqueueRequests.isEmpty)
+        XCTAssertEqual(store.effectiveCookieConfig, .cookieFile(path: ""))
     }
 
     func testAlternateBrowsersExcludesFirefoxAndKeepsSafariOnMacOS() {
@@ -80,6 +73,17 @@ final class AdvancedCookiesStateTests: XCTestCase {
         XCTAssertFalse(kinds.contains(.firefox))
         XCTAssertTrue(kinds.contains(.safari))
         XCTAssertTrue(kinds.contains(.chrome))
+    }
+
+    func testAdvancedCookiesButtonTellsVoiceOverTheActiveSource() {
+        let store = DownloaderStore(client: MockDownloaderClient(), platform: SpyPlatformBridge())
+        XCTAssertEqual(store.advancedCookiesAccessibilityValue, "Collapsed")
+
+        store.selectAlternateBrowser(.brave)
+        XCTAssertEqual(store.advancedCookiesAccessibilityValue, "Brave, Collapsed")
+
+        store.isAdvancedCookiesExpanded = true
+        XCTAssertEqual(store.advancedCookiesAccessibilityValue, "Brave, Expanded")
     }
 
     func testSubmitPassesEffectiveCookieConfigToCore() {

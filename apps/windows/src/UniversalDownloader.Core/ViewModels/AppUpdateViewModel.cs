@@ -129,7 +129,7 @@ public sealed partial class AppUpdateViewModel : ObservableObject
             AppUpdateState.Downloading d => FormatBannerDownloadProgress(d),
             AppUpdateState.ReadyToInstall r => $"Dabbler {r.Info.LatestVersion} is ready",
             AppUpdateState.Installing => "Installing update…",
-            AppUpdateState.Failed { Info: not null } f => $"Update failed: {f.Message}",
+            AppUpdateState.Failed { Info: not null } f => f.Message,
             _ => string.Empty,
         };
 

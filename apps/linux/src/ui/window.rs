@@ -8,12 +8,12 @@ use std::cell::Cell;
 use std::rc::Rc;
 use std::time::Duration;
 
-use downloader_core::DownloadTarget;
+use downloader_core::{DownloadTarget, JobState};
 use gtk::prelude::*;
 use gtk::{
-    accessible, gdk, gio, glib, Application, ApplicationWindow, Builder, Button, DropTarget,
-    EventControllerKey, GestureClick, HeaderBar, Label, Revealer, ScrolledWindow, Spinner,
-    ToggleButton,
+    accessible, gdk, gio, glib, AccessibleAnnouncementPriority, Application, ApplicationWindow,
+    Builder, Button, DropTarget, EventControllerKey, GestureClick, HeaderBar, Label, Revealer,
+    ScrolledWindow, Spinner, ToggleButton,
 };
 
 use crate::platform::desktop::{apply_appearance_classes, AppearanceMonitor};
@@ -22,7 +22,8 @@ use crate::state::desktop::{
     auto_sidebar_open_on_width_change, should_use_overlay_sidebar, DesktopEnvironment,
 };
 use crate::state::model::{
-    extract_dropped_url, theme_icon_name, theme_tooltip, UiModel, RESOURCE_PREFIX,
+    extract_dropped_url, finished_job_announcement, theme_icon_name, theme_tooltip, UiModel,
+    RESOURCE_PREFIX,
 };
 use crate::state::store::DownloaderStore;
 use crate::ui::activity_log::ActivityLogController;
@@ -201,7 +202,6 @@ impl MainWindowController {
 
         let user_toggled_sidebar = Rc::new(Cell::new(false));
         let last_layout_width: Rc<Cell<Option<i32>>> = Rc::new(Cell::new(None));
-        let pending_layout_width: Rc<Cell<i32>> = Rc::new(Cell::new(0));
         let layout_idle_scheduled: Rc<Cell<bool>> = Rc::new(Cell::new(false));
 
         // Clicking the dimmed backdrop dismisses the narrow-window overlay sidebar.
@@ -233,41 +233,40 @@ impl MainWindowController {
             window.add_controller(key_ctrl);
         }
 
-        // Track logical window width changes via `GdkSurface::layout` to switch between inline
+        // Track window width changes via `GdkSurface::layout` to switch between inline
         // (`>= 820px`) and overlay (`< 820px`) sidebar modes and auto-open/auto-collapse across
-        // the breakpoint (deferred to idle so reparenting never occurs mid-layout).
+        // the breakpoint (deferred to idle so reparenting never occurs mid-layout). The surface
+        // is wider than the window by the CSD shadows, so the breakpoint uses the window's width.
         {
             let host = Rc::clone(&sidebar_host);
             let store = Rc::clone(&store);
             let user_toggled = Rc::clone(&user_toggled_sidebar);
             let last_width = Rc::clone(&last_layout_width);
-            let pending_width = Rc::clone(&pending_layout_width);
             let scheduled = Rc::clone(&layout_idle_scheduled);
             window.connect_realize(move |win| {
                 if let Some(surface) = win.surface() {
+                    let win = win.downgrade();
                     let host = Rc::clone(&host);
                     let store = Rc::clone(&store);
                     let user_toggled = Rc::clone(&user_toggled);
                     let last_width = Rc::clone(&last_width);
-                    let pending_width = Rc::clone(&pending_width);
                     let scheduled = Rc::clone(&scheduled);
-                    surface.connect_layout(move |_, width, _| {
-                        if width <= 0 {
-                            return;
-                        }
-                        pending_width.set(width);
+                    surface.connect_layout(move |_, _, _| {
                         if scheduled.replace(true) {
                             return;
                         }
+                        let win = win.clone();
                         let host = Rc::clone(&host);
                         let store = Rc::clone(&store);
                         let user_toggled = Rc::clone(&user_toggled);
                         let last_width = Rc::clone(&last_width);
-                        let pending_width = Rc::clone(&pending_width);
                         let scheduled = Rc::clone(&scheduled);
                         glib::idle_add_local_once(move || {
                             scheduled.set(false);
-                            let w = pending_width.get();
+                            let Some(w) = win.upgrade().map(|win| win.width()).filter(|w| *w > 0)
+                            else {
+                                return;
+                            };
                             let prev = last_width.replace(Some(w));
                             host.set_overlay_mode(should_use_overlay_sidebar(w));
                             if let Some(auto_open) =
@@ -318,11 +317,20 @@ impl MainWindowController {
             });
         }
 
-        // 6. Desktop notifications when a download completes or fails in background.
+        // 6. Orca announcements for every finished download, and desktop notifications when it
+        // finishes in the background.
         {
             let app = app.clone();
             let window = window.clone();
+            // Not announced on the window: without an accessibility bus, GTK crashes on that.
+            let announcer: Label = required(&builder, "status_phase_label");
             store.set_notification_handler(move |job| {
+                let priority = if job.state == JobState::Failed {
+                    AccessibleAnnouncementPriority::High
+                } else {
+                    AccessibleAnnouncementPriority::Medium
+                };
+                announcer.announce(&finished_job_announcement(job), priority);
                 notify_job_finished(&app, &window, job);
             });
         }
@@ -359,13 +367,18 @@ impl MainWindowController {
         }
 
         // Wire sub-panel controllers from the shared Blueprint builder.
-        let hero = HeroCardController::new(&builder, &window, Rc::clone(&store));
+        let hero =
+            HeroCardController::new(&builder, &window, Rc::clone(&store), Rc::clone(&appearance));
         wire_advanced_cookies(&builder, &window, Rc::clone(&store));
         wire_status_card(&builder, &window, Rc::clone(&store), Rc::clone(&appearance));
         wire_queue_section(&builder, &window, Rc::clone(&store), Rc::clone(&appearance));
         let activity_log = ActivityLogController::new(&builder, Rc::clone(&store), &appearance);
         // Self-update banner above the capture area (docs/specs/APP_UPDATES.md §5).
-        left_stage.prepend(&build_update_banner(&window, Rc::clone(&store)));
+        left_stage.prepend(&build_update_banner(
+            &window,
+            Rc::clone(&store),
+            Rc::clone(&appearance),
+        ));
 
         // Drag-and-drop URL capture anywhere on the main window.
         install_url_drop_target(&window, Rc::clone(&store), Rc::clone(&hero));

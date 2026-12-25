@@ -1,4 +1,5 @@
-use std::ffi::OsString;
+use std::ffi::OsStr;
+use std::io;
 use std::path::Path;
 use std::process::{ExitStatus, Stdio};
 #[cfg(unix)]
@@ -23,10 +24,17 @@ pub struct ManagedProcess {
 }
 
 impl ManagedProcess {
-    pub fn spawn(program: &Path, args: &[OsString], working_dir: &Path) -> Result<Self, CoreError> {
+    /// Start `program` in `working_dir`, or in the current folder if `None`.
+    pub fn spawn(
+        program: &Path,
+        args: impl IntoIterator<Item = impl AsRef<OsStr>>,
+        working_dir: Option<&Path>,
+    ) -> io::Result<Self> {
         let mut cmd = Command::new(program);
+        if let Some(dir) = working_dir {
+            cmd.current_dir(dir);
+        }
         cmd.args(args)
-            .current_dir(working_dir)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -37,15 +45,17 @@ impl ManagedProcess {
             cmd.process_group(0);
         }
 
+        // Under an older locale such as ISO-8859-1, yt-dlp would name files and print paths in it.
+        #[cfg(target_os = "linux")]
+        cmd.env("LC_ALL", "C.UTF-8");
+
         #[cfg(windows)]
         {
             const CREATE_NO_WINDOW: u32 = 0x0800_0000;
             cmd.creation_flags(CREATE_NO_WINDOW);
         }
 
-        let child = cmd.spawn().map_err(|err| {
-            CoreError::InternalIo(format!("Failed to spawn {}: {err}", program.display()))
-        })?;
+        let child = cmd.spawn()?;
 
         #[cfg(unix)]
         let pgid = child.id().map(|pid| pid as libc::pid_t);

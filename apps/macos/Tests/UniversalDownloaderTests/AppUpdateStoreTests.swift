@@ -80,8 +80,8 @@ final class AppUpdateStoreTests: XCTestCase {
         )
         XCTAssertEqual(AppUpdateState.installing(info: info).bannerMessage, "Installing update…")
         XCTAssertEqual(
-            AppUpdateState.failed(message: "Checksum mismatch", info: info).bannerMessage,
-            "Update failed: Checksum mismatch"
+            AppUpdateState.failed(message: "Update download failed: checksum mismatch", info: info).bannerMessage,
+            "Update download failed: checksum mismatch"
         )
         XCTAssertNil(AppUpdateState.failed(message: "offline", info: nil).bannerMessage)
 

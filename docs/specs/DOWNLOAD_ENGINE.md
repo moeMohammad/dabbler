@@ -56,7 +56,6 @@ Subprocesses are **never** invoked through a system shell. `downloader-core` bui
 --paths home:<staging_dir>
 --paths temp:<staging_dir>
 --progress-template download:__UD_PROG__%(progress.status)s\t%(progress._percent_str)s\t%(progress._total_bytes_str)s\t%(progress._total_bytes_estimate_str)s\t%(progress._speed_str)s\t%(progress._eta_str)s\t%(info.playlist_index)s\t%(info.n_entries)s
---progress-template postprocess:__UD_POST__%(progress.status)s\t%(progress.postprocessor)s
 --print after_move:__UD_FILE__%(filepath)s
 --progress
 --encoding utf-8          # Windows only
@@ -121,18 +120,16 @@ The format ID list and title use JSON escaping so embedded tabs or newlines cann
 
 `downloader-core` spawns two async tasks reading `stdout` and `stderr` line by line:
 
+0. **Encoding**: Bytes that are not valid UTF-8 are replaced, so an odd line never stops the reader. On Linux yt-dlp runs with `LC_ALL=C.UTF-8`, because under an older locale it would name files and print paths in that locale's encoding.
 1. **ANSI Stripping**: Every line is stripped using regex `\x1b\[[0-?]*[ -/]*[@-~]` before parsing or emitting to logs.
 2. **Sentinel Routing (stdout)**:
    - `__UD_ITEM__` resets throttling and publishes a Preparing snapshot immediately. Replace the active title and playlist position, clear the previous percent, size, speed and ETA, and preserve committed files. A missing or empty format list means one stream. Terminal snapshots and history retain the first saved stem when available.
    - Lines starting with `__UD_PROG__`: Parsed into `ProgressUpdate` (`percent: Option<f32>`, `total: Option<String>`, `speed: Option<String>`, `eta: Option<String>`, `playlist_index: Option<u32>`, `playlist_count: Option<u32>`).
-     - `downloading` enters `JobState::Downloading`. Each requested stream contributes an equal share of the current entry’s percentage. For split video and audio, the first `finished` ends only the video stream. The final `finished` enters `JobState::Processing` immediately.
-     - Formatted human log summary (`Downloading: 50.0% of 10.2MiB at 2.4MiB/s`) is optionally throttled; raw progress callbacks are throttled to `<= 10 Hz` (100ms minimum interval) to keep UI threads idle.
-   - Lines starting with `__UD_POST__`:
-     - Phase transitions immediately (unthrottled) to `JobState::Processing`.
-     - Message maps cleanly:
+     - `downloading` enters `JobState::Downloading`. Each requested stream contributes an equal share of the current entry’s percentage. For split video and audio, the first `finished` ends only the video stream. The final `finished` enters `JobState::Processing` immediately, with one of these messages:
        - YouTube Audio MP3 -> `"Done downloading, now converting audio..."`
        - YouTube Video -> `"Done downloading, now merging video/audio..."`
        - Instagram -> `"Done downloading, now processing..."`
+     - Formatted human log summary (`Downloading: 50.0% of 10.2MiB at 2.4MiB/s`) is optionally throttled; raw progress callbacks are throttled to `<= 10 Hz` (100ms minimum interval) to keep UI threads idle.
    - Lines starting with `__UD_FILE__`:
      - Triggers the **Collision-Free Atomic Commit** (Section 5) immediately for that completed file!
    - All other non-empty stdout lines: Appended to the job's Activity Log ring buffer (`max 2,000 lines`).
@@ -188,6 +185,7 @@ When orchestrating the standalone `yt-dlp` binary from Rust, we achieve **identi
   - `enqueue_download(request) -> Result<JobSnapshot, CoreError>`
   - `cancel_job(job_id) -> Result<(), CoreError>` (cancels immediately if `Queued`; terminates process tree if `Preparing`/`Downloading`/`Processing`)
   - `retry_job(job_id) -> Result<JobSnapshot, CoreError>` (clones request for a `Failed` or `Cancelled` job and re-queues it)
+  - `retry_job_with_cookies(job_id, cookies) -> Result<JobSnapshot, CoreError>` (queues the job's link again as a new job with other cookies, in the job's format and folder; the default folder in the settings doesn't change)
   - `remove_job(job_id) -> Result<(), CoreError>` (removes a terminal job and its history entry, so its row disappears in one step)
   - `clear_finished_jobs()` (clears terminal jobs from the session; their history entries stay)
 
@@ -210,7 +208,7 @@ Before surfacing a `Failed` job to the UI, `hints.rs` inspects the cleaned `yt-d
 | `operation not permitted` / `cookies.binarycookies` | macOS + Safari cookies | `"macOS blocked access to Safari cookies. Grant Full Disk Access to Dabbler in System Settings > Privacy & Security, or use Firefox cookies instead."` |
 | `login required` / `rate-limit reached` / `instagram sent an empty media response` | Instagram without cookies | `"Instagram requires an authenticated session for this link. Enable 'Firefox cookies' (while logged into Instagram in Firefox) and retry."` |
 | `sign in to confirm you're not a bot` / `confirm your age` / `age-restricted` | YouTube without cookies | `"YouTube requested authentication for this video. Enable 'Firefox cookies' and retry."` |
-| `n challenge solving failed` / `js runtime` | YouTube | `"YouTube challenge solver failed. Open Settings > Tools to verify Deno and update yt-dlp."` |
+| `Requested format is not available`, after a warning with `n challenge solving failed` or `No supported JavaScript runtime could be found` | YouTube | `"YouTube challenge solver failed. Open Settings > Tools to verify Deno and update yt-dlp."` |
 | `ffmpeg` together with `not found`, `not installed`, `postprocessing`, `merge` or `ffprobe` | Any video/MP3 | `"FFmpeg is missing or unreadable. Open Settings > Tools to repair bundled media tools."` |
 
 ---
@@ -219,7 +217,7 @@ Before surfacing a `Failed` job to the UI, `hints.rs` inspects the cleaned `yt-d
 
 Every implementation of `engine/` and `queue/` must include automated Rust tests covering:
 - Exact `yt-dlp` argv generation for YouTube MP4 (1080/720/480), YouTube MP3 (192K), Instagram anonymous, Instagram with Firefox cookies, browser profile path cookies, and `cookies.txt`.
-- Structured progress parsing (`__UD_ITEM__`, `__UD_PROG__`, `__UD_POST__`, `__UD_FILE__`) and ANSI escape stripping.
+- Structured progress parsing (`__UD_ITEM__`, `__UD_PROG__`, `__UD_FILE__`) and ANSI escape stripping.
 - Collision-free staging & commit:
   - 3 playlist videos all titled `"same"` -> `same.mp4`, `same1.mp4`, `same2.mp4`.
   - Pre-existing `"same.mp4"` on disk preserved intact while new download saves as `"same1.mp4"`.

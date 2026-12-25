@@ -23,9 +23,6 @@ struct UniversalDownloaderApp: App {
                     // Idempotent: first check after ~8 s, then every 12 h (docs/specs/APP_UPDATES.md §4).
                     store.startAutomaticAppUpdateChecks()
                 }
-                .onOpenURL { url in
-                    store.handleDroppedOrOpenedURL(url.absoluteString)
-                }
         }
         .defaultSize(width: 700, height: 600)
         .windowToolbarStyle(.unified)

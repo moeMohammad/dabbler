@@ -140,12 +140,16 @@ pub fn present_preferences_dialog(
     let syncing = Rc::new(Cell::new(false));
 
     {
-        let dialog_ref = dialog.clone();
+        // The button belongs to the dialog, so a strong reference would keep a closed dialog alive.
+        let dialog_weak = dialog.downgrade();
         let store = Rc::clone(&store);
         browse_folder_btn.connect_clicked(move |_| {
+            let Some(dialog) = dialog_weak.upgrade() else {
+                return;
+            };
             let current = store.snapshot().settings.output_dir;
             let store = Rc::clone(&store);
-            pick_output_folder(&dialog_ref, &current, move |path| {
+            pick_output_folder(&dialog, &current, move |path| {
                 store.commit_output_dir(path.to_string_lossy().into_owned());
             });
         });
@@ -324,8 +328,11 @@ fn sync_preferences_dialog(model: &UiModel, w: &PrefWidgets) {
     let is_updating = status.health == SidecarHealth::Updating;
     w.update_spinner.set_visible(is_updating);
     w.update_spinner.set_spinning(is_updating);
+    let downloading = model.has_active_download();
     w.update_ytdlp_btn
-        .set_sensitive(!is_updating && !model.has_active_download());
+        .set_sensitive(!is_updating && !downloading);
+    w.update_ytdlp_btn
+        .set_tooltip_text(downloading.then_some("Not available while a download is running"));
     w.update_ytdlp_btn.set_label(if is_updating {
         "Updating…"
     } else {

@@ -665,6 +665,11 @@ public protocol DownloaderClientProtocol: AnyObject, Sendable {
     
     func retryJob(jobId: String) throws  -> JobSnapshot
     
+    /**
+     * Queue the job's link again as a new job with other cookies, in its own format and folder.
+     */
+    func retryJobWithCookies(jobId: String, cookies: CookieConfig) throws  -> JobSnapshot
+    
     func setOutputDir(outputDir: String) throws  -> String
     
     func shutdown() 
@@ -919,6 +924,20 @@ open func retryJob(jobId: String)throws  -> JobSnapshot  {
     uniffi_downloader_ffi_fn_method_downloaderclient_retry_job(
             self.uniffiCloneHandle(),
         FfiConverterString.lower(jobId),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Queue the job's link again as a new job with other cookies, in its own format and folder.
+     */
+open func retryJobWithCookies(jobId: String, cookies: CookieConfig)throws  -> JobSnapshot  {
+    return try  FfiConverterTypeJobSnapshot_lift(try rustCallWithError(FfiConverterTypeFfiError_lift) {
+        uniffiCallStatus in
+    uniffi_downloader_ffi_fn_method_downloaderclient_retry_job_with_cookies(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(jobId),
+        FfiConverterTypeCookieConfig_lower(cookies),uniffiCallStatus
     )
 })
 }
@@ -3257,6 +3276,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_downloader_ffi_checksum_method_downloaderclient_retry_job() != 37661) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_downloader_ffi_checksum_method_downloaderclient_retry_job_with_cookies() != 61104) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_downloader_ffi_checksum_method_downloaderclient_set_output_dir() != 33536) {

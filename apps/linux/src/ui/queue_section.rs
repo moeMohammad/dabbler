@@ -215,11 +215,13 @@ impl QueueRow {
         // Reveal in Files (highlights an existing file or falls back to output_dir).
         {
             let window = window.clone();
+            let store = Rc::clone(store);
             let item = Rc::clone(&self.item);
             self.reveal_btn.connect_clicked(move |_| {
                 let item = item.borrow().clone();
                 reveal_in_file_manager(
                     window.clone().upcast(),
+                    Rc::clone(&store),
                     item.primary_file.as_deref().map(Path::new),
                     Path::new(&item.output_dir),
                 );

@@ -8,7 +8,8 @@ import Observation
 protocol PlatformBridge: AnyObject {
     func pickOutputDirectory(initialPath: String?) -> String?
     func pickCookieFile(initialPath: String?) -> String?
-    func revealInFinder(paths: [String], fallbackDirectory: String)
+    /// Returns `false` when neither the files nor the folder could be shown.
+    func revealInFinder(paths: [String], fallbackDirectory: String) -> Bool
     func openFullDiskAccessSettings()
     func updateDockProgress(percent: Double?, isActive: Bool)
     func notifyDockCompletion()
@@ -38,7 +39,7 @@ final class LivePlatformBridge: PlatformBridge {
         FolderPicker.pickCookieFile(initialPath: initialPath)
     }
 
-    func revealInFinder(paths: [String], fallbackDirectory: String) {
+    func revealInFinder(paths: [String], fallbackDirectory: String) -> Bool {
         FinderBridge.reveal(paths: paths, fallbackDirectory: fallbackDirectory)
     }
 
@@ -333,9 +334,7 @@ final class DownloaderStore {
             }
             return .none
         case .cookieFile:
-            let trimmed = cookieFilePath.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty else { return .none }
-            return .cookieFile(path: trimmed)
+            return .cookieFile(path: cookieFilePath)
         }
     }
 
@@ -402,6 +401,12 @@ final class DownloaderStore {
             let trimmed = cookieFilePath.trimmingCharacters(in: .whitespacesAndNewlines)
             return trimmed.isEmpty ? nil : URL(fileURLWithPath: trimmed).lastPathComponent
         }
+    }
+
+    var advancedCookiesAccessibilityValue: String {
+        [activeAdvancedCookieBadge, isAdvancedCookiesExpanded ? "Expanded" : "Collapsed"]
+            .compactMap { $0 }
+            .joined(separator: ", ")
     }
 
     /// Abbreviates the user's home directory to `~` purely for calm display in read-only labels.
@@ -505,7 +510,7 @@ final class DownloaderStore {
         updateURLInput(raw)
     }
 
-    func handleDroppedOrOpenedURL(_ rawURL: String) {
+    func handleDroppedURL(_ rawURL: String) {
         let trimmed = rawURL.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         updateURLInput(trimmed)
@@ -586,29 +591,20 @@ final class DownloaderStore {
             outputDirInput = resolved
             settings.outputDir = resolved
         } catch {
+            // Both the main window and Settings have a folder field, so show it in both.
             let message = error.displayMessage
             inlineError = message
+            settingsError = message
             platform.announceAccessibility(message)
         }
     }
 
-    private func validateCookieSelection() -> Bool {
-        guard advancedCookieMode == .cookieFile, effectiveCookieConfig == .none else { return true }
-        let message = "Select a Netscape cookies.txt file or switch Advanced Cookies to None."
-        inlineError = message
-        platform.announceAccessibility(message)
-        return false
-    }
-
     func submitDownload() {
         inlineError = nil
-        guard validateCookieSelection() else { return }
-
-        let trimmedOutDir = outputDirInput.trimmingCharacters(in: .whitespacesAndNewlines)
         let request = DownloadRequestDto(
             target: selectedTarget,
             url: urlInput,
-            outputDir: trimmedOutDir.isEmpty ? nil : trimmedOutDir,
+            outputDir: outputDirInput,
             youtubeMode: youtubeMode,
             resolution: youtubeResolution,
             cookies: effectiveCookieConfig
@@ -657,8 +653,7 @@ final class DownloaderStore {
         inlineError = nil
         if let job = jobs.first(where: { $0.id == jobId }), job.firefoxCookiesUnavailable,
            effectiveCookieConfig != .firefoxDefault {
-            guard validateCookieSelection() else { return }
-            reenqueue(job, cookies: effectiveCookieConfig)
+            retry(job, cookies: effectiveCookieConfig)
             return
         }
         do {
@@ -674,48 +669,18 @@ final class DownloaderStore {
     func switchToFirefoxCookiesAndRetry(job: JobSnapshot) {
         setUseFirefoxCookies(true)
         selectedTarget = job.target
-        reenqueue(job, cookies: .firefoxDefault)
+        retry(job, cookies: .firefoxDefault)
     }
 
     func retryWithoutCookies(job: JobSnapshot) {
         setUseFirefoxCookies(false)
         selectAdvancedCookieMode(.none)
-        reenqueue(job, cookies: .none)
+        retry(job, cookies: .none)
     }
 
-    private func reenqueue(_ job: JobSnapshot, cookies: CookieConfig) {
-        let inferredMode: YouTubeMode
-        if job.formatSummary.localizedCaseInsensitiveContains("MP3") {
-            inferredMode = .audioMp3
-        } else if job.formatSummary.localizedCaseInsensitiveContains("MP4") {
-            inferredMode = .video
-        } else {
-            inferredMode = youtubeMode
-        }
-
-        let inferredResolution: VideoResolution
-        if job.formatSummary.contains("720") {
-            inferredResolution = .p720
-        } else if job.formatSummary.contains("480") {
-            inferredResolution = .p480
-        } else if job.formatSummary.contains("1080") {
-            inferredResolution = .p1080
-        } else {
-            inferredResolution = youtubeResolution
-        }
-
-        let trimmedOutDir = job.outputDir.trimmingCharacters(in: .whitespacesAndNewlines)
-        let request = DownloadRequestDto(
-            target: job.target,
-            url: job.url,
-            outputDir: trimmedOutDir.isEmpty ? nil : trimmedOutDir,
-            youtubeMode: inferredMode,
-            resolution: inferredResolution,
-            cookies: cookies
-        )
-
+    private func retry(_ job: JobSnapshot, cookies: CookieConfig) {
         do {
-            let snapshot = try client.enqueueDownload(request: request)
+            let snapshot = try client.retryJobWithCookies(jobId: job.id, cookies: cookies)
             upsertJob(snapshot)
             showInStatusCard(snapshot.id)
             if cookies == .firefoxDefault { showToast("Retrying with Firefox cookies") }
@@ -799,6 +764,10 @@ final class DownloaderStore {
         var updated = settings
         updated.theme = settings.theme.next
         updateSettings(updated)
+        // The toolbar button can be used while Settings, which shows this error, is closed.
+        if let settingsError {
+            showToast(settingsError)
+        }
     }
 
     func reapplyAppearance() {
@@ -808,10 +777,7 @@ final class DownloaderStore {
     func updateSettings(_ updated: AppSettingsDto) {
         settingsError = nil
         do {
-            let persisted = try client.updateSettings(settings: updated)
-            settings = persisted
-            outputDirInput = persisted.outputDir
-            platform.applyAppearance(persisted.theme)
+            applySettings(try client.updateSettings(settings: updated))
         } catch {
             settingsError = error.displayMessage
         }
@@ -828,7 +794,9 @@ final class DownloaderStore {
             try client.triggerYtDlpUpdate()
             showToast("Checking for yt-dlp updates…")
         } catch {
+            // Also reachable from the Download menu, where Settings may be closed.
             settingsError = error.displayMessage
+            showToast(error.displayMessage)
         }
     }
 
@@ -944,7 +912,9 @@ final class DownloaderStore {
     }
 
     func revealInFinder(paths: [String], fallbackDirectory: String) {
-        platform.revealInFinder(paths: paths, fallbackDirectory: fallbackDirectory)
+        if !platform.revealInFinder(paths: paths, fallbackDirectory: fallbackDirectory) {
+            showToast("The file and its folder are no longer available")
+        }
     }
 
     func openFullDiskAccessSettings() {
@@ -1000,9 +970,7 @@ final class DownloaderStore {
             sidecarStatus = status
 
         case let .settingsChanged(newSettings):
-            settings = newSettings
-            outputDirInput = newSettings.outputDir
-            platform.applyAppearance(newSettings.theme)
+            applySettings(newSettings)
 
         case .historyChanged:
             reloadHistory()
@@ -1021,6 +989,15 @@ final class DownloaderStore {
     }
 
     // MARK: - Private Helpers
+
+    private func applySettings(_ newSettings: AppSettingsDto) {
+        // Keep a folder that was typed but not committed yet.
+        if outputDirInput == settings.outputDir {
+            outputDirInput = newSettings.outputDir
+        }
+        settings = newSettings
+        platform.applyAppearance(newSettings.theme)
+    }
 
     private func handleAppUpdateStateChange(_ state: AppUpdateState) {
         appUpdateState = state
@@ -1092,7 +1069,7 @@ final class DownloaderStore {
 final class NoOpPlatformBridge: PlatformBridge {
     func pickOutputDirectory(initialPath: String?) -> String? { nil }
     func pickCookieFile(initialPath: String?) -> String? { nil }
-    func revealInFinder(paths: [String], fallbackDirectory: String) {}
+    func revealInFinder(paths: [String], fallbackDirectory: String) -> Bool { true }
     func openFullDiskAccessSettings() {}
     func updateDockProgress(percent: Double?, isActive: Bool) {}
     func notifyDockCompletion() {}
@@ -1166,6 +1143,9 @@ private final class FallbackOfflineClient: DownloaderCore.DownloaderClientProtoc
     func refreshSidecars() {}
     func removeJob(jobId: String) throws {}
     func retryJob(jobId: String) throws -> JobSnapshot {
+        throw FfiError.Internal(message: errorMessage)
+    }
+    func retryJobWithCookies(jobId: String, cookies: CookieConfig) throws -> JobSnapshot {
         throw FfiError.Internal(message: errorMessage)
     }
     func setOutputDir(outputDir: String) throws -> String { outputDir }

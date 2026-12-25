@@ -214,7 +214,7 @@ Separated by a single `1px` `border.hairline` — **no outer card frame**:
   - Disclosure chevron (`▸` / `▾`) + `"Activity Log"` (`13pt` Medium, `text.secondary`) + quiet tabular line count (`"(12)"` when non-empty) + borderless **`Copy`** button on the right (enabled when logs exist). Toggled by click or `Cmd+Shift+L` / `Ctrl+Shift+L`.
 - **Expanded Monospace Pane**:
   - Clean flat monospace scroll area (`11.5pt` mono, `140–240pt` height, `8pt` radius, `log.bg` surface, selectable text, auto-scrolling to bottom).
-  - Restrained readability only: plain `log.text` for normal output, muted `semantic.danger` for lines containing `ERROR`, muted `semantic.warning` for lines containing `WARNING`. **No multi-color rainbow syntax highlighting.** Clipboard copy always exports clean plain text.
+  - Restrained readability only: plain `log.text` for normal output, muted `semantic.danger` for lines starting with `yt-dlp error:`, `Download failed:` or `File commit failed:`, muted `semantic.warning` for lines starting with `yt-dlp warning:`. **No multi-color rainbow syntax highlighting.** Clipboard copy always exports clean plain text.
 
 ### 3.5 Collapsible Right Downloads Sidebar (`280–360pt`, `surface.sidebar`)
 Starts **collapsed (`false`)** by default so the app launches clean and focused. Toggled on demand via the top-right Sidebar button or `Cmd+Shift+D` / `Ctrl+Shift+D`. When open, displays flush inline beside the Main Pane on wide windows (`>= 820`, separated by a `1px` vertical hairline) or as a smooth native overlay drawer on narrow windows (`< 820`). Active transfer progress remains directly visible in the Main Pane even while the sidebar is closed:
@@ -247,7 +247,7 @@ On Linux, a change that can't be saved puts its control back to the saved value 
 Clean native grouped preferences across two tabs/pages (no heavy visual chrome):
 
 1. **General**:
-   - Default output folder + **`Browse…`**
+   - Default output folder + **`Browse…`** (on macOS, a folder error shows here and in the main window, and a typed folder stays in the field until it is saved)
    - Appearance (`System`, `Light`, `Dark`)
    - Default YouTube format (`Video (MP4)`, `Audio MP3 (192 kbps)`) & Default YouTube resolution (`1080p`, `720p`, `480p`)
    - Toggle: `"Enable Firefox cookies by default"`
@@ -288,12 +288,12 @@ Every foreground/background pair meets **WCAG AA (`>= 4.5:1` text, `>= 3:1` cont
 | **Control Border** | `border.control` | `rgba(0, 0, 0, 0.14)` | `rgba(255, 255, 255, 0.13)` | Resting border on URL & text inputs |
 | **Primary Text** | `text.primary` | `#111214` | `#F3F4F6` | Titles, inputs, active labels, hero percentage |
 | **Secondary Text** | `text.secondary` | `#5B616E` | `#9CA3AF` | Metadata lines, hints, inactive tabs |
-| **Tertiary Text** | `text.tertiary` | `#8A909E` | `#6B7280` | Placeholders, resting action icons, empty states |
+| **Tertiary Text** | `text.tertiary` | `#666C7A` | `#858C99` | Placeholders, resting action icons, empty states |
 | **Matte Primary CTA** | `cta.bg` / `cta.fg` | `#18181B` / `#FFFFFF` *(hover `#27272A`)* | `#F4F4F5` / `#111214` *(hover `#FFFFFF`)* | Single matte Download button (17:1 contrast, zero glow) |
 | **Calm Accent** | `accent.primary` | `#2563EB` | `#60A5FA` | Focus ring, flat `4pt` / `2pt` progress bars, active status word, links |
 | **Success** | `semantic.success` / `Bg` | `#15803D` / `#F0FDF4` | `#4ADE80` / `rgba(74, 222, 128, 0.10)` | Completed status & fill, `Settings > Tools` healthy indicators |
 | **Warning** | `semantic.warning` / `Bg` | `#B45309` / `#FFFBEB` | `#FBBF24` / `rgba(251, 191, 36, 0.10)` | Degraded tools, Activity Log warnings |
-| **Danger** | `semantic.danger` / `Bg` | `#DC2626` / `#FEF2F2` | `#F87171` / `rgba(248, 113, 113, 0.10)` | Validation errors, Failed status, recovery notice, log errors |
+| **Danger** | `semantic.danger` / `Bg` | `#B91C1C` / `#FEF2F2` | `#F87171` / `rgba(248, 113, 113, 0.10)` | Validation errors, Failed status, recovery notice, log errors |
 | **Activity Log** | `log.bg` / `log.text` | `#F6F7F9` / `#27272A` | `#0E0F12` / `#D4D4D8` | Calm flat monospace pane (harmonizes with Light & Dark) |
 
 ### 4.2 Typography Scale
@@ -347,7 +347,7 @@ Every foreground/background pair meets **WCAG AA (`>= 4.5:1` text, `>= 3:1` cont
     - `SplitView.Pane`: `QueueHistoryList` (`Downloads` sidebar with `1dip` leading hairline).
   - `VisualStateManager` + `<AdaptiveTrigger MinWindowWidth="820" />` sets `SplitView.DisplayMode="Inline"` on wide windows (`>= 820`) and `DisplayMode="Overlay"` on narrow windows (`< 820`).
 - **Minimal Theme Dictionaries (`App.xaml`)**:
-  - Pure flat `Light`, `Dark`, and `HighContrast` tokens matching Section 4 (`PrimarySurfaceBrush`, `SidebarSurfaceBrush`, `InputSurfaceBrush`, `ControlTrackBrush`, `ControlActiveBrush`, `HairlineBorderBrush`, `ControlBorderBrush`, `PrimaryCtaBackgroundBrush`, `PrimaryCtaForegroundBrush`, `QuietAccentBrush`, `LogSurfaceBrush`, `LogForegroundBrush`, semantic brushes) — zero gradients, zero glows, zero neon source accents.
+  - Pure flat `Light`, `Dark`, and `HighContrast` tokens matching Section 4 (`PrimarySurfaceBrush`, `SidebarSurfaceBrush`, `InputSurfaceBrush`, `ControlTrackBrush`, `ControlActiveBrush`, `ControlActiveForegroundBrush`, `HairlineBorderBrush`, `ControlBorderBrush`, `PrimaryCtaBackgroundBrush`, `PrimaryCtaForegroundBrush`, `QuietAccentBrush`, `LogSurfaceBrush`, `LogForegroundBrush`, semantic brushes) — zero gradients, zero glows, zero neon source accents.
   - `HeroDownloadCard`, `ActiveStatusCard`, `QueueHistoryList`, `ActivityLogExpander`, and `SettingsDialog` stay clean, flat, and typographic (no outer card-in-card boxes, no bordered badges/chips, no `32×32` colored icon squares). Render authentic monochrome WinUI 3 vector glyphs (`Viewbox`/`Canvas`/`Path` bound to `Foreground` — rounded-square Instagram camera with centered lens + top-right dot, paired with rounded-rectangle YouTube play glyph, never generic Segoe `\uE722`).
 - **Invariants & Tests**:
   - Preserve `RootGrid.RequestedTheme` + `ActualThemeChanged` caption color sync, `SettingsDialog.RequestedTheme = ActualTheme`, unpackaged SDK 1.7 compatibility, `WinRT.Interop`, `SHOpenFolderAndSelectItems`, `ITaskbarList3`, and all `UniversalDownloader.Tests` assertions (`HeroPercentText`, `StatusPhaseLabel`, `QueueAndHistoryItems`, `SelectedQueueFilter`, `SwitchToFirefoxCookiesAndRetry`, etc.).

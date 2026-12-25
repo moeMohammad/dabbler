@@ -894,6 +894,8 @@ static class _UniFFILib {
     
     
     
+    
+    
 
     static _UniFFILib() {
         _UniFFILib.uniffiCheckContractApiVersion();
@@ -1142,6 +1144,17 @@ static class _UniFFILib {
     public static extern
 #endif
      RustBuffer uniffi_downloader_ffi_fn_method_downloaderclient_retry_job(ulong @ptr,RustBuffer @jobId,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("downloader_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("downloader_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_downloader_ffi_fn_method_downloaderclient_retry_job_with_cookies(ulong @ptr,RustBuffer @jobId,RustBuffer @cookies,ref UniffiRustCallStatus _uniffi_out_err
     );
 
     #if NET8_0_OR_GREATER
@@ -2021,6 +2034,17 @@ static class _UniFFILib {
     [DllImport("downloader_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ushort uniffi_downloader_ffi_checksum_method_downloaderclient_retry_job_with_cookies(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("downloader_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("downloader_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ushort uniffi_downloader_ffi_checksum_method_downloaderclient_set_output_dir(
     );
 
@@ -2244,6 +2268,12 @@ static class _UniFFILib {
             var checksum = _UniFFILib.uniffi_downloader_ffi_checksum_method_downloaderclient_retry_job();
             if (checksum != 37661) {
                 throw new UniffiContractChecksumException($"UniversalDownloader.Native: uniffi bindings expected function `uniffi_downloader_ffi_checksum_method_downloaderclient_retry_job` checksum `37661`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_downloader_ffi_checksum_method_downloaderclient_retry_job_with_cookies();
+            if (checksum != 61104) {
+                throw new UniffiContractChecksumException($"UniversalDownloader.Native: uniffi bindings expected function `uniffi_downloader_ffi_checksum_method_downloaderclient_retry_job_with_cookies` checksum `61104`, library returned `{checksum}`");
             }
         }
         {
@@ -2554,6 +2584,11 @@ internal interface IDownloaderClient {
     void RemoveJob(string @jobId);
     /// <exception cref="FfiException"></exception>
     JobSnapshot RetryJob(string @jobId);
+    /// <summary>
+    /// Queue the job's link again as a new job with other cookies, in its own format and folder.
+    /// </summary>
+    /// <exception cref="FfiException"></exception>
+    JobSnapshot RetryJobWithCookies(string @jobId, CookieConfig @cookies);
     /// <exception cref="FfiException"></exception>
     string SetOutputDir(string @outputDir);
     void Shutdown();
@@ -2833,6 +2868,18 @@ internal class DownloaderClient : IDownloaderClient, IDisposable {
         return CallWithPointer(thisPtr => FfiConverterTypeJobSnapshot.INSTANCE.Lift(
     _UniffiHelpers.RustCallWithError(FfiConverterTypeFfiError.INSTANCE, (ref UniffiRustCallStatus _status) =>
     _UniFFILib.uniffi_downloader_ffi_fn_method_downloaderclient_retry_job(thisPtr, FfiConverterString.INSTANCE.Lower(@jobId), ref _status)
+)));
+    }
+    
+    
+    /// <summary>
+    /// Queue the job's link again as a new job with other cookies, in its own format and folder.
+    /// </summary>
+    /// <exception cref="FfiException"></exception>
+    public JobSnapshot RetryJobWithCookies(string @jobId, CookieConfig @cookies) {
+        return CallWithPointer(thisPtr => FfiConverterTypeJobSnapshot.INSTANCE.Lift(
+    _UniffiHelpers.RustCallWithError(FfiConverterTypeFfiError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_downloader_ffi_fn_method_downloaderclient_retry_job_with_cookies(thisPtr, FfiConverterString.INSTANCE.Lower(@jobId), FfiConverterTypeCookieConfig.INSTANCE.Lower(@cookies), ref _status)
 )));
     }
     

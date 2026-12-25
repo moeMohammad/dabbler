@@ -2,7 +2,7 @@ pub mod manifest;
 pub mod updater;
 
 use std::cmp::Ordering;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
@@ -10,9 +10,10 @@ use std::sync::RwLock;
 use std::time::{Duration, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
-use tokio::process::Command;
+use tokio::io::AsyncReadExt;
 
 use crate::config::write_atomic;
+use crate::engine::process::ManagedProcess;
 use crate::error::CoreError;
 use crate::models::{SidecarHealth, SidecarStatus, ToolVersionInfo};
 use crate::sidecars::manifest::{compare_yt_dlp_versions, SidecarTool};
@@ -102,7 +103,11 @@ pub struct SidecarManager {
     allow_system_binaries: AtomicBool,
     cache_path: Option<PathBuf>,
     probe_cache: RwLock<BTreeMap<String, CachedProbeEntry>>,
+    /// Files the OS refused to start in this session. The bundled manifest says nothing about these.
+    failed_to_start: RwLock<HashSet<PathBuf>>,
     status: RwLock<SidecarStatus>,
+    /// One probe at a time, so an older one can't overwrite the status of a newer one.
+    probing: tokio::sync::Mutex<()>,
 }
 
 impl SidecarManager {
@@ -123,7 +128,9 @@ impl SidecarManager {
             allow_system_binaries: AtomicBool::new(allow_system_binaries),
             cache_path,
             probe_cache: RwLock::new(initial_cache),
+            failed_to_start: RwLock::default(),
             status: RwLock::new(SidecarStatus::checking()),
+            probing: tokio::sync::Mutex::default(),
         };
 
         if let Some(hydrated) = mgr.try_hydrate_fast_status() {
@@ -170,13 +177,17 @@ impl SidecarManager {
     /// Record a freshly verified binary version in the fingerprint probe cache so subsequent
     /// checks (e.g. immediately after a verified `yt-dlp` self-update) avoid re-spawning it.
     pub fn record_verified_probe(&self, path: &Path, version: &str) {
-        if self.cache_store(path, version) {
+        let stored = file_fingerprint(path).is_some_and(|fp| self.cache_store(path, fp, version));
+        if stored {
             self.persist_probe_cache();
         }
     }
 
-    /// Remove a cached probe entry (e.g. if spawning the binary later fails unexpectedly).
+    /// The binary could not be started: forget its version and run it at the next check.
     pub fn invalidate_cached_probe(&self, path: &Path) {
+        if let Ok(mut guard) = self.failed_to_start.write() {
+            guard.insert(path.to_path_buf());
+        }
         let cache_dirty = AtomicBool::new(false);
         self.cache_remove(path, &cache_dirty);
         if cache_dirty.into_inner() {
@@ -275,6 +286,30 @@ impl SidecarManager {
     /// fingerprint probe cache and verified bundled manifest fast-path whenever binaries on
     /// disk are unchanged. Also enforces the newer-bundled-beats-stale-user-override rule.
     pub async fn probe_all(&self) -> SidecarStatus {
+        let _probing = self.probing.lock().await;
+        let status = self.probe_tools().await;
+        let Ok(mut current) = self.status.write() else {
+            return status;
+        };
+        // A running yt-dlp update ends with its own probe and reports its result then.
+        if current.health != SidecarHealth::Updating {
+            *current = status;
+        }
+        current.clone()
+    }
+
+    /// Probe after a `yt-dlp` update, ending the `Updating` status with `summary_message`.
+    pub async fn probe_after_update(&self, summary_message: String) -> SidecarStatus {
+        let _probing = self.probing.lock().await;
+        let status = SidecarStatus {
+            summary_message,
+            ..self.probe_tools().await
+        };
+        self.set_cached_status(status.clone());
+        status
+    }
+
+    async fn probe_tools(&self) -> SidecarStatus {
         let bundled_manifest = self.load_bundled_manifest();
         let cache_dirty = AtomicBool::new(false);
 
@@ -294,14 +329,11 @@ impl SidecarManager {
             ),
         );
 
-        let status = build_sidecar_status(yt_dlp, ffmpeg, deno);
-        self.set_cached_status(status.clone());
-
         if cache_dirty.load(AtomicOrdering::Relaxed) {
             self.persist_probe_cache();
         }
 
-        status
+        build_sidecar_status(yt_dlp, ffmpeg, deno)
     }
 
     /// Attempt to build a complete `SidecarStatus` purely from `stat()` + probe cache +
@@ -334,14 +366,14 @@ impl SidecarManager {
             None
         };
 
-        let bundled_ver = if let Some(b_path) = bundled_path.as_deref().filter(|_| bundled_exists) {
-            Some(
-                self.cache_lookup(b_path)
-                    .or_else(|| manifest_version(bundled_manifest, SidecarTool::YtDlp, b_path))?,
-            )
-        } else {
-            None
-        };
+        let bundled_ver =
+            if let Some(b_path) = bundled_path.as_deref().filter(|_| bundled_exists) {
+                Some(self.cache_lookup(b_path).or_else(|| {
+                    self.manifest_version(bundled_manifest, SidecarTool::YtDlp, b_path)
+                })?)
+            } else {
+                None
+            };
 
         let bundled = bundled_ver.zip(bundled_path);
         if let Some(user_ver) = user_ver {
@@ -375,7 +407,7 @@ impl SidecarManager {
         let is_bundled = !resolved.is_user_updated && self.is_in_bundled_dir(&resolved.path);
         let version = self.cache_lookup(&resolved.path).or_else(|| {
             if is_bundled {
-                manifest_version(bundled_manifest, tool, &resolved.path)
+                self.manifest_version(bundled_manifest, tool, &resolved.path)
             } else {
                 None
             }
@@ -398,8 +430,16 @@ impl SidecarManager {
         let user_path = self.user_bin_dir.join(exe);
         let bundled_path = self.bundled_bin_dir.as_ref().map(|d| d.join(exe));
 
-        let user_exists = is_executable_file(&user_path);
+        let user_file = file_fingerprint(&user_path);
+        let user_exists = user_file.is_some();
         let bundled_exists = bundled_path.as_deref().is_some_and(is_executable_file);
+        let remove_user_override = || {
+            // An update may have replaced the file while the old one was probed.
+            if file_fingerprint(&user_path) == user_file {
+                let _ = fs::remove_file(&user_path);
+                self.cache_remove(&user_path, cache_dirty);
+            }
+        };
 
         // Probe user override and bundled binary concurrently whenever both exist & miss cache.
         let (user_outcome, bundled_outcome) = tokio::join!(
@@ -439,8 +479,7 @@ impl SidecarManager {
         // Remove corrupt/unrunnable user override so subsequent resolution never picks it.
         // Never delete a user override merely because a cold PyInstaller probe timed out.
         if user_exists && matches!(user_outcome, ProbeOutcome::Failed) {
-            let _ = fs::remove_file(&user_path);
-            self.cache_remove(&user_path, cache_dirty);
+            remove_user_override();
         }
 
         // Per SIDECAR_BINARIES.md §2.1: if app-bundled yt-dlp is strictly newer than the
@@ -450,8 +489,7 @@ impl SidecarManager {
             if !is_newer_than(&bundled, &user_ver) {
                 return ToolVersionInfo::found("yt-dlp", user_ver, &user_path, true);
             }
-            let _ = fs::remove_file(&user_path);
-            self.cache_remove(&user_path, cache_dirty);
+            remove_user_override();
         }
         if let Some((version, path)) = bundled {
             return ToolVersionInfo::found("yt-dlp", version, &path, false);
@@ -530,20 +568,33 @@ impl SidecarManager {
             return ProbeOutcome::Ok(version);
         }
 
-        if let Some(version) = manifest_version(bundled_manifest, tool, path) {
-            if self.cache_store(path, &version) {
+        // Taken before the probe: the file may be replaced while it runs.
+        let fingerprint = file_fingerprint(path);
+        let outcome = match self.manifest_version(bundled_manifest, tool, path) {
+            Some(version) => ProbeOutcome::Ok(version),
+            None => probe_binary_version_outcome(path, args, timeout).await,
+        };
+        if let (ProbeOutcome::Ok(version), Some(fingerprint)) = (&outcome, fingerprint) {
+            if self.cache_store(path, fingerprint, version) {
                 cache_dirty.store(true, AtomicOrdering::Relaxed);
             }
-            return ProbeOutcome::Ok(version);
-        }
-
-        let outcome = probe_binary_version_outcome(path, args, timeout).await;
-        if let ProbeOutcome::Ok(ref version) = outcome {
-            if self.cache_store(path, version) {
-                cache_dirty.store(true, AtomicOrdering::Relaxed);
+            if let Ok(mut guard) = self.failed_to_start.write() {
+                guard.remove(path);
             }
         }
         outcome
+    }
+
+    fn manifest_version(
+        &self,
+        manifest: Option<&BundledSidecarsManifest>,
+        tool: SidecarTool,
+        path: &Path,
+    ) -> Option<String> {
+        let failed = self.failed_to_start.read().ok()?.contains(path);
+        (!failed)
+            .then(|| manifest_version(manifest, tool, path))
+            .flatten()
     }
 
     fn is_in_bundled_dir(&self, path: &Path) -> bool {
@@ -571,13 +622,10 @@ impl SidecarManager {
         }
     }
 
-    fn cache_store(&self, path: &Path, version: &str) -> bool {
-        let Some(fp) = file_fingerprint(path) else {
-            return false;
-        };
+    fn cache_store(&self, path: &Path, fingerprint: FileFingerprint, version: &str) -> bool {
         let key = cache_key(path);
         let new_entry = CachedProbeEntry {
-            fingerprint: fp,
+            fingerprint,
             version: version.to_string(),
         };
         let Ok(mut guard) = self.probe_cache.write() else {
@@ -722,12 +770,14 @@ fn load_probe_cache(path: &Path) -> BTreeMap<String, CachedProbeEntry> {
     let Ok(raw) = fs::read_to_string(path) else {
         return BTreeMap::new();
     };
-    let Ok(parsed) = serde_json::from_str::<ProbeCacheFile>(&raw) else {
+    let Ok(mut parsed) = serde_json::from_str::<ProbeCacheFile>(&raw) else {
         return BTreeMap::new();
     };
     if parsed.schema_version != PROBE_CACHE_SCHEMA_VERSION {
         return BTreeMap::new();
     }
+    // Each AppImage launch mounts the tools at a new path.
+    parsed.entries.retain(|path, _| Path::new(path).exists());
     parsed.entries
 }
 
@@ -757,39 +807,42 @@ pub async fn probe_binary_version_outcome(
     args: &[&str],
     timeout: Duration,
 ) -> ProbeOutcome {
-    let mut cmd = Command::new(path);
-    cmd.args(args);
-    cmd.kill_on_drop(true);
-    #[cfg(windows)]
-    {
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        cmd.creation_flags(CREATE_NO_WINDOW);
-    }
-
-    let run = async {
-        let mut attempts_left = BUSY_PROBE_RETRIES;
-        loop {
-            match cmd.output().await {
-                // A process forked while this binary was being written can hold the write handle
-                // for a moment (ETXTBSY), e.g. right after an update. The binary itself is fine.
-                Err(err) if attempts_left > 0 && is_executable_busy(&err) => {
-                    attempts_left -= 1;
-                    tokio::time::sleep(BUSY_PROBE_RETRY_DELAY).await;
-                }
-                result => break result,
+    let started = tokio::time::Instant::now();
+    let mut attempts_left = BUSY_PROBE_RETRIES;
+    let mut process = loop {
+        match ManagedProcess::spawn(path, args, None) {
+            Ok(process) => break process,
+            // A process forked while this binary was being written can hold the write handle
+            // for a moment (ETXTBSY), e.g. right after an update. The binary itself is fine.
+            Err(err) if attempts_left > 0 && is_executable_busy(&err) => {
+                attempts_left -= 1;
+                tokio::time::sleep(BUSY_PROBE_RETRY_DELAY).await;
             }
+            Err(_) => return ProbeOutcome::Failed,
         }
     };
-    let output = match tokio::time::timeout(timeout, run).await {
-        Ok(Ok(output)) => output,
-        Ok(Err(_)) => return ProbeOutcome::Failed,
-        Err(_) => return ProbeOutcome::TimedOut,
-    };
-    if !output.status.success() {
-        return ProbeOutcome::Failed;
-    }
 
-    let stdout = String::from_utf8_lossy(&output.stdout);
+    let output = tokio::time::timeout_at(started + timeout, async {
+        let (mut out, mut err) = (process.take_stdout()?, process.take_stderr()?);
+        let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
+        // A full stderr pipe would block the process, so read both.
+        let (read, _) = tokio::join!(out.read_to_end(&mut stdout), err.read_to_end(&mut stderr));
+        read.ok()?;
+        process.wait().await.ok()?.success().then_some(stdout)
+    })
+    .await;
+    let stdout = match output {
+        Ok(Some(stdout)) => stdout,
+        Ok(None) => return ProbeOutcome::Failed,
+        Err(_) => {
+            // The standalone yt-dlp is a launcher. Killing only that would leave the real
+            // process running and its unpacked files (about 70 MB) on disk.
+            process.terminate_tree().await;
+            return ProbeOutcome::TimedOut;
+        }
+    };
+
+    let stdout = String::from_utf8_lossy(&stdout);
     match stdout
         .lines()
         .map(str::trim)
@@ -1177,5 +1230,79 @@ mod tests {
             probe_binary_version_outcome(&slow_bin, &["--version"], Duration::from_millis(100))
                 .await;
         assert_eq!(outcome, ProbeOutcome::TimedOut);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_timed_out_probe_ends_its_child_process_too() {
+        let temp = TempDir::new().unwrap();
+        let marker = temp.path().join("marker");
+        let script = format!(
+            "#!/bin/sh\n(sleep 1; touch '{}') &\nwait\n",
+            marker.display()
+        );
+        let launcher = write_dummy_exec(temp.path(), "launcher", script.as_bytes());
+
+        let outcome =
+            probe_binary_version_outcome(&launcher, &[], Duration::from_millis(200)).await;
+        assert_eq!(outcome, ProbeOutcome::TimedOut);
+        tokio::time::sleep(Duration::from_millis(1200)).await;
+        assert!(!marker.exists());
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_binary_that_failed_to_start_is_not_trusted_from_the_manifest() {
+        let temp = TempDir::new().unwrap();
+        let bundled = temp.path().join("bundled");
+        let ytdlp = write_dummy_exec(&bundled, "yt-dlp", b"#!/bin/sh\nexit 1\n");
+        let manifest = r#"{"entries": [{"tool": "yt-dlp", "resolved_version": "2026.12.06"}]}"#;
+        fs::write(bundled.join(SIDECARS_MANIFEST_FILE_NAME), manifest).unwrap();
+        let mgr =
+            SidecarManager::new_with_cache(temp.path().join("user"), Some(bundled), false, None);
+        assert!(mgr.probe_all().await.yt_dlp.available);
+
+        mgr.invalidate_cached_probe(&ytdlp);
+        assert!(!mgr.probe_all().await.yt_dlp.available);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_probe_during_an_update_keeps_its_status_and_the_new_file() {
+        let temp = TempDir::new().unwrap();
+        let user_bin = temp.path().join("user_bin");
+        let bundled = temp.path().join("bundled");
+        let user_ytdlp = user_bin.join("yt-dlp");
+        // Replaces itself, like an update that lands while the old version is probed.
+        let script = "#!/bin/sh\nrm \"$0\"\nprintf '#!/bin/sh\\necho 2026.12.20\\n' > \"$0\"\nchmod +x \"$0\"\necho 2026.01.01\n";
+        write_dummy_exec(&user_bin, "yt-dlp", script.as_bytes());
+        write_fake_bin(&bundled, "yt-dlp", "2026.12.10");
+
+        let mgr = SidecarManager::new_with_cache(user_bin, Some(bundled), false, None);
+        mgr.set_updating_status();
+        assert_eq!(mgr.probe_all().await.health, SidecarHealth::Updating);
+        assert!(user_ytdlp.exists());
+
+        let status = mgr.probe_after_update("Updated".into()).await;
+        assert_eq!(status.yt_dlp.version.as_deref(), Some("2026.12.20"));
+        assert_eq!(status.summary_message, "Updated");
+        assert_eq!(mgr.cached_status(), status);
+    }
+
+    #[test]
+    fn probe_cache_drops_entries_of_missing_files() {
+        let temp = TempDir::new().unwrap();
+        let cache_path = temp.path().join("cache.json");
+        let tool = write_dummy_exec(temp.path(), "tool", b"x");
+        let entry = CachedProbeEntry {
+            fingerprint: file_fingerprint(&tool).unwrap(),
+            version: "1".into(),
+        };
+        let entries = [&tool, &temp.path().join("old-mount/tool")]
+            .map(|path| (cache_key(path), entry.clone()))
+            .into();
+        save_probe_cache(&cache_path, &entries);
+        let loaded = load_probe_cache(&cache_path);
+        assert_eq!(loaded.into_keys().collect::<Vec<_>>(), [cache_key(&tool)]);
     }
 }

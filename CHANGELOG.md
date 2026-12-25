@@ -43,6 +43,60 @@ and the release workflow publishes that section as the GitHub release notes.
 - Linux: switching to another window while typing a folder path no longer creates and saves the half-typed folder.
 - Linux: **Clear** on the History tab now also removes downloads finished in this session.
 - Linux: screen readers now announce the name of each switch, dropdown and number field in Preferences and Advanced Cookies.
+- The Activity Log no longer shows raw `__UD_POST__` marker lines.
+- A download no longer fails or loses its file when yt-dlp prints text that isn’t valid UTF-8, for example on Linux with an older language setting.
+- When YouTube’s challenge solver fails, the failed download now says to check Deno and update yt-dlp.
+- Cookie error hints name the browser properly, such as “Google Chrome” instead of “chrome”.
+- The download speed no longer briefly reads “Unknown B/s” at the start of a transfer.
+- A finished download no longer stays listed as active when several downloads end at almost the same moment, and its notification is no longer skipped.
+- If a finished download can’t be added to the history, its Activity Log says so.
+- Changing a setting that can’t be saved no longer changes it anyway until the next start.
+- One value in `settings.json` that Dabbler doesn’t recognize no longer resets every other setting, and a file it can’t fully read is kept as `settings.json.corrupt`.
+- Folders whose name ends in a space can be chosen as the download folder.
+- A read-only `cookies.txt` is refused before the download starts. Before, the download was saved but marked as failed.
+- Linux: with several Firefox installations, cookies come from the most recently used profile.
+- The app no longer crashes at launch when an environment variable isn’t valid UTF-8.
+- **Check for Updates** always reports its result, even when an automatic check is already running.
+- If the downloaded app update disappears before it is installed, the banner now offers to download it again.
+- Refreshing the media tools while yt-dlp updates no longer makes the update look finished or removes the new version.
+- If the system blocks the bundled yt-dlp, **Refresh** now reports it as missing instead of ready, so it can be repaired by updating.
+- A slow yt-dlp start check no longer leaves a stray process and about 70 MB of temporary files behind.
+- A damaged certificate file in `SSL_CERT_FILE` or similar variables no longer blocks app and yt-dlp updates.
+- Windows: Settings no longer keeps showing “Checking for yt-dlp updates...” after the update has finished or failed.
+- Windows: leaving the output folder box empty now brings back the saved folder instead of staying blank.
+- Windows: yt-dlp warnings and errors are now highlighted in the Activity Log.
+- Windows: Browse no longer closes Dabbler when it runs as administrator. It shows an error instead.
+- Windows: an error is now shown when the download history can’t be cleared.
+- Windows: the selected option is easier to read in High Contrast.
+- Windows: colours now update when High Contrast is turned on or off while Dabbler is open.
+- Windows: a “Ctrl+L” tooltip no longer appears when the mouse rests on the window.
+- Windows: the Activity Log now opens at, and follows, its last line.
+- Windows: an update no longer stops to ask about the Visual C++ runtime.
+- Windows: the installer now refuses ARM64 Windows 10, which can’t run Dabbler, instead of installing an app that won’t start.
+- macOS: an output folder that can’t be used now shows its error in Settings too, not only in the main window.
+- macOS: when **Check for yt-dlp Updates** or the appearance button fails, the main window now says why.
+- macOS: the first notification for a download that finishes in the background is no longer lost while macOS asks for permission.
+- macOS: **Reveal in Finder** now tells you when the file and its folder are gone instead of doing nothing.
+- macOS: changing a setting no longer discards an output folder you typed but hadn’t confirmed.
+- macOS: the cookies.txt picker now accepts files without a .txt extension.
+- macOS: the Activity Log now highlights yt-dlp warnings and errors, and no longer colours a line red because a title contains “ERROR”.
+- macOS: small grey text, row icons and red error text are easier to read.
+- macOS: VoiceOver now says which cookie source is active on the **Advanced cookies** button.
+- macOS: the Activity Log opens at its latest line.
+- Retrying a failed download with other cookies keeps its format and folder without changing your default folder.
+- Windows: small grey text and red error text are easier to read.
+- Linux: **Reveal in Files** now tells you when the file and its folder are gone or no file manager opens, instead of doing nothing.
+- Linux: the Activity Log keeps your selection and scroll position when new lines arrive, and follows its last line only while you are at the bottom.
+- Linux: the Activity Log now highlights yt-dlp warnings and errors, and no longer colours a line red because a title contains “ERROR”.
+- Linux: finished downloads are listed by when they finished.
+- Linux: on GNOME, the Downloads drawer no longer opens over the form in windows just under 820 pixels wide.
+- Linux: the form and the update banner no longer animate when the desktop asks for reduced motion.
+- Linux: screen readers now announce every finished or failed download, including one that fails again after **Retry**.
+- Linux: buttons that can’t be used now look disabled, and the yt-dlp update button says why.
+- Linux: small grey text, red error text, the link field’s hint and accent colours taken from the desktop are easier to read.
+- Linux: Dabbler’s launcher entry no longer claims to open links, which it ignored.
+- Linux: the AppImage starts checking its tools faster because it includes their versions.
+- The message about a failed app update no longer says “failed” twice.
 - Linux: **Retry** and **Use Firefox Cookies & Retry** in the main window no longer crash the app.
 - **Check for yt-dlp updates automatically** now works. The setting was on by default but did nothing; Dabbler now updates yt-dlp in the background at most once a day, never during a download.
 - Updating yt-dlp on a slow connection no longer fails after two minutes.

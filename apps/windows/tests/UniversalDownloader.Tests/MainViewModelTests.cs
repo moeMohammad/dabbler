@@ -72,6 +72,45 @@ public sealed class MainViewModelTests : IDisposable
     }
 
     [Fact]
+    public void CommitOutputDir_RestoresTheSavedFolder_WhenLeftBlank()
+    {
+        using var vm = CreateInitializedViewModel();
+        vm.OutputDir = " ";
+
+        vm.CommitOutputDir(vm.OutputDir);
+
+        Assert.Equal(_client.Settings.OutputDir, vm.OutputDir);
+    }
+
+    [Fact]
+    public async Task BrowseCommands_ShowAnErrorWhenThePickerFails()
+    {
+        using var vm = CreateInitializedViewModel();
+        _filePicker.PickException = new DownloaderException(DownloaderErrorKind.Internal, "No picker.");
+
+        await vm.BrowseOutputDirCommand.ExecuteAsync(null);
+        Assert.Equal("No picker.", vm.FormError);
+
+        vm.FormError = null;
+        await vm.BrowseCookieFileCommand.ExecuteAsync(null);
+        Assert.Equal("No picker.", vm.FormError);
+    }
+
+    [Fact]
+    public void ClearingHistory_ShowsAnErrorWhenItFails()
+    {
+        using var vm = CreateInitializedViewModel();
+        _client.ClearHistoryException = new DownloaderException(DownloaderErrorKind.Internal, "History is locked.");
+
+        vm.ClearHistoryOnly();
+        Assert.Equal("History is locked.", vm.FormError);
+
+        vm.FormError = null;
+        vm.ClearFinished();
+        Assert.Equal("History is locked.", vm.FormError);
+    }
+
+    [Fact]
     public void UrlAutoDetect_DoesNotSwitchTabs_WhenDisabledInSettings()
     {
         _client.Settings = _client.Settings with { AutoDetectUrlTarget = false };
@@ -441,6 +480,7 @@ public sealed class MainViewModelTests : IDisposable
             error: "Could not copy Chrome cookie database",
             errorHint: "Chrome encrypts/locks cookies on Windows. Switch to Firefox cookies or export cookies.txt.");
 
+        _client.Jobs.Add(failed);
         _client.Emit(new DownloaderEvent.JobUpdated(failed));
 
         Assert.True(vm.ShowErrorCallout);
@@ -455,37 +495,10 @@ public sealed class MainViewModelTests : IDisposable
         vm.SwitchToFirefoxCookiesAndRetry();
 
         Assert.True(vm.UseFirefoxCookies);
-        Assert.Single(_client.EnqueuedRequests);
-        Assert.IsType<CookieConfig.FirefoxDefault>(_client.EnqueuedRequests[0].Cookies);
-    }
-
-    [Theory]
-    [InlineData("MP3 192k", YouTubeMode.AudioMp3, null)]
-    [InlineData("MP4 1080p", YouTubeMode.Video, VideoResolution.P1080)]
-    [InlineData("MP4 720p", YouTubeMode.Video, VideoResolution.P720)]
-    [InlineData("MP4 480p", YouTubeMode.Video, VideoResolution.P480)]
-    public void SwitchToFirefoxCookiesAndRetry_KeepsTheFailedJobsFormat(
-        string formatSummary,
-        YouTubeMode expectedMode,
-        VideoResolution? expectedResolution)
-    {
-        using var vm = CreateInitializedViewModel();
-        _client.Emit(new DownloaderEvent.JobUpdated(
-            CreateSnapshot("j-fail", JobState.Failed) with { FormatSummary = formatSummary }));
-
-        // The form moved on to a different format after the job was queued.
-        vm.YouTubeMode = expectedMode == YouTubeMode.Video ? YouTubeMode.AudioMp3 : YouTubeMode.Video;
-        vm.Resolution = expectedResolution == VideoResolution.P480 ? VideoResolution.P1080 : VideoResolution.P480;
-
-        vm.SwitchToFirefoxCookiesAndRetry();
-
-        var request = Assert.Single(_client.EnqueuedRequests);
-        Assert.Equal("https://www.youtube.com/watch?v=test123", request.Url);
-        Assert.Equal(expectedMode, request.YouTubeMode);
-        if (expectedResolution is not null)
-        {
-            Assert.Equal(expectedResolution, request.Resolution);
-        }
+        // The core retries with the job's own format and folder, not the form's.
+        Assert.Empty(_client.EnqueuedRequests);
+        Assert.Equal(("j-fail", new CookieConfig.FirefoxDefault()), Assert.Single(_client.CookieRetries));
+        Assert.Contains(vm.QueueAndHistoryItems, item => item.Id == "retried");
     }
 
     [Fact]
@@ -777,9 +790,9 @@ public sealed class MainViewModelTests : IDisposable
             Logs =
             [
                 "[download] 12.4% of 40.0MiB at 3.2MiB/s",
-                "WARNING: Falling back to default format",
+                "yt-dlp warning: Falling back to default format",
                 "[Merger] Merging formats into clip.mp4",
-                "ERROR: HTTP Error 403",
+                "yt-dlp error: HTTP Error 403",
             ],
         };
         _client.Emit(new DownloaderEvent.JobUpdated(job));

@@ -39,8 +39,8 @@ DefaultDirName={localappdata}\Programs\{#MyAppName}
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
-ArchitecturesAllowed=x64compatible arm64
-ArchitecturesInstallIn64BitMode=x64compatible arm64
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
 OutputDir=Output
 OutputBaseFilename=Dabbler-{#MyAppVersion}-{#MyAppArch}
@@ -109,13 +109,14 @@ begin
   Result := True;
   if not IsVCRedistInstalled() then
   begin
-    MsgResult := MsgBox(
+    MsgResult := SuppressibleMsgBox(
       'Microsoft Visual C++ 2015-2022 Redistributable was not detected on this system.' + #13#10 + #13#10 +
       'Dabbler requires the Visual C++ Runtime to load its native download engine. ' +
       'If the app fails to start after installation, please install the latest Microsoft Visual C++ Redistributable from microsoft.com.' + #13#10 + #13#10 +
       'Continue installing Dabbler?',
       mbConfirmation,
-      MB_YESNO);
+      MB_YESNO,
+      IDYES);
     Result := (MsgResult = IDYES);
   end;
 end;

@@ -43,7 +43,7 @@ install -Dm755 \
 
 echo "[2/4] Bundling SHA-256 verified sidecar binaries into AppDir/usr/bin..."
 SIDECAR_DIR="${LINUX_DIR}/bin"
-if [[ ! -x "${SIDECAR_DIR}/yt-dlp" || ! -x "${SIDECAR_DIR}/ffmpeg" || ! -x "${SIDECAR_DIR}/deno" ]]; then
+if [[ ! -x "${SIDECAR_DIR}/yt-dlp" || ! -x "${SIDECAR_DIR}/ffmpeg" || ! -x "${SIDECAR_DIR}/ffprobe" || ! -x "${SIDECAR_DIR}/deno" ]]; then
   python3 "${REPO_ROOT}/scripts/fetch-sidecars.py" \
     --platform linux \
     --arch "${FETCH_ARCH}" \
@@ -57,6 +57,13 @@ for tool in yt-dlp ffmpeg ffprobe deno; do
   fi
   install -Dm755 "${SIDECAR_DIR}/${tool}" "${APPDIR}/usr/bin/${tool}"
 done
+# Known versions. The AppImage mounts at a new path each launch, so cached probes never match and
+# without this every start would unpack yt-dlp only to read its version.
+if [[ -f "${SIDECAR_DIR}/sidecars-manifest.json" ]]; then
+  install -Dm644 "${SIDECAR_DIR}/sidecars-manifest.json" "${APPDIR}/usr/bin/sidecars-manifest.json"
+else
+  echo "warning: no sidecars-manifest.json; the app will probe its tools on every start" >&2
+fi
 
 echo "[3/4] Installing desktop entry, metainfo, icons, and AppRun..."
 install -Dm644 \

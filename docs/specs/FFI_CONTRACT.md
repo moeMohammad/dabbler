@@ -272,6 +272,9 @@ pub trait DownloaderEventListener: Send + Sync {
 }
 ```
 
+### Ordering Guarantee
+Job events are sent in the order the changes were made. Each `QueueChanged` list is at least as new as every `JobUpdated` before it. A finished job's `JobUpdated` comes before the `HistoryChanged` for its history entry.
+
 ### Threading Guarantee
 - `on_event` is ALWAYS invoked on a background Tokio worker thread, **never** holding internal mutexes in `downloader-core` (so re-entrant reads from the UI callback cannot deadlock).
 - Platform UIs MUST dispatch `on_event` handling onto their UI main thread asynchronously and return promptly from `on_event`.
@@ -307,6 +310,7 @@ impl DownloaderClient {
     pub fn get_job(&self, job_id: String) -> Option<JobSnapshot>;
     pub fn cancel_job(&self, job_id: String) -> Result<(), FfiError>;
     pub fn retry_job(&self, job_id: String) -> Result<JobSnapshot, FfiError>;
+    pub fn retry_job_with_cookies(&self, job_id: String, cookies: CookieConfig) -> Result<JobSnapshot, FfiError>;
     pub fn remove_job(&self, job_id: String) -> Result<(), FfiError>;
     pub fn clear_finished_jobs(&self);
 

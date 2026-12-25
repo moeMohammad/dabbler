@@ -7,13 +7,10 @@ use crate::error::CoreError;
 use crate::models::{CookieSource, DownloadRequest, DownloadTarget, YouTubeMode};
 
 pub const PROG_SENTINEL: &str = "__UD_PROG__";
-pub const POST_SENTINEL: &str = "__UD_POST__";
 pub const FILE_SENTINEL: &str = "__UD_FILE__";
 pub(super) const ITEM_SENTINEL: &str = "__UD_ITEM__";
 
 pub const DOWNLOAD_PROGRESS_TEMPLATE: &str = "download:__UD_PROG__%(progress.status)s\t%(progress._percent_str)s\t%(progress._total_bytes_str)s\t%(progress._total_bytes_estimate_str)s\t%(progress._speed_str)s\t%(progress._eta_str)s\t%(info.playlist_index)s\t%(info.n_entries)s";
-pub const POSTPROCESS_PROGRESS_TEMPLATE: &str =
-    "postprocess:__UD_POST__%(progress.status)s\t%(progress.postprocessor)s";
 pub const AFTER_MOVE_PRINT_TEMPLATE: &str = "after_move:__UD_FILE__%(filepath)s";
 const BEFORE_DOWNLOAD_TEMPLATE: &str = "before_dl:__UD_ITEM__%(playlist_index)s\t%(n_entries,playlist_count)s\t%(requested_formats.:.format_id)j\t%(title)j";
 
@@ -118,8 +115,6 @@ pub fn build_yt_dlp_args(
 
     args.push("--progress-template".into());
     args.push(DOWNLOAD_PROGRESS_TEMPLATE.into());
-    args.push("--progress-template".into());
-    args.push(POSTPROCESS_PROGRESS_TEMPLATE.into());
 
     args.push("--print".into());
     args.push(AFTER_MOVE_PRINT_TEMPLATE.into());

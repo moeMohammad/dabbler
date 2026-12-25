@@ -9,6 +9,7 @@ use gtk::{
     gio, Align, ApplicationWindow, Button, Label, Orientation, ProgressBar, Revealer, Spinner,
 };
 
+use crate::platform::desktop::AppearanceMonitor;
 use crate::state::app_update::{update_banner, BannerAction, UpdateBanner};
 use crate::state::store::DownloaderStore;
 
@@ -28,7 +29,11 @@ pub fn open_url(window: &ApplicationWindow, url: &str) {
 }
 
 /// Build the banner and keep it in sync with `store`.
-pub fn build_update_banner(window: &ApplicationWindow, store: Rc<DownloaderStore>) -> Revealer {
+pub fn build_update_banner(
+    window: &ApplicationWindow,
+    store: Rc<DownloaderStore>,
+    appearance: Rc<AppearanceMonitor>,
+) -> Revealer {
     // One slim row: message (+ thin progress bar while downloading), compact actions, ✕.
     let card = gtk::Box::new(Orientation::Horizontal, 4);
     card.add_css_class("update-banner");
@@ -95,6 +100,11 @@ pub fn build_update_banner(window: &ApplicationWindow, store: Rc<DownloaderStore
                 model.update_dismissed_version.as_deref(),
                 model.update_inline_error.as_deref(),
             );
+            revealer.set_transition_duration(if appearance.state().reduced_motion {
+                0
+            } else {
+                150
+            });
             match banner {
                 Some(banner) => {
                     if let Some(store) = store_weak.upgrade() {

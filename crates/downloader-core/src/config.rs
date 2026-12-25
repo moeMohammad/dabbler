@@ -3,6 +3,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use directories::{BaseDirs, UserDirs};
+use serde_json::{json, Value};
 use uuid::Uuid;
 
 use crate::error::CoreError;
@@ -123,7 +124,12 @@ pub fn default_output_dir(home: &Path) -> PathBuf {
 
 /// Expand leading `~` or `~/...` (and `~\...`) against `home_dir`.
 pub fn expand_tilde(raw: &str, home_dir: &Path) -> PathBuf {
-    let trimmed = raw.trim();
+    // Typed input may carry stray spaces, but a folder name may also really end in one.
+    let trimmed = if Path::new(raw).is_dir() {
+        raw
+    } else {
+        raw.trim()
+    };
     if trimmed == "~" {
         return home_dir.to_path_buf();
     }
@@ -145,8 +151,21 @@ pub fn load_settings(settings_path: &Path, fallback_output_dir: &Path) -> AppSet
 
 fn try_read_settings_file(path: &Path, fallback_output_dir: &str) -> Option<AppSettings> {
     let contents = fs::read_to_string(path).ok()?;
-    let parsed: AppSettings = serde_json::from_str(&contents).ok()?;
-    Some(parsed.normalized(fallback_output_dir))
+    let parsed = serde_json::from_str(&contents).or_else(|_| {
+        // The next save replaces the file, so keep what could not be read.
+        let _ = fs::copy(path, path.with_extension("json.corrupt"));
+        parse_valid_fields(&contents)
+    });
+    Some(parsed.ok()?.normalized(fallback_output_dir))
+}
+
+/// One bad value, such as a theme from a newer release, must not reset the other settings.
+fn parse_valid_fields(contents: &str) -> serde_json::Result<AppSettings> {
+    let mut fields: serde_json::Map<String, Value> = serde_json::from_str(contents)?;
+    fields.retain(|key, value| {
+        serde_json::from_value::<AppSettings>(json!({ key: value.clone() })).is_ok()
+    });
+    serde_json::from_value(Value::Object(fields))
 }
 
 /// Persist `settings.json` atomically.
@@ -189,8 +208,7 @@ pub fn resolve_output_dir(
     home_dir: &Path,
 ) -> Result<PathBuf, CoreError> {
     let raw = selected
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
+        .filter(|s| !s.trim().is_empty())
         .unwrap_or(&settings.output_dir);
     let target = expand_tilde(raw, home_dir);
 
@@ -291,6 +309,53 @@ mod tests {
         assert_eq!(loaded.output_dir, fallback.to_string_lossy());
         assert_eq!(loaded.max_concurrent_downloads, 1);
         assert_eq!(loaded.schema_version, 1);
+        assert_eq!(
+            fs::read_to_string(temp.path().join("settings.json.corrupt")).unwrap(),
+            "{ not valid json !!!"
+        );
+    }
+
+    #[test]
+    fn one_bad_value_does_not_reset_the_other_settings() {
+        let temp = TempDir::new().unwrap();
+        let settings_path = temp.path().join("settings.json");
+        fs::write(
+            &settings_path,
+            r#"{"theme": "sepia", "max_concurrent_downloads": 999, "output_dir": "/custom", "default_youtube_mode": "audio"}"#,
+        )
+        .unwrap();
+
+        let loaded = load_settings(&settings_path, temp.path());
+        assert_eq!(
+            loaded,
+            AppSettings {
+                output_dir: "/custom".to_string(),
+                default_youtube_mode: YouTubeMode::AudioMp3,
+                ..AppSettings::default()
+            }
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_name_may_end_in_a_space() {
+        let temp = TempDir::new().unwrap();
+        let folder = temp.path().join("Clips ");
+        let raw = folder.to_string_lossy().into_owned();
+        let settings = AppSettings {
+            output_dir: raw.clone(),
+            ..AppSettings::default()
+        }
+        .normalized("/fallback");
+        assert_eq!(settings.output_dir, raw);
+
+        assert_eq!(expand_tilde(&raw, temp.path()), temp.path().join("Clips"));
+        fs::create_dir(&folder).unwrap();
+        assert_eq!(expand_tilde(&raw, temp.path()), folder);
+        assert_eq!(
+            resolve_output_dir(Some(&raw), &settings, temp.path()).unwrap(),
+            folder
+        );
     }
 
     #[test]

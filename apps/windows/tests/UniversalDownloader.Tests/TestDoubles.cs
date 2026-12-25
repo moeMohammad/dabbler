@@ -41,6 +41,7 @@ internal sealed class FakeDownloaderClient : IDownloaderClient
     public Exception? EnqueueException { get; set; }
     public Exception? UpdateSettingsException { get; set; }
     public Exception? UpdateYtDlpException { get; set; }
+    public Exception? ClearHistoryException { get; set; }
 
     public string AppVersion { get; set; } = "0.1.0";
     public AppUpdateState UpdateState { get; set; } = new AppUpdateState.Idle();
@@ -136,6 +137,14 @@ internal sealed class FakeDownloaderClient : IDownloaderClient
 
     public JobSnapshot RetryJob(string jobId) => Jobs.First(j => j.Id == jobId);
 
+    public List<(string JobId, CookieConfig Cookies)> CookieRetries { get; } = [];
+
+    public JobSnapshot RetryJobWithCookies(string jobId, CookieConfig cookies)
+    {
+        CookieRetries.Add((jobId, cookies));
+        return Jobs.First(j => j.Id == jobId) with { Id = "retried", State = JobState.Queued };
+    }
+
     public void RemoveJob(string jobId)
     {
         Jobs.RemoveAll(j => j.Id == jobId);
@@ -158,6 +167,11 @@ internal sealed class FakeDownloaderClient : IDownloaderClient
     public void ClearHistory()
     {
         ClearHistoryCalls++;
+        if (ClearHistoryException is not null)
+        {
+            throw ClearHistoryException;
+        }
+
         History.Clear();
     }
 
@@ -212,12 +226,13 @@ internal sealed class FakeDownloaderClient : IDownloaderClient
 internal sealed class FakeFilePickerService : IFilePickerService
 {
     public string? NextFolder { get; set; }
+    public Exception? PickException { get; set; }
 
     public Task<string?> PickFolderAsync(string? suggestedStartPath = null) =>
-        Task.FromResult(NextFolder);
+        PickException is null ? Task.FromResult(NextFolder) : Task.FromException<string?>(PickException);
 
     public Task<string?> PickCookieFileAsync() =>
-        Task.FromResult<string?>(null);
+        PickException is null ? Task.FromResult<string?>(null) : Task.FromException<string?>(PickException);
 }
 
 internal sealed class FakeExplorerService : IExplorerService

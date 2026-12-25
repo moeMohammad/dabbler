@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
 
-use tokio::io::{AsyncBufReadExt, BufReader};
+use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader};
 use tokio::sync::{mpsc, watch};
 
 use crate::config::{ensure_dir_writable, AppPaths};
@@ -95,12 +95,13 @@ impl DownloadEngine {
                 == Some(BrowserKind::Firefox);
         if macos_firefox {
             if let Err(err) = check_macos_firefox(&self.home_dir) {
-                callbacks.on_log(hints::FIREFOX_UNAVAILABLE.into());
-                return DownloadOutcome::Failed {
-                    error: hints::FIREFOX_UNAVAILABLE.into(),
-                    hint: Some(hints::firefox_hint(err.kind()).into()),
+                let hint = hints::firefox_hint(err.kind()).into();
+                return failed(
+                    callbacks,
+                    hints::FIREFOX_UNAVAILABLE.into(),
+                    Some(hint),
                     primary_title,
-                };
+                );
             }
         }
 
@@ -157,39 +158,24 @@ impl DownloadEngine {
             tools.deno.as_deref(),
         );
 
-        let mut process = match ManagedProcess::spawn(&tools.yt_dlp, &args, staging_guard.path()) {
-            Ok(p) => p,
-            Err(err) => {
-                self.sidecars.invalidate_cached_probe(&tools.yt_dlp);
-                return failed(callbacks, err.to_string(), None, primary_title);
-            }
-        };
+        let mut process =
+            match ManagedProcess::spawn(&tools.yt_dlp, &args, Some(staging_guard.path())) {
+                Ok(p) => p,
+                Err(err) => {
+                    self.sidecars.invalidate_cached_probe(&tools.yt_dlp);
+                    let msg = format!("Failed to spawn {}: {err}", tools.yt_dlp.display());
+                    return failed(callbacks, msg, None, primary_title);
+                }
+            };
 
         let (line_tx, mut line_rx) = mpsc::unbounded_channel::<StreamLine>();
 
-        let stdout_task = process.take_stdout().map(|stdout| {
-            let tx = line_tx.clone();
-            tokio::spawn(async move {
-                let mut lines = BufReader::new(stdout).lines();
-                while let Ok(Some(line)) = lines.next_line().await {
-                    if tx.send(StreamLine::Stdout(line)).is_err() {
-                        break;
-                    }
-                }
-            })
-        });
-
-        let stderr_task = process.take_stderr().map(|stderr| {
-            let tx = line_tx.clone();
-            tokio::spawn(async move {
-                let mut lines = BufReader::new(stderr).lines();
-                while let Ok(Some(line)) = lines.next_line().await {
-                    if tx.send(StreamLine::Stderr(line)).is_err() {
-                        break;
-                    }
-                }
-            })
-        });
+        let stdout_task = process
+            .take_stdout()
+            .map(|stdout| tokio::spawn(forward_lines(stdout, StreamLine::Stdout, line_tx.clone())));
+        let stderr_task = process
+            .take_stderr()
+            .map(|stderr| tokio::spawn(forward_lines(stderr, StreamLine::Stderr, line_tx.clone())));
 
         // Drop original sender so `line_rx.recv()` completes once both pipes close.
         drop(line_tx);
@@ -200,6 +186,7 @@ impl DownloadEngine {
         let mut streams = StreamProgress::default();
         let mut current_phase = JobState::Preparing;
         let mut last_error_line: Option<String> = None;
+        let mut js_challenge_failed = false;
         let mut commit_error: Option<CoreError> = None;
         let mut cancelled = false;
 
@@ -247,18 +234,6 @@ impl DownloadEngine {
                                         }
                                     }
                                 }
-                                ParsedStdoutLine::PostProcess { .. } => {
-                                    if current_phase != JobState::Processing {
-                                        let msg = format_processing_message(
-                                            ctx.request.target,
-                                            ctx.request.youtube_mode,
-                                        );
-                                        current_phase = JobState::Processing;
-                                        throttler.reset();
-                                        callbacks.on_state_change(JobState::Processing, msg.to_string());
-                                        callbacks.on_log(msg.to_string());
-                                    }
-                                }
                                 ParsedStdoutLine::FileReady(raw_path) => {
                                     let staged_path = if raw_path.is_relative() {
                                         staging_guard.path().join(raw_path)
@@ -301,6 +276,7 @@ impl DownloadEngine {
                         StreamLine::Stderr(raw_line) => {
                             match parse_stderr_line(&raw_line) {
                                 ParsedStderrLine::Warning(line) => {
+                                    js_challenge_failed |= hints::is_js_challenge_warning(&line);
                                     callbacks.on_log(line);
                                 }
                                 ParsedStderrLine::Error { formatted, raw } => {
@@ -356,6 +332,7 @@ impl DownloadEngine {
                 Some(hints::firefox_hint(std::io::ErrorKind::Other).into())
             } else {
                 derive_error_hint(&error, ctx.request.target, ctx.cookie_source.as_ref())
+                    .or_else(|| hints::js_challenge_hint(&error, js_challenge_failed))
             };
             return failed(callbacks, error, hint, primary_title);
         }
@@ -382,6 +359,27 @@ fn failed(
         error,
         hint,
         primary_title,
+    }
+}
+
+/// Bytes that are not valid UTF-8 are replaced, so one odd line can't end the stream early.
+async fn forward_lines(
+    pipe: impl AsyncRead + Unpin,
+    wrap: fn(String) -> StreamLine,
+    line_tx: mpsc::UnboundedSender<StreamLine>,
+) {
+    let mut reader = BufReader::new(pipe);
+    let mut line = Vec::new();
+    while reader
+        .read_until(b'\n', &mut line)
+        .await
+        .is_ok_and(|len| len > 0)
+    {
+        let text = String::from_utf8_lossy(&line).into_owned();
+        if line_tx.send(wrap(text)).is_err() {
+            break;
+        }
+        line.clear();
     }
 }
 

@@ -5,12 +5,14 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use gtk::prelude::*;
-use gtk::{gdk, Builder, Button, Expander, Label, TextBuffer, TextTag, TextView};
+use gtk::{gdk, Builder, Button, Expander, Label, ScrolledWindow, TextBuffer, TextTag, TextView};
 
 use crate::platform::desktop::AppearanceMonitor;
-use crate::state::model::{classify_terminal_line, format_activity_log_title};
+use crate::state::model::{classify_terminal_line, format_activity_log_title, trimmed_log_lines};
 use crate::state::store::DownloaderStore;
 use crate::ui::required;
+
+const EMPTY_LOG_TEXT: &str = "No activity output yet.";
 
 pub struct ActivityLogController {
     expander: Expander,
@@ -26,6 +28,7 @@ impl ActivityLogController {
         let expander: Expander = required(builder, "activity_log_expander");
         let title_label: Label = required(builder, "activity_log_title_label");
         let copy_log_btn: Button = required(builder, "copy_log_btn");
+        let log_scroll: ScrolledWindow = required(builder, "log_scroll");
         let log_text_view: TextView = required(builder, "log_text_view");
 
         // Install restrained error & warning `TextTag`s adapting to Light/Dark appearance.
@@ -44,7 +47,7 @@ impl ActivityLogController {
                 let (error, warning) = if state.is_dark {
                     ("#F87171", "#FBBF24")
                 } else {
-                    ("#DC2626", "#B45309")
+                    ("#B91C1C", "#B45309")
                 };
                 error_tag.set_foreground(Some(error));
                 warning_tag.set_foreground(Some(warning));
@@ -53,8 +56,29 @@ impl ActivityLogController {
         }
 
         let syncing = Rc::new(Cell::new(false));
-        let last_rendered: RefCell<Vec<String>> = RefCell::new(Vec::new());
-        let has_rendered_once = Cell::new(false);
+        buffer.set_text(EMPTY_LOG_TEXT);
+        let shown: RefCell<Vec<String>> = RefCell::new(Vec::new());
+
+        // Stay at the newest line until the user scrolls up, and again once they are back down.
+        let follow = Rc::new(Cell::new(true));
+        let rendering = Rc::new(Cell::new(false));
+        {
+            let follow = Rc::clone(&follow);
+            log_scroll.vadjustment().connect_changed(move |adj| {
+                if follow.get() {
+                    adj.set_value(adj.upper() - adj.page_size());
+                }
+            });
+        }
+        {
+            let follow = Rc::clone(&follow);
+            let rendering = Rc::clone(&rendering);
+            log_scroll.vadjustment().connect_value_changed(move |adj| {
+                if !rendering.get() {
+                    follow.set(adj.value() + adj.page_size() >= adj.upper() - 1.0);
+                }
+            });
+        }
 
         {
             let store = Rc::clone(&store);
@@ -85,13 +109,18 @@ impl ActivityLogController {
                 title_label.set_label(&format_activity_log_title(lines.len()));
                 copy_log_btn.set_sensitive(!lines.is_empty());
 
-                if !has_rendered_once.get() || last_rendered.borrow().as_slice() != lines {
-                    has_rendered_once.set(true);
-                    *last_rendered.borrow_mut() = lines.to_vec();
-                    let buffer = log_text_view.buffer();
-                    render_restrained_logs(&buffer, lines);
-                    let mut end = buffer.end_iter();
-                    log_text_view.scroll_to_iter(&mut end, 0.0, false, 0.0, 1.0);
+                let mut shown = shown.borrow_mut();
+                if shown.as_slice() != lines {
+                    let trimmed = trimmed_log_lines(&shown, lines);
+                    if trimmed == shown.len() {
+                        follow.set(true);
+                    }
+                    rendering.set(true);
+                    update_log_buffer(&buffer, &shown, lines, trimmed);
+                    rendering.set(false);
+                    shown.drain(..trimmed);
+                    let kept = shown.len();
+                    shown.extend_from_slice(&lines[kept..]);
                 }
                 syncing.set(false);
             });
@@ -106,26 +135,32 @@ impl ActivityLogController {
     }
 }
 
-fn render_restrained_logs(buffer: &TextBuffer, lines: &[String]) {
-    buffer.set_text("");
-    let mut end = buffer.end_iter();
+/// Turn the text of `shown` into that of `lines`: drop the first `trimmed` lines and append the new
+/// ones. The rest stays as it is, with the user's selection.
+fn update_log_buffer(buffer: &TextBuffer, shown: &[String], lines: &[String], trimmed: usize) {
+    if trimmed == shown.len() {
+        buffer.set_text("");
+    } else {
+        let chars: usize = shown[..trimmed].iter().map(|l| l.chars().count() + 1).sum();
+        buffer.delete(
+            &mut buffer.start_iter(),
+            &mut buffer.iter_at_offset(chars as i32),
+        );
+    }
     if lines.is_empty() {
-        buffer.insert(&mut end, "No activity output yet.");
+        buffer.set_text(EMPTY_LOG_TEXT);
         return;
     }
 
-    let tag_table = buffer.tag_table();
-    for (idx, line) in lines.iter().enumerate() {
+    let mut end = buffer.end_iter();
+    for (idx, line) in lines.iter().enumerate().skip(shown.len() - trimmed) {
         if idx > 0 {
             buffer.insert(&mut end, "\n");
         }
-        if let Some(tag_name) = classify_terminal_line(line).tag_name() {
-            if let Some(tag) = tag_table.lookup(tag_name) {
-                buffer.insert_with_tags(&mut end, line, &[&tag]);
-                continue;
-            }
+        match classify_terminal_line(line).tag_name() {
+            Some(tag) => buffer.insert_with_tags_by_name(&mut end, line, &[tag]),
+            None => buffer.insert(&mut end, line),
         }
-        buffer.insert(&mut end, line);
     }
 }
 

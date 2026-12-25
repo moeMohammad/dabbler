@@ -100,6 +100,17 @@ impl DownloaderClient {
         self.service.retry_job(&job_id).map_err(Into::into)
     }
 
+    /// Queue the job's link again as a new job with other cookies, in its own format and folder.
+    pub fn retry_job_with_cookies(
+        &self,
+        job_id: String,
+        cookies: CookieConfig,
+    ) -> Result<JobSnapshot, FfiError> {
+        self.service
+            .retry_job_with_cookies(&job_id, cookies)
+            .map_err(Into::into)
+    }
+
     pub fn remove_job(&self, job_id: String) -> Result<(), FfiError> {
         self.service.remove_job(&job_id).map_err(Into::into)
     }
