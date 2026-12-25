@@ -38,7 +38,6 @@ public sealed partial class AppUpdateViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(ShowSkipAction))]
     [NotifyPropertyChangedFor(nameof(SettingsStatusText))]
     [NotifyPropertyChangedFor(nameof(HasSettingsStatus))]
-    [NotifyPropertyChangedFor(nameof(IsSettingsStatusError))]
     [NotifyPropertyChangedFor(nameof(IsChecking))]
     [NotifyPropertyChangedFor(nameof(CanCheckForUpdates))]
     [NotifyCanExecuteChangedFor(nameof(CheckForUpdatesCommand))]
@@ -173,7 +172,6 @@ public sealed partial class AppUpdateViewModel : ObservableObject
             AppUpdateState.Available => "Download",
             AppUpdateState.ReadyToInstall => "Restart to update",
             AppUpdateState.Failed { Info.CanAutoInstall: true } => "Retry",
-            AppUpdateState.Failed { Info: not null } => "Download",
             _ => string.Empty,
         };
 
@@ -200,8 +198,6 @@ public sealed partial class AppUpdateViewModel : ObservableObject
         };
 
     public bool HasSettingsStatus => !string.IsNullOrEmpty(SettingsStatusText);
-
-    public bool IsSettingsStatusError => State is AppUpdateState.Failed;
 
     public bool IsChecking => State is AppUpdateState.Checking;
 
@@ -274,17 +270,12 @@ public sealed partial class AppUpdateViewModel : ObservableObject
             case AppUpdateState.ReadyToInstall:
                 await RestartToUpdateAsync();
                 break;
-
-            case AppUpdateState.Failed { Info: { } failedInfo }:
-                OpenUrl(failedInfo.ReleaseUrl);
-                break;
         }
     }
 
     /// <summary>
     /// <b>Update Now</b> / <b>Retry</b>: starts the verified download (non-blocking).
     /// </summary>
-    [RelayCommand]
     public void UpdateNow()
     {
         BannerInlineError = null;
@@ -302,7 +293,6 @@ public sealed partial class AppUpdateViewModel : ObservableObject
     /// <b>Restart to Update</b>: runs the blocking install off the UI thread, then asks the host to
     /// shut down the core and exit. <c>UpdateBlocked</c> (active downloads) is shown inline.
     /// </summary>
-    [RelayCommand]
     public async Task RestartToUpdateAsync()
     {
         if (IsInstallRequested)
@@ -405,42 +395,33 @@ public sealed partial class AppUpdateViewModel : ObservableObject
     /// <summary>
     /// "Downloading Dabbler {latest}… {n}% ({x} MB of {y} MB)", or "… {x} MB" when the size is unknown.
     /// </summary>
-    public static string FormatDownloadProgress(string latestVersion, ulong downloadedBytes, ulong? totalBytes)
+    private static string FormatDownloadProgress(AppUpdateState.Downloading state)
     {
-        var downloadedMb = Math.Round(downloadedBytes / BytesPerMegabyte);
-        if (totalBytes is { } total && total > 0)
+        var downloadedMb = Math.Round(state.DownloadedBytes / BytesPerMegabyte);
+        if (ResolveTotalBytes(state) is { } total)
         {
-            var percent = (int)Math.Clamp(Math.Floor(downloadedBytes * 100d / total), 0d, 100d);
+            var percent = (int)Math.Clamp(Math.Floor(state.DownloadedBytes * 100d / total), 0d, 100d);
             var totalMb = Math.Round(total / BytesPerMegabyte);
-            return $"Downloading Dabbler {latestVersion}… {percent}% ({downloadedMb:0} MB of {totalMb:0} MB)";
+            return $"Downloading Dabbler {state.Info.LatestVersion}… {percent}% ({downloadedMb:0} MB of {totalMb:0} MB)";
         }
 
-        return $"Downloading Dabbler {latestVersion}… {downloadedMb:0} MB";
+        return $"Downloading Dabbler {state.Info.LatestVersion}… {downloadedMb:0} MB";
     }
 
     /// <summary>Compact banner form: "Downloading {latest}… {n}%" (or "… {x} MB" when the size is unknown).</summary>
-    public static string FormatBannerDownloadProgress(string latestVersion, ulong downloadedBytes, ulong? totalBytes)
+    private static string FormatBannerDownloadProgress(AppUpdateState.Downloading state)
     {
-        if (totalBytes is { } total && total > 0)
+        if (ResolveTotalBytes(state) is { } total)
         {
-            var percent = (int)Math.Clamp(Math.Floor(downloadedBytes * 100d / total), 0d, 100d);
-            return $"Downloading {latestVersion}… {percent}%";
+            var percent = (int)Math.Clamp(Math.Floor(state.DownloadedBytes * 100d / total), 0d, 100d);
+            return $"Downloading {state.Info.LatestVersion}… {percent}%";
         }
 
-        return $"Downloading {latestVersion}… {Math.Round(downloadedBytes / BytesPerMegabyte):0} MB";
+        return $"Downloading {state.Info.LatestVersion}… {Math.Round(state.DownloadedBytes / BytesPerMegabyte):0} MB";
     }
 
-    private static string FormatBannerDownloadProgress(AppUpdateState.Downloading state) =>
-        FormatBannerDownloadProgress(state.Info.LatestVersion, state.DownloadedBytes, ResolveTotalBytes(state));
-
-    private static string FormatDownloadProgress(AppUpdateState.Downloading state) =>
-        FormatDownloadProgress(state.Info.LatestVersion, state.DownloadedBytes, ResolveTotalBytes(state));
-
-    private static ulong? ResolveTotalBytes(AppUpdateState.Downloading state)
-    {
-        var total = state.TotalBytes ?? state.Info.AssetSize;
-        return total is > 0 ? total : null;
-    }
+    private static ulong? ResolveTotalBytes(AppUpdateState.Downloading state) =>
+        state.TotalBytes is > 0 ? state.TotalBytes : null;
 
     private void OpenUrl(string url)
     {

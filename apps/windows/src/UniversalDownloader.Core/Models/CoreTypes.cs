@@ -1,26 +1,19 @@
 namespace UniversalDownloader.Core.Models;
 
-/// <summary>
-/// Mirrors <c>DownloadTarget</c> from <c>docs/specs/FFI_CONTRACT.md</c>.
-/// </summary>
+// Types that share a name with one in docs/specs/FFI_CONTRACT.md mirror that contract.
+
 public enum DownloadTarget
 {
     YouTube,
     Instagram,
 }
 
-/// <summary>
-/// Mirrors <c>YouTubeMode</c> from <c>docs/specs/FFI_CONTRACT.md</c>.
-/// </summary>
 public enum YouTubeMode
 {
     Video,
     AudioMp3,
 }
 
-/// <summary>
-/// Mirrors <c>VideoResolution</c> from <c>docs/specs/FFI_CONTRACT.md</c>.
-/// </summary>
 public enum VideoResolution
 {
     P1080,
@@ -28,9 +21,6 @@ public enum VideoResolution
     P480,
 }
 
-/// <summary>
-/// Mirrors <c>BrowserKind</c> from <c>docs/specs/FFI_CONTRACT.md</c>.
-/// </summary>
 public enum BrowserKind
 {
     Firefox,
@@ -43,9 +33,6 @@ public enum BrowserKind
     Safari,
 }
 
-/// <summary>
-/// Mirrors <c>ThemePreference</c> from <c>docs/specs/FFI_CONTRACT.md</c>.
-/// </summary>
 public enum ThemePreference
 {
     System,
@@ -53,9 +40,6 @@ public enum ThemePreference
     Dark,
 }
 
-/// <summary>
-/// Mirrors <c>JobState</c> from <c>docs/specs/FFI_CONTRACT.md</c>.
-/// </summary>
 public enum JobState
 {
     Queued,
@@ -67,9 +51,6 @@ public enum JobState
     Cancelled,
 }
 
-/// <summary>
-/// Mirrors <c>SidecarHealth</c> from <c>docs/specs/FFI_CONTRACT.md</c>.
-/// </summary>
 public enum SidecarHealth
 {
     Checking,
@@ -97,9 +78,6 @@ public abstract record CookieConfig
     public sealed record CookieFile(string Path) : CookieConfig;
 }
 
-/// <summary>
-/// Mirrors <c>DownloadRequestDto</c> from <c>docs/specs/FFI_CONTRACT.md</c>.
-/// </summary>
 public sealed record DownloadRequestDto(
     DownloadTarget Target,
     string Url,
@@ -108,9 +86,6 @@ public sealed record DownloadRequestDto(
     VideoResolution Resolution,
     CookieConfig Cookies);
 
-/// <summary>
-/// Mirrors <c>JobSnapshot</c> from <c>docs/specs/FFI_CONTRACT.md</c>.
-/// </summary>
 public sealed record JobSnapshot(
     string Id,
     DownloadTarget Target,
@@ -132,9 +107,6 @@ public sealed record JobSnapshot(
     IReadOnlyList<string> Logs,
     long CreatedAtMs);
 
-/// <summary>
-/// Mirrors <c>AppSettingsDto</c> from <c>docs/specs/FFI_CONTRACT.md</c>.
-/// </summary>
 public sealed record AppSettingsDto(
     string OutputDir,
     ThemePreference Theme,
@@ -147,9 +119,6 @@ public sealed record AppSettingsDto(
     bool AllowSystemBinaries,
     bool AutoCheckAppUpdates);
 
-/// <summary>
-/// Mirrors <c>BrowserInfo</c> from <c>docs/specs/FFI_CONTRACT.md</c>.
-/// </summary>
 public sealed record BrowserInfo(
     BrowserKind Kind,
     string DisplayName,
@@ -161,9 +130,6 @@ public sealed record BrowserInfo(
     public string SelectionLabel => Detected ? $"{DisplayName} (Detected)" : DisplayName;
 }
 
-/// <summary>
-/// Mirrors <c>ToolVersionInfo</c> from <c>docs/specs/FFI_CONTRACT.md</c>.
-/// </summary>
 public sealed record ToolVersionInfo(
     string Name,
     bool Available,
@@ -171,9 +137,6 @@ public sealed record ToolVersionInfo(
     string? ResolvedPath,
     bool IsUserUpdated);
 
-/// <summary>
-/// Mirrors <c>SidecarStatusDto</c> from <c>docs/specs/FFI_CONTRACT.md</c>.
-/// </summary>
 public sealed record SidecarStatusDto(
     SidecarHealth Health,
     ToolVersionInfo YtDlp,
@@ -181,9 +144,6 @@ public sealed record SidecarStatusDto(
     ToolVersionInfo Deno,
     string SummaryMessage);
 
-/// <summary>
-/// Mirrors <c>HistoryEntryDto</c> from <c>docs/specs/FFI_CONTRACT.md</c>.
-/// </summary>
 public sealed record HistoryEntryDto(
     string Id,
     DownloadTarget Target,
@@ -270,9 +230,6 @@ public sealed class DownloaderException : Exception
     }
 }
 
-/// <summary>
-/// Mirrors <c>DownloaderEvent</c> from <c>docs/specs/FFI_CONTRACT.md</c>.
-/// </summary>
 public abstract record DownloaderEvent
 {
     private DownloaderEvent()
@@ -457,20 +414,6 @@ public static class DisplayFormatters
         return job.State is JobState.Failed or JobState.Cancelled ? "—" : "…";
     }
 
-    public static string FormatStatePill(JobState? state) =>
-        state switch
-        {
-            null => "Idle",
-            JobState.Queued => "Queued",
-            JobState.Preparing => "Running",
-            JobState.Downloading => "Running",
-            JobState.Processing => "Running",
-            JobState.Completed => "Done",
-            JobState.Failed => "Error",
-            JobState.Cancelled => "Cancelled",
-            _ => "Idle",
-        };
-
     public static string FormatRowStatusText(JobSnapshot job)
     {
         var percent = ResolveDisplayPercent(job);
@@ -511,34 +454,15 @@ public static class DisplayFormatters
             : phase;
     }
 
-    private static string FormatPhase(JobSnapshot job)
-    {
-        // Size and speed already appear on the metadata line.
-        if (job.State != JobState.Downloading && !string.IsNullOrWhiteSpace(job.StatusMessage))
-        {
-            return job.StatusMessage;
-        }
-
-        return job.State switch
-        {
-            JobState.Queued => "Waiting in queue...",
-            JobState.Preparing => "Preparing...",
-            JobState.Downloading => "Downloading",
-            JobState.Processing => "Processing media...",
-            JobState.Completed => "Completed",
-            JobState.Cancelled => "Cancelled",
-            JobState.Failed => string.IsNullOrWhiteSpace(job.Error) ? "Download failed" : job.Error!,
-            _ => "Ready when you are.",
-        };
-    }
+    // Size and speed already appear on the metadata line.
+    private static string FormatPhase(JobSnapshot job) =>
+        job.State == JobState.Downloading ? "Downloading" : job.StatusMessage;
 
     public static string FormatMetaLine(JobSnapshot? job, string fallbackOutputDir)
     {
         if (job is null)
         {
-            return string.IsNullOrWhiteSpace(fallbackOutputDir)
-                ? "Select an output folder to begin."
-                : $"Saving to {fallbackOutputDir}";
+            return $"Saving to {fallbackOutputDir}";
         }
 
         if (job.State == JobState.Downloading)
@@ -565,41 +489,22 @@ public static class DisplayFormatters
             }
         }
 
-        var dir = string.IsNullOrWhiteSpace(job.OutputDir) ? fallbackOutputDir : job.OutputDir;
-        return string.IsNullOrWhiteSpace(dir) ? string.Empty : $"Saving to {dir}";
+        return $"Saving to {job.OutputDir}";
     }
 
     public static string FormatCompletedDestinationSummary(JobSnapshot? job, string fallbackOutputDir)
     {
-        if (job is null)
+        if (job is not { State: JobState.Completed })
         {
-            return FormatMetaLine(null, fallbackOutputDir);
+            return FormatMetaLine(job, fallbackOutputDir);
         }
 
-        var dir = string.IsNullOrWhiteSpace(job.OutputDir) ? fallbackOutputDir : job.OutputDir;
-        if (job.State == JobState.Completed)
+        return job.OutputFiles.Count switch
         {
-            if (job.OutputFiles.Count == 1)
-            {
-                var fileName = ExtractFileName(job.OutputFiles[0]);
-                if (!string.IsNullOrWhiteSpace(fileName))
-                {
-                    return string.IsNullOrWhiteSpace(dir)
-                        ? $"Saved {fileName}"
-                        : $"Saved {fileName} to {dir}";
-                }
-            }
-            else if (job.OutputFiles.Count > 1)
-            {
-                return string.IsNullOrWhiteSpace(dir)
-                    ? $"Saved {job.OutputFiles.Count} files"
-                    : $"Saved {job.OutputFiles.Count} files to {dir}";
-            }
-
-            return string.IsNullOrWhiteSpace(dir) ? "Saved" : $"Saved to {dir}";
-        }
-
-        return FormatMetaLine(job, fallbackOutputDir);
+            0 => $"Saved to {job.OutputDir}",
+            1 => $"Saved {ExtractFileName(job.OutputFiles[0])} to {job.OutputDir}",
+            var count => $"Saved {count} files to {job.OutputDir}",
+        };
     }
 
     public static string FormatSidecarChipLabel(SidecarHealth health) =>

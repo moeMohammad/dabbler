@@ -5,7 +5,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AnalysisLevel>latest-recommended</AnalysisLevel>
-    <Deterministic>true</Deterministic>
     <Authors>Dabbler Contributors</Authors>
     <Product>Dabbler</Product>
     <Version>0.2.0</Version>

@@ -134,14 +134,9 @@ public sealed class AppUpdateViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Downloading_FallsBackToAssetSize_AndIsIndeterminateWhenUnknown()
+    public void Downloading_IsIndeterminateWhenTotalIsUnknown()
     {
         using var vm = CreateInitializedViewModel();
-
-        _client.Emit(new DownloaderEvent.AppUpdateStateChanged(
-            new AppUpdateState.Downloading(Info(assetSize: 100 * MiB), 75 * MiB, null)));
-
-        Assert.Equal("Downloading 1.3.0… 75%", vm.AppUpdate.BannerMessage);
 
         _client.Emit(new DownloaderEvent.AppUpdateStateChanged(
             new AppUpdateState.Downloading(Info(assetSize: null), 3 * MiB, null)));
@@ -286,7 +281,6 @@ public sealed class AppUpdateViewModelTests : IDisposable
         Assert.True(vm.AppUpdate.ShowDownloadManuallyAction);
         Assert.True(vm.AppUpdate.CanDismissBanner);
         Assert.Equal("Checksum mismatch", vm.AppUpdate.SettingsStatusText);
-        Assert.True(vm.AppUpdate.IsSettingsStatusError);
 
         await vm.AppUpdate.PrimaryBannerActionCommand.ExecuteAsync(null);
 
@@ -371,8 +365,11 @@ public sealed class AppUpdateViewModelTests : IDisposable
     [Fact]
     public void FormatDownloadProgress_ClampsPercent()
     {
-        Assert.Equal(
-            "Downloading Dabbler 2.0.0… 100% (300 MB of 200 MB)",
-            AppUpdateViewModel.FormatDownloadProgress("2.0.0", 300 * MiB, 200 * MiB));
+        using var vm = CreateInitializedViewModel();
+
+        _client.Emit(new DownloaderEvent.AppUpdateStateChanged(
+            new AppUpdateState.Downloading(Info("2.0.0"), 300 * MiB, 200 * MiB)));
+
+        Assert.Equal("Downloading Dabbler 2.0.0… 100% (300 MB of 200 MB)", vm.AppUpdate.SettingsStatusText);
     }
 }

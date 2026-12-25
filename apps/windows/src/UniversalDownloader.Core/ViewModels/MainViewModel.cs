@@ -46,13 +46,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public ObservableCollection<QueueItemViewModel> FilteredQueueAndHistoryItems { get; } = [];
 
-    public IReadOnlyList<VideoResolution> ResolutionOptions { get; } =
-    [
-        VideoResolution.P1080,
-        VideoResolution.P720,
-        VideoResolution.P480,
-    ];
-
     // -------------------------------------------------------------------------
     // Hero Download Card State
     // -------------------------------------------------------------------------
@@ -87,7 +80,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private YouTubeMode _youTubeMode = YouTubeMode.Video;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ResolutionIndex))]
     [NotifyPropertyChangedFor(nameof(IsP1080Selected))]
     [NotifyPropertyChangedFor(nameof(IsP720Selected))]
     [NotifyPropertyChangedFor(nameof(IsP480Selected))]
@@ -126,7 +118,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private bool _isAdvancedCookiesExpanded;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(MetaLineText))]
     [NotifyPropertyChangedFor(nameof(ReadyDestinationText))]
     [NotifyPropertyChangedFor(nameof(TransferMetadataLine))]
     private string _outputDir = string.Empty;
@@ -140,7 +131,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     // -------------------------------------------------------------------------
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SidecarChipLabel))]
     [NotifyPropertyChangedFor(nameof(CompactSidecarLabel))]
     [NotifyPropertyChangedFor(nameof(IsToolStatusHeaderVisible))]
     [NotifyPropertyChangedFor(nameof(HasSidecarIssue))]
@@ -161,17 +151,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasFocalJob))]
-    [NotifyPropertyChangedFor(nameof(DisplayedJobState))]
     [NotifyPropertyChangedFor(nameof(DisplayedJobTitle))]
     [NotifyPropertyChangedFor(nameof(DisplayedJobUrl))]
     [NotifyPropertyChangedFor(nameof(StatusPhaseLabel))]
-    [NotifyPropertyChangedFor(nameof(StatusPillLabel))]
     [NotifyPropertyChangedFor(nameof(HeroPercentText))]
     [NotifyPropertyChangedFor(nameof(IsIndeterminateProgress))]
     [NotifyPropertyChangedFor(nameof(ProgressBarValue))]
     [NotifyPropertyChangedFor(nameof(DisplayedProgressTone))]
     [NotifyPropertyChangedFor(nameof(TransferMetadataLine))]
-    [NotifyPropertyChangedFor(nameof(MetaLineText))]
     [NotifyPropertyChangedFor(nameof(ShowErrorCallout))]
     [NotifyPropertyChangedFor(nameof(ErrorCalloutTitle))]
     [NotifyPropertyChangedFor(nameof(ErrorCalloutHint))]
@@ -222,7 +209,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(FilterActiveLabel))]
-    [NotifyPropertyChangedFor(nameof(HasActiveOrQueuedItems))]
     [NotifyPropertyChangedFor(nameof(ActiveItemCountText))]
     [NotifyPropertyChangedFor(nameof(ShowClosedSidebarActiveBadge))]
     private int _activeItemCount;
@@ -243,9 +229,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     private bool _canClearHistory;
-
-    [ObservableProperty]
-    private string _queueHeaderTitle = "Queue & Recent";
 
     public MainViewModel(
         IDownloaderClient client,
@@ -304,24 +287,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public bool IsP1080Selected => Resolution == VideoResolution.P1080;
     public bool IsP720Selected => Resolution == VideoResolution.P720;
     public bool IsP480Selected => Resolution == VideoResolution.P480;
-
-    public int ResolutionIndex
-    {
-        get => Resolution switch
-        {
-            VideoResolution.P1080 => 0,
-            VideoResolution.P720 => 1,
-            VideoResolution.P480 => 2,
-            _ => 0,
-        };
-        set
-        {
-            if (value >= 0 && value < ResolutionOptions.Count)
-            {
-                Resolution = ResolutionOptions[value];
-            }
-        }
-    }
 
     public string UrlInputLabel =>
         SelectedTarget == DownloadTarget.YouTube
@@ -400,7 +365,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    public string SidecarChipLabel => DisplayFormatters.FormatSidecarChipLabel(SidecarStatus.Health);
     public string CompactSidecarLabel => DisplayFormatters.FormatCompactSidecarLabel(SidecarStatus.Health);
     public bool IsToolStatusHeaderVisible =>
         SidecarStatus.Health is SidecarHealth.Updating or SidecarHealth.Degraded or SidecarHealth.Missing;
@@ -422,15 +386,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public bool HasFocalJob => DisplayedJob is not null;
 
-    public JobState? DisplayedJobState => DisplayedJob?.State;
-
     public string DisplayedJobTitle =>
         DisplayedJob is { } job ? DisplayFormatters.FormatDisplayTitle(job) : string.Empty;
 
     public string DisplayedJobUrl => DisplayedJob?.Url ?? string.Empty;
 
     public string StatusPhaseLabel => DisplayFormatters.FormatPhaseLabel(DisplayedJob);
-    public string StatusPillLabel => DisplayFormatters.FormatStatePill(DisplayedJob?.State);
     public string HeroPercentText => DisplayFormatters.FormatHeroPercent(DisplayedJob);
 
     public bool IsDisplayedJobActive =>
@@ -452,8 +413,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         string.IsNullOrWhiteSpace(OutputDir)
             ? "Choose an output folder"
             : $"Saving to {OutputDir}";
-
-    public string MetaLineText => DisplayFormatters.FormatMetaLine(DisplayedJob, OutputDir);
 
     public bool ShowErrorCallout =>
         DisplayedJob is { State: JobState.Failed } job &&
@@ -487,7 +446,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public bool IsFilterActiveSelected => SelectedQueueFilter == QueueFilter.Active;
     public bool IsFilterHistorySelected => SelectedQueueFilter == QueueFilter.History;
 
-    public bool HasActiveOrQueuedItems => ActiveItemCount > 0;
     public bool ShowClosedSidebarActiveBadge => !IsDownloadsSidebarOpen && ActiveItemCount > 0;
     public string ActiveItemCountText => $"{ActiveItemCount}";
     public bool ShowFilteredEmptyState => !HasFilteredQueueItems;
@@ -637,8 +595,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 if (value == AdvancedCookieSource.OtherBrowser && SelectedBrowser is null)
                 {
                     SelectedBrowser = SupportedBrowsers.FirstOrDefault(b => b.Detected && b.Kind != BrowserKind.Firefox)
-                        ?? SupportedBrowsers.FirstOrDefault(b => b.Kind != BrowserKind.Firefox)
-                        ?? SupportedBrowsers.FirstOrDefault();
+                        ?? SupportedBrowsers.FirstOrDefault(b => b.Kind != BrowserKind.Firefox);
                 }
             }
             finally
@@ -717,26 +674,22 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     // User Commands
     // -------------------------------------------------------------------------
 
-    [RelayCommand]
     public void SelectTarget(DownloadTarget target)
     {
         AutoSwitchHint = null;
         SelectedTarget = target;
     }
 
-    [RelayCommand]
     public void SelectYouTubeMode(YouTubeMode mode)
     {
         YouTubeMode = mode;
     }
 
-    [RelayCommand]
     public void SelectResolution(VideoResolution resolution)
     {
         Resolution = resolution;
     }
 
-    [RelayCommand]
     public void SelectQueueFilter(QueueFilter filter)
     {
         SelectedQueueFilter = filter;
@@ -772,8 +725,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private void ClearUrl()
     {
         Url = string.Empty;
-        FormError = null;
-        AutoSwitchHint = null;
     }
 
     [RelayCommand]
@@ -788,10 +739,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         CommitOutputDir(picked);
     }
 
-    [RelayCommand]
-    public void CommitOutputDir(string? path = null)
+    public void CommitOutputDir(string path)
     {
-        var targetDir = (path ?? OutputDir).Trim();
+        var targetDir = path.Trim();
         if (string.IsNullOrWhiteSpace(targetDir))
         {
             return;
@@ -856,7 +806,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             var snapshot = _client.EnqueueDownload(request);
             UpsertJobSnapshot(snapshot, notifyCompletion: false);
             Url = string.Empty;
-            AutoSwitchHint = null;
         }
         catch (DownloaderException ex)
         {
@@ -924,7 +873,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    [RelayCommand]
     public void CancelItem(QueueItemViewModel? item)
     {
         if (item is null || item.IsHistoryEntry)
@@ -935,7 +883,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         CancelJobById(item.Id);
     }
 
-    [RelayCommand]
     public void RevealItem(QueueItemViewModel? item)
     {
         if (item is null)
@@ -946,7 +893,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _explorer.RevealFileOrFolder(item.PrimaryOutputFile, item.OutputDir);
     }
 
-    [RelayCommand]
     public void CopyItemUrl(QueueItemViewModel? item)
     {
         if (item is null || string.IsNullOrWhiteSpace(item.Url))
@@ -957,7 +903,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _clipboard.SetText(item.Url);
     }
 
-    [RelayCommand]
     public void RetryItem(QueueItemViewModel? item)
     {
         if (item is null)
@@ -976,7 +921,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         RetryJobById(item.Id);
     }
 
-    [RelayCommand]
     public void RemoveItem(QueueItemViewModel? item)
     {
         if (item is null)
@@ -1104,8 +1048,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 AppendJobLog(logEvent.JobId, logEvent.Line);
                 break;
 
-            case DownloaderEvent.FileCommitted committed:
-                AppendCommittedFile(committed.JobId, committed.FinalPath);
+            case DownloaderEvent.FileCommitted:
+                // Core emits JobUpdated with the new output file right after this event.
                 break;
 
             case DownloaderEvent.QueueChanged queueChanged:
@@ -1239,26 +1183,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void AppendCommittedFile(string jobId, string finalPath)
-    {
-        if (!_jobsById.TryGetValue(jobId, out var snapshot))
-        {
-            return;
-        }
-
-        if (snapshot.OutputFiles.Contains(finalPath, StringComparer.Ordinal))
-        {
-            return;
-        }
-
-        var updatedFiles = new List<string>(snapshot.OutputFiles.Count + 1);
-        updatedFiles.AddRange(snapshot.OutputFiles);
-        updatedFiles.Add(finalPath);
-
-        _jobsById[jobId] = snapshot with { OutputFiles = updatedFiles };
-        RefreshDerivedQueueState();
-    }
-
     private void SyncJobs(IReadOnlyList<JobSnapshot> jobs)
     {
         _jobsById.Clear();
@@ -1292,7 +1216,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private void RefreshDerivedQueueState()
     {
         var orderedJobs = _jobOrder
-            .Where(_jobsById.ContainsKey)
             .Select(id => _jobsById[id])
             .ToList();
 
@@ -1313,14 +1236,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private void UpdateActivityLogPresentation(IReadOnlyList<string>? logs)
     {
-        if (logs is null || logs.Count == 0)
-        {
-            _activityLogLines = [];
-            LogLineCount = 0;
-            ActivityLogText = string.Empty;
-            OnPropertyChanged(nameof(ActivityLogLines));
-            return;
-        }
+        logs ??= [];
 
         // Progress arrives up to 10 times a second and rarely brings new log lines.
         if (logs.SequenceEqual(_activityLogLines.Select(l => l.Text), StringComparer.Ordinal))
@@ -1423,10 +1339,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         CanClearFinishedJobs = QueueAndHistoryItems.Any(i => !i.IsHistoryEntry && i.CanRemove);
         CanClearHistory = _historyEntries.Count > 0;
         CanClearFinished = QueueAndHistoryItems.Any(i => i.CanRemove);
-        QueueHeaderTitle = QueueAndHistoryItems.Count > 0
-            ? $"Queue & Recent ({QueueAndHistoryItems.Count})"
-            : "Queue & Recent";
-
         ApplyQueueFilter();
     }
 

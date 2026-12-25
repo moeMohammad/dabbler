@@ -32,10 +32,7 @@ public sealed class SettingsViewModelTests : IDisposable
         var vm = CreateViewModel();
 
         Assert.Equal("Tools Issue", vm.SidecarHealthLabel);
-        Assert.Equal("2026.12.11 (Updated)", vm.YtDlpVersionText);
         Assert.Equal(@"C:\Data\bin\yt-dlp.exe", vm.YtDlpPathText);
-        Assert.Equal("7.1", vm.FfmpegVersionText);
-        Assert.Equal("Not found", vm.DenoVersionText);
         Assert.Equal("Unavailable", vm.DenoPathText);
     }
 
@@ -61,7 +58,7 @@ public sealed class SettingsViewModelTests : IDisposable
         Assert.False(_client.Settings.AutoDetectUrlTarget);
         Assert.False(_client.Settings.AutoCheckYtDlpUpdates);
         Assert.Contains(ThemePreference.Dark, _theme.AppliedThemes);
-        Assert.Equal("Settings saved.", vm.FeedbackMessage);
+        Assert.False(vm.HasFeedback);
         Assert.False(vm.IsFeedbackError);
     }
 
@@ -137,23 +134,18 @@ public sealed class SettingsViewModelTests : IDisposable
     public void ComboBoxIndexProperties_RoundTripAndIgnoreOutOfRangeValues()
     {
         var vm = CreateViewModel();
-        Assert.Equal(0, vm.ThemeIndex);
         Assert.Equal(0, vm.DefaultYouTubeModeIndex);
         Assert.Equal(0, vm.DefaultYouTubeResolutionIndex);
 
-        vm.ThemeIndex = 2;
         vm.DefaultYouTubeModeIndex = 1;
         vm.DefaultYouTubeResolutionIndex = 1;
 
-        Assert.Equal(ThemePreference.Dark, vm.Theme);
         Assert.Equal(YouTubeMode.AudioMp3, vm.DefaultYouTubeMode);
         Assert.Equal(VideoResolution.P720, vm.DefaultYouTubeResolution);
 
-        vm.ThemeIndex = -1;
         vm.DefaultYouTubeModeIndex = 99;
         vm.DefaultYouTubeResolutionIndex = -1;
 
-        Assert.Equal(ThemePreference.Dark, vm.Theme);
         Assert.Equal(YouTubeMode.AudioMp3, vm.DefaultYouTubeMode);
         Assert.Equal(VideoResolution.P720, vm.DefaultYouTubeResolution);
     }
@@ -176,11 +168,9 @@ public sealed class SettingsViewModelTests : IDisposable
 
         vm.SelectTheme(ThemePreference.Light);
         Assert.True(vm.IsLightThemeSelected);
-        Assert.Equal(1, vm.ThemeIndex);
 
-        vm.SelectThemeCommand.Execute(ThemePreference.Dark);
+        vm.SelectTheme(ThemePreference.Dark);
         Assert.True(vm.IsDarkThemeSelected);
-        Assert.Equal(2, vm.ThemeIndex);
 
         Assert.True(vm.IsYtDlpAvailable);
         Assert.True(vm.IsYtDlpUserUpdated);

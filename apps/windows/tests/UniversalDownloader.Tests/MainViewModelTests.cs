@@ -50,8 +50,6 @@ public sealed class MainViewModelTests : IDisposable
         Assert.Equal(VideoResolution.P720, vm.Resolution);
         Assert.True(vm.UseFirefoxCookies);
         Assert.Equal(4, vm.SupportedBrowsers.Count);
-        Assert.Equal("Tools: Ready", vm.SidecarChipLabel);
-        Assert.Null(vm.DisplayedJobState);
         Assert.Contains(ThemePreference.Dark, _theme.AppliedThemes);
     }
 
@@ -105,28 +103,6 @@ public sealed class MainViewModelTests : IDisposable
         Assert.False(vm.ShowYouTubeOptions);
         Assert.False(vm.ShowResolutionPicker);
         Assert.Equal("Download", vm.PrimaryActionLabel);
-    }
-
-    [Fact]
-    public void ResolutionIndex_SyncsWithResolutionAndIgnoresOutOfRangeIndices()
-    {
-        using var vm = CreateInitializedViewModel();
-        Assert.Equal(0, vm.ResolutionIndex);
-        Assert.Equal(VideoResolution.P1080, vm.Resolution);
-
-        vm.ResolutionIndex = 1;
-        Assert.Equal(VideoResolution.P720, vm.Resolution);
-
-        vm.ResolutionIndex = 2;
-        Assert.Equal(VideoResolution.P480, vm.Resolution);
-
-        // WinUI ComboBox transiently reports -1 during template/source updates.
-        vm.ResolutionIndex = -1;
-        Assert.Equal(VideoResolution.P480, vm.Resolution);
-        Assert.Equal(2, vm.ResolutionIndex);
-
-        vm.Resolution = VideoResolution.P1080;
-        Assert.Equal(0, vm.ResolutionIndex);
     }
 
     [Fact]
@@ -249,7 +225,6 @@ public sealed class MainViewModelTests : IDisposable
         Assert.False(vm.IsIndeterminateProgress);
         Assert.Equal("32.8%", vm.HeroPercentText);
         Assert.Equal("Item 2 of 5 · Downloading", vm.StatusPhaseLabel);
-        Assert.Equal("42.8MiB · 3.4MiB/s · ETA 00:12", vm.MetaLineText);
         Assert.Equal(TaskbarProgressState.Normal, _taskbar.LastState);
         Assert.Equal(328UL, _taskbar.LastCompleted);
         Assert.Equal(1000UL, _taskbar.LastTotal);
@@ -271,7 +246,6 @@ public sealed class MainViewModelTests : IDisposable
         _client.Emit(new DownloaderEvent.JobUpdated(completed));
 
         Assert.Equal("100%", vm.HeroPercentText);
-        Assert.Equal("Done", vm.StatusPillLabel);
         Assert.True(vm.CanRevealDisplayedJob);
         Assert.Equal(TaskbarProgressState.NoProgress, _taskbar.LastState);
         Assert.Single(_notifications.Completed);
@@ -516,7 +490,6 @@ public sealed class MainViewModelTests : IDisposable
         _client.Emit(new DownloaderEvent.QueueChanged([CreateSnapshot("j-active", JobState.Queued)]));
 
         Assert.Equal(2, vm.QueueAndHistoryItems.Count);
-        Assert.Equal("Queue & Recent (2)", vm.QueueHeaderTitle);
 
         var queuedRow = vm.QueueAndHistoryItems[0];
         Assert.Equal("j-active", queuedRow.Id);
@@ -581,7 +554,6 @@ public sealed class MainViewModelTests : IDisposable
     public void DisplayFormatters_FormatsStatesPercentsAndLabelsConsistently()
     {
         Assert.Equal("—", DisplayFormatters.FormatHeroPercent(null));
-        Assert.Equal("Idle", DisplayFormatters.FormatStatePill(null));
         Assert.Equal("Ready when you are.", DisplayFormatters.FormatPhaseLabel(null));
         Assert.Equal("Saving to C:\\Downloads", DisplayFormatters.FormatMetaLine(null, @"C:\Downloads"));
         Assert.Equal("1080p", DisplayFormatters.FormatResolutionLabel(VideoResolution.P1080));
@@ -621,7 +593,6 @@ public sealed class MainViewModelTests : IDisposable
         Assert.Equal(4, vm.TotalItemCount);
         Assert.Equal(2, vm.ActiveItemCount);
         Assert.Equal(2, vm.HistoryItemCount);
-        Assert.True(vm.HasActiveOrQueuedItems);
         Assert.Equal("All 4", vm.FilterAllLabel);
         Assert.Equal("Active 2", vm.FilterActiveLabel);
         Assert.Equal("History 2", vm.FilterHistoryLabel);
@@ -690,7 +661,6 @@ public sealed class MainViewModelTests : IDisposable
         Assert.True(historyRow.IsHistoryEntry);
         Assert.True(historyRow.IsFailedState);
         Assert.Equal("Failed", historyRow.RowStatusText);
-        Assert.False(historyRow.CanRetry);
         Assert.True(historyRow.CanRetryAction);
 
         vm.RetryItem(historyRow);
@@ -759,7 +729,7 @@ public sealed class MainViewModelTests : IDisposable
     }
 
     [Fact]
-    public void ResolutionChips_SyncWithResolutionAndResolutionIndex()
+    public void ResolutionChips_SyncWithResolution()
     {
         using var vm = CreateInitializedViewModel();
 
@@ -771,15 +741,12 @@ public sealed class MainViewModelTests : IDisposable
         Assert.False(vm.IsP1080Selected);
         Assert.True(vm.IsP720Selected);
         Assert.False(vm.IsP480Selected);
-        Assert.Equal(1, vm.ResolutionIndex);
 
         vm.SelectResolution(VideoResolution.P480);
         Assert.True(vm.IsP480Selected);
-        Assert.Equal(2, vm.ResolutionIndex);
 
-        vm.SelectResolutionCommand.Execute(VideoResolution.P1080);
+        vm.SelectResolution(VideoResolution.P1080);
         Assert.True(vm.IsP1080Selected);
-        Assert.Equal(0, vm.ResolutionIndex);
     }
 
     [Fact]
@@ -841,18 +808,15 @@ public sealed class MainViewModelTests : IDisposable
     {
         using var vm = CreateInitializedViewModel();
 
-        // Healthy default Ready state stays hidden in the header while keeping SidecarChipLabel intact
+        // Healthy default Ready state stays hidden in the header
         Assert.False(vm.IsToolStatusHeaderVisible);
-        Assert.Equal("Tools: Ready", vm.SidecarChipLabel);
 
         _client.Emit(new DownloaderEvent.SidecarStatusChanged(_client.SidecarStatus with { Health = SidecarHealth.Checking }));
         Assert.False(vm.IsToolStatusHeaderVisible);
-        Assert.Equal("Tools: Checking", vm.SidecarChipLabel);
 
         _client.Emit(new DownloaderEvent.SidecarStatusChanged(_client.SidecarStatus with { Health = SidecarHealth.Updating }));
         Assert.True(vm.IsToolStatusHeaderVisible);
         Assert.Equal("Updating…", vm.CompactSidecarLabel);
-        Assert.Equal("Tools: Updating", vm.SidecarChipLabel);
 
         _client.Emit(new DownloaderEvent.SidecarStatusChanged(_client.SidecarStatus with { Health = SidecarHealth.Degraded }));
         Assert.True(vm.IsToolStatusHeaderVisible);

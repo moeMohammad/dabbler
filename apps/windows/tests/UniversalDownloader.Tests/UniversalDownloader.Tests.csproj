@@ -2,8 +2,6 @@
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <RollForward>Major</RollForward>
-    <IsPackable>false</IsPackable>
-    <IsTestProject>true</IsTestProject>
     <RootNamespace>UniversalDownloader.Tests</RootNamespace>
     <NoWarn>$(NoWarn);CA1707</NoWarn>
   </PropertyGroup>
