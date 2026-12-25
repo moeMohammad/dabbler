@@ -29,6 +29,7 @@ and the release workflow publishes that section as the GitHub release notes.
 - Linux: a Dabbler built from source and started from inside another app’s AppImage no longer offers an update that would overwrite that other app.
 - Linux: cookies from the Chromium snap, Ubuntu’s default Chromium, are found again.
 - macOS: clicking a finished or failed download in the sidebar now shows its details, error and log while other downloads are running.
+- macOS: after closing the “update is ready” banner, **Check for Updates** brings it back so you can still install the update.
 - Linux: **Retry** and **Use Firefox Cookies & Retry** in the main window no longer crash the app.
 - **Check for yt-dlp updates automatically** now works. The setting was on by default but did nothing; Dabbler now updates yt-dlp in the background at most once a day, never during a download.
 - Updating yt-dlp on a slow connection no longer fails after two minutes.

@@ -252,4 +252,17 @@ final class AppUpdateStoreTests: XCTestCase {
         store.handle(.appUpdateStateChanged(state: .failed(message: "boom", info: info)))
         XCTAssertTrue(store.canCheckForAppUpdates)
     }
+
+    func testCheckBringsBackClosedReadyToInstallBanner() {
+        let client = MockDownloaderClient()
+        let store = DownloaderStore(client: client, platform: SpyPlatformBridge())
+        store.handle(.appUpdateStateChanged(state: .readyToInstall(info: .stub())))
+        store.dismissAppUpdateBanner()
+        XCTAssertFalse(store.isAppUpdateBannerVisible)
+
+        store.checkForAppUpdates()
+
+        XCTAssertEqual(client.checkForAppUpdateCalls, [true])
+        XCTAssertTrue(store.isAppUpdateBannerVisible)
+    }
 }
