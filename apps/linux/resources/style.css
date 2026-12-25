@@ -384,6 +384,16 @@ window.theme-dark checkbutton.quiet-check {
   color: @qw_text_primary_dark;
 }
 
+expander-widget > box > title {
+  padding: 4px 0;
+  border-radius: 6px;
+  color: @qw_text_secondary_light;
+}
+
+window.theme-dark expander-widget > box > title {
+  color: @qw_text_secondary_dark;
+}
+
 .quiet-expander-title {
   font-size: 0.90em;
   font-weight: 500;
