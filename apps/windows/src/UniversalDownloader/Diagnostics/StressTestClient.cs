@@ -255,6 +255,8 @@ internal sealed class StressTestDownloaderClient : IDownloaderClient
     public JobSnapshot RetryJob(string jobId) =>
         Jobs.FirstOrDefault(j => j.Id == jobId) ?? Jobs[0];
 
+    public JobSnapshot RetryJobWithCookies(string jobId, CookieConfig cookies) => RetryJob(jobId);
+
     public void RemoveJob(string jobId) => Jobs.RemoveAll(j => j.Id == jobId);
 
     public void ClearFinishedJobs() => Jobs.RemoveAll(j => DisplayFormatters.IsTerminalState(j.State));

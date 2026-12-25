@@ -137,6 +137,14 @@ internal sealed class FakeDownloaderClient : IDownloaderClient
 
     public JobSnapshot RetryJob(string jobId) => Jobs.First(j => j.Id == jobId);
 
+    public List<(string JobId, CookieConfig Cookies)> CookieRetries { get; } = [];
+
+    public JobSnapshot RetryJobWithCookies(string jobId, CookieConfig cookies)
+    {
+        CookieRetries.Add((jobId, cookies));
+        return Jobs.First(j => j.Id == jobId) with { Id = "retried", State = JobState.Queued };
+    }
+
     public void RemoveJob(string jobId)
     {
         Jobs.RemoveAll(j => j.Id == jobId);

@@ -310,6 +310,7 @@ impl DownloaderClient {
     pub fn get_job(&self, job_id: String) -> Option<JobSnapshot>;
     pub fn cancel_job(&self, job_id: String) -> Result<(), FfiError>;
     pub fn retry_job(&self, job_id: String) -> Result<JobSnapshot, FfiError>;
+    pub fn retry_job_with_cookies(&self, job_id: String, cookies: CookieConfig) -> Result<JobSnapshot, FfiError>;
     pub fn remove_job(&self, job_id: String) -> Result<(), FfiError>;
     pub fn clear_finished_jobs(&self);
 
