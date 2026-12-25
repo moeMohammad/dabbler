@@ -62,7 +62,7 @@ On startup, `SidecarManager::new_with_cache()` avoids repeating slow cold PyInst
    - Each successfully verified binary is cached by path and filesystem fingerprint (`file_size`, `mtime` secs/nanos, and Unix `inode`).
    - Unchanged executables resolve in **< 1 ms** without spawning a subprocess; any modified, replaced, or deleted file automatically invalidates its entry and triggers a live probe. Entries for paths that no longer exist, such as those of an earlier AppImage mount, are dropped at launch. `Failed` and `TimedOut` outcomes are never cached.
 2. **Bundled Manifest Fast-Path (`<bundled_bin_dir>/sidecars-manifest.json`)**:
-   - `scripts/fetch-sidecars.py` resolves concrete `yt-dlp` release tags and records `output_sizes` (and macOS packaging scripts stamp verified post-sign `resolved_version` + `output_sizes` before sealing the `.app` signature).
+   - `scripts/fetch-sidecars.py` resolves concrete `yt-dlp` release tags and records `output_sizes`. When fetching for the machine it runs on, it also runs the other tools once to record their `resolved_version`. A later run that skips tools already present keeps their entries (and macOS packaging scripts stamp verified post-sign `resolved_version` + `output_sizes` before sealing the `.app` signature).
    - On the very first launch after a fresh install or app upgrade, bundled binaries whose executable bit and exact byte size match `sidecars-manifest.json` hydrate `SidecarStatus` synchronously to `Ready` in milliseconds instead of waiting ~10s for PyInstaller extraction.
 3. **Concurrent Live Probes on Cache Miss (`SidecarManager::probe_all()`)**:
    - Uncached or changed tools are probed concurrently on Tokio (`yt-dlp` user + bundled candidates in parallel alongside `ffmpeg` and `deno`):
