@@ -1178,7 +1178,7 @@ pub fn resolve_reveal_target(
             return Some(RevealTarget::File(file.to_path_buf()));
         }
     }
-    if !output_dir.as_os_str().is_empty() {
+    if !output_dir.as_os_str().is_empty() && exists(output_dir) {
         return Some(RevealTarget::Folder(output_dir.to_path_buf()));
     }
     None
@@ -1649,14 +1649,15 @@ mod tests {
             Some(RevealTarget::File(file.to_path_buf()))
         );
         assert_eq!(
-            resolve_reveal_target(Some(file), dir, |_| false),
+            resolve_reveal_target(Some(file), dir, |p| p == dir),
             Some(RevealTarget::Folder(dir.to_path_buf()))
         );
+        assert_eq!(resolve_reveal_target(Some(file), dir, |_| false), None);
         assert_eq!(
             resolve_reveal_target(None, dir, |_| true),
             Some(RevealTarget::Folder(dir.to_path_buf()))
         );
-        assert_eq!(resolve_reveal_target(None, Path::new(""), |_| false), None);
+        assert_eq!(resolve_reveal_target(None, Path::new(""), |_| true), None);
     }
 
     #[test]

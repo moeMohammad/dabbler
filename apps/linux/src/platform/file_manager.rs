@@ -3,17 +3,25 @@
 //! `gtk::FileLauncher`.
 
 use std::path::Path;
+use std::rc::Rc;
 
 use gtk::prelude::*;
 use gtk::{gio, glib, FileLauncher};
 
 use crate::state::model::{resolve_reveal_target, RevealTarget};
+use crate::state::store::DownloaderStore;
 
 /// Highlight `primary_file` in the user's native Linux file manager when it still exists on disk,
 /// or fall back cleanly to opening `output_dir` if the file was moved/deleted (per
-/// `docs/specs/SETTINGS_AND_STORAGE.md` §3.2).
-pub fn reveal_in_file_manager(parent: gtk::Window, primary_file: Option<&Path>, output_dir: &Path) {
+/// `docs/specs/SETTINGS_AND_STORAGE.md` §3.2). A toast says when neither works.
+pub fn reveal_in_file_manager(
+    parent: gtk::Window,
+    store: Rc<DownloaderStore>,
+    primary_file: Option<&Path>,
+    output_dir: &Path,
+) {
     let Some(target) = resolve_reveal_target(primary_file, output_dir, |p| p.exists()) else {
+        store.emit_toast("The file and its folder are no longer available");
         return;
     };
 
@@ -26,7 +34,7 @@ pub fn reveal_in_file_manager(parent: gtk::Window, primary_file: Option<&Path>, 
         if try_dbus_file_manager(method, path).await.is_ok() {
             return;
         }
-        fallback_file_launcher(&parent, &target);
+        fallback_file_launcher(&parent, store, &target);
     });
 }
 
@@ -51,25 +59,20 @@ async fn try_dbus_file_manager(method: &str, path: &Path) -> Result<(), glib::Er
     Ok(())
 }
 
-fn fallback_file_launcher(parent: &gtk::Window, target: &RevealTarget) {
+fn fallback_file_launcher(parent: &gtk::Window, store: Rc<DownloaderStore>, target: &RevealTarget) {
+    let report = move |result: Result<(), glib::Error>| {
+        if let Err(err) = result {
+            eprintln!("Could not reveal in the file manager: {err}");
+            store.emit_toast("Couldn’t open the file manager");
+        }
+    };
     match target {
-        RevealTarget::File(path) => {
-            let file = gio::File::for_path(path);
-            let launcher = FileLauncher::new(Some(&file));
-            launcher.open_containing_folder(Some(parent), gio::Cancellable::NONE, |res| {
-                if let Err(err) = res {
-                    eprintln!("FileLauncher::open_containing_folder failed: {err}");
-                }
-            });
-        }
-        RevealTarget::Folder(dir) => {
-            let file = gio::File::for_path(dir);
-            let launcher = FileLauncher::new(Some(&file));
-            launcher.launch(Some(parent), gio::Cancellable::NONE, |res| {
-                if let Err(err) = res {
-                    eprintln!("FileLauncher::launch failed: {err}");
-                }
-            });
-        }
+        RevealTarget::File(path) => FileLauncher::new(Some(&gio::File::for_path(path)))
+            .open_containing_folder(Some(parent), gio::Cancellable::NONE, report),
+        RevealTarget::Folder(dir) => FileLauncher::new(Some(&gio::File::for_path(dir))).launch(
+            Some(parent),
+            gio::Cancellable::NONE,
+            report,
+        ),
     }
 }

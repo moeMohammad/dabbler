@@ -86,12 +86,14 @@ pub fn wire_status_card(
 
     {
         let window = window.clone();
+        let store = Rc::clone(&store);
         let reveal_target = Rc::clone(&reveal_target);
         widgets.reveal_btn.connect_clicked(move |_| {
             let (file, dir) = reveal_target.borrow().clone();
             let dir_str = dir.unwrap_or_default();
             reveal_in_file_manager(
                 window.clone().upcast(),
+                Rc::clone(&store),
                 file.as_deref().map(Path::new),
                 Path::new(&dir_str),
             );
