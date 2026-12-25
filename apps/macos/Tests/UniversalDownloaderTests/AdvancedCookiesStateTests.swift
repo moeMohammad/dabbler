@@ -60,17 +60,10 @@ final class AdvancedCookiesStateTests: XCTestCase {
         XCTAssertEqual(store.effectiveCookieConfig, .firefoxDefault)
     }
 
-    func testEmptyCookieFileModeShowsInlineErrorOnSubmit() {
-        let client = MockDownloaderClient()
-        let store = DownloaderStore(client: client, platform: SpyPlatformBridge())
-
-        store.urlInput = "https://youtube.com/watch?v=dQw4w9WgXcQ"
+    func testEmptyCookieFileModeIsLeftForTheCoreToReject() {
+        let store = DownloaderStore(client: MockDownloaderClient(), platform: SpyPlatformBridge())
         store.selectAdvancedCookieMode(.cookieFile)
-        store.cookieFilePath = "   "
-        store.submitDownload()
-
-        XCTAssertNotNil(store.inlineError)
-        XCTAssertTrue(client.enqueueRequests.isEmpty)
+        XCTAssertEqual(store.effectiveCookieConfig, .cookieFile(path: ""))
     }
 
     func testAlternateBrowsersExcludesFirefoxAndKeepsSafariOnMacOS() {

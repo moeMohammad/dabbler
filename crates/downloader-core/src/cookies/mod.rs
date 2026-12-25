@@ -70,7 +70,8 @@ pub fn resolve_cookie_config(
         CookieConfig::CookieFile { path } => {
             if path.trim().is_empty() {
                 return Err(CoreError::InvalidOptions(
-                    "Cookie file path cannot be empty.".to_string(),
+                    "Select a Netscape cookies.txt file or switch Advanced Cookies to None."
+                        .to_string(),
                 ));
             }
             let expanded = expand_tilde(path, home);
@@ -302,6 +303,10 @@ mod tests {
     #[test]
     fn cookie_file_validation() {
         let temp = TempDir::new().unwrap();
+        let blank = CookieConfig::CookieFile { path: " ".into() };
+        assert!(
+            resolve_cookie_config(&blank, TargetOs::Linux, temp.path(), &HashMap::new()).is_err()
+        );
         let missing = temp.path().join("missing.txt");
         let err = resolve_cookie_config(
             &CookieConfig::CookieFile {

@@ -15,6 +15,7 @@ final class MockDownloaderClient: DownloaderCore.DownloaderClientProtocol, @unch
     var enqueueRequests: [DownloadRequestDto] = []
     var enqueueResult: Result<JobSnapshot, FfiError>?
     var retriedJobIds: [String] = []
+    var cookieRetries: [(jobId: String, cookies: CookieConfig)] = []
     var shutdownCalls = 0
 
     // App self-update
@@ -168,6 +169,11 @@ final class MockDownloaderClient: DownloaderCore.DownloaderClientProtocol, @unch
     func retryJob(jobId: String) throws -> JobSnapshot {
         retriedJobIds.append(jobId)
         return JobSnapshot.stub(id: jobId, state: .queued)
+    }
+
+    func retryJobWithCookies(jobId: String, cookies: CookieConfig) throws -> JobSnapshot {
+        cookieRetries.append((jobId, cookies))
+        return JobSnapshot.stub(id: "\(jobId)-retry", state: .queued)
     }
 
     func setOutputDir(outputDir: String) throws -> String {
@@ -615,16 +621,13 @@ final class DownloaderStoreTests: XCTestCase {
         store.handle(.jobUpdated(job: job))
         XCTAssertEqual(store.statusPhaseLabel, "Download failed")
         XCTAssertEqual(store.retryLabel(for: job), "Retry with Firefox")
-        XCTAssertTrue(client.enqueueRequests.isEmpty)
+        XCTAssertTrue(client.cookieRetries.isEmpty)
         XCTAssertFalse(store.canOfferFirefoxCookieRecovery(for: job))
         store.retryWithoutCookies(job: job)
         XCTAssertFalse(store.useFirefoxCookies)
         XCTAssertTrue(client.settings.defaultUseFirefoxCookies)
-        XCTAssertEqual(client.enqueueRequests.count, 1)
-        XCTAssertEqual(client.enqueueRequests.first?.cookies, CookieConfig.none)
-        XCTAssertEqual(client.enqueueRequests.first?.url, job.url)
-        XCTAssertEqual(client.enqueueRequests.first?.outputDir, job.outputDir)
-        XCTAssertEqual(client.enqueueRequests.first?.resolution, .p720)
+        XCTAssertEqual(client.cookieRetries.map(\.jobId), [job.id])
+        XCTAssertEqual(client.cookieRetries.first?.cookies, CookieConfig.none)
         XCTAssertTrue(client.retriedJobIds.isEmpty)
     }
 
@@ -639,19 +642,14 @@ final class DownloaderStoreTests: XCTestCase {
         XCTAssertFalse(store.canOfferFirefoxCookieRecovery(for: job))
         XCTAssertEqual(store.retryLabel(for: job), "Retry Without Cookies")
         store.retryJob(job.id)
-        XCTAssertEqual(client.enqueueRequests.last?.cookies, CookieConfig.none)
+        XCTAssertEqual(client.cookieRetries.last?.cookies, CookieConfig.none)
         store.selectAlternateBrowser(.brave)
         XCTAssertEqual(store.retryLabel(for: job), "Retry with Brave")
         store.retryJob(job.id)
-        XCTAssertEqual(client.enqueueRequests.last?.cookies, .browser(browser: .brave))
-        XCTAssertEqual(client.enqueueRequests.last?.youtubeMode, .audioMp3)
-        store.selectAdvancedCookieMode(.cookieFile)
-        store.retryJob(job.id)
-        XCTAssertNotNil(store.inlineError)
-        XCTAssertEqual(client.enqueueRequests.count, 2)
+        XCTAssertEqual(client.cookieRetries.last?.cookies, .browser(browser: .brave))
         store.setCookieFilePath("/tmp/test-cookies.txt")
         store.retryJob(job.id)
-        XCTAssertEqual(client.enqueueRequests.last?.cookies, .cookieFile(path: "/tmp/test-cookies.txt"))
+        XCTAssertEqual(client.cookieRetries.last?.cookies, .cookieFile(path: "/tmp/test-cookies.txt"))
         store.setUseFirefoxCookies(true)
         store.retryJob(job.id)
         XCTAssertEqual(client.retriedJobIds, [job.id])
@@ -662,7 +660,7 @@ final class DownloaderStoreTests: XCTestCase {
         XCTAssertEqual(client.retriedJobIds, [job.id, other.id])
     }
 
-    func testSwitchToFirefoxCookiesAndRetryEnablesFirefoxAndReenqueues() {
+    func testSwitchToFirefoxCookiesAndRetryEnablesFirefoxAndRetries() {
         let client = MockDownloaderClient()
         let spy = SpyPlatformBridge()
         let store = DownloaderStore(client: client, platform: spy)
@@ -694,43 +692,9 @@ final class DownloaderStoreTests: XCTestCase {
         XCTAssertEqual(store.selectedTarget, .instagram)
         XCTAssertTrue(store.canOfferFirefoxCookieRecovery(for: failedJob))
 
-        XCTAssertEqual(client.enqueueRequests.count, 1)
-        let retriedRequest = client.enqueueRequests[0]
-        XCTAssertEqual(retriedRequest.target, .instagram)
-        XCTAssertEqual(retriedRequest.url, "https://www.instagram.com/reel/private123/")
-        XCTAssertEqual(retriedRequest.outputDir, "/Users/test/Videos")
-        XCTAssertEqual(retriedRequest.cookies, .firefoxDefault)
+        XCTAssertEqual(client.cookieRetries.map(\.jobId), [failedJob.id])
+        XCTAssertEqual(client.cookieRetries.first?.cookies, .firefoxDefault)
         XCTAssertEqual(store.toastMessage, "Retrying with Firefox cookies")
-    }
-
-    func testSwitchToFirefoxCookiesAndRetryInfersYouTubeFormatAndResolution() {
-        let client = MockDownloaderClient()
-        let store = DownloaderStore(client: client, platform: SpyPlatformBridge())
-
-        let failedMp3 = JobSnapshot.stub(
-            id: "failed-mp3",
-            target: .youTube,
-            url: "https://youtube.com/watch?v=abc",
-            formatSummary: "MP3 192k",
-            state: .failed,
-            errorHint: "Sign in to confirm you're not a bot. Try Firefox cookies."
-        )
-        store.switchToFirefoxCookiesAndRetry(job: failedMp3)
-        XCTAssertEqual(client.enqueueRequests.last?.youtubeMode, .audioMp3)
-        XCTAssertEqual(client.enqueueRequests.last?.cookies, .firefoxDefault)
-
-        store.setUseFirefoxCookies(false)
-        let failed720 = JobSnapshot.stub(
-            id: "failed-720",
-            target: .youTube,
-            url: "https://youtube.com/watch?v=def",
-            formatSummary: "MP4 720p",
-            state: .failed,
-            errorHint: "Use Firefox cookies."
-        )
-        store.switchToFirefoxCookiesAndRetry(job: failed720)
-        XCTAssertEqual(client.enqueueRequests.last?.youtubeMode, .video)
-        XCTAssertEqual(client.enqueueRequests.last?.resolution, .p720)
     }
 
     func testIdlePresenterPropertiesQuietLabelsAndLogClassification() {

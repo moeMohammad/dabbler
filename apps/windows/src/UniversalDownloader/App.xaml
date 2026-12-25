@@ -29,7 +29,7 @@
 
                     <SolidColorBrush x:Key="PrimaryTextBrush" Color="#111214" />
                     <SolidColorBrush x:Key="SecondaryTextBrush" Color="#5B616E" />
-                    <SolidColorBrush x:Key="TertiaryTextBrush" Color="#8A909E" />
+                    <SolidColorBrush x:Key="TertiaryTextBrush" Color="#666C7A" />
 
                     <SolidColorBrush x:Key="PrimaryCtaBackgroundBrush" Color="#18181B" />
                     <SolidColorBrush x:Key="PrimaryCtaHoverBrush" Color="#27272A" />
@@ -42,7 +42,7 @@
                     <SolidColorBrush x:Key="SuccessBackgroundBrush" Color="#F0FDF4" />
                     <SolidColorBrush x:Key="WarningTextBrush" Color="#B45309" />
                     <SolidColorBrush x:Key="WarningBackgroundBrush" Color="#FFFBEB" />
-                    <SolidColorBrush x:Key="DangerTextBrush" Color="#DC2626" />
+                    <SolidColorBrush x:Key="DangerTextBrush" Color="#B91C1C" />
                     <SolidColorBrush x:Key="DangerBackgroundBrush" Color="#FEF2F2" />
 
                     <SolidColorBrush x:Key="LogSurfaceBrush" Color="#F6F7F9" />
@@ -69,7 +69,7 @@
 
                     <SolidColorBrush x:Key="PrimaryTextBrush" Color="#F3F4F6" />
                     <SolidColorBrush x:Key="SecondaryTextBrush" Color="#9CA3AF" />
-                    <SolidColorBrush x:Key="TertiaryTextBrush" Color="#6B7280" />
+                    <SolidColorBrush x:Key="TertiaryTextBrush" Color="#858C99" />
 
                     <SolidColorBrush x:Key="PrimaryCtaBackgroundBrush" Color="#F4F4F5" />
                     <SolidColorBrush x:Key="PrimaryCtaHoverBrush" Color="#FFFFFF" />

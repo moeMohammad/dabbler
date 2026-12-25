@@ -334,9 +334,7 @@ final class DownloaderStore {
             }
             return .none
         case .cookieFile:
-            let trimmed = cookieFilePath.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty else { return .none }
-            return .cookieFile(path: trimmed)
+            return .cookieFile(path: cookieFilePath)
         }
     }
 
@@ -601,23 +599,12 @@ final class DownloaderStore {
         }
     }
 
-    private func validateCookieSelection() -> Bool {
-        guard advancedCookieMode == .cookieFile, effectiveCookieConfig == .none else { return true }
-        let message = "Select a Netscape cookies.txt file or switch Advanced Cookies to None."
-        inlineError = message
-        platform.announceAccessibility(message)
-        return false
-    }
-
     func submitDownload() {
         inlineError = nil
-        guard validateCookieSelection() else { return }
-
-        let trimmedOutDir = outputDirInput.trimmingCharacters(in: .whitespacesAndNewlines)
         let request = DownloadRequestDto(
             target: selectedTarget,
             url: urlInput,
-            outputDir: trimmedOutDir.isEmpty ? nil : trimmedOutDir,
+            outputDir: outputDirInput,
             youtubeMode: youtubeMode,
             resolution: youtubeResolution,
             cookies: effectiveCookieConfig
@@ -666,8 +653,7 @@ final class DownloaderStore {
         inlineError = nil
         if let job = jobs.first(where: { $0.id == jobId }), job.firefoxCookiesUnavailable,
            effectiveCookieConfig != .firefoxDefault {
-            guard validateCookieSelection() else { return }
-            reenqueue(job, cookies: effectiveCookieConfig)
+            retry(job, cookies: effectiveCookieConfig)
             return
         }
         do {
@@ -683,48 +669,18 @@ final class DownloaderStore {
     func switchToFirefoxCookiesAndRetry(job: JobSnapshot) {
         setUseFirefoxCookies(true)
         selectedTarget = job.target
-        reenqueue(job, cookies: .firefoxDefault)
+        retry(job, cookies: .firefoxDefault)
     }
 
     func retryWithoutCookies(job: JobSnapshot) {
         setUseFirefoxCookies(false)
         selectAdvancedCookieMode(.none)
-        reenqueue(job, cookies: .none)
+        retry(job, cookies: .none)
     }
 
-    private func reenqueue(_ job: JobSnapshot, cookies: CookieConfig) {
-        let inferredMode: YouTubeMode
-        if job.formatSummary.localizedCaseInsensitiveContains("MP3") {
-            inferredMode = .audioMp3
-        } else if job.formatSummary.localizedCaseInsensitiveContains("MP4") {
-            inferredMode = .video
-        } else {
-            inferredMode = youtubeMode
-        }
-
-        let inferredResolution: VideoResolution
-        if job.formatSummary.contains("720") {
-            inferredResolution = .p720
-        } else if job.formatSummary.contains("480") {
-            inferredResolution = .p480
-        } else if job.formatSummary.contains("1080") {
-            inferredResolution = .p1080
-        } else {
-            inferredResolution = youtubeResolution
-        }
-
-        let trimmedOutDir = job.outputDir.trimmingCharacters(in: .whitespacesAndNewlines)
-        let request = DownloadRequestDto(
-            target: job.target,
-            url: job.url,
-            outputDir: trimmedOutDir.isEmpty ? nil : trimmedOutDir,
-            youtubeMode: inferredMode,
-            resolution: inferredResolution,
-            cookies: cookies
-        )
-
+    private func retry(_ job: JobSnapshot, cookies: CookieConfig) {
         do {
-            let snapshot = try client.enqueueDownload(request: request)
+            let snapshot = try client.retryJobWithCookies(jobId: job.id, cookies: cookies)
             upsertJob(snapshot)
             showInStatusCard(snapshot.id)
             if cookies == .firefoxDefault { showToast("Retrying with Firefox cookies") }
@@ -1187,6 +1143,9 @@ private final class FallbackOfflineClient: DownloaderCore.DownloaderClientProtoc
     func refreshSidecars() {}
     func removeJob(jobId: String) throws {}
     func retryJob(jobId: String) throws -> JobSnapshot {
+        throw FfiError.Internal(message: errorMessage)
+    }
+    func retryJobWithCookies(jobId: String, cookies: CookieConfig) throws -> JobSnapshot {
         throw FfiError.Internal(message: errorMessage)
     }
     func setOutputDir(outputDir: String) throws -> String { outputDir }

@@ -582,7 +582,9 @@ public static class DisplayFormatters
             return TerminalLineKind.Default;
         }
 
-        if (line.StartsWith("yt-dlp error:", StringComparison.Ordinal))
+        if (line.StartsWith("yt-dlp error:", StringComparison.Ordinal)
+            || line.StartsWith("Download failed:", StringComparison.Ordinal)
+            || line.StartsWith("File commit failed:", StringComparison.Ordinal))
         {
             return TerminalLineKind.Error;
         }

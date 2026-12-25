@@ -72,6 +72,18 @@ and the release workflow publishes that section as the GitHub release notes.
 - Windows: the Activity Log now opens at, and follows, its last line.
 - Windows: an update no longer stops to ask about the Visual C++ runtime.
 - Windows: the installer now refuses ARM64 Windows 10, which can’t run Dabbler, instead of installing an app that won’t start.
+- macOS: an output folder that can’t be used now shows its error in Settings too, not only in the main window.
+- macOS: when **Check for yt-dlp Updates** or the appearance button fails, the main window now says why.
+- macOS: the first notification for a download that finishes in the background is no longer lost while macOS asks for permission.
+- macOS: **Reveal in Finder** now tells you when the file and its folder are gone instead of doing nothing.
+- macOS: changing a setting no longer discards an output folder you typed but hadn’t confirmed.
+- macOS: the cookies.txt picker now accepts files without a .txt extension.
+- macOS: the Activity Log now highlights yt-dlp warnings and errors, and no longer colours a line red because a title contains “ERROR”.
+- macOS: small grey text, row icons and red error text are easier to read.
+- macOS: VoiceOver now says which cookie source is active on the **Advanced cookies** button.
+- macOS: the Activity Log opens at its latest line.
+- Retrying a failed download with other cookies keeps its format and folder without changing your default folder.
+- Windows: small grey text and red error text are easier to read.
 - Linux: **Retry** and **Use Firefox Cookies & Retry** in the main window no longer crash the app.
 - **Check for yt-dlp updates automatically** now works. The setting was on by default but did nothing; Dabbler now updates yt-dlp in the background at most once a day, never during a download.
 - Updating yt-dlp on a slow connection no longer fails after two minutes.
