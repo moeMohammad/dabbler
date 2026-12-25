@@ -38,6 +38,30 @@ private final class SmokeEventListener: DownloaderEventListener, @unchecked Send
 }
 
 final class DownloaderCoreSmokeTests: XCTestCase {
+    private var temporaryHome: URL!
+    private var originalHome: String?
+
+    /// The core finds its profile through `HOME`, so point it at an empty folder, not the developer's own.
+    override func setUpWithError() throws {
+        temporaryHome = FileManager.default.temporaryDirectory
+            .appendingPathComponent("dabbler-smoke-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(
+            at: temporaryHome.appendingPathComponent("Downloads"),
+            withIntermediateDirectories: true
+        )
+        originalHome = ProcessInfo.processInfo.environment["HOME"]
+        setenv("HOME", temporaryHome.path, 1)
+    }
+
+    override func tearDownWithError() throws {
+        if let originalHome {
+            setenv("HOME", originalHome, 1)
+        } else {
+            unsetenv("HOME")
+        }
+        try FileManager.default.removeItem(at: temporaryHome)
+    }
+
     func testRoundTripClientEventsValidationAndShutdown() throws {
         let sidecarExpectation = expectation(description: "Receives SidecarStatusChanged from Rust background thread")
         let listener = SmokeEventListener(sidecarExpectation: sidecarExpectation)
@@ -77,7 +101,7 @@ final class DownloaderCoreSmokeTests: XCTestCase {
         XCTAssertTrue(browsers.contains(where: { $0.kind == .safari }))
 
         let settings = client.getSettings()
-        XCTAssertFalse(settings.outputDir.isEmpty)
+        XCTAssertEqual(settings.outputDir, temporaryHome.appendingPathComponent("Downloads").path)
 
         // App self-update API (docs/specs/APP_UPDATES.md §4): version is set and no check has run yet.
         XCTAssertFalse(client.currentAppVersion().isEmpty)
