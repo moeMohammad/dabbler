@@ -33,7 +33,7 @@ Dabbler checks GitHub Releases for a newer stable version. When one exists it te
 | :--- | :--- | :--- |
 | macOS | The executable lives in a `*.app` whose parent folder is writable and is not an App Translocation path | The app is run from the DMG, Downloads (translocated) or a read-only folder |
 | Windows | `unins000.exe` sits beside `Dabbler.exe` (an Inno Setup install) | Portable ZIP |
-| Linux | `$APPIMAGE` is set, is a file, and its folder is writable | Source, `cargo install` or other package-managed builds |
+| Linux | `$APPIMAGE` is set, is a file, and its folder is writable, and the executable is inside `$APPDIR` (both variables can be inherited from another app's AppImage) | Source, `cargo install` or other package-managed builds |
 
 Notify-only builds still get the banner, but the primary button opens `release_url` in the browser instead of downloading.
 
