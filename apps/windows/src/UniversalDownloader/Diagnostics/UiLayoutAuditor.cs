@@ -53,10 +53,9 @@ internal static class UiLayoutAuditor
             return violations;
         }
 
-        // 1. Sidebar & breakpoint invariants
         AuditSidebarInvariants(page, expectSidebarOpen, violations);
 
-        // 1b. Unified Titlebar / Header caption-button clearance check
+        // Unified Titlebar / Header caption-button clearance check
         var actionsRect = GetBoundsInRoot(page.HeaderActionsPanelControl, root);
         var maxHeaderRight = rootWidth - page.CaptionButtonsRightInsetDip + Epsilon;
         if (actionsRect.Right > maxHeaderRight)
@@ -77,14 +76,12 @@ internal static class UiLayoutAuditor
                 $"Header actions left ({actionsRect.Left:F1}) crowds or overlaps the 'Dabbler' title text."));
         }
 
-        // 2. Main ScrollViewer horizontal overflow & centering check
         AuditScrollViewerHorizontalOverflow(page.MainScrollViewerControl, "MainScrollViewer", violations);
 
-        // 3. Determine active interactive layer (when overlay backdrop is visible, audit main and sidebar layers separately)
+        // Determine active interactive layer (when overlay backdrop is visible, audit main and sidebar layers separately)
         var overlayActive = page.OverlayBackdropControl.Visibility == Visibility.Visible;
         var sidebarOpen = page.SidebarHostControl.Visibility == Visibility.Visible;
 
-        // Audit main visual tree (excluding sidebar when checking main-only, and checking sidebar separately)
         AuditSubtree(
             root: root,
             scope: root,
@@ -432,9 +429,8 @@ internal static class UiLayoutAuditor
                 }
             }
 
-            if (node is FrameworkElement fe && fe.ActualWidth >= 0 && fe.ActualHeight >= 0)
+            if (node is FrameworkElement fe)
             {
-                // Skip internal template chrome inside complex controls (e.g., TextBox/ComboBox/ToggleSwitch/NumberBox/ScrollBar internal parts)
                 var isTopLevelInteractive = IsTopLevelInteractiveControl(fe);
                 if (isTopLevelInteractive)
                 {
@@ -443,8 +439,8 @@ internal static class UiLayoutAuditor
                     interactiveBoxes.Add((fe, rect, currentScroll));
                 }
 
-                // Check visible non-wrapping, non-ellipsized TextBlocks (skipping TextBox/ComboBox internal watermark/edit parts)
-                if (fe is TextBlock tb && !IsInsideTextInputOrComboTemplate(tb) && !currentHScroll)
+                // Check visible non-wrapping, non-ellipsized TextBlocks
+                if (fe is TextBlock tb && !currentHScroll)
                 {
                     CheckTextBlockClipping(tb, root, clipBoundsInRoot, currentScroll, layerName, violations);
                 }
@@ -537,7 +533,6 @@ internal static class UiLayoutAuditor
     {
         var label = Describe(fe);
 
-        // Crushed control check
         if (fe is TextBox)
         {
             if (rect.Width < 60.0 || rect.Height < 20.0)
@@ -667,22 +662,6 @@ internal static class UiLayoutAuditor
 
     private static bool IsTopLevelInteractiveControl(FrameworkElement fe) =>
         fe is Button or DropDownButton or CheckBox or TextBox or ComboBox or ToggleSwitch or NumberBox or SelectorBarItem;
-
-    private static bool IsInsideTextInputOrComboTemplate(DependencyObject node)
-    {
-        var parent = VisualTreeHelper.GetParent(node);
-        while (parent is not null)
-        {
-            if (parent is TextBox or ComboBox or NumberBox or ToggleSwitch)
-            {
-                return true;
-            }
-
-            parent = VisualTreeHelper.GetParent(parent);
-        }
-
-        return false;
-    }
 
     private static bool IsEffectivelyVisible(UIElement element, DependencyObject stopAt)
     {
@@ -831,11 +810,6 @@ internal static class UiLayoutAuditor
         if (fe is ContentControl { Content: string s } && !string.IsNullOrWhiteSpace(s))
         {
             return $"{fe.GetType().Name}(\"{Trunc(s, 28)}\")";
-        }
-
-        if (fe is SelectorBarItem sbi && !string.IsNullOrWhiteSpace(sbi.Text))
-        {
-            return $"SelectorBarItem(\"{sbi.Text}\")";
         }
 
         return fe.GetType().Name;
