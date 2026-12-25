@@ -105,11 +105,13 @@ pub fn browser_data_candidates(
                     path: push_rel_segments(&config_home, linux_path),
                 });
                 if let Some(snap_name) = spec.snap_name {
-                    let snap_base = home
-                        .join("snap")
-                        .join(snap_name)
-                        .join("current")
-                        .join(".config");
+                    let snap_root = home.join("snap").join(snap_name);
+                    // The Chromium snap keeps one profile for all its revisions.
+                    let snap_base = if browser == BrowserKind::Chromium {
+                        snap_root.join("common")
+                    } else {
+                        snap_root.join("current").join(".config")
+                    };
                     candidates.push(BrowserCandidate {
                         installation: "snap",
                         path: push_rel_segments(&snap_base, linux_path),
