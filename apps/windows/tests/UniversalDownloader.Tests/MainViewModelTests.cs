@@ -456,6 +456,35 @@ public sealed class MainViewModelTests : IDisposable
         Assert.IsType<CookieConfig.FirefoxDefault>(_client.EnqueuedRequests[0].Cookies);
     }
 
+    [Theory]
+    [InlineData("MP3 192k", YouTubeMode.AudioMp3, null)]
+    [InlineData("MP4 1080p", YouTubeMode.Video, VideoResolution.P1080)]
+    [InlineData("MP4 720p", YouTubeMode.Video, VideoResolution.P720)]
+    [InlineData("MP4 480p", YouTubeMode.Video, VideoResolution.P480)]
+    public void SwitchToFirefoxCookiesAndRetry_KeepsTheFailedJobsFormat(
+        string formatSummary,
+        YouTubeMode expectedMode,
+        VideoResolution? expectedResolution)
+    {
+        using var vm = CreateInitializedViewModel();
+        _client.Emit(new DownloaderEvent.JobUpdated(
+            CreateSnapshot("j-fail", JobState.Failed) with { FormatSummary = formatSummary }));
+
+        // The form moved on to a different format after the job was queued.
+        vm.YouTubeMode = expectedMode == YouTubeMode.Video ? YouTubeMode.AudioMp3 : YouTubeMode.Video;
+        vm.Resolution = expectedResolution == VideoResolution.P480 ? VideoResolution.P1080 : VideoResolution.P480;
+
+        vm.SwitchToFirefoxCookiesAndRetry();
+
+        var request = Assert.Single(_client.EnqueuedRequests);
+        Assert.Equal("https://www.youtube.com/watch?v=test123", request.Url);
+        Assert.Equal(expectedMode, request.YouTubeMode);
+        if (expectedResolution is not null)
+        {
+            Assert.Equal(expectedResolution, request.Resolution);
+        }
+    }
+
     [Fact]
     public void QueueAndHistory_DeduplicatesByIdAndTracksRowCapabilities()
     {

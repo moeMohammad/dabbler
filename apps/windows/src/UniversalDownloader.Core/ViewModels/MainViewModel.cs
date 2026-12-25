@@ -828,12 +828,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         UseFirefoxCookies = true;
         if (DisplayedJob is { } failedJob)
         {
+            var (mode, resolution) = InferYouTubeFormat(failedJob.FormatSummary);
             var request = new DownloadRequestDto(
                 Target: failedJob.Target,
                 Url: failedJob.Url,
                 OutputDir: string.IsNullOrWhiteSpace(failedJob.OutputDir) ? null : failedJob.OutputDir,
-                YouTubeMode: YouTubeMode,
-                Resolution: Resolution,
+                YouTubeMode: mode,
+                Resolution: resolution,
                 Cookies: new CookieConfig.FirefoxDefault());
             try
             {
@@ -847,6 +848,17 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             }
         }
     }
+
+    // JobSnapshot carries the requested format only as "MP4 720p" or "MP3 192k".
+    private (YouTubeMode Mode, VideoResolution Resolution) InferYouTubeFormat(string formatSummary) =>
+        formatSummary switch
+        {
+            _ when formatSummary.Contains("MP3", StringComparison.OrdinalIgnoreCase) => (YouTubeMode.AudioMp3, Resolution),
+            _ when formatSummary.Contains("1080", StringComparison.Ordinal) => (YouTubeMode.Video, VideoResolution.P1080),
+            _ when formatSummary.Contains("720", StringComparison.Ordinal) => (YouTubeMode.Video, VideoResolution.P720),
+            _ when formatSummary.Contains("480", StringComparison.Ordinal) => (YouTubeMode.Video, VideoResolution.P480),
+            _ => (YouTubeMode, Resolution),
+        };
 
     public void CancelItem(QueueItemViewModel? item)
     {
