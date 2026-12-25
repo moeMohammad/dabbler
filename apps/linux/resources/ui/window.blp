@@ -105,9 +105,6 @@ Gtk.ApplicationWindow main_window {
           orientation: horizontal;
           spacing: 0;
 
-          /* ==============================================================
-             MAIN PANE: Centered Open Flat Surface (Capture, Status, Log)
-             ============================================================== */
           Gtk.ScrolledWindow left_pane_scroll {
             hscrollbar-policy: never;
             hexpand: true;
@@ -123,12 +120,10 @@ Gtk.ApplicationWindow main_window {
               margin-start: 28;
               margin-end: 28;
 
-              /* 1. Capture Area (no outer card border, no uppercase labels) */
               Gtk.Box capture_area {
                 orientation: vertical;
                 spacing: 14;
 
-                /* Flat Neutral Segmented Source Tabs (YouTube | Instagram) */
                 Gtk.Box source_switcher_box {
                   orientation: horizontal;
                   halign: start;
@@ -177,7 +172,6 @@ Gtk.ApplicationWindow main_window {
                   }
                 }
 
-                /* Calm 44px URL Input with Borderless Inline Clear & Paste */
                 Gtk.Box url_well {
                   orientation: horizontal;
                   spacing: 4;
@@ -205,7 +199,6 @@ Gtk.ApplicationWindow main_window {
                   }
                 }
 
-                /* Quiet Inline Format & Resolution Segmented Controls */
                 Gtk.Box youtube_options_row {
                   orientation: horizontal;
                   spacing: 12;
@@ -257,7 +250,6 @@ Gtk.ApplicationWindow main_window {
                   }
                 }
 
-                /* Cookies: Native Firefox Checkbox + Quiet Inline Advanced Disclosure */
                 Gtk.Box cookies_section {
                   orientation: vertical;
                   spacing: 8;
@@ -271,7 +263,6 @@ Gtk.ApplicationWindow main_window {
 
                   Gtk.Expander advanced_cookies_expander {
                     expanded: false;
-                    styles ["quiet-expander"]
 
                     [label]
                     Gtk.Box {
@@ -393,7 +384,6 @@ Gtk.ApplicationWindow main_window {
                   }
                 }
 
-                /* Inline Validation Error Notice (Flat Subtle Strip) */
                 Gtk.Revealer form_error_revealer {
                   reveal-child: false;
                   transition-type: slide_down;
@@ -419,7 +409,6 @@ Gtk.ApplicationWindow main_window {
                   };
                 }
 
-                /* Clean Action Footer: Quiet Folder Path + Change... + Matte Primary CTA */
                 Gtk.Box footer_row {
                   orientation: horizontal;
                   spacing: 8;
@@ -459,7 +448,6 @@ Gtk.ApplicationWindow main_window {
                 styles ["section-hairline"]
               }
 
-              /* 2. Minimal Transfer Status (no card box, no stepper, no telemetry chips) */
               Gtk.Box status_section {
                 orientation: vertical;
                 spacing: 0;
@@ -469,7 +457,6 @@ Gtk.ApplicationWindow main_window {
                   transition-type: crossfade;
                   transition-duration: 150;
 
-                  /* Idle: single calm quiet block */
                   Gtk.StackPage {
                     name: "idle";
 
@@ -501,7 +488,6 @@ Gtk.ApplicationWindow main_window {
                       orientation: vertical;
                       spacing: 8;
 
-                      /* Header Line: Title + Single Quiet Contextual Action */
                       Gtk.Box {
                         orientation: horizontal;
                         spacing: 10;
@@ -540,7 +526,6 @@ Gtk.ApplicationWindow main_window {
                         }
                       }
 
-                      /* Refined 28pt Tabular Readout + Muted Phase Text */
                       Gtk.Box {
                         orientation: horizontal;
                         spacing: 12;
@@ -562,13 +547,11 @@ Gtk.ApplicationWindow main_window {
                         }
                       }
 
-                      /* Flat 4px Solid Progress Bar (zero gradient) */
                       Gtk.ProgressBar status_progress_bar {
                         hexpand: true;
                         styles ["quiet-progress", "progress-muted"]
                       }
 
-                      /* Single Clean Typographic Metadata Line */
                       Gtk.Label status_meta_label {
                         label: "Saving to ~/Downloads";
                         xalign: 0;
@@ -576,7 +559,6 @@ Gtk.ApplicationWindow main_window {
                         styles ["status-meta", "numeric"]
                       }
 
-                      /* Flat Subtle Error Notice */
                       Gtk.Box status_error_box {
                         orientation: vertical;
                         spacing: 8;
@@ -627,7 +609,6 @@ Gtk.ApplicationWindow main_window {
                 vexpand: true;
               }
 
-              /* 3. Quiet Bottom Activity Log Disclosure */
               Gtk.Box {
                 orientation: vertical;
                 spacing: 8;
@@ -641,7 +622,6 @@ Gtk.ApplicationWindow main_window {
                   child: Gtk.Expander activity_log_expander {
                     expanded: false;
                     hexpand: true;
-                    styles ["quiet-expander", "quiet-log-expander"]
 
                     [label]
                     Gtk.Label activity_log_title_label {
@@ -674,18 +654,15 @@ Gtk.ApplicationWindow main_window {
                     valign: start;
                     sensitive: false;
                     tooltip-text: "Copy activity log to clipboard";
-                    styles ["flat", "quiet-text-btn", "log-copy-overlay-btn"]
+                    styles ["flat", "quiet-text-btn"]
                   }
                 }
               }
             };
           }
 
-          /* ==============================================================
-             TOGGLEABLE RIGHT DOWNLOADS SIDEBAR (All · Active · History)
-             Mounted inline when width >= 820px; reparented into overlay
-             drawer when width < 820px.
-             ============================================================== */
+          /* Downloads sidebar: inline at 820px and wider, reparented into the overlay
+             drawer below that. */
           Gtk.Revealer inline_sidebar_revealer {
             transition-type: slide_left;
             transition-duration: 150;
@@ -699,7 +676,6 @@ Gtk.ApplicationWindow main_window {
               vexpand: true;
               styles ["sidebar-pane"]
 
-              /* Sidebar Header: Downloads + Quiet Clear */
               Gtk.Box {
                 orientation: horizontal;
                 spacing: 8;
@@ -731,13 +707,11 @@ Gtk.ApplicationWindow main_window {
                 }
               }
 
-              /* Minimal Underline Filter Tabs (All · Active · History) */
               Gtk.Box queue_filter_box {
                 orientation: horizontal;
                 spacing: 14;
                 margin-start: 20;
                 margin-end: 16;
-                styles ["quiet-filter-tabs"]
 
                 Gtk.ToggleButton filter_all_btn {
                   label: "All 0";
@@ -763,7 +737,6 @@ Gtk.ApplicationWindow main_window {
                 styles ["section-hairline"]
               }
 
-              /* Quiet Centered Empty State */
               Gtk.Label queue_empty_label {
                 label: "No downloads yet";
                 halign: center;
@@ -776,7 +749,6 @@ Gtk.ApplicationWindow main_window {
                 styles ["quiet-empty-label"]
               }
 
-              /* Independently Scrollable Airy Rows */
               Gtk.ScrolledWindow queue_list_scroll {
                 hscrollbar-policy: never;
                 vexpand: true;
@@ -817,7 +789,6 @@ Gtk.ApplicationWindow main_window {
       }
     };
 
-    /* Lightweight Transient Toast Pill */
     [overlay]
     Gtk.Revealer toast_revealer {
       halign: center;

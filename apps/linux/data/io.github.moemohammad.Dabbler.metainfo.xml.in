@@ -8,7 +8,7 @@
 
   <description>
     <p>
-      Dabbler is a calm, native GTK4 and Libadwaita desktop application for
+      Dabbler is a calm, native GTK4 desktop application for
       downloading YouTube videos (1080p, 720p, 480p MP4), YouTube MP3 audio (192 kbps),
       and Instagram Reels, Posts, and Carousels without requiring a Python installation.
     </p>
