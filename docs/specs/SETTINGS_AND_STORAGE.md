@@ -65,6 +65,8 @@
 
 Stored in SQLite (`rusqlite` with `bundled` feature so zero system SQLite version mismatch occurs across macOS/Windows/Linux), configured with `WAL` mode and `PRAGMA user_version` schema migrations.
 
+If SQLite reports the file as corrupt or not a database, it is renamed to `history.db.corrupt` (WAL files too) and a new empty one takes its place, so damaged history can't stop the app from starting. Any other open error is returned and leaves the file alone.
+
 ### 3.1 Schema (`user_version = 1`)
 ```sql
 CREATE TABLE IF NOT EXISTS download_history (
@@ -99,4 +101,4 @@ CREATE INDEX IF NOT EXISTS idx_history_finished_at
 
 - `default_output_dir` prefers existing `Downloads` directory and falls back cleanly to `home`.
 - `settings.json` round-trip persistence, atomic write recovery, corrupt-JSON fallback, and defaults for fields missing from an older `settings.json`.
-- `history.db` migration from empty DB, CRUD (insert, list newest-first with limit, delete item, clear all), and automatic 500-row cap pruning.
+- `history.db` migration from empty DB, CRUD (insert, list newest-first with limit, delete item, clear all), automatic 500-row cap pruning, and replacing a damaged database.

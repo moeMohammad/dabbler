@@ -24,6 +24,7 @@ and the release workflow publishes that section as the GitHub release notes.
 - Settings can be changed again while the download folder is unavailable, for example on an unplugged drive.
 - **Remove** on a finished download now removes it with one click. Its history entry used to take its place in the list.
 - Quitting with downloads still waiting in the queue no longer loses them. They appear in history as cancelled, so you can download them again.
+- A damaged download history file no longer stops Dabbler from starting. The file is renamed to `history.db.corrupt` and a new history begins.
 - Linux: **Retry** and **Use Firefox Cookies & Retry** in the main window no longer crash the app.
 - **Check for yt-dlp updates automatically** now works. The setting was on by default but did nothing; Dabbler now updates yt-dlp in the background at most once a day, never during a download.
 - Updating yt-dlp on a slow connection no longer fails after two minutes.
