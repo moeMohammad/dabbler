@@ -32,8 +32,8 @@ public sealed class SettingsViewModelTests : IDisposable
         var vm = CreateViewModel();
 
         Assert.Equal("Tools Issue", vm.SidecarHealthLabel);
-        Assert.Equal(@"C:\Data\bin\yt-dlp.exe", vm.YtDlpPathText);
-        Assert.Equal("Unavailable", vm.DenoPathText);
+        Assert.Equal(@"C:\Data\bin\yt-dlp.exe", vm.ToolRows[0].PathText);
+        Assert.Equal("Unavailable", vm.ToolRows[2].PathText);
     }
 
     [Fact]
@@ -172,13 +172,13 @@ public sealed class SettingsViewModelTests : IDisposable
         vm.SelectTheme(ThemePreference.Dark);
         Assert.True(vm.IsDarkThemeSelected);
 
-        Assert.True(vm.IsYtDlpAvailable);
-        Assert.True(vm.IsYtDlpUserUpdated);
-        Assert.Equal("2026.12.15", vm.YtDlpRawVersionText);
-        Assert.True(vm.IsFfmpegAvailable);
-        Assert.Equal("7.1", vm.FfmpegRawVersionText);
-        Assert.False(vm.IsDenoAvailable);
-        Assert.Equal("Missing", vm.DenoRawVersionText);
+        Assert.Equal(
+            [
+                new ToolRow("yt-dlp", true, "2026.12.15", @"C:\Data\bin\yt-dlp.exe", IsUserUpdated: true),
+                new ToolRow("FFmpeg / FFprobe", true, "7.1", @"C:\App\bin\ffmpeg.exe", IsUserUpdated: false),
+                new ToolRow("Deno (YouTube EJS)", false, "Missing", "Unavailable", IsUserUpdated: false),
+            ],
+            vm.ToolRows);
         Assert.False(vm.IsCheckingOrUpdatingSidecars);
 
         vm.ApplySidecarStatus(_client.SidecarStatus with { Health = SidecarHealth.Checking });

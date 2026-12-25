@@ -6,6 +6,16 @@ using UniversalDownloader.Core.Models;
 namespace UniversalDownloader.Core.ViewModels;
 
 /// <summary>
+/// One sidecar tool in the Settings Tools tab. Only yt-dlp updates itself, so only it sets IsUserUpdated.
+/// </summary>
+public sealed record ToolRow(
+    string Name,
+    bool IsAvailable,
+    string VersionText,
+    string PathText,
+    bool IsUserUpdated);
+
+/// <summary>
 /// ViewModel for the Settings dialog (General preferences + Sidecar Tools management).
 /// All persistence and sidecar probes delegate strictly to <see cref="IDownloaderClient"/>.
 /// </summary>
@@ -70,16 +80,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsUpdatingYtDlp))]
     [NotifyPropertyChangedFor(nameof(IsCheckingOrUpdatingSidecars))]
     [NotifyPropertyChangedFor(nameof(CanTriggerYtDlpUpdate))]
-    [NotifyPropertyChangedFor(nameof(IsYtDlpAvailable))]
-    [NotifyPropertyChangedFor(nameof(IsYtDlpUserUpdated))]
-    [NotifyPropertyChangedFor(nameof(YtDlpRawVersionText))]
-    [NotifyPropertyChangedFor(nameof(YtDlpPathText))]
-    [NotifyPropertyChangedFor(nameof(IsFfmpegAvailable))]
-    [NotifyPropertyChangedFor(nameof(FfmpegRawVersionText))]
-    [NotifyPropertyChangedFor(nameof(FfmpegPathText))]
-    [NotifyPropertyChangedFor(nameof(IsDenoAvailable))]
-    [NotifyPropertyChangedFor(nameof(DenoRawVersionText))]
-    [NotifyPropertyChangedFor(nameof(DenoPathText))]
+    [NotifyPropertyChangedFor(nameof(ToolRows))]
     private SidecarStatusDto _sidecarStatus;
 
     [ObservableProperty]
@@ -175,18 +176,15 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public bool HasFeedback => !string.IsNullOrWhiteSpace(FeedbackMessage);
 
-    public bool IsYtDlpAvailable => SidecarStatus.YtDlp.Available;
-    public bool IsYtDlpUserUpdated => SidecarStatus.YtDlp.Available && SidecarStatus.YtDlp.IsUserUpdated;
-    public string YtDlpRawVersionText => FormatToolRawVersion(SidecarStatus.YtDlp);
-    public string YtDlpPathText => FormatToolPath(SidecarStatus.YtDlp);
-
-    public bool IsFfmpegAvailable => SidecarStatus.Ffmpeg.Available;
-    public string FfmpegRawVersionText => FormatToolRawVersion(SidecarStatus.Ffmpeg);
-    public string FfmpegPathText => FormatToolPath(SidecarStatus.Ffmpeg);
-
-    public bool IsDenoAvailable => SidecarStatus.Deno.Available;
-    public string DenoRawVersionText => FormatToolRawVersion(SidecarStatus.Deno);
-    public string DenoPathText => FormatToolPath(SidecarStatus.Deno);
+    public IReadOnlyList<ToolRow> ToolRows =>
+    [
+        CreateToolRow("yt-dlp", SidecarStatus.YtDlp) with
+        {
+            IsUserUpdated = SidecarStatus.YtDlp.Available && SidecarStatus.YtDlp.IsUserUpdated,
+        },
+        CreateToolRow("FFmpeg / FFprobe", SidecarStatus.Ffmpeg),
+        CreateToolRow("Deno (YouTube EJS)", SidecarStatus.Deno),
+    ];
 
     public void LoadFromClient()
     {
@@ -291,18 +289,15 @@ public sealed partial class SettingsViewModel : ObservableObject
         IsFeedbackError = false;
     }
 
-    private static string FormatToolRawVersion(ToolVersionInfo tool)
-    {
-        if (!tool.Available)
-        {
-            return "Missing";
-        }
-
-        return string.IsNullOrWhiteSpace(tool.Version) ? "Installed" : tool.Version!;
-    }
-
-    private static string FormatToolPath(ToolVersionInfo tool) =>
-        string.IsNullOrWhiteSpace(tool.ResolvedPath) ? "Unavailable" : tool.ResolvedPath!;
+    private static ToolRow CreateToolRow(string name, ToolVersionInfo tool) =>
+        new(
+            Name: name,
+            IsAvailable: tool.Available,
+            VersionText: !tool.Available ? "Missing"
+                : string.IsNullOrWhiteSpace(tool.Version) ? "Installed"
+                : tool.Version,
+            PathText: string.IsNullOrWhiteSpace(tool.ResolvedPath) ? "Unavailable" : tool.ResolvedPath,
+            IsUserUpdated: false);
 
     private static SidecarStatusDto CreateCheckingStatus() =>
         new(
