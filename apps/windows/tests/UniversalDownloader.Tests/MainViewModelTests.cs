@@ -97,6 +97,20 @@ public sealed class MainViewModelTests : IDisposable
     }
 
     [Fact]
+    public void ClearingHistory_ShowsAnErrorWhenItFails()
+    {
+        using var vm = CreateInitializedViewModel();
+        _client.ClearHistoryException = new DownloaderException(DownloaderErrorKind.Internal, "History is locked.");
+
+        vm.ClearHistoryOnly();
+        Assert.Equal("History is locked.", vm.FormError);
+
+        vm.FormError = null;
+        vm.ClearFinished();
+        Assert.Equal("History is locked.", vm.FormError);
+    }
+
+    [Fact]
     public void UrlAutoDetect_DoesNotSwitchTabs_WhenDisabledInSettings()
     {
         _client.Settings = _client.Settings with { AutoDetectUrlTarget = false };

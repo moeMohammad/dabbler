@@ -41,6 +41,7 @@ internal sealed class FakeDownloaderClient : IDownloaderClient
     public Exception? EnqueueException { get; set; }
     public Exception? UpdateSettingsException { get; set; }
     public Exception? UpdateYtDlpException { get; set; }
+    public Exception? ClearHistoryException { get; set; }
 
     public string AppVersion { get; set; } = "0.1.0";
     public AppUpdateState UpdateState { get; set; } = new AppUpdateState.Idle();
@@ -158,6 +159,11 @@ internal sealed class FakeDownloaderClient : IDownloaderClient
     public void ClearHistory()
     {
         ClearHistoryCalls++;
+        if (ClearHistoryException is not null)
+        {
+            throw ClearHistoryException;
+        }
+
         History.Clear();
     }
 

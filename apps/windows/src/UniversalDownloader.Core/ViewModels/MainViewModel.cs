@@ -933,9 +933,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             _client.ClearHistory();
         }
-        catch (DownloaderException)
+        catch (DownloaderException ex)
         {
-            // Keep UI responsive even if history store is unavailable.
+            FormError = ex.Message;
         }
 
         ReloadHistory();
