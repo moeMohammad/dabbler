@@ -72,6 +72,17 @@ public sealed class MainViewModelTests : IDisposable
     }
 
     [Fact]
+    public void CommitOutputDir_RestoresTheSavedFolder_WhenLeftBlank()
+    {
+        using var vm = CreateInitializedViewModel();
+        vm.OutputDir = " ";
+
+        vm.CommitOutputDir(vm.OutputDir);
+
+        Assert.Equal(_client.Settings.OutputDir, vm.OutputDir);
+    }
+
+    [Fact]
     public void UrlAutoDetect_DoesNotSwitchTabs_WhenDisabledInSettings()
     {
         _client.Settings = _client.Settings with { AutoDetectUrlTarget = false };

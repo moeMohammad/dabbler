@@ -681,6 +681,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         var targetDir = path.Trim();
         if (string.IsNullOrWhiteSpace(targetDir))
         {
+            OutputDir = _settings.OutputDir;
+            FormError = null;
             return;
         }
 
