@@ -360,6 +360,7 @@ fn verify_live_window_controller_interactions() {
     assert_eq!(appearance.state().is_dark, before_dark);
 
     verify_playlist_progress_widgets(controller.window(), &store);
+    verify_retry_from_transfer_area(controller.window(), &store);
 
     // Open Preferences on both pages to verify widget wiring and DE chrome.
     present_preferences_dialog(
@@ -422,6 +423,23 @@ fn playlist_job(id: &str, created_at_ms: i64) -> JobSnapshot {
         logs: Vec::new(),
         created_at_ms,
     }
+}
+
+/// Retrying updates the store, which notifies the transfer area while its button is still handling
+/// the click. That used to abort the app.
+fn verify_retry_from_transfer_area(window: &gtk::ApplicationWindow, store: &DownloaderStore) {
+    let mut job = playlist_job("smoke-failed", 300);
+    job.state = JobState::Failed;
+    // Rejected before anything is downloaded, so the test stays offline.
+    job.url = "not a url".to_string();
+    store.handle_event(DownloaderEvent::QueueChanged { jobs: vec![job] });
+
+    let root = window.upcast_ref::<gtk::Widget>();
+    let retry: gtk::Button = find(root, "status_firefox_retry_btn").unwrap();
+    retry.emit_clicked();
+    assert!(store.snapshot().form_error.is_some());
+
+    store.handle_event(DownloaderEvent::QueueChanged { jobs: Vec::new() });
 }
 
 /// Playlist snapshots reach the transfer area and the Downloads row without replacing widgets.

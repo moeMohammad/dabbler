@@ -101,14 +101,20 @@ impl StatusCardController {
             Rc::new(RefCell::new((None, None)));
         let last_announced: Rc<RefCell<Option<(String, JobState)>>> = Rc::new(RefCell::new(None));
 
-        // Cancel action.
         {
             let store = Rc::clone(&store);
-            let active_job_id = Rc::clone(&active_job_id);
-            widgets.cancel_btn.connect_clicked(move |_| {
-                if let Some(id) = active_job_id.borrow().clone() {
-                    store.cancel_job(&id);
-                }
+            connect_job_action(&widgets.cancel_btn, &active_job_id, move |id| {
+                store.cancel_job(id);
+            });
+        }
+        for retry_btn in [&widgets.header_retry_btn, &widgets.retry_btn] {
+            let store = Rc::clone(&store);
+            connect_job_action(retry_btn, &retry_job_id, move |id| store.retry_job(id));
+        }
+        {
+            let store = Rc::clone(&store);
+            connect_job_action(&widgets.firefox_retry_btn, &retry_job_id, move |id| {
+                store.switch_to_firefox_cookies_and_retry(id);
             });
         }
 
@@ -124,39 +130,6 @@ impl StatusCardController {
                     file.as_deref().map(Path::new),
                     Path::new(&dir_str),
                 );
-            });
-        }
-
-        // Header Retry action.
-        {
-            let store = Rc::clone(&store);
-            let retry_job_id = Rc::clone(&retry_job_id);
-            widgets.header_retry_btn.connect_clicked(move |_| {
-                if let Some(id) = retry_job_id.borrow().clone() {
-                    store.retry_job(&id);
-                }
-            });
-        }
-
-        // Error notice Retry action.
-        {
-            let store = Rc::clone(&store);
-            let retry_job_id = Rc::clone(&retry_job_id);
-            widgets.retry_btn.connect_clicked(move |_| {
-                if let Some(id) = retry_job_id.borrow().clone() {
-                    store.retry_job(&id);
-                }
-            });
-        }
-
-        // 1-click "Use Firefox Cookies & Retry" recovery action.
-        {
-            let store = Rc::clone(&store);
-            let retry_job_id = Rc::clone(&retry_job_id);
-            widgets.firefox_retry_btn.connect_clicked(move |_| {
-                if let Some(id) = retry_job_id.borrow().clone() {
-                    store.switch_to_firefox_cookies_and_retry(&id);
-                }
             });
         }
 
@@ -177,6 +150,23 @@ impl StatusCardController {
 
         Rc::new(Self)
     }
+}
+
+/// Run `action` on the job in `job_id` when `button` is clicked.
+fn connect_job_action(
+    button: &Button,
+    job_id: &Rc<RefCell<Option<String>>>,
+    action: impl Fn(&str) + 'static,
+) {
+    let job_id = Rc::clone(job_id);
+    button.connect_clicked(move |_| {
+        // End the borrow before acting: the store notifies this card synchronously, and
+        // that writes to `job_id`.
+        let id = job_id.borrow().clone();
+        if let Some(id) = id {
+            action(&id);
+        }
+    });
 }
 
 fn apply_status_card_view(

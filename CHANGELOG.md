@@ -16,6 +16,7 @@ and the release workflow publishes that section as the GitHub release notes.
 - Settings from “Snatch” and the original “Universal Downloader” prototype are no longer imported on first launch.
 
 ### Fixed
+- Linux: **Retry** and **Use Firefox Cookies & Retry** in the main window no longer crash the app.
 - **Check for yt-dlp updates automatically** now works. The setting was on by default but did nothing; Dabbler now updates yt-dlp in the background at most once a day, never during a download.
 - Updating yt-dlp on a slow connection no longer fails after two minutes.
 
