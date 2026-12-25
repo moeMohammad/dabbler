@@ -289,6 +289,7 @@ fn verify_live_window_controller_interactions() {
         dialog.titlebar().is_some(),
         appearance.desktop_env().use_csd()
     );
+    verify_preferences_accessibility(dialog.upcast_ref());
     verify_failed_preference_save(&dialog, &store, &cfg_dir);
 
     // Drain any pending main-context callbacks briefly, then shut down cleanly.
@@ -377,6 +378,30 @@ fn verify_clear_on_history_tab(
     });
     assert!(!clear.get_visible());
     store.set_queue_filter(QueueFilter::All);
+}
+
+/// Every switch and spin button is named after its visible title, and Tab does not stop on the rows
+/// around them. Dropdowns cannot be checked here: GTK labels them itself, with only their value.
+fn verify_preferences_accessibility(root: &gtk::Widget) {
+    let mut controls = 0;
+    let mut pending = vec![root.clone()];
+    while let Some(widget) = pending.pop() {
+        if widget.is::<gtk::Switch>() || widget.is::<gtk::SpinButton>() {
+            controls += 1;
+            assert!(
+                gtk::test_accessible_has_relation(&widget, gtk::AccessibleRelation::LabelledBy),
+                "{:?} has no accessible name",
+                widget.buildable_id()
+            );
+        }
+        assert!(!widget.has_css_class("prefs-row") || !widget.is_focusable());
+        let mut child = widget.first_child();
+        while let Some(next) = child {
+            child = next.next_sibling();
+            pending.push(next);
+        }
+    }
+    assert_eq!(controls, 6);
 }
 
 /// A preference that could not be saved goes back to the saved value and says why, in Preferences.

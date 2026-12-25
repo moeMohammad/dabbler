@@ -22,6 +22,7 @@ use crate::state::model::{
     youtube_mode_to_index, UiModel, RESOURCE_PREFIX,
 };
 use crate::state::store::DownloaderStore;
+use crate::ui::label_drop_down;
 
 struct PrefWidgets {
     dialog: Window,
@@ -280,6 +281,14 @@ pub fn present_preferences_dialog(
             .object("pref_deno_version_label")
             .expect("preferences_dialog.ui missing `pref_deno_version_label`"),
     };
+
+    label_drop_down(&builder, &widgets.theme_row, "pref_theme_title");
+    label_drop_down(&builder, &widgets.yt_mode_row, "pref_yt_mode_title");
+    label_drop_down(
+        &builder,
+        &widgets.yt_resolution_row,
+        "pref_yt_resolution_title",
+    );
 
     widgets.dialog.set_transient_for(Some(window));
 
