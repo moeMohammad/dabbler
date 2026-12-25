@@ -219,7 +219,8 @@ window.theme-light .tool-status-issue .tool-status-dot {
   background-color: @qw_danger_light;
 }
 
-window.theme-dark button.tool-status-issue {
+window.theme-dark button.tool-status-issue,
+window.theme-dark button.tool-status-issue:hover {
   color: @qw_danger_dark;
   background-color: rgba(248, 113, 113, 0.10);
 }
