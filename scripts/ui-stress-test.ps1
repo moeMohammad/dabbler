@@ -41,10 +41,14 @@ if (-not (Test-Path $exePath)) {
     throw "Could not locate built Dabbler.exe at expected path: $exePath"
 }
 
-if (Test-Path $OutputDir) {
-    Remove-Item -Path $OutputDir -Recurse -Force
-}
 New-Item -ItemType Directory -Path $OutputDir -Force | Out-Null
+# Remove only the reports of an earlier run: the folder may hold other files. Screenshots are overwritten.
+foreach ($name in "report.json", "report.md", "crash.txt") {
+    $oldReport = Join-Path $OutputDir $name
+    if (Test-Path -LiteralPath $oldReport) {
+        Remove-Item -LiteralPath $oldReport -Force
+    }
+}
 
 Write-Host "==> Launching live UI stress test suite..." -ForegroundColor Cyan
 Write-Host "    Binary : $exePath"
