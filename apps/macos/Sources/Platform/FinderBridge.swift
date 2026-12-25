@@ -4,8 +4,7 @@ import Foundation
 @MainActor
 enum FinderBridge {
     /// Reveals the saved media files in Finder, falling back to opening `fallbackDirectory`
-    /// if none of the committed file paths still exist on disk.
-    @discardableResult
+    /// if none of the committed file paths still exist on disk. Returns `false` if there was nothing to show.
     static func reveal(paths: [String], fallbackDirectory: String) -> Bool {
         let existingURLs = paths
             .map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath) }

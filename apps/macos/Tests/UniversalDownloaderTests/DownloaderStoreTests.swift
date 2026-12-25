@@ -205,6 +205,7 @@ final class MockDownloaderClient: DownloaderCore.DownloaderClientProtocol, @unch
 final class SpyPlatformBridge: PlatformBridge {
     var clipboardText: String?
     var pickedCookieFile: String?
+    var canReveal = true
 
     var lastDockUpdate: (percent: Double?, isActive: Bool)?
     var dockCompletionBounceCount = 0
@@ -220,7 +221,7 @@ final class SpyPlatformBridge: PlatformBridge {
 
     func pickOutputDirectory(initialPath: String?) -> String? { nil }
     func pickCookieFile(initialPath: String?) -> String? { pickedCookieFile }
-    func revealInFinder(paths: [String], fallbackDirectory: String) {}
+    func revealInFinder(paths: [String], fallbackDirectory: String) -> Bool { canReveal }
     func openFullDiskAccessSettings() {}
     func updateDockProgress(percent: Double?, isActive: Bool) { lastDockUpdate = (percent, isActive) }
     func notifyDockCompletion() { dockCompletionBounceCount += 1 }
@@ -852,6 +853,21 @@ final class DownloaderStoreTests: XCTestCase {
         store.urlInput = "https://youtube.com/watch?v=dQw4w9WgXcQ"
         store.submitDownload()
         XCTAssertNotEqual(store.statusCardJob?.id, "failed")
+    }
+
+    func testRevealInFinderSaysWhenFileAndFolderAreGone() {
+        let spy = SpyPlatformBridge()
+        let store = DownloaderStore(client: MockDownloaderClient(), platform: spy)
+
+        store.revealInFinder(paths: ["/x/a.mp4"], fallbackDirectory: "/x")
+        XCTAssertNil(store.toastMessage)
+
+        spy.canReveal = false
+        store.revealInFinder(paths: ["/x/a.mp4"], fallbackDirectory: "/x")
+        XCTAssertEqual(store.toastMessage, "The file and its folder are no longer available")
+
+        let gone = NSTemporaryDirectory() + UUID().uuidString
+        XCTAssertFalse(FinderBridge.reveal(paths: [gone + "/a.mp4"], fallbackDirectory: gone))
     }
 
     func testMenuAndToolbarFailuresShowAToastInTheMainWindow() {

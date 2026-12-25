@@ -8,7 +8,8 @@ import Observation
 protocol PlatformBridge: AnyObject {
     func pickOutputDirectory(initialPath: String?) -> String?
     func pickCookieFile(initialPath: String?) -> String?
-    func revealInFinder(paths: [String], fallbackDirectory: String)
+    /// Returns `false` when neither the files nor the folder could be shown.
+    func revealInFinder(paths: [String], fallbackDirectory: String) -> Bool
     func openFullDiskAccessSettings()
     func updateDockProgress(percent: Double?, isActive: Bool)
     func notifyDockCompletion()
@@ -38,7 +39,7 @@ final class LivePlatformBridge: PlatformBridge {
         FolderPicker.pickCookieFile(initialPath: initialPath)
     }
 
-    func revealInFinder(paths: [String], fallbackDirectory: String) {
+    func revealInFinder(paths: [String], fallbackDirectory: String) -> Bool {
         FinderBridge.reveal(paths: paths, fallbackDirectory: fallbackDirectory)
     }
 
@@ -949,7 +950,9 @@ final class DownloaderStore {
     }
 
     func revealInFinder(paths: [String], fallbackDirectory: String) {
-        platform.revealInFinder(paths: paths, fallbackDirectory: fallbackDirectory)
+        if !platform.revealInFinder(paths: paths, fallbackDirectory: fallbackDirectory) {
+            showToast("The file and its folder are no longer available")
+        }
     }
 
     func openFullDiskAccessSettings() {
@@ -1104,7 +1107,7 @@ final class DownloaderStore {
 final class NoOpPlatformBridge: PlatformBridge {
     func pickOutputDirectory(initialPath: String?) -> String? { nil }
     func pickCookieFile(initialPath: String?) -> String? { nil }
-    func revealInFinder(paths: [String], fallbackDirectory: String) {}
+    func revealInFinder(paths: [String], fallbackDirectory: String) -> Bool { true }
     func openFullDiskAccessSettings() {}
     func updateDockProgress(percent: Double?, isActive: Bool) {}
     func notifyDockCompletion() {}
