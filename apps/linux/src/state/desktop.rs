@@ -257,6 +257,16 @@ impl RgbColor {
         }
     }
 
+    /// The nearest color with 8-bit channels, which is what CSS hex notation can express.
+    fn to_8bit(self) -> Self {
+        let round = |c: f64| (c * 255.0).round() / 255.0;
+        Self {
+            r: round(self.r),
+            g: round(self.g),
+            b: round(self.b),
+        }
+    }
+
     pub fn to_hex(self) -> String {
         let r = (self.r * 255.0).round() as u8;
         let g = (self.g * 255.0).round() as u8;
@@ -364,11 +374,12 @@ pub fn accent_pair_for_portal(accent: RgbColor) -> (RgbColor, RgbColor) {
 }
 
 /// `accent` when it reaches 4.5:1 on `bg`, otherwise the closest lightness towards
-/// `readable_l` (a lightness that surely does) that reaches it.
+/// `readable_l` (a lightness that surely does) that reaches it. Contrast is checked after
+/// rounding to 8 bits, because rounding can lower it.
 fn readable_on(accent: RgbColor, bg: RgbColor, readable_l: f64) -> RgbColor {
-    let readable = |color: RgbColor| color.contrast_ratio(bg) >= 4.5;
+    let readable = |color: RgbColor| color.to_8bit().contrast_ratio(bg) >= 4.5;
     if readable(accent) {
-        return accent;
+        return accent.to_8bit();
     }
     let (h, s, mut unreadable_l) = accent.to_hsl();
     let mut readable_l = readable_l;
@@ -380,7 +391,7 @@ fn readable_on(accent: RgbColor, bg: RgbColor, readable_l: f64) -> RgbColor {
             unreadable_l = mid;
         }
     }
-    RgbColor::from_hsl(h, s, readable_l)
+    RgbColor::from_hsl(h, s, readable_l).to_8bit()
 }
 
 /// Generate a minimal GTK 4.14-compatible CSS snippet overriding `@qw_accent_light` and
@@ -566,12 +577,12 @@ mod tests {
             b: 0x18 as f64 / 255.0,
         };
         assert!(
-            light.contrast_ratio(white) >= 4.45,
+            light.contrast_ratio(white) >= 4.5,
             "light accent contrast too low: {}",
             light.contrast_ratio(white)
         );
         assert!(
-            dark.contrast_ratio(dark_canvas) >= 4.45,
+            dark.contrast_ratio(dark_canvas) >= 4.5,
             "dark accent contrast too low: {}",
             dark.contrast_ratio(dark_canvas)
         );
@@ -581,14 +592,14 @@ mod tests {
         // Extreme bright yellow accent must still pass AA on white.
         let yellow = RgbColor::from_portal(1.0, 0.95, 0.1).unwrap();
         let (yellow_light, yellow_dark) = accent_pair_for_portal(yellow);
-        assert!(yellow_light.contrast_ratio(white) >= 4.45);
-        assert!(yellow_dark.contrast_ratio(dark_canvas) >= 4.45);
+        assert!(yellow_light.contrast_ratio(white) >= 4.5);
+        assert!(yellow_dark.contrast_ratio(dark_canvas) >= 4.5);
 
         // Extreme dark navy accent must still pass AA on dark canvas.
         let navy = RgbColor::from_portal(0.05, 0.08, 0.25).unwrap();
         let (navy_light, navy_dark) = accent_pair_for_portal(navy);
-        assert!(navy_light.contrast_ratio(white) >= 4.45);
-        assert!(navy_dark.contrast_ratio(dark_canvas) >= 4.45);
+        assert!(navy_light.contrast_ratio(white) >= 4.5);
+        assert!(navy_dark.contrast_ratio(dark_canvas) >= 4.5);
 
         // Out-of-range or NaN portal tuples are rejected safely.
         assert!(RgbColor::from_portal(-0.1, 0.5, 0.5).is_none());
