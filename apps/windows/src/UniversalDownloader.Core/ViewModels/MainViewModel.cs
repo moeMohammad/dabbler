@@ -88,7 +88,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(HasAdvancedCookieOverride))]
     [NotifyPropertyChangedFor(nameof(AdvancedCookieBadgeText))]
     [NotifyPropertyChangedFor(nameof(AdvancedCookiesSummaryText))]
-    [NotifyPropertyChangedFor(nameof(ShowSwitchToFirefoxAction))]
     private bool _useFirefoxCookies;
 
     [ObservableProperty]
@@ -402,9 +401,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public string ErrorCalloutHint =>
         DisplayedJob?.ErrorHint ?? string.Empty;
 
+    // Independent of the form's Firefox checkbox: plain Retry repeats the job's original cookie-less
+    // request, so this has to stay available after the user ticks the box as the hint says.
     public bool ShowSwitchToFirefoxAction =>
         ShowErrorCallout &&
-        !UseFirefoxCookies &&
         DisplayedJob?.ErrorHint is { } hint &&
         hint.Contains("Firefox", StringComparison.OrdinalIgnoreCase);
 

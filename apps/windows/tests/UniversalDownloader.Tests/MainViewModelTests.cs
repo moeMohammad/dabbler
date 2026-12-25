@@ -446,6 +446,8 @@ public sealed class MainViewModelTests : IDisposable
         Assert.Equal("Could not copy Chrome cookie database", vm.ErrorCalloutTitle);
         Assert.Contains("Firefox", vm.ErrorCalloutHint);
         Assert.True(vm.ShowSwitchToFirefoxAction);
+        vm.UseFirefoxCookies = true;
+        Assert.True(vm.ShowSwitchToFirefoxAction);
         Assert.Equal(TaskbarProgressState.Error, _taskbar.LastState);
         Assert.Single(_notifications.Failed);
 
