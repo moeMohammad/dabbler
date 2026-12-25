@@ -139,6 +139,7 @@ The format ID list and title use JSON escaping so embedded tabs or newlines cann
 3. **stderr Routing**:
    - Warnings (`WARNING: ...`) are logged as `yt-dlp warning: <msg>`.
    - Errors (`ERROR: ...`) are logged as `yt-dlp error: <msg>` and captured as the primary failure reason if the process exits non-zero.
+4. **Empty runs**: exit status 0 without a single committed file (an empty playlist, a channel tab without videos) is `Failed` with `No downloadable media was found at this link.`, not `Completed`.
 
 ---
 

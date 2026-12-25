@@ -400,6 +400,17 @@ impl DownloadEngine {
             };
         }
 
+        // Set by the first saved file. yt-dlp also exits 0 for an empty playlist or search page.
+        if primary_title.is_none() {
+            let error = "No downloadable media was found at this link.".to_string();
+            callbacks.on_log(format!("Download failed: {error}"));
+            return DownloadOutcome::Failed {
+                error,
+                hint: None,
+                primary_title,
+            };
+        }
+
         callbacks.on_log("Download completed successfully.".to_string());
         DownloadOutcome::Completed { primary_title }
     }

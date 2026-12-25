@@ -778,6 +778,39 @@ fn main() {{
 }
 
 #[test]
+fn run_that_saves_nothing_is_reported_as_failed() {
+    let temp = TempDir::new().unwrap();
+    let bin = temp.path().join("bin");
+    #[cfg(unix)]
+    install_mock_sidecars(&bin, "#!/bin/sh\necho 2026.12.10\n");
+    #[cfg(windows)]
+    install_mock_windows_sidecars(&bin, r#"fn main() { println!("2026.12.10"); }"#);
+
+    let service =
+        DownloaderService::new_with_paths(AppPaths::from_test_root(temp.path()), Some(bin), None)
+            .unwrap();
+    wait_for_sidecars_ready(&service);
+    let job = service
+        .enqueue_download(DownloadRequest {
+            target: DownloadTarget::YouTube,
+            url: "https://www.youtube.com/playlist?list=empty".into(),
+            output_dir: None,
+            youtube_mode: YouTubeMode::Video,
+            resolution: VideoResolution::P1080,
+            cookies: CookieConfig::None,
+        })
+        .unwrap();
+
+    let done = wait_for_job_terminal(&service, &job.id);
+    assert_eq!(done.state, JobState::Failed);
+    assert_eq!(
+        done.error.as_deref(),
+        Some("No downloadable media was found at this link.")
+    );
+    service.shutdown();
+}
+
+#[test]
 fn shutdown_cancels_active_download_and_cleans_staging_within_budget() {
     let temp = TempDir::new().unwrap();
     let paths = AppPaths::from_test_root(temp.path());
