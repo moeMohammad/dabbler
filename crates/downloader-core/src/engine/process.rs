@@ -98,7 +98,6 @@ impl ManagedProcess {
                 }
             }
             let _ = self.child.kill().await;
-            let _ = self.child.wait().await;
         }
 
         #[cfg(windows)]
@@ -107,7 +106,6 @@ impl ManagedProcess {
                 job.terminate();
             }
             let _ = self.child.kill().await;
-            let _ = self.child.wait().await;
         }
     }
 }

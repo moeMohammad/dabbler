@@ -66,20 +66,16 @@ enum StreamLine {
 
 pub struct DownloadEngine {
     sidecars: Arc<SidecarManager>,
-    commit_locks: Arc<OutputDirCommitLocks>,
+    commit_locks: OutputDirCommitLocks,
     fallback_staging_root: PathBuf,
     home_dir: PathBuf,
 }
 
 impl DownloadEngine {
-    pub fn new(
-        sidecars: Arc<SidecarManager>,
-        commit_locks: Arc<OutputDirCommitLocks>,
-        paths: &AppPaths,
-    ) -> Self {
+    pub fn new(sidecars: Arc<SidecarManager>, paths: &AppPaths) -> Self {
         Self {
             sidecars,
-            commit_locks,
+            commit_locks: OutputDirCommitLocks::default(),
             fallback_staging_root: paths.fallback_staging_root(),
             home_dir: paths.home_dir.clone(),
         }
@@ -101,11 +97,6 @@ impl DownloadEngine {
             };
         }
 
-        callbacks.on_state_change(
-            JobState::Preparing,
-            format!("Preparing {} download...", ctx.request.target.as_str()),
-        );
-
         let macos_firefox = cfg!(target_os = "macos")
             && ctx.cookie_source.as_ref().and_then(CookieSource::browser)
                 == Some(BrowserKind::Firefox);
@@ -121,7 +112,7 @@ impl DownloadEngine {
             }
         }
 
-        let tools = match self.sidecars.resolve_for_download(ctx.request.target) {
+        let tools = match self.sidecars.resolve_for_download() {
             Ok(t) => t,
             Err(err) => {
                 let msg = err.to_string();
@@ -292,9 +283,6 @@ impl DownloadEngine {
                                             let msg = update.format_downloading_message();
                                             callbacks.on_progress(update, msg);
                                         }
-                                    } else if !update.status.is_empty() {
-                                        let msg = format!("Status: {}", update.status);
-                                        callbacks.on_log(msg);
                                     }
                                 }
                                 ParsedStdoutLine::PostProcess { .. } => {
@@ -379,18 +367,9 @@ impl DownloadEngine {
             }
         }
 
-        if let Some(handle) = stdout_task {
-            if cancelled {
+        if cancelled {
+            for handle in [stdout_task, stderr_task].into_iter().flatten() {
                 handle.abort();
-            } else {
-                let _ = handle.await;
-            }
-        }
-        if let Some(handle) = stderr_task {
-            if cancelled {
-                handle.abort();
-            } else {
-                let _ = handle.await;
             }
         }
 

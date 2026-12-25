@@ -15,8 +15,7 @@ use crate::cookies::specs::TargetOs;
 use crate::cookies::{current_env_map, resolve_cookie_config, supported_browsers};
 use crate::engine::args::{detect_target as engine_detect_target, validate_url};
 use crate::engine::staging::{
-    sweep_orphaned_staging_dirs, OutputDirCommitLocks, ORPHAN_STAGING_MAX_AGE,
-    STAGING_PARENT_DIR_NAME,
+    sweep_orphaned_staging_dirs, ORPHAN_STAGING_MAX_AGE, STAGING_PARENT_DIR_NAME,
 };
 use crate::engine::DownloadEngine;
 use crate::error::CoreError;
@@ -43,7 +42,7 @@ pub struct DownloaderService {
     history: Arc<HistoryStore>,
     sidecars: Arc<SidecarManager>,
     queue: Arc<QueueManager>,
-    event_tx: Mutex<Option<mpsc::UnboundedSender<DownloaderEvent>>>,
+    event_tx: mpsc::UnboundedSender<DownloaderEvent>,
     runtime: Mutex<Option<Runtime>>,
     rt_handle: Handle,
     is_shutdown: AtomicBool,
@@ -100,12 +99,7 @@ impl DownloaderService {
             }
         });
 
-        let commit_locks = Arc::new(OutputDirCommitLocks::default());
-        let engine = Arc::new(DownloadEngine::new(
-            Arc::clone(&sidecars),
-            commit_locks,
-            &paths,
-        ));
+        let engine = Arc::new(DownloadEngine::new(Arc::clone(&sidecars), &paths));
 
         let queue = QueueManager::new(
             settings.max_concurrent_downloads,
@@ -122,7 +116,7 @@ impl DownloaderService {
             history,
             sidecars,
             queue,
-            event_tx: Mutex::new(Some(event_tx)),
+            event_tx,
             runtime: Mutex::new(Some(runtime)),
             rt_handle,
             is_shutdown: AtomicBool::new(false),
@@ -245,7 +239,6 @@ impl DownloaderService {
             request.output_dir.as_deref(),
             &current_settings,
             &self.paths.home_dir,
-            &self.paths.default_output_dir,
             true,
         )?;
 
@@ -298,7 +291,6 @@ impl DownloaderService {
             request.output_dir.as_deref(),
             &settings,
             &self.paths.home_dir,
-            &self.paths.default_output_dir,
             true,
         )?;
 
@@ -341,12 +333,10 @@ impl DownloaderService {
             return;
         }
         let sidecars = Arc::clone(&self.sidecars);
-        let tx = self.clone_event_tx();
+        let tx = self.event_tx.clone();
         self.rt_handle.spawn(async move {
             let status = sidecars.probe_all().await;
-            if let Some(sender) = tx {
-                let _ = sender.send(DownloaderEvent::SidecarStatusChanged { status });
-            }
+            let _ = tx.send(DownloaderEvent::SidecarStatusChanged { status });
         });
     }
 
@@ -382,7 +372,7 @@ impl DownloaderService {
 
         let sidecars = Arc::clone(&self.sidecars);
         let queue = Arc::clone(&self.queue);
-        let tx = self.clone_event_tx();
+        let tx = self.event_tx.clone();
         let flag = Arc::clone(&self.update_in_progress);
 
         self.rt_handle.spawn(async move {
@@ -390,9 +380,7 @@ impl DownloaderService {
             let result = run_yt_dlp_update(&sidecars, &queue, current_version.as_deref()).await;
             let status = refresh_after_yt_dlp_update(&sidecars, &result).await;
             flag.store(false, Ordering::Release);
-            if let Some(sender) = tx {
-                let _ = sender.send(DownloaderEvent::SidecarStatusChanged { status });
-            }
+            let _ = tx.send(DownloaderEvent::SidecarStatusChanged { status });
         });
 
         Ok(())
@@ -432,7 +420,7 @@ impl DownloaderService {
 
         let sidecars = Arc::clone(&self.sidecars);
         let queue = Arc::clone(&self.queue);
-        let tx = self.clone_event_tx();
+        let tx = self.event_tx.clone();
         let flag = Arc::clone(&self.update_in_progress);
         Some(async move {
             // The startup probe may still be running.
@@ -443,15 +431,11 @@ impl DownloaderService {
             // Without a version to compare, the update would download the same release every day.
             if let Some(current) = current_version {
                 let result = run_yt_dlp_update(&sidecars, &queue, Some(&current)).await;
-                match &result {
-                    Ok(UpdateOutcome::Updated { .. }) => {
-                        let status = refresh_after_yt_dlp_update(&sidecars, &result).await;
-                        if let Some(sender) = tx {
-                            let _ = sender.send(DownloaderEvent::SidecarStatusChanged { status });
-                        }
-                    }
-                    Ok(UpdateOutcome::AlreadyUpToDate { .. }) => {}
-                    Err(err) => tracing::warn!("Automatic yt-dlp update failed: {err}"),
+                // A failure stays silent: the installed yt-dlp still works, and the button in
+                // Settings reports errors.
+                if matches!(result, Ok(UpdateOutcome::Updated { .. })) {
+                    let status = refresh_after_yt_dlp_update(&sidecars, &result).await;
+                    let _ = tx.send(DownloaderEvent::SidecarStatusChanged { status });
                 }
             }
             flag.store(false, Ordering::Release);
@@ -490,13 +474,8 @@ impl DownloaderService {
                 let settings = service.get_settings();
                 if settings.auto_check_app_updates {
                     let updater = Arc::clone(&service.app_updater);
-                    let tx = service.clone_event_tx();
+                    let emit = service.update_emitter();
                     drop(service);
-                    let emit = move |state: AppUpdateState| {
-                        if let Some(sender) = &tx {
-                            let _ = sender.send(DownloaderEvent::AppUpdateStateChanged { state });
-                        }
-                    };
                     updater
                         .check(false, settings.skipped_app_version.as_deref(), &emit)
                         .await;
@@ -573,11 +552,9 @@ impl DownloaderService {
     }
 
     fn update_emitter(&self) -> impl Fn(AppUpdateState) + Send + Sync + 'static {
-        let tx = self.clone_event_tx();
+        let tx = self.event_tx.clone();
         move |state: AppUpdateState| {
-            if let Some(sender) = &tx {
-                let _ = sender.send(DownloaderEvent::AppUpdateStateChanged { state });
-            }
+            let _ = tx.send(DownloaderEvent::AppUpdateStateChanged { state });
         }
     }
 
@@ -597,13 +574,7 @@ impl DownloaderService {
                 .block_on(queue.wait_until_idle(SHUTDOWN_DRAIN_TIMEOUT));
         }
 
-        // Flush SQLite WAL cleanly.
         self.history.flush_wal();
-
-        // Close event channel so the event dispatcher task can drain and exit.
-        if let Ok(mut tx_guard) = self.event_tx.lock() {
-            let _ = tx_guard.take();
-        }
 
         // Shut down runtime within bounded timeout (never call shutdown_timeout from inside runtime).
         if Handle::try_current().is_err() {
@@ -615,14 +586,8 @@ impl DownloaderService {
         }
     }
 
-    fn clone_event_tx(&self) -> Option<mpsc::UnboundedSender<DownloaderEvent>> {
-        self.event_tx.lock().ok().and_then(|g| g.clone())
-    }
-
     fn emit(&self, event: DownloaderEvent) {
-        if let Some(tx) = self.clone_event_tx() {
-            let _ = tx.send(event);
-        }
+        let _ = self.event_tx.send(event);
     }
 }
 

@@ -19,7 +19,7 @@ Carrying forward the cross-platform design refined in the legacy Python prototyp
    - **Why Firefox is the primary recommendation**: Unlike Chromium browsers on Windows (App-Bound Encryption / DPAPI locks) and macOS (Keychain prompts) or Safari (Full Disk Access restriction), Firefox stores its SQLite cookie database unencrypted in predictable user profile directories across macOS, Windows, and Linux — making it by far the most reliable zero-friction path for end users.
 2. **Advanced Cookie Options (Collapsible Disclosure / Advanced Sheet)**:
    - Users can choose **another installed browser** (from OS-supported browsers detected by `downloader-core`) **OR** pick a **Netscape `cookies.txt` file** via native file picker.
-   - **Mutual Exclusivity Rule**: Enabling the quick `Firefox cookies` checkbox, selecting an alternate browser, and supplying a `cookies.txt` file are strictly mutually exclusive. `downloader-core` enforces this invariant and returns `CoreError::InvalidOptions` if violated.
+   - **Mutual Exclusivity Rule**: Enabling the quick `Firefox cookies` checkbox, selecting an alternate browser, and supplying a `cookies.txt` file are strictly mutually exclusive. The `CookieConfig` enum carries exactly one source, so a request cannot combine them.
 3. **Zero Cookie Exfiltration**:
    - `downloader-core` **never** reads, parses, copies, logs, or persists the contents of any browser cookie database or `cookies.txt` file. It only inspects filesystem metadata (existence & `mtime`) to resolve profile paths and passes the selected source reference to `yt-dlp`.
 
@@ -134,4 +134,4 @@ Unit tests in `crates/downloader-core/src/cookies/` must mirror and expand the l
 - macOS Firefox worker checks cover missing and empty folders, access-denied guidance, a database disappearing during download and an explicit cookie-free retry.
 - Windows Opera resolves under `%APPDATA%` (roaming), whereas Chrome/Brave/Edge/Vivaldi resolve under `%LOCALAPPDATA%`.
 - `safari` appears in `supported_browsers("macos")` and NEVER in Linux or Windows.
-- Mutual-exclusivity validation rejects `browser + cookie_file` and rejects nonexistent `cookie_file`.
+- Cookie file validation rejects a nonexistent `cookie_file`.

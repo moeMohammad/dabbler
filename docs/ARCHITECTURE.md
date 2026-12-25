@@ -245,15 +245,13 @@ stateDiagram-v2
 | Error Code | Trigger | User Experience |
 |---|---|---|
 | `InvalidUrl` | Empty URL or URL does not match selected target host rules | Inline form validation message (never enters queue) |
-| `InvalidOptions` | Mutually exclusive cookie sources, invalid resolution, missing `cookie_file` | Inline form validation message |
+| `InvalidOptions` | Unsupported browser, invalid resolution, missing `cookie_file` | Inline form validation message |
 | `OutputDirectoryUnavailable` | Output folder cannot be created or is not writable | Inline error + prompt to pick another folder |
 | `SidecarMissing` / `SidecarCorrupt` | `yt-dlp`, `ffmpeg`, or `deno` missing or fails verification | Banner / status badge with one-click Repair/Download action |
-| `CookieDatabaseLocked` | Chromium browser holds exclusive lock on `Cookies` DB | Actionable hint: close browser completely & retry, or switch to Firefox / `cookies.txt` |
-| `CookieDecryptionFailed` | Windows DPAPI or macOS Keychain/Full Disk Access denial | OS-specific hint (see [COOKIES_AND_AUTH.md](specs/COOKIES_AND_AUTH.md)) |
-| `ExtractorFailed` | `yt-dlp` non-zero exit (geo-block, login required, age gate, private post, 403) | Job enters `Failed` state with cleaned error summary + hint (e.g., suggest enabling Firefox cookies if Instagram login required or YouTube bot check) + Retry button |
-| `Cancelled` | User cancelled active/queued job | Job enters `Cancelled` state; staging dir cleaned; Retry available |
+| `Storage` | `settings.json` or `history.db` cannot be read or written | Error message with the OS reason |
 | `InternalIo` | Disk full, cross-device rename failure, unexpected OS error | Job enters `Failed` state with sanitized OS reason |
 
+A failed or cancelled download is not a `CoreError`: the job itself enters `Failed` (with `error` and an `error_hint` from `engine/hints.rs`) or `Cancelled`, and both offer Retry.
 ---
 
 ## 7. Security & Privacy Boundaries

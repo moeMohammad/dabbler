@@ -36,38 +36,6 @@ pub fn supported_browsers(
         .collect()
 }
 
-/// Enforce strict mutual exclusivity when constructing a `CookieConfig` from raw UI inputs.
-pub fn validate_exclusive_cookie_inputs(
-    use_firefox_default: bool,
-    browser: Option<BrowserKind>,
-    cookie_file: Option<&str>,
-) -> Result<CookieConfig, CoreError> {
-    let trimmed_file = cookie_file.map(str::trim).filter(|path| !path.is_empty());
-
-    let selected_count = usize::from(use_firefox_default)
-        + usize::from(browser.is_some())
-        + usize::from(trimmed_file.is_some());
-
-    if selected_count > 1 {
-        return Err(CoreError::InvalidOptions(
-            "Choose only one cookie source: Firefox cookies, another browser, or a cookies.txt file."
-                .to_string(),
-        ));
-    }
-
-    if use_firefox_default {
-        Ok(CookieConfig::FirefoxDefault)
-    } else if let Some(browser) = browser {
-        Ok(CookieConfig::Browser { browser })
-    } else if let Some(path) = trimmed_file {
-        Ok(CookieConfig::CookieFile {
-            path: path.to_string(),
-        })
-    } else {
-        Ok(CookieConfig::None)
-    }
-}
-
 /// Validate and resolve a `CookieConfig` into a safe `CookieSource` for `yt-dlp`.
 /// Never reads or logs cookie contents.
 pub fn resolve_cookie_config(
@@ -333,19 +301,7 @@ mod tests {
     }
 
     #[test]
-    fn mutual_exclusivity_and_cookie_file_validation() {
-        let err =
-            validate_exclusive_cookie_inputs(true, Some(BrowserKind::Chrome), None).unwrap_err();
-        assert!(matches!(err, CoreError::InvalidOptions(_)));
-
-        let err = validate_exclusive_cookie_inputs(
-            false,
-            Some(BrowserKind::Chrome),
-            Some("/tmp/cookies.txt"),
-        )
-        .unwrap_err();
-        assert!(matches!(err, CoreError::InvalidOptions(_)));
-
+    fn cookie_file_validation() {
         let temp = TempDir::new().unwrap();
         let missing = temp.path().join("missing.txt");
         let err = resolve_cookie_config(

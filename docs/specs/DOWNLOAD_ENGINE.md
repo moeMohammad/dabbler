@@ -210,7 +210,7 @@ Before surfacing a `Failed` job to the UI, `hints.rs` inspects the cleaned `yt-d
 | `login required` / `rate-limit reached` / `instagram sent an empty media response` | Instagram without cookies | `"Instagram requires an authenticated session for this link. Enable 'Firefox cookies' (while logged into Instagram in Firefox) and retry."` |
 | `sign in to confirm you're not a bot` / `age-restricted` | YouTube without cookies | `"YouTube requested authentication for this video. Enable 'Firefox cookies' and retry."` |
 | `n challenge solving failed` / `js runtime` | YouTube | `"YouTube challenge solver failed. Open Settings > Tools to verify Deno and update yt-dlp."` |
-| `ffmpeg` not found / merge failed | Any video/MP3 | `"FFmpeg is missing or unreadable. Open Settings > Tools to repair bundled media tools."` |
+| `ffmpeg` together with `not found`, `not installed`, `postprocessing`, `merge` or `ffprobe` | Any video/MP3 | `"FFmpeg is missing or unreadable. Open Settings > Tools to repair bundled media tools."` |
 
 ---
 

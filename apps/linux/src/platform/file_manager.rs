@@ -63,7 +63,7 @@ fn fallback_file_launcher(parent: Option<&gtk::Window>, target: &RevealTarget) {
             let launcher = FileLauncher::new(Some(&file));
             launcher.open_containing_folder(parent, gio::Cancellable::NONE, |res| {
                 if let Err(err) = res {
-                    tracing::warn!("FileLauncher::open_containing_folder failed: {err}");
+                    eprintln!("FileLauncher::open_containing_folder failed: {err}");
                 }
             });
         }
@@ -72,7 +72,7 @@ fn fallback_file_launcher(parent: Option<&gtk::Window>, target: &RevealTarget) {
             let launcher = FileLauncher::new(Some(&file));
             launcher.launch(parent, gio::Cancellable::NONE, |res| {
                 if let Err(err) = res {
-                    tracing::warn!("FileLauncher::launch failed: {err}");
+                    eprintln!("FileLauncher::launch failed: {err}");
                 }
             });
         }

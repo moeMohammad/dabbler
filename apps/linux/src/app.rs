@@ -132,7 +132,7 @@ impl UniversalDownloaderApp {
                 }
             }
             if let Err(err) = cmd.spawn() {
-                tracing::error!("Could not relaunch updated Dabbler at {path}: {err}");
+                eprintln!("Could not relaunch updated Dabbler at {path}: {err}");
             }
         }
         code

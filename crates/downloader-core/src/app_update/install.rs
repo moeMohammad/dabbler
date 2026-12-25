@@ -13,7 +13,7 @@ pub enum InstallTarget {
     /// macOS `.app` bundle in a writable, non-translocated folder.
     MacAppBundle { bundle: PathBuf },
     /// Windows install made by the Inno Setup installer (has `unins000.exe` beside the exe).
-    WindowsInstaller { app_dir: PathBuf },
+    WindowsInstaller,
     /// Linux AppImage at `$APPIMAGE` in a writable folder.
     LinuxAppImage { appimage: PathBuf },
 }
@@ -46,11 +46,8 @@ pub(crate) fn detect_from(exe: &Path, appimage_env: Option<&Path>) -> Option<Ins
         });
     }
     if cfg!(target_os = "windows") {
-        let app_dir = exe.parent()?;
-        if app_dir.join("unins000.exe").is_file() {
-            return Some(InstallTarget::WindowsInstaller {
-                app_dir: app_dir.to_path_buf(),
-            });
+        if exe.parent()?.join("unins000.exe").is_file() {
+            return Some(InstallTarget::WindowsInstaller);
         }
         return None;
     }
@@ -100,7 +97,7 @@ pub(crate) fn install_update(
                 relaunch_path: Some(bundle.to_string_lossy().into_owned()),
             })
         }
-        InstallTarget::WindowsInstaller { .. } => {
+        InstallTarget::WindowsInstaller => {
             launch_windows_installer(downloaded)?;
             Ok(AppUpdateInstallResult {
                 relaunch_path: None,
@@ -115,10 +112,7 @@ pub(crate) fn replace_file_atomically(src: &Path, dest: &Path) -> Result<(), Cor
     let parent = dest.parent().ok_or_else(|| {
         CoreError::AppUpdateFailed(format!("{} has no parent folder", dest.display()))
     })?;
-    let name = dest
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "Dabbler".to_string());
+    let name = dest.file_name().unwrap_or_default().to_string_lossy();
     let staged = parent.join(format!(".{name}.update-{}", uuid::Uuid::new_v4()));
     fs::copy(src, &staged).map_err(|err| {
         let _ = fs::remove_file(&staged);
@@ -191,10 +185,7 @@ fn install_mac_bundle(dmg: &Path, bundle: &Path, work_dir: &Path) -> Result<(), 
     let parent = bundle.parent().ok_or_else(|| {
         CoreError::AppUpdateFailed(format!("{} has no parent folder", bundle.display()))
     })?;
-    let bundle_name = bundle
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "Dabbler.app".to_string());
+    let bundle_name = bundle.file_name().unwrap_or_default().to_string_lossy();
 
     let mount = work_dir.join(format!("mnt-{}", uuid::Uuid::new_v4()));
     fs::create_dir_all(&mount).map_err(|err| {

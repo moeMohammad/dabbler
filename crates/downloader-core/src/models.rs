@@ -7,8 +7,7 @@ pub const MAX_LOG_LINES_PER_JOB: usize = 2_000;
 pub const MIN_CONCURRENT_DOWNLOADS: u8 = 1;
 pub const MAX_CONCURRENT_DOWNLOADS: u8 = 3;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum DownloadTarget {
     YouTube,
     Instagram,
@@ -68,8 +67,7 @@ impl VideoResolution {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum BrowserKind {
     Firefox,
     Chrome,
@@ -116,7 +114,7 @@ impl BrowserKind {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum CookieConfig {
     #[default]
     None,
@@ -127,12 +125,6 @@ pub enum CookieConfig {
     CookieFile {
         path: String,
     },
-}
-
-impl CookieConfig {
-    pub fn uses_cookies(&self) -> bool {
-        !matches!(self, Self::None)
-    }
 }
 
 /// Internal resolved cookie source passed directly to `yt-dlp`.
@@ -166,8 +158,7 @@ pub enum ThemePreference {
     Dark,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum JobState {
     Queued,
     Preparing,
@@ -206,8 +197,7 @@ impl JobState {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum SidecarHealth {
     Checking,
     Ready,
@@ -216,7 +206,7 @@ pub enum SidecarHealth {
     Updating,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DownloadRequest {
     pub target: DownloadTarget,
     pub url: String,
@@ -238,7 +228,7 @@ impl DownloadRequest {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct JobSnapshot {
     pub id: String,
     pub target: DownloadTarget,
@@ -338,14 +328,14 @@ impl AppSettings {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BrowserInfo {
     pub kind: BrowserKind,
     pub display_name: String,
     pub detected: bool,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ToolVersionInfo {
     pub name: String,
     pub available: bool,
@@ -366,7 +356,7 @@ impl ToolVersionInfo {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SidecarStatus {
     pub health: SidecarHealth,
     pub yt_dlp: ToolVersionInfo,
@@ -387,7 +377,7 @@ impl SidecarStatus {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HistoryEntry {
     pub id: String,
     pub target: DownloadTarget,
@@ -416,7 +406,7 @@ pub enum DownloaderEvent {
 }
 
 /// Details of a newer Dabbler release published on GitHub Releases.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AppUpdateInfo {
     pub current_version: String,
     pub latest_version: String,
@@ -434,7 +424,7 @@ pub struct AppUpdateInfo {
 }
 
 /// App self-update lifecycle, pushed to UIs via `DownloaderEvent::AppUpdateStateChanged`.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum AppUpdateState {
     Idle,
     Checking,
@@ -462,7 +452,7 @@ pub enum AppUpdateState {
 }
 
 /// What the UI must do after `install_app_update` succeeds. The UI must always quit.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AppUpdateInstallResult {
     /// Path to launch after this process exits (macOS `.app` bundle or Linux AppImage).
     /// `None` on Windows: the silent installer relaunches Dabbler itself.

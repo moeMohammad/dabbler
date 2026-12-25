@@ -58,7 +58,7 @@ This table tracks how every feature and hard-won fix from the legacy Python/Fast
 - [x] **Cross-Platform Cookie Resolver** (`cookies/`):
   - Port complete browser spec registry & discovery logic (`firefox`, `chrome`, `chromium`, `brave`, `edge`, `opera`, `vivaldi`, `safari` on macOS).
   - Implement Linux native/Snap/Flatpak discovery, Windows roaming Opera vs local Chromium discovery, and newest-`mtime` Chromium profile selection (`Cookies` & `Network/Cookies`).
-  - Implement `detected: bool` installation probing & mutual-exclusivity validation.
+  - Implement `detected: bool` installation probing.
 - [x] **Sidecar Manager & Atomic Updater** (`sidecars/`):
   - Implement resolution precedence (user-managed -> bundled -> optional system `PATH`).
   - Implement async startup readiness probe (`yt-dlp --version`, `ffmpeg -version`, `deno --version`).

@@ -46,9 +46,6 @@ pub(crate) fn http_client_builder() -> reqwest::ClientBuilder {
                         builder = builder.add_root_certificate(cert);
                     }
                     break;
-                } else if let Ok(cert) = reqwest::Certificate::from_pem(&pem_bytes) {
-                    builder = builder.add_root_certificate(cert);
-                    break;
                 }
             }
         }

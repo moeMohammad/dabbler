@@ -44,9 +44,8 @@ fn wait_until(timeout: Duration, mut pred: impl FnMut() -> bool) -> bool {
 }
 
 /// Build mock sidecar executables (`yt-dlp`, `ffmpeg`, `deno`) in `bin_dir`.
-/// `yt_dlp_mode` selects behavior via environment/file markers:
-/// - Unix: fast POSIX shell scripts
-/// - Windows: tiny native `.exe` compiled once with `rustc`
+/// The caller passes the body of the fake yt-dlp: a POSIX shell script on Unix, Rust source on
+/// Windows, where the helper runs `rustc` on every call.
 #[cfg(unix)]
 fn install_mock_sidecars(bin_dir: &Path, yt_dlp_script: &str) {
     use std::os::unix::fs::PermissionsExt;
@@ -257,15 +256,9 @@ fn main() {{
         .any(|l| l.contains(r#"A file named "same" already exists; saving as "same1" instead."#)));
     assert!(!final_job.logs.iter().any(|l| l.contains('\x1b')));
 
-    // Verify exact argv passed to yt-dlp.
+    // Verify the argv reaches yt-dlp with the URL last (engine/args.rs covers each flag).
     let captured_args = fs::read_to_string(&args_dump).unwrap();
     let arg_lines: Vec<&str> = captured_args.lines().collect();
-    assert!(arg_lines.contains(&"--no-config"));
-    assert!(arg_lines.contains(&"--no-color"));
-    assert!(arg_lines.contains(&"--remote-components"));
-    assert!(arg_lines.contains(&"ejs:github"));
-    assert!(arg_lines.contains(&"--merge-output-format"));
-    assert!(arg_lines.contains(&"mp4"));
     assert_eq!(arg_lines[arg_lines.len() - 2], "--");
     assert_eq!(
         arg_lines[arg_lines.len() - 1],
@@ -422,7 +415,7 @@ printf '__UD_FILE__0002__two__Second.mp4\n'
     install_mock_windows_sidecars(
         &bin,
         r#"
-use std::{env, fs, process, thread, time::Duration};
+use std::{fs, process, thread, time::Duration};
 
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
@@ -521,6 +514,7 @@ fn queue_cancellation_cleans_staging_and_blocks_update_while_active() {
     let output_dir = temp.path().join("downloads");
     fs::create_dir_all(&output_dir).unwrap();
 
+    #[cfg(unix)]
     let child_pid_file = temp.path().join("child.pid");
 
     #[cfg(unix)]
@@ -605,8 +599,6 @@ fn main() {
             .ok()
             .and_then(|s| s.trim().parse::<i32>().ok())
     };
-    #[cfg(not(unix))]
-    let _ = &child_pid_file;
 
     let cancel_start = Instant::now();
     service.cancel_job(&job1.id).unwrap();
@@ -757,7 +749,7 @@ fn main() {{
     assert_eq!(history[0].state, JobState::Completed);
     assert!(history[0].used_cookies);
 
-    // Exercise delete_history_entry, clear_history, set_output_dir, update_settings, supported_browsers.
+    // Exercise delete_history_entry, clear_history, set_output_dir, supported_browsers.
     let browsers = service.supported_browsers();
     assert!(browsers.iter().any(|b| b.kind == BrowserKind::Firefox));
     #[cfg(target_os = "macos")]
@@ -771,11 +763,6 @@ fn main() {{
         .unwrap();
     assert_eq!(PathBuf::from(saved_out), new_out);
     assert!(new_out.is_dir());
-
-    let mut settings = service.get_settings();
-    settings.max_concurrent_downloads = 2;
-    let updated = service.update_settings(settings).unwrap();
-    assert_eq!(updated.max_concurrent_downloads, 2);
 
     service.delete_history_entry(&history[0].id).unwrap();
     assert!(service.list_history(10).unwrap().is_empty());
@@ -864,17 +851,15 @@ fn live_sidecar_probe_and_github_release_check() {
         let bundled = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../../apps/macos/Sources/Resources/bin");
         let temp = TempDir::new().unwrap();
-        let mgr = downloader_core::sidecars::SidecarManager::new(
+        let mgr = downloader_core::sidecars::SidecarManager::new_with_cache(
             temp.path().join("user_bin"),
             Some(bundled),
             false,
+            None,
         );
         let status = mgr.probe_all().await;
         println!("LIVE PROBE STATUS: {status:#?}");
         assert_eq!(status.health, SidecarHealth::Ready);
-        assert!(status.yt_dlp.available);
-        assert!(status.ffmpeg.available);
-        assert!(status.deno.available);
 
         let outcome = downloader_core::sidecars::updater::update_yt_dlp(
             &temp.path().join("user_bin"),

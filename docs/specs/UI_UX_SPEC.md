@@ -176,7 +176,7 @@ Separated from the capture controls above by a single `1px` `border.hairline` �
 - Renders one calm, uncrowded block (zero dashed drop-zone box, zero empty `0%` progress bar, zero giant `—`):
   - Primary quiet line: `"Ready · Drop a link or press ⌘⇧V to paste"` (Windows/Linux: `"Ready · Drop a link or press Ctrl+Shift+V to paste"`).
   - Subtle secondary line: `"Saving to <output_dir>"`.
-- *(Compatibility note: Presenter models retain `HeroPercentText = "—"`, `StatusPhaseLabel = "Ready when you are."`, `StatusPillLabel = "Idle"`, and `MetaLineText = "Saving to ..."` so existing unit tests stay green.)*
+- *(Compatibility note: Presenter models retain `HeroPercentText = "—"` and `StatusPhaseLabel = "Ready when you are."` so existing unit tests stay green.)*
 
 #### Active / Completed / Failed / Cancelled State (`focalJob != nil`)
 1. **Header Line**:
@@ -347,7 +347,7 @@ Every foreground/background pair meets **WCAG AA (`>= 4.5:1` text, `>= 3:1` cont
   - Pure flat `Light`, `Dark`, and `HighContrast` tokens matching Section 4 (`PrimarySurfaceBrush`, `SidebarSurfaceBrush`, `InputSurfaceBrush`, `ControlTrackBrush`, `ControlActiveBrush`, `HairlineBorderBrush`, `ControlBorderBrush`, `PrimaryCtaBackgroundBrush`, `PrimaryCtaForegroundBrush`, `QuietAccentBrush`, `LogSurfaceBrush`, `LogForegroundBrush`, semantic brushes) — zero gradients, zero glows, zero neon source accents.
   - `HeroDownloadCard`, `ActiveStatusCard`, `QueueHistoryList`, `ActivityLogExpander`, and `SettingsDialog` stay clean, flat, and typographic (no outer card-in-card boxes, no bordered badges/chips, no `32×32` colored icon squares). Render authentic monochrome WinUI 3 vector glyphs (`Viewbox`/`Canvas`/`Path` bound to `Foreground` — rounded-square Instagram camera with centered lens + top-right dot, paired with rounded-rectangle YouTube play glyph, never generic Segoe `\uE722`).
 - **Invariants & Tests**:
-  - Preserve `RootGrid.RequestedTheme` + `ActualThemeChanged` caption color sync, `SettingsDialog.RequestedTheme = ActualTheme`, unpackaged SDK 1.7 compatibility, `WinRT.Interop`, `SHOpenFolderAndSelectItems`, `ITaskbarList3`, and all `UniversalDownloader.Tests` assertions (`SidecarChipLabel`, `ResolutionIndex`, `HeroPercentText`, `StatusPhaseLabel`, `StatusPillLabel`, `MetaLineText`, `QueueHeaderTitle`, `QueueAndHistoryItems`, `SelectedQueueFilter`, `SwitchToFirefoxCookiesAndRetry`, etc.).
+  - Preserve `RootGrid.RequestedTheme` + `ActualThemeChanged` caption color sync, `SettingsDialog.RequestedTheme = ActualTheme`, unpackaged SDK 1.7 compatibility, `WinRT.Interop`, `SHOpenFolderAndSelectItems`, `ITaskbarList3`, and all `UniversalDownloader.Tests` assertions (`HeroPercentText`, `StatusPhaseLabel`, `QueueAndHistoryItems`, `SelectedQueueFilter`, `SwitchToFirefoxCookiesAndRetry`, etc.).
 
 ### 5.3 Linux (`apps/linux/` — Pure GTK4 >= 4.14 DE-Adaptive, Rust + Blueprint `.blp`)
 - **Strict Version Guardrail (Ubuntu 24.04 / CI Compatibility)**:

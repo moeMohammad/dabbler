@@ -12,10 +12,7 @@ use crate::engine::progress::ProgressUpdate;
 use crate::engine::{DownloadEngine, DownloadOutcome, EngineCallbacks, ExecutionContext};
 use crate::error::CoreError;
 use crate::history::HistoryStore;
-use crate::models::{
-    CookieSource, DownloadRequest, DownloaderEvent, JobSnapshot, JobState,
-    MAX_CONCURRENT_DOWNLOADS, MIN_CONCURRENT_DOWNLOADS,
-};
+use crate::models::{CookieSource, DownloadRequest, DownloaderEvent, JobSnapshot, JobState};
 use crate::queue::state::JobRecord;
 
 struct QueueInner {
@@ -32,7 +29,7 @@ pub struct QueueManager {
     engine: Arc<DownloadEngine>,
     history: Arc<HistoryStore>,
     event_tx: mpsc::UnboundedSender<DownloaderEvent>,
-    idle_notify: Arc<Notify>,
+    idle_notify: Notify,
 }
 
 impl QueueManager {
@@ -42,18 +39,17 @@ impl QueueManager {
         history: Arc<HistoryStore>,
         event_tx: mpsc::UnboundedSender<DownloaderEvent>,
     ) -> Arc<Self> {
-        let bounded = max_concurrent.clamp(MIN_CONCURRENT_DOWNLOADS, MAX_CONCURRENT_DOWNLOADS);
         Arc::new(Self {
             inner: Mutex::new(QueueInner {
                 jobs: Vec::new(),
                 active_count: 0,
-                max_concurrent: bounded as usize,
+                max_concurrent: max_concurrent as usize,
                 shutting_down: false,
             }),
             engine,
             history,
             event_tx,
-            idle_notify: Arc::new(Notify::new()),
+            idle_notify: Notify::new(),
         })
     }
 
@@ -109,11 +105,9 @@ impl QueueManager {
     }
 
     pub fn set_max_concurrent(self: &Arc<Self>, max_concurrent: u8, rt_handle: &Handle) {
-        let bounded =
-            max_concurrent.clamp(MIN_CONCURRENT_DOWNLOADS, MAX_CONCURRENT_DOWNLOADS) as usize;
         {
             let mut inner = self.inner.lock().expect("queue lock poisoned");
-            inner.max_concurrent = bounded;
+            inner.max_concurrent = max_concurrent as usize;
         }
         self.schedule_next(rt_handle);
     }

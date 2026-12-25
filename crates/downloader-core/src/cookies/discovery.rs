@@ -22,7 +22,6 @@ pub const CHROMIUM_PROFILE_NAMES: &[&str] = &[
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BrowserCandidate {
-    pub browser: BrowserKind,
     pub installation: &'static str,
     pub path: PathBuf,
 }
@@ -70,17 +69,14 @@ pub fn browser_data_candidates(
 
             if browser == BrowserKind::Firefox {
                 candidates.push(BrowserCandidate {
-                    browser,
                     installation: "xdg",
                     path: config_home.join("mozilla").join("firefox"),
                 });
                 candidates.push(BrowserCandidate {
-                    browser,
                     installation: "legacy",
                     path: home.join(".mozilla").join("firefox"),
                 });
                 candidates.push(BrowserCandidate {
-                    browser,
                     installation: "flatpak-config",
                     path: home
                         .join(".var")
@@ -91,7 +87,6 @@ pub fn browser_data_candidates(
                         .join("firefox"),
                 });
                 candidates.push(BrowserCandidate {
-                    browser,
                     installation: "flatpak-legacy",
                     path: home
                         .join(".var")
@@ -101,7 +96,6 @@ pub fn browser_data_candidates(
                         .join("firefox"),
                 });
                 candidates.push(BrowserCandidate {
-                    browser,
                     installation: "snap",
                     path: home
                         .join("snap")
@@ -115,7 +109,6 @@ pub fn browser_data_candidates(
 
             if let Some(linux_path) = spec.linux_path {
                 candidates.push(BrowserCandidate {
-                    browser,
                     installation: "native",
                     path: push_rel_segments(&config_home, linux_path),
                 });
@@ -126,7 +119,6 @@ pub fn browser_data_candidates(
                         .join("current")
                         .join(".config");
                     candidates.push(BrowserCandidate {
-                        browser,
                         installation: "snap",
                         path: push_rel_segments(&snap_base, linux_path),
                     });
@@ -138,7 +130,6 @@ pub fn browser_data_candidates(
                         .join(flatpak_id)
                         .join("config");
                     candidates.push(BrowserCandidate {
-                        browser,
                         installation: "flatpak",
                         path: push_rel_segments(&flatpak_base, linux_path),
                     });
@@ -148,7 +139,6 @@ pub fn browser_data_candidates(
         TargetOs::MacOs => {
             if browser == BrowserKind::Safari {
                 candidates.push(BrowserCandidate {
-                    browser,
                     installation: "native",
                     path: home
                         .join("Library")
@@ -163,7 +153,6 @@ pub fn browser_data_candidates(
             if let Some(macos_path) = spec.macos_path {
                 let app_support = home.join("Library").join("Application Support");
                 candidates.push(BrowserCandidate {
-                    browser,
                     installation: "native",
                     path: push_rel_segments(&app_support, macos_path),
                 });
@@ -183,7 +172,6 @@ pub fn browser_data_candidates(
                     &local
                 };
                 candidates.push(BrowserCandidate {
-                    browser,
                     installation: "native",
                     path: push_rel_segments(base, win_path),
                 });

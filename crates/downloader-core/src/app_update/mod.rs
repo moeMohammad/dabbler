@@ -17,7 +17,7 @@ pub mod install;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use serde::Deserialize;
@@ -55,9 +55,7 @@ pub(crate) struct ReleaseJson {
     pub tag_name: String,
     #[serde(default)]
     pub html_url: String,
-    #[serde(default)]
     pub body: Option<String>,
-    #[serde(default)]
     pub published_at: Option<String>,
     #[serde(default)]
     pub draft: bool,
@@ -71,7 +69,6 @@ pub(crate) struct ReleaseJson {
 pub(crate) struct ReleaseAssetJson {
     pub name: String,
     pub browser_download_url: String,
-    #[serde(default)]
     pub size: Option<u64>,
 }
 
@@ -254,7 +251,6 @@ impl AppUpdater {
                 }
             }
             Err(err) => {
-                tracing::warn!("App update check failed: {err}");
                 if user_initiated {
                     AppUpdateState::Failed {
                         message: format!("Couldn't check for updates: {err}"),
@@ -387,7 +383,6 @@ impl AppUpdater {
                 self.set_state(AppUpdateState::ReadyToInstall { info }, emit);
             }
             Err(err) => {
-                tracing::warn!("App update download failed: {err}");
                 self.set_state(
                     AppUpdateState::Failed {
                         message: format!("Update download failed: {err}"),
@@ -601,9 +596,6 @@ impl AppUpdater {
         }
     }
 }
-
-/// Shared handle used by the service.
-pub type SharedAppUpdater = Arc<AppUpdater>;
 
 #[cfg(test)]
 pub(crate) mod tests;

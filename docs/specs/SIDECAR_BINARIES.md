@@ -93,7 +93,7 @@ Because YouTube and Instagram frequently change site internals, Dabbler updates 
 - no download is active and no other `yt-dlp` update is running;
 - the current `yt-dlp` version is known.
 
-It is silent: only an installed update emits `SidecarStatusChanged`, and failures go to the log. If a download starts before the swap, the update is dropped, `.last-update-check` is deleted, and the next hourly look tries again.
+It is silent: only an installed update emits `SidecarStatusChanged`, and failures are ignored (the button in Settings reports them). If a download starts before the swap, the update is dropped, `.last-update-check` is deleted, and the next hourly look tries again.
 
 ### Update Algorithm
 1. **Guard**: Refuse update while any download job is actively running (`Preparing`, `Downloading`, `Processing`).
