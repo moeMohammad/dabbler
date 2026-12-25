@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Microsoft.UI;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
@@ -78,14 +79,22 @@ public sealed partial class ActivityLogExpander : UserControl
         if (e.PropertyName == nameof(MainViewModel.IsLogExpanded) && ViewModel.IsLogExpanded)
         {
             RenderTerminalLines(forceRebuild: true);
-            LogScrollViewer.ChangeView(null, LogScrollViewer.ScrollableHeight, null, disableAnimation: true);
+            ScrollToEnd();
         }
         else if (e.PropertyName == nameof(MainViewModel.ActivityLogLines) && ViewModel.IsLogExpanded)
         {
             RenderTerminalLines(forceRebuild: false);
-            LogScrollViewer.ChangeView(null, LogScrollViewer.ScrollableHeight, null, disableAnimation: true);
+            ScrollToEnd();
         }
     }
+
+    // Queued so that the expanded state and the new lines are laid out before the height is read.
+    private void ScrollToEnd() =>
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        {
+            LogScrollViewer.UpdateLayout();
+            LogScrollViewer.ChangeView(null, LogScrollViewer.ScrollableHeight, null, disableAnimation: true);
+        });
 
     private void RenderTerminalLines(bool forceRebuild)
     {
