@@ -279,6 +279,62 @@ async fn checksum_mismatch_fails_and_keeps_info_for_retry() {
 }
 
 #[tokio::test]
+async fn a_missing_download_can_be_downloaded_again() {
+    let temp = TempDir::new().unwrap();
+    let (api, asset) = fixture(b"payload", None).await;
+    let updater = AppUpdater::with_config(
+        temp.path().join("updates"),
+        api,
+        "0.1.0".into(),
+        Some(InstallTarget::LinuxAppImage {
+            appimage: temp.path().join("x.AppImage"),
+        }),
+    );
+    let (_log, emit) = recorder();
+    updater.check(true, None, &emit).await;
+    let info = updater.begin_download().unwrap();
+    updater.run_download(info, &emit).await;
+    fs::remove_file(temp.path().join("updates").join(asset)).unwrap();
+
+    assert!(updater.install(&emit).is_err());
+    assert!(matches!(
+        updater.state(),
+        AppUpdateState::Failed { info: Some(_), .. }
+    ));
+    assert!(updater.begin_download().is_ok());
+}
+
+#[tokio::test]
+async fn a_manual_check_takes_over_a_running_automatic_one() {
+    let temp = TempDir::new().unwrap();
+    // Accepts connections but never answers until the listener is dropped.
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let api = format!("http://{}/latest", listener.local_addr().unwrap());
+    let updater = AppUpdater::with_config(temp.path().join("u"), api, "0.1.0".into(), None);
+    let (log, emit) = recorder();
+
+    let manual = async {
+        let connection = listener.accept().await.unwrap();
+        updater.check(true, None, &emit).await;
+        assert_eq!(updater.state(), AppUpdateState::Checking);
+        drop((connection, listener));
+    };
+    tokio::join!(updater.check(false, None, &emit), manual);
+
+    let states = log.lock().unwrap();
+    assert!(
+        matches!(
+            states.as_slice(),
+            [
+                AppUpdateState::Checking,
+                AppUpdateState::Failed { info: None, .. }
+            ]
+        ),
+        "{states:?}"
+    );
+}
+
+#[tokio::test]
 async fn up_to_date_and_background_failures() {
     let temp = TempDir::new().unwrap();
     let (api, _) = fixture(b"p", None).await;
