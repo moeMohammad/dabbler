@@ -88,6 +88,7 @@ CREATE INDEX IF NOT EXISTS idx_history_finished_at
 
 ### 3.2 Retention & Privacy
 - History stores at most the **500 most recent** entries (older rows pruned automatically on insert).
+- Downloads still queued when the app quits are stored as `cancelled`, so their links survive.
 - Users can delete individual history rows or click **Clear History** in the UI.
 - **Privacy invariant**: Cookie values, browser profile paths, and raw activity logs are **never** written to `history.db` (only a boolean `used_cookies` indicator).
 - Each native UI uses `output_files[0]` to power **"Reveal in Finder / Show in Explorer / Open Containing Folder"** (checking file existence on disk first and gracefully falling back to opening `output_dir` if the user moved/deleted the file).

@@ -818,19 +818,19 @@ fn main() {
         install_mock_windows_sidecars(&bin_dir, rs_src);
     }
 
-    let service = DownloaderService::new_with_paths(paths, Some(bin_dir), None).unwrap();
+    let service = DownloaderService::new_with_paths(paths.clone(), Some(bin_dir), None).unwrap();
     wait_for_sidecars_ready(&service);
 
-    let job = service
-        .enqueue_download(DownloadRequest {
-            target: DownloadTarget::YouTube,
-            url: "https://youtube.com/watch?v=shutdown_test".to_string(),
-            output_dir: Some(output_dir.to_string_lossy().into_owned()),
-            youtube_mode: YouTubeMode::AudioMp3,
-            resolution: VideoResolution::P1080,
-            cookies: CookieConfig::None,
-        })
-        .unwrap();
+    let request = DownloadRequest {
+        target: DownloadTarget::YouTube,
+        url: "https://youtube.com/watch?v=shutdown_test".to_string(),
+        output_dir: Some(output_dir.to_string_lossy().into_owned()),
+        youtube_mode: YouTubeMode::AudioMp3,
+        resolution: VideoResolution::P1080,
+        cookies: CookieConfig::None,
+    };
+    let job = service.enqueue_download(request.clone()).unwrap();
+    let queued = service.enqueue_download(request).unwrap();
 
     assert!(wait_until(Duration::from_secs(15), || {
         service
@@ -847,6 +847,18 @@ fn main() {
         start.elapsed()
     );
     assert!(!output_dir.join(".downloader-tmp").exists());
+
+    // Both the running and the queued download are in history after a relaunch.
+    drop(service);
+    let relaunched = DownloaderService::new_with_paths(paths, None, None).unwrap();
+    let history = relaunched.list_history(10).unwrap();
+    assert_eq!(history.len(), 2);
+    for id in [&job.id, &queued.id] {
+        assert!(history
+            .iter()
+            .any(|entry| entry.id == *id && entry.state == JobState::Cancelled));
+    }
+    relaunched.shutdown();
 }
 
 #[test]
