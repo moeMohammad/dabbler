@@ -50,7 +50,9 @@ Write-Host "==> Launching live UI stress test suite..." -ForegroundColor Cyan
 Write-Host "    Binary : $exePath"
 Write-Host "    Output : $OutputDir"
 
-$proc = Start-Process -FilePath $exePath -ArgumentList @("--ui-stress-test", $OutputDir) -PassThru -Wait
+# Start-Process doesn't quote arguments, and a trailing backslash would escape the closing quote.
+$quotedOutputDir = '"' + ($OutputDir -replace '\\+$', '$0$0') + '"'
+$proc = Start-Process -FilePath $exePath -ArgumentList @("--ui-stress-test", $quotedOutputDir) -PassThru -Wait
 $exitCode = $proc.ExitCode
 
 $crashFile = Join-Path $OutputDir "crash.txt"
