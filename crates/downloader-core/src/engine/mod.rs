@@ -95,12 +95,13 @@ impl DownloadEngine {
                 == Some(BrowserKind::Firefox);
         if macos_firefox {
             if let Err(err) = check_macos_firefox(&self.home_dir) {
-                callbacks.on_log(hints::FIREFOX_UNAVAILABLE.into());
-                return DownloadOutcome::Failed {
-                    error: hints::FIREFOX_UNAVAILABLE.into(),
-                    hint: Some(hints::firefox_hint(err.kind()).into()),
+                let hint = hints::firefox_hint(err.kind()).into();
+                return failed(
+                    callbacks,
+                    hints::FIREFOX_UNAVAILABLE.into(),
+                    Some(hint),
                     primary_title,
-                };
+                );
             }
         }
 
@@ -162,7 +163,8 @@ impl DownloadEngine {
                 Ok(p) => p,
                 Err(err) => {
                     self.sidecars.invalidate_cached_probe(&tools.yt_dlp);
-                    return failed(callbacks, err.to_string(), None, primary_title);
+                    let msg = format!("Failed to spawn {}: {err}", tools.yt_dlp.display());
+                    return failed(callbacks, msg, None, primary_title);
                 }
             };
 
