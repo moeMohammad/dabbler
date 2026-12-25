@@ -505,7 +505,7 @@ final class DownloaderStore {
         updateURLInput(raw)
     }
 
-    func handleDroppedOrOpenedURL(_ rawURL: String) {
+    func handleDroppedURL(_ rawURL: String) {
         let trimmed = rawURL.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         updateURLInput(trimmed)

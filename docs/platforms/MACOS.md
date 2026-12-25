@@ -136,7 +136,7 @@ The full behavior (feed, install strategy, state machine, copy) is defined in [A
 - **Reveal in Finder**: Calls `NSWorkspace.shared.activateFileViewerSelecting([fileURL])`, highlighting the exact saved `.mp4`/`.mp3` file in Finder (falling back to `NSWorkspace.shared.open(outputDirURL)` if moved).
 - **Dock Progress**: Updates `NSApp.dockTile` with a native thin progress bar during active downloads (redrawn only when the bar moves by at least 0.5% or changes mode) and bounces gently (`NSApp.requestUserAttention(.informationalRequest)`) when a download finishes while the app is unfocused.
 - **Notifications**: Optional macOS Notification Center alerts on download completion/failure when window is not key.
-- **Drag & Drop / Clipboard**: Supports dropping a YouTube/Instagram URL onto the window (highlighting the window and URL input cleanly in the calm accent) or Dock icon, plus a quiet borderless `Paste` action inside the URL field.
+- **Drag & Drop / Clipboard**: Supports dropping a YouTube/Instagram URL onto the window (highlighting the window and URL input cleanly in the calm accent), plus a quiet borderless `Paste` action inside the URL field.
 
 ---
 

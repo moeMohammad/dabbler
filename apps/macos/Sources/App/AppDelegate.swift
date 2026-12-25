@@ -13,9 +13,4 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         store?.shutdown()
     }
-
-    func application(_ application: NSApplication, open urls: [URL]) {
-        guard let first = urls.first else { return }
-        store?.handleDroppedOrOpenedURL(first.absoluteString)
-    }
 }
