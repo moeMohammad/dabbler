@@ -42,7 +42,11 @@ if [ "${REFRESH_SIDECARS}" -eq 1 ] \
   || [ ! -x "${SIDECAR_DIR}/ffprobe" ] \
   || [ ! -x "${SIDECAR_DIR}/deno" ]; then
   echo "==> Fetching macOS sidecars into ${SIDECAR_DIR}..."
-  python3 "${ROOT_DIR}/scripts/fetch-sidecars.py" --platform macos
+  FETCH_ARGS=(--platform macos)
+  if [ "${REFRESH_SIDECARS}" -eq 1 ]; then
+    FETCH_ARGS+=(--force)
+  fi
+  python3 "${ROOT_DIR}/scripts/fetch-sidecars.py" "${FETCH_ARGS[@]}"
 else
   echo "==> Sidecars already present in ${SIDECAR_DIR} (pass --refresh-sidecars to re-fetch)."
 fi
