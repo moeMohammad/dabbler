@@ -227,6 +227,7 @@ Starts **collapsed (`false`)** by default so the app launches clean and focused.
    - Active tab uses `text.primary` Semibold with a crisp `2px` bottom underline (or ultra-subtle `surface.hover` fill) — **no outer boxed container, no colored dots**.
    - Filtering is purely presentation-layer over existing `jobs` + deduplicated `history` (`Active` = `Preparing`/`Downloading`/`Processing`/`Queued`; `History` = terminal session jobs + persisted history).
 3. **Airy, Scannable Rows**:
+   - On macOS, clicking a session row shows that download in the main status area with its error, recovery actions and log, even while other jobs run. It stays until the user starts, retries or removes a download or clicks the current one. The Dock and **Cancel Active Download** keep following the active job.
    - Separated by inset `1px` `border.hairline` dividers (subtle `surface.hover` on pointer hover — **no inner cards, no `32×32` colored icon squares, no bordered format/status pills**):
      - **Leading**: Crisp `14–16pt` monochrome/muted authentic source vector glyph (YouTube rounded-rectangle play / Instagram rounded-square camera with centered lens + top-right dot).
      - **Center**:
