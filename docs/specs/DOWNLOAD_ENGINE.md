@@ -208,7 +208,7 @@ Before surfacing a `Failed` job to the UI, `hints.rs` inspects the cleaned `yt-d
 | `failed to decrypt with dpapi` | Windows + browser cookies | `"Windows could not decrypt <browser> cookies (modern Chromium uses App-Bound Encryption). Enable Firefox cookies instead, or import a Netscape cookies.txt file in Advanced Cookies."` |
 | `operation not permitted` / `cookies.binarycookies` | macOS + Safari cookies | `"macOS blocked access to Safari cookies. Grant Full Disk Access to Dabbler in System Settings > Privacy & Security, or use Firefox cookies instead."` |
 | `login required` / `rate-limit reached` / `instagram sent an empty media response` | Instagram without cookies | `"Instagram requires an authenticated session for this link. Enable 'Firefox cookies' (while logged into Instagram in Firefox) and retry."` |
-| `sign in to confirm you're not a bot` / `age-restricted` | YouTube without cookies | `"YouTube requested authentication for this video. Enable 'Firefox cookies' and retry."` |
+| `sign in to confirm you're not a bot` / `confirm your age` / `age-restricted` | YouTube without cookies | `"YouTube requested authentication for this video. Enable 'Firefox cookies' and retry."` |
 | `n challenge solving failed` / `js runtime` | YouTube | `"YouTube challenge solver failed. Open Settings > Tools to verify Deno and update yt-dlp."` |
 | `ffmpeg` together with `not found`, `not installed`, `postprocessing`, `merge` or `ffprobe` | Any video/MP3 | `"FFmpeg is missing or unreadable. Open Settings > Tools to repair bundled media tools."` |
 
