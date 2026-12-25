@@ -5,16 +5,7 @@ import Foundation
 @MainActor
 final class NotificationService {
     private var authorizationRequested = false
-    private let isAvailable: Bool
-
-    init(
-        bundleIdentifier: String? = Bundle.main.bundleIdentifier,
-        isRunningUnderTests: Bool = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
-    ) {
-        self.isAvailable = !isRunningUnderTests
-            && bundleIdentifier != nil
-            && Bundle.main.bundleURL.pathExtension == "app"
-    }
+    private let isAvailable = Bundle.main.bundleURL.pathExtension == "app"
 
     func requestAuthorizationIfNeeded() {
         guard isAvailable, !authorizationRequested else { return }

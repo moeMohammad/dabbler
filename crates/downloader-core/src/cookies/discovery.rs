@@ -3,7 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use crate::cookies::specs::{browser_spec, is_supported_on, TargetOs};
+use crate::cookies::specs::{browser_spec, TargetOs};
 use crate::error::CoreError;
 use crate::models::BrowserKind;
 
@@ -49,15 +49,7 @@ pub fn browser_data_candidates(
     os: TargetOs,
     home: &Path,
     env: &HashMap<String, String>,
-) -> Result<Vec<BrowserCandidate>, CoreError> {
-    if !is_supported_on(browser, os) {
-        return Err(CoreError::InvalidOptions(format!(
-            "Unsupported browser '{}' on {}",
-            browser.as_str(),
-            os.as_str()
-        )));
-    }
-
+) -> Vec<BrowserCandidate> {
     let spec = browser_spec(browser);
     let mut candidates = Vec::new();
 
@@ -104,7 +96,7 @@ pub fn browser_data_candidates(
                         .join(".mozilla")
                         .join("firefox"),
                 });
-                return Ok(candidates);
+                return candidates;
             }
 
             if let Some(linux_path) = spec.linux_path {
@@ -148,7 +140,7 @@ pub fn browser_data_candidates(
                         .join("Library")
                         .join("Cookies"),
                 });
-                return Ok(candidates);
+                return candidates;
             }
             if let Some(macos_path) = spec.macos_path {
                 let app_support = home.join("Library").join("Application Support");
@@ -179,21 +171,14 @@ pub fn browser_data_candidates(
         }
     }
 
-    Ok(candidates)
+    candidates
 }
 
 /// Find the Chromium profile directory under `root` whose Cookies DB has the most recent `mtime`.
 pub fn chromium_profile_with_cookies(root: &Path) -> Option<PathBuf> {
-    if !root.is_dir() {
-        return None;
-    }
-
     let mut best: Option<(SystemTime, PathBuf)> = None;
     for profile_name in CHROMIUM_PROFILE_NAMES {
         let profile_dir = root.join(profile_name);
-        if !profile_dir.is_dir() {
-            continue;
-        }
         let cookie_candidates = [
             profile_dir.join("Cookies"),
             profile_dir.join("Network").join("Cookies"),
@@ -223,8 +208,7 @@ pub fn chromium_profile_with_cookies(root: &Path) -> Option<PathBuf> {
 /// A privacy denial can otherwise look like an empty profile folder to yt-dlp.
 pub(crate) fn check_macos_firefox(home: &Path) -> std::io::Result<()> {
     let roots =
-        browser_data_candidates(BrowserKind::Firefox, TargetOs::MacOs, home, &HashMap::new())
-            .map_err(std::io::Error::other)?;
+        browser_data_candidates(BrowserKind::Firefox, TargetOs::MacOs, home, &HashMap::new());
     for root in roots {
         if firefox_profile_with_cookies(&root.path)?.is_some() {
             return Ok(());
@@ -273,19 +257,11 @@ pub fn resolve_browser_profile(
     home: &Path,
     env: &HashMap<String, String>,
 ) -> Result<Option<PathBuf>, CoreError> {
-    if !is_supported_on(browser, os) {
-        return Err(CoreError::InvalidOptions(format!(
-            "Unsupported browser '{}' on {}",
-            browser.as_str(),
-            os.as_str()
-        )));
-    }
-
     if browser == BrowserKind::Safari {
         return Ok(None);
     }
 
-    let candidates = browser_data_candidates(browser, os, home, env)?;
+    let candidates = browser_data_candidates(browser, os, home, env);
 
     if browser == BrowserKind::Firefox {
         if os != TargetOs::Linux {
@@ -332,14 +308,7 @@ pub fn is_browser_detected(
     home: &Path,
     env: &HashMap<String, String>,
 ) -> bool {
-    let Ok(candidates) = browser_data_candidates(browser, os, home, env) else {
-        return false;
-    };
-    candidates.iter().any(|c| {
-        if browser.is_chromium() {
-            chromium_profile_with_cookies(&c.path).is_some() || c.path.is_dir()
-        } else {
-            c.path.exists()
-        }
-    })
+    browser_data_candidates(browser, os, home, env)
+        .iter()
+        .any(|c| c.path.is_dir())
 }

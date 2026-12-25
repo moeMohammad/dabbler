@@ -21,14 +21,9 @@ final class DockProgressController {
     private var progressIndicator: NSProgressIndicator?
     private var containerView: NSView?
     private var drawnAppearance: DockProgressAppearance?
-    private let isRunningUnderTests: Bool
-
-    init(isRunningUnderTests: Bool = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil) {
-        self.isRunningUnderTests = isRunningUnderTests
-    }
 
     func update(percent: Double?, isActive: Bool) {
-        guard !isRunningUnderTests, let app = NSApp else { return }
+        guard let app = NSApp else { return }
         let dockTile = app.dockTile
 
         guard isActive else {
@@ -57,14 +52,14 @@ final class DockProgressController {
     }
 
     func notifyCompletionBounce() {
-        guard !isRunningUnderTests, let app = NSApp else { return }
+        guard let app = NSApp else { return }
         if !app.isActive {
             app.requestUserAttention(.informationalRequest)
         }
     }
 
     func reset() {
-        guard !isRunningUnderTests, let app = NSApp else { return }
+        guard let app = NSApp else { return }
         if containerView != nil {
             progressIndicator?.stopAnimation(nil)
             app.dockTile.contentView = nil

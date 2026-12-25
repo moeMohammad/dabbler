@@ -44,17 +44,14 @@ pub trait EngineCallbacks: Send + Sync {
 #[derive(Debug)]
 pub enum DownloadOutcome {
     Completed {
-        output_files: Vec<String>,
         primary_title: Option<String>,
     },
     Failed {
         error: String,
         hint: Option<String>,
-        output_files: Vec<String>,
         primary_title: Option<String>,
     },
     Cancelled {
-        output_files: Vec<String>,
         primary_title: Option<String>,
     },
 }
@@ -87,14 +84,10 @@ impl DownloadEngine {
         callbacks: &dyn EngineCallbacks,
         mut cancel_rx: watch::Receiver<bool>,
     ) -> DownloadOutcome {
-        let mut output_files: Vec<String> = Vec::new();
         let mut primary_title: Option<String> = None;
 
         if *cancel_rx.borrow() {
-            return DownloadOutcome::Cancelled {
-                output_files,
-                primary_title,
-            };
+            return DownloadOutcome::Cancelled { primary_title };
         }
 
         let macos_firefox = cfg!(target_os = "macos")
@@ -106,7 +99,6 @@ impl DownloadEngine {
                 return DownloadOutcome::Failed {
                     error: hints::FIREFOX_UNAVAILABLE.into(),
                     hint: Some(hints::firefox_hint(err.kind()).into()),
-                    output_files,
                     primary_title,
                 };
             }
@@ -121,7 +113,6 @@ impl DownloadEngine {
                 return DownloadOutcome::Failed {
                     error: msg,
                     hint,
-                    output_files,
                     primary_title,
                 };
             }
@@ -133,7 +124,6 @@ impl DownloadEngine {
             return DownloadOutcome::Failed {
                 error: msg,
                 hint: None,
-                output_files,
                 primary_title,
             };
         }
@@ -167,17 +157,13 @@ impl DownloadEngine {
                     return DownloadOutcome::Failed {
                         error: msg,
                         hint: None,
-                        output_files,
                         primary_title,
                     };
                 }
             };
 
         if *cancel_rx.borrow() {
-            return DownloadOutcome::Cancelled {
-                output_files,
-                primary_title,
-            };
+            return DownloadOutcome::Cancelled { primary_title };
         }
 
         let args = build_yt_dlp_args(
@@ -197,7 +183,6 @@ impl DownloadEngine {
                 return DownloadOutcome::Failed {
                     error: msg,
                     hint: None,
-                    output_files,
                     primary_title,
                 };
             }
@@ -319,11 +304,6 @@ impl DownloadEngine {
                                             if primary_title.is_none() {
                                                 primary_title = Some(committed.desired_stem.clone());
                                             }
-                                            let final_str = committed
-                                                .final_path
-                                                .to_string_lossy()
-                                                .into_owned();
-                                            output_files.push(final_str);
                                             callbacks.on_file_committed(
                                                 committed.final_path,
                                                 committed.desired_stem,
@@ -375,10 +355,7 @@ impl DownloadEngine {
 
         if cancelled || *cancel_rx.borrow() {
             callbacks.on_log("Download cancelled.".to_string());
-            return DownloadOutcome::Cancelled {
-                output_files,
-                primary_title,
-            };
+            return DownloadOutcome::Cancelled { primary_title };
         }
 
         let exit_status = match process.wait().await {
@@ -389,7 +366,6 @@ impl DownloadEngine {
                 return DownloadOutcome::Failed {
                     error: msg,
                     hint: None,
-                    output_files,
                     primary_title,
                 };
             }
@@ -401,7 +377,6 @@ impl DownloadEngine {
             return DownloadOutcome::Failed {
                 error: msg,
                 hint: None,
-                output_files,
                 primary_title,
             };
         }
@@ -421,16 +396,12 @@ impl DownloadEngine {
             return DownloadOutcome::Failed {
                 error,
                 hint,
-                output_files,
                 primary_title,
             };
         }
 
         callbacks.on_log("Download completed successfully.".to_string());
-        DownloadOutcome::Completed {
-            output_files,
-            primary_title,
-        }
+        DownloadOutcome::Completed { primary_title }
     }
 }
 

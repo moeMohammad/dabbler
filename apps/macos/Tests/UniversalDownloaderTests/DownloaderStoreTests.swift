@@ -409,12 +409,10 @@ final class DownloaderStoreTests: XCTestCase {
         // 1. Downloading progress event
         let downloading = JobSnapshot.stub(
             id: "j1",
+            title: "Test Video",
             state: .downloading,
             statusMessage: "Downloading",
-            percent: 64.2,
-            totalSize: "42.8MiB",
-            speed: "3.4MiB/s",
-            eta: "00:12"
+            percent: 64.2
         )
         store.handle(.jobUpdated(job: downloading))
         XCTAssertEqual(store.statusCardJob?.percent, 64.2)
@@ -433,7 +431,8 @@ final class DownloaderStoreTests: XCTestCase {
         store.handle(.jobUpdated(job: completed))
         XCTAssertEqual(store.statusCardJob?.outputFiles, ["/Users/test/Downloads/video.mp4"])
         XCTAssertEqual(spy.dockCompletionBounceCount, 1)
-        XCTAssertEqual(spy.completionNotifications.count, 1)
+        XCTAssertEqual(spy.completionNotifications.map(\.title), ["Test Video"])
+        XCTAssertEqual(spy.completionNotifications.map(\.outputSummary), ["video.mp4"])
         XCTAssertEqual(spy.lastDockUpdate?.isActive, false)
 
         // 4. Failure with Safari FDA hint
@@ -444,7 +443,7 @@ final class DownloaderStoreTests: XCTestCase {
             errorHint: "macOS blocked access to Safari cookies. Grant Full Disk Access to Dabbler in System Settings > Privacy & Security, or use Firefox cookies instead."
         )
         store.handle(.jobUpdated(job: failed))
-        XCTAssertEqual(spy.failureNotifications.count, 1)
+        XCTAssertEqual(spy.failureNotifications.map(\.reason), ["Operation not permitted: Cookies.binarycookies"])
         XCTAssertTrue(failed.isSafariFullDiskAccessHint)
 
         // 5. Sidecar status event
@@ -724,7 +723,6 @@ final class DownloaderStoreTests: XCTestCase {
         XCTAssertNil(store.statusCardJob)
         XCTAssertEqual(store.heroPercentText, "—")
         XCTAssertEqual(store.statusPhaseLabel, "Ready when you are.")
-        XCTAssertEqual(store.statusPillLabel, "Idle")
         XCTAssertEqual(store.statusMetaLineText, "Saving to /Users/test/Downloads")
 
         XCTAssertEqual(SidecarHealth.ready.chipLabel, "Tools: Ready")

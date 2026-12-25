@@ -580,7 +580,6 @@ fn client_lifecycle_events_settings_validation_and_shutdown() {
     // 5. Queue, history, and sidecar status methods
     assert!(client.list_jobs().is_empty());
     assert!(client.get_job("missing".to_string()).is_none());
-    client.clear_finished_jobs();
 
     assert!(client.list_history(50).expect("list_history").is_empty());
     client
@@ -596,7 +595,6 @@ fn client_lifecycle_events_settings_validation_and_shutdown() {
     assert_eq!(status.yt_dlp.name, "yt-dlp");
     assert_eq!(status.ffmpeg.name, "ffmpeg");
     assert_eq!(status.deno.name, "deno");
-    client.refresh_sidecars();
 
     // 6. Clean shutdown is idempotent and blocks subsequent enqueues cleanly
     client.shutdown();

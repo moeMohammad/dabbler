@@ -6,9 +6,7 @@ use std::fs::File;
 use std::path::Path;
 
 use crate::config::expand_tilde;
-use crate::cookies::discovery::{
-    browser_data_candidates, is_browser_detected, resolve_browser_profile,
-};
+use crate::cookies::discovery::{is_browser_detected, resolve_browser_profile};
 use crate::cookies::specs::{browser_spec, is_supported_on, supported_browser_kinds, TargetOs};
 use crate::error::CoreError;
 use crate::models::{BrowserInfo, BrowserKind, CookieConfig, CookieSource};
@@ -99,18 +97,10 @@ pub fn resolve_cookie_config(
     }
 }
 
-pub fn candidate_paths_for(
-    browser: BrowserKind,
-    os: TargetOs,
-    home: &Path,
-    env: &HashMap<String, String>,
-) -> Result<Vec<discovery::BrowserCandidate>, CoreError> {
-    browser_data_candidates(browser, os, home, env)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::cookies::discovery::browser_data_candidates;
     use std::fs;
     use std::path::PathBuf;
     use std::thread;
@@ -261,15 +251,13 @@ mod tests {
         env.insert("LOCALAPPDATA".into(), local.to_string_lossy().into_owned());
         env.insert("APPDATA".into(), roaming.to_string_lossy().into_owned());
 
-        let opera =
-            browser_data_candidates(BrowserKind::Opera, TargetOs::Windows, &home, &env).unwrap();
+        let opera = browser_data_candidates(BrowserKind::Opera, TargetOs::Windows, &home, &env);
         assert_eq!(
             opera[0].path,
             roaming.join("Opera Software").join("Opera Stable")
         );
 
-        let chrome =
-            browser_data_candidates(BrowserKind::Chrome, TargetOs::Windows, &home, &env).unwrap();
+        let chrome = browser_data_candidates(BrowserKind::Chrome, TargetOs::Windows, &home, &env);
         assert_eq!(
             chrome[0].path,
             local.join("Google").join("Chrome").join("User Data")

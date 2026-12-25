@@ -261,15 +261,14 @@ mod tests {
         let db_path = temp.path().join("data").join("history.db");
         let store = HistoryStore::open(&db_path).unwrap();
 
-        let e1 = sample_entry("job-1", 1000);
+        let mut e1 = sample_entry("job-1", 1000);
+        e1.state = JobState::Failed;
+        e1.error_message = Some("Video unavailable".to_string());
         let e2 = sample_entry("job-2", 2000);
         store.insert(&e1).unwrap();
         store.insert(&e2).unwrap();
 
-        let listed = store.list(10).unwrap();
-        assert_eq!(listed.len(), 2);
-        assert_eq!(listed[0].id, "job-2");
-        assert_eq!(listed[1].id, "job-1");
+        assert_eq!(store.list(10).unwrap(), vec![e2, e1]);
 
         assert!(store.delete("job-2").unwrap());
         assert!(!store.delete("does-not-exist").unwrap());

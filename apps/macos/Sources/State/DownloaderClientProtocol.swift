@@ -211,25 +211,6 @@ extension JobState {
         }
     }
 
-    var pillLabel: String {
-        switch self {
-        case .queued:
-            return "Queued"
-        case .preparing:
-            return "Preparing"
-        case .downloading:
-            return "Running"
-        case .processing:
-            return "Processing"
-        case .completed:
-            return "Done"
-        case .failed:
-            return "Error"
-        case .cancelled:
-            return "Cancelled"
-        }
-    }
-
     var quietStatusLabel: String {
         switch self {
         case .queued:

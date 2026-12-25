@@ -29,7 +29,6 @@ protocol PlatformBridge: AnyObject {
 final class LivePlatformBridge: PlatformBridge {
     private let dockProgress = DockProgressController()
     private let notifications = NotificationService()
-    private let isRunningUnderTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
 
     func pickOutputDirectory(initialPath: String?) -> String? {
         FolderPicker.pickOutputDirectory(initialPath: initialPath)
@@ -77,7 +76,7 @@ final class LivePlatformBridge: PlatformBridge {
     }
 
     func applyAppearance(_ theme: ThemePreference) {
-        guard !isRunningUnderTests, let app = NSApp else { return }
+        guard let app = NSApp else { return }
         app.appearance = theme.nsAppearance
         // Clear any per-window appearance overrides so every open window (main, Settings,
         // panels) inherits `NSApp.appearance` and reverts cleanly to the live system theme
@@ -88,7 +87,7 @@ final class LivePlatformBridge: PlatformBridge {
     }
 
     func announceAccessibility(_ message: String) {
-        guard !isRunningUnderTests, let app = NSApp else { return }
+        guard let app = NSApp else { return }
         NSAccessibility.post(
             element: app as Any,
             notification: .announcementRequested,
@@ -104,7 +103,6 @@ final class LivePlatformBridge: PlatformBridge {
     }
 
     func presentInfoAlert(title: String, message: String) {
-        guard !isRunningUnderTests else { return }
         let alert = NSAlert()
         alert.alertStyle = .informational
         alert.messageText = title
@@ -209,7 +207,7 @@ final class DownloaderStore {
 
     init(
         client: CoreDownloaderClient,
-        platform: PlatformBridge = LivePlatformBridge(),
+        platform: PlatformBridge,
         eventBridge: CoreEventBridge? = nil,
         startupError: String? = nil
     ) {
@@ -438,10 +436,6 @@ final class DownloaderStore {
             return "\(item) · \(phase)"
         }
         return phase
-    }
-
-    var statusPillLabel: String {
-        statusCardJob?.state.pillLabel ?? "Idle"
     }
 
     var statusMetaLineText: String {

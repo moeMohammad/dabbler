@@ -383,16 +383,12 @@ impl QueueManager {
             let updated = if let Some(job) = inner.jobs.iter_mut().find(|j| j.id == job_id) {
                 job.cancel_tx = None;
                 match outcome {
-                    DownloadOutcome::Completed {
-                        output_files,
-                        primary_title,
-                    } => {
+                    DownloadOutcome::Completed { primary_title } => {
                         job.state = JobState::Completed;
                         job.status_message = "Download completed successfully.".to_string();
                         job.percent = Some(100.0);
                         job.speed = None;
                         job.eta = None;
-                        job.output_files = output_files;
                         if primary_title.is_some() {
                             job.title = primary_title;
                         }
@@ -402,27 +398,21 @@ impl QueueManager {
                     DownloadOutcome::Failed {
                         error,
                         hint,
-                        output_files,
                         primary_title,
                     } => {
                         job.state = JobState::Failed;
                         job.status_message = format!("Download failed: {error}");
-                        job.output_files = output_files;
                         if primary_title.is_some() {
                             job.title = primary_title;
                         }
                         job.error = Some(error);
                         job.error_hint = hint;
                     }
-                    DownloadOutcome::Cancelled {
-                        output_files,
-                        primary_title,
-                    } => {
+                    DownloadOutcome::Cancelled { primary_title } => {
                         job.state = JobState::Cancelled;
                         job.status_message = "Cancelled".to_string();
                         job.speed = None;
                         job.eta = None;
-                        job.output_files = output_files;
                         if primary_title.is_some() {
                             job.title = primary_title;
                         }

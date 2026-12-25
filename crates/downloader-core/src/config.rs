@@ -209,12 +209,11 @@ pub fn save_settings(settings: &AppSettings, settings_path: &Path) -> Result<Pat
     Ok(settings_path.to_path_buf())
 }
 
-/// Resolve the target output directory, optionally creating it and verifying writability.
+/// Resolve the target output directory, creating it if needed and verifying writability.
 pub fn resolve_output_dir(
     selected: Option<&str>,
     settings: &AppSettings,
     home_dir: &Path,
-    ensure_writable: bool,
 ) -> Result<PathBuf, CoreError> {
     let raw = selected
         .map(str::trim)
@@ -222,10 +221,7 @@ pub fn resolve_output_dir(
         .unwrap_or(&settings.output_dir);
     let target = expand_tilde(raw, home_dir);
 
-    if ensure_writable {
-        ensure_dir_writable(&target)?;
-    }
-
+    ensure_dir_writable(&target)?;
     Ok(target)
 }
 
@@ -359,7 +355,7 @@ mod tests {
         .normalized("/fallback");
 
         assert_eq!(settings.max_concurrent_downloads, 3);
-        let resolved = resolve_output_dir(None, &settings, &home, true).unwrap();
+        let resolved = resolve_output_dir(None, &settings, &home).unwrap();
         assert_eq!(resolved, home.join("Videos"));
         assert!(resolved.is_dir());
     }

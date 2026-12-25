@@ -176,18 +176,10 @@ pub async fn update_yt_dlp_from_release_url(
             ))
         })?;
 
-    // Fallback to x64 yt-dlp.exe on Windows ARM64 if arm64 asset isn't published.
     let target_asset = release
         .assets
         .iter()
         .find(|a| a.name == asset_name)
-        .or_else(|| {
-            if asset_name == "yt-dlp_arm64.exe" {
-                release.assets.iter().find(|a| a.name == "yt-dlp.exe")
-            } else {
-                None
-            }
-        })
         .ok_or_else(|| {
             CoreError::SidecarUpdateFailed(format!(
                 "Release {} does not contain asset '{asset_name}'",
@@ -335,14 +327,6 @@ pub async fn install_verified_binary(
             "A download started while fetching yt-dlp update; aborting binary swap.".to_string(),
         ));
     }
-
-    fs::create_dir_all(user_bin_dir).map_err(|err| {
-        let _ = fs::remove_file(staged_path);
-        CoreError::InternalIo(format!(
-            "Could not create user bin directory {}: {err}",
-            user_bin_dir.display()
-        ))
-    })?;
 
     let target_path = user_bin_dir.join(SidecarTool::YtDlp.executable_name());
     let backup_path = user_bin_dir.join(format!("{}.prev", SidecarTool::YtDlp.executable_name()));

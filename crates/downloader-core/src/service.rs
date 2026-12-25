@@ -239,7 +239,6 @@ impl DownloaderService {
             request.output_dir.as_deref(),
             &current_settings,
             &self.paths.home_dir,
-            true,
         )?;
 
         let output_dir_str = output_dir.to_string_lossy().into_owned();
@@ -291,7 +290,6 @@ impl DownloaderService {
             request.output_dir.as_deref(),
             &settings,
             &self.paths.home_dir,
-            true,
         )?;
 
         self.queue

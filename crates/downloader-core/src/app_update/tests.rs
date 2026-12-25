@@ -230,15 +230,13 @@ async fn check_download_verify_and_install_appimage_end_to_end() {
         .iter()
         .any(|s| matches!(s, AppUpdateState::Downloading { .. })));
 
-    if cfg!(target_os = "linux") {
-        let result = updater.install(&emit).unwrap();
-        assert_eq!(
-            result.relaunch_path.as_deref(),
-            Some(appimage.to_string_lossy().as_ref())
-        );
-        assert_eq!(fs::read(&appimage).unwrap(), payload);
-        assert!(matches!(updater.state(), AppUpdateState::Installing { .. }));
-    }
+    let result = updater.install(&emit).unwrap();
+    assert_eq!(
+        result.relaunch_path.as_deref(),
+        Some(appimage.to_string_lossy().as_ref())
+    );
+    assert_eq!(fs::read(&appimage).unwrap(), payload);
+    assert!(matches!(updater.state(), AppUpdateState::Installing { .. }));
 }
 
 #[tokio::test]
