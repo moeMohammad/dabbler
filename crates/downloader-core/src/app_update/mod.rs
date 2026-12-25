@@ -606,4 +606,4 @@ impl AppUpdater {
 pub type SharedAppUpdater = Arc<AppUpdater>;
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

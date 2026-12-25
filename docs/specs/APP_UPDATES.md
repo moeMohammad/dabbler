@@ -33,7 +33,7 @@ Dabbler checks GitHub Releases for a newer stable version. When one exists it te
 | :--- | :--- | :--- |
 | macOS | The executable lives in a `*.app` whose parent folder is writable and is not an App Translocation path | The app is run from the DMG, Downloads (translocated) or a read-only folder |
 | Windows | `unins000.exe` sits beside `Dabbler.exe` (an Inno Setup install) | Portable ZIP |
-| Linux | `$APPIMAGE` is set, is a file, and its folder is writable | Source, `cargo install`, `.deb` or other package-managed builds |
+| Linux | `$APPIMAGE` is set, is a file, and its folder is writable | Source, `cargo install` or other package-managed builds |
 
 Notify-only builds still get the banner, but the primary button opens `release_url` in the browser instead of downloading.
 
@@ -66,7 +66,7 @@ A user-initiated check ignores the skipped version. Checks never interrupt `Down
 | :--- | :--- |
 | `current_app_version() -> String` | `CURRENT_APP_VERSION` |
 | `get_app_update_state() -> AppUpdateState` | Snapshot |
-| `start_automatic_app_update_checks()` | Idempotent. Call once after the main window is shown. Wipes stale downloads. First check after 8 s, then every 12 h, re-reading `auto_check_app_updates` each time. |
+| `start_automatic_app_update_checks()` | Idempotent. Call once after the main window is shown. Wipes stale downloads. First check after 8 s, then every 12 h, re-reading `auto_check_app_updates` each time. Also starts the automatic `yt-dlp` updates ([SIDECAR_BINARIES.md §5](SIDECAR_BINARIES.md)). |
 | `check_for_app_update(user_initiated: bool)` | Non-blocking |
 | `download_app_update() -> Result<()>` | Allowed from `Available` or `Failed { info: Some }` with `can_auto_install`. Otherwise returns `UpdateBlocked`. Non-blocking. |
 | `install_app_update() -> Result<AppUpdateInstallResult>` | **Blocking** (macOS copies a ~300 MB bundle), so call it off the UI thread. Refused with `UpdateBlocked` while downloads are active or when nothing is `ReadyToInstall`. On success the UI **must quit**, launching `relaunch_path` first when it is `Some` (macOS bundle or AppImage). On Windows it is `None`, because the installer relaunches Dabbler. |

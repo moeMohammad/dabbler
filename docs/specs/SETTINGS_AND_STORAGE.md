@@ -18,8 +18,6 @@
 | **Cache (fallback staging, update temps, `updates/` app self-update downloads, `sidecar-probe-cache.json`)** | `~/Library/Caches/Dabbler/` | `%LOCALAPPDATA%\Dabbler\Cache\` | `$XDG_CACHE_HOME/dabbler/` (default `~/.cache/dabbler/`) |
 | **Default Output Folder** | `~/Downloads` (fallback `~`) | `%USERPROFILE%\Downloads` (fallback `%USERPROFILE%`) | `XDG_DOWNLOAD_DIR` / `~/Downloads` (fallback `~`) |
 
-> **Compatibility Note**: On first launch across macOS, Windows, and Linux, if `Dabbler`'s `settings.json` does not exist yet, `config.rs` automatically checks the legacy `Snatch` (or `snatch` on Linux) and `Universal Downloader` `settings.json` paths and imports the user's saved `output_dir` seamlessly.
-
 ---
 
 ## 2. Settings File (`settings.json`)
@@ -45,16 +43,16 @@
 ### 2.2 Field Rules & Defaults
 - `schema_version`: Integer (`1`). Unknown future fields are preserved or ignored safely without crashing.
 - `output_dir`: Non-empty path string. Supports `~` expansion (`shellexpand` / home prefix expansion). Resolved via `resolve_output_dir(override, &settings)`:
-  - If missing, blank, or corrupt JSON -> falls back gracefully to OS default Downloads directory (never crashes on startup, matching the legacy prototype).
+  - If missing, blank, or corrupt JSON -> falls back gracefully to OS default Downloads directory (never crashes on startup).
   - Does **not** eagerly create nonexistent directories on read; creates the directory (`create_dir_all`) when saving settings or starting a download, returning `CoreError::OutputDirectoryUnavailable` if unwritable.
 - `theme`: `"system"` | `"light"` | `"dark"` (default `"system"`).
 - `default_youtube_mode`: `"video"` | `"audio"` (default `"video"`).
 - `default_youtube_resolution`: `"1080"` | `"720"` | `"480"` (default `"1080"`).
 - `default_use_firefox_cookies`: Boolean (default `false`).
 - `max_concurrent_downloads`: Clamped to `1..=3` (default `1`).
-- `auto_check_yt_dlp_updates`: Boolean (default `true`; throttled to at most once every 24 hours).
+- `auto_check_yt_dlp_updates`: Boolean (default `true`; updates `yt-dlp` at most once every 24 hours; see [SIDECAR_BINARIES.md §5](SIDECAR_BINARIES.md)).
 - `auto_detect_url_target`: Boolean (default `true`; when pasting an Instagram URL on the YouTube tab or vice versa, UI switches tab automatically).
-- `allow_system_binaries`: Boolean (`false` by default in release bundles; `true` in dev/Linux distro builds).
+- `allow_system_binaries`: Boolean (`false` by default in release bundles; turned on by Linux debug builds without bundled sidecars).
 - `auto_check_app_updates`: Boolean (default `true`). Enables the launch check and the 12-hourly checks for a newer Dabbler release ([APP_UPDATES.md](APP_UPDATES.md)).
 - `skipped_app_version`: Optional plain `X.Y.Z` string, omitted when unset. It is written only by `skip_app_update_version` (the banner's "Skip" button). Automatic checks stay silent about this version, but manual checks still show it. It is not part of the FFI `AppSettingsDto`, and `update_settings` preserves it.
 
@@ -99,5 +97,5 @@ CREATE INDEX IF NOT EXISTS idx_history_finished_at
 ## 4. Test Requirements
 
 - `default_output_dir` prefers existing `Downloads` directory and falls back cleanly to `home`.
-- `settings.json` round-trip persistence, atomic write recovery, corrupt-JSON fallback, and legacy `tools` `settings.json` (`{"output_dir": "..."}` without `schema_version`) automatic migration!
+- `settings.json` round-trip persistence, atomic write recovery, corrupt-JSON fallback, and defaults for fields missing from an older `settings.json`.
 - `history.db` migration from empty DB, CRUD (insert, list newest-first with limit, delete item, clear all), and automatic 500-row cap pruning.

@@ -39,7 +39,7 @@ Decide from the `## [Unreleased]` entries in `CHANGELOG.md` (and `git log v<last
 | Bump | When | Examples in Dabbler |
 |---|---|---|
 | **MAJOR** | Users lose something or must act on upgrade | Dropping a supported OS version, architecture or platform; removing a source site or output format; a `settings.json` / history migration that can't read old data or loses user settings; changing the default output location so existing setups break; renaming the app or bundle ID |
-| **MINOR** | New capability, backwards compatible | A new source site (after it's specified in `DOWNLOAD_ENGINE.md`); a new format or quality option; a new setting, screen or sidebar view; a new platform/arch build (e.g. Linux `aarch64`, Windows `arm64`); a new distribution channel (Flatpak, winget, Homebrew); a noticeable UX redesign; raising the minimum OS while keeping all platforms |
+| **MINOR** | New capability, backwards compatible | A new source site (after it's specified in `DOWNLOAD_ENGINE.md`); a new format or quality option; a new setting, screen or sidebar view; a new platform/arch build (e.g. Linux `aarch64`, Windows `arm64`); a new distribution channel (winget, Homebrew); a noticeable UX redesign; raising the minimum OS while keeping all platforms |
 | **PATCH** | Fixes and invisible improvements | Bug and crash fixes; fixes for upstream site changes (YouTube/Instagram extraction); bumping bundled `yt-dlp` / `ffmpeg` / `deno` versions; copy, translation, icon or styling tweaks; performance; error-hint wording; security fixes that don't change behaviour |
 | **No release** | Nothing a user would notice | Docs-only, CI-only, tests-only, refactors with identical behaviour, dev scripts |
 
@@ -89,7 +89,6 @@ All of these are rewritten by `scripts/bump-version.py`. Never hand-edit one wit
 | `apps/windows/Directory.Build.props` | `Version`, `AssemblyVersion` (`X.Y.Z.0`), `FileVersion` (`X.Y.Z.0`) |
 | `apps/windows/src/UniversalDownloader/app.manifest` | `assemblyIdentity version` (`X.Y.Z.0`) |
 | `apps/windows/installer/UniversalDownloader.iss` | default `MyAppVersion` (CI overrides it with the tag version) |
-| `apps/linux/packaging/deb/control` | `Version` |
 | `apps/linux/data/io.github.moemohammad.Dabbler.metainfo.xml.in` | a new `<release>` entry is prepended (history is kept) |
 | `CHANGELOG.md` | `[Unreleased]` → `[X.Y.Z] - date` |
 | `docs/specs/RELEASES_AND_VERSIONING.md` | "Current Version" line in §1 |
@@ -163,4 +162,4 @@ Adding a platform or architecture: add the build to the platform workflow, follo
 
 ## 8. Not Yet in Place
 
-Windows Authenticode signing is **not planned** (owner decision, 2026-12-17); don't add it unless asked. Tracked so agents don't assume they exist: Developer ID signing/notarization (secrets not configured), Sparkle appcast, Homebrew Cask, winget manifest, Flatpak/Flathub publishing, Linux `aarch64` and Windows `arm64` release builds. (In-app update checks and one-click installs shipped; see [APP_UPDATES.md](APP_UPDATES.md).)
+Windows Authenticode signing is **not planned** (owner decision, 2026-12-17); don't add it unless asked. Linux ships as an AppImage only (owner decision, 2026-12-25); don't add Flatpak, `.deb` or `.rpm`. Tracked so agents don't assume they exist: Developer ID signing/notarization (secrets not configured), Sparkle appcast, Homebrew Cask, winget manifest, Linux `aarch64` and Windows `arm64` release builds. (In-app update checks and one-click installs shipped; see [APP_UPDATES.md](APP_UPDATES.md).)

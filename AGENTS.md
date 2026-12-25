@@ -46,7 +46,7 @@ Use the **Change-to-Doc Sync Matrix** below to determine which files must be upd
 | Shared screens, tabs, controls, states, copy, design tokens, keyboard shortcuts, or accessibility requirements | `docs/specs/UI_UX_SPEC.md` and affected `docs/platforms/*.md` |
 | macOS files, SwiftPM/Xcode targets, entitlements, notarization, DMG/Homebrew, or Sparkle updates | `docs/platforms/MACOS.md` |
 | Windows files, `.csproj` config, WinUI 3 controls, C# bindings, MSIX/Inno Setup/winget, or SmartScreen | `docs/platforms/WINDOWS.md` |
-| Linux files, pure-GTK4 widgets, DE adaptation, Blueprint templates, XDG portals, Flatpak/AppImage/deb/rpm | `docs/platforms/LINUX.md` |
+| Linux files, pure-GTK4 widgets, DE adaptation, Blueprint templates, XDG portals, AppImage | `docs/platforms/LINUX.md` |
 | Completing a milestone, adding a phase, changing scope, or deviating from planned sequencing | `IMPLEMENTATION.md` |
 | Any user-facing change (feature, fix, removal, behaviour or UI change, bundled sidecar version) | Add a bullet under `## [Unreleased]` in `CHANGELOG.md` |
 | App self-update logic, update banner/settings UX, update feed, or the Inno `IsSelfUpdate` hook | `docs/specs/APP_UPDATES.md` |
@@ -108,7 +108,7 @@ After creating a new `.md` file, immediately register it in:
 | [docs/specs/RELEASES_AND_VERSIONING.md](docs/specs/RELEASES_AND_VERSIONING.md) | Current version, SemVer rules (which changes bump MAJOR/MINOR/PATCH), version-bearing files, `scripts/bump-version.py`, release-candidate flow, and the tag-driven release pipeline |
 | [docs/platforms/MACOS.md](docs/platforms/MACOS.md) | macOS SwiftUI + AppKit project structure, XCFramework integration, HIG conventions, signing/notarization, DMG/Homebrew/Sparkle |
 | [docs/platforms/WINDOWS.md](docs/platforms/WINDOWS.md) | Windows WinUI 3 + C# (.NET 8/9) project structure, UniFFI C# bindings, Mica/Fluent UX, unpackaged self-contained packaging, Inno Setup/winget |
-| [docs/platforms/LINUX.md](docs/platforms/LINUX.md) | Linux pure-GTK4 DE-adaptive + Blueprint Rust project structure, direct core linking, XDG portals, Flatpak/AppImage/distro packaging |
+| [docs/platforms/LINUX.md](docs/platforms/LINUX.md) | Linux pure-GTK4 DE-adaptive + Blueprint Rust project structure, direct core linking, XDG portals, AppImage packaging |
 | [docs/decisions/README.md](docs/decisions/README.md) | Architecture Decision Records (ADR) index and template |
 | [docs/decisions/0001-native-uis-and-rust-core.md](docs/decisions/0001-native-uis-and-rust-core.md) | ADR-0001: Truly native per-OS UIs with shared Rust core and managed sidecars |
 | [docs/decisions/0002-pure-gtk4-de-adaptive-linux-ui.md](docs/decisions/0002-pure-gtk4-de-adaptive-linux-ui.md) | ADR-0002: Pure GTK4 DE-adaptive Linux UI (dropping Libadwaita for native KDE/GNOME/XFCE/Tiling adaptation) |
@@ -152,7 +152,7 @@ Whenever you make **any** code change, add a feature, fix a bug, update UI/asset
 
 - **macOS**: Run `./scripts/install-macos.sh` (fetches any missing bundled sidecars, rebuilds the Rust UniFFI XCFramework & Swift bindings, regenerates `Dabbler.xcodeproj`, compiles the Release `Dabbler.app`, signs bundled sidecars, quits any running copy, removes any legacy `Snatch.app` or `Universal Downloader.app`, and reinstalls to `/Applications/Dabbler.app` — or `~/Applications/Dabbler.app` if `/Applications` is not writable).
 - **Windows**: Run `pwsh scripts/gen-csharp-bindings.ps1`, publish the unpackaged self-contained WinUI 3 build (`dotnet publish apps/windows/src/UniversalDownloader/UniversalDownloader.csproj -c Release -r win-x64 --self-contained true`), and update the user's installed copy in `%LOCALAPPDATA%\Programs\Dabbler` (or re-run the Inno Setup installer).
-- **Linux**: Run `cargo build --release -p universal-downloader-linux` and reinstall the updated `dabbler` binary / desktop assets into the user's local install target (e.g., `~/.local/bin` or AppImage/Flatpak).
+- **Linux**: Run `cargo build --release -p universal-downloader-linux` and reinstall the updated `dabbler` binary / desktop assets into the user's local install target (e.g., `~/.local/bin` or AppImage).
 
 *(Pure documentation-only edits that do not change any source code, assets, build configs, or sidecars do not require a rebuild/reinstall.)*
 

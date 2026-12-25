@@ -13,6 +13,11 @@ and the release workflow publishes that section as the GitHub release notes.
 ### Changed
 - Saving each file of a playlist is faster when the download folder already holds many files.
 - Linux: the window uses less CPU while downloads are running, especially with long playlists or a long download history.
+- Settings from “Snatch” and the original “Universal Downloader” prototype are no longer imported on first launch.
+
+### Fixed
+- **Check for yt-dlp updates automatically** now works. The setting was on by default but did nothing; Dabbler now updates yt-dlp in the background at most once a day, never during a download.
+- Updating yt-dlp on a slow connection no longer fails after two minutes.
 
 ## [0.2.0] - 2026-12-25
 

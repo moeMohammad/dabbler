@@ -24,7 +24,7 @@ This table tracks how every feature and hard-won fix from the legacy Python/Fast
 | Cross-platform browser cookie resolution (Firefox, Chromium, Safari, Snap, Flatpak, Windows Opera roaming) | `crates/downloader-core/src/cookies/` + native `Firefox cookies` checkbox + inline `Advanced cookies` disclosure + 1-click `Use Firefox Cookies & Retry` recovery | [COOKIES_AND_AUTH.md](docs/specs/COOKIES_AND_AUTH.md) |
 | Locked Chrome DB & Windows DPAPI error hints | `crates/downloader-core/src/engine/hints.rs` (expanded with macOS Safari FDA, Instagram login, YouTube bot hints) | [DOWNLOAD_ENGINE.md](docs/specs/DOWNLOAD_ENGINE.md) |
 | ANSI stripping on logs & errors | `engine/progress.rs` strips ANSI before parsing/emitting | [DOWNLOAD_ENGINE.md](docs/specs/DOWNLOAD_ENGINE.md) |
-| `settings.json` in OS config dir (`output_dir`) | Atomic `settings.json` with schema versioning & legacy `tools` import + SQLite `history.db` | [SETTINGS_AND_STORAGE.md](docs/specs/SETTINGS_AND_STORAGE.md) |
+| `settings.json` in OS config dir (`output_dir`) | Atomic `settings.json` with schema versioning + SQLite `history.db` | [SETTINGS_AND_STORAGE.md](docs/specs/SETTINGS_AND_STORAGE.md) |
 | Single active job (`409 Conflict`) + 750ms HTTP polling | Multi-item FIFO `QueueManager` + instant Cancellation + push `DownloaderEventListener` | [ARCHITECTURE.md](docs/ARCHITECTURE.md), [FFI_CONTRACT.md](docs/specs/FFI_CONTRACT.md) |
 | Manual output path entry | Native OS folder picker (`NSOpenPanel` / `FolderPicker` / `GtkFileDialog`) + manual edit | [UI_UX_SPEC.md](docs/specs/UI_UX_SPEC.md) |
 | Manual Python + `yt-dlp` + `ffmpeg` setup | Bundled `yt-dlp`, `ffmpeg`/`ffprobe`, `deno` + atomic SHA-256-verified `yt-dlp` self-updater | [SIDECAR_BINARIES.md](docs/specs/SIDECAR_BINARIES.md) |
@@ -52,7 +52,7 @@ This table tracks how every feature and hard-won fix from the legacy Python/Fast
 
 - [x] **Models & Errors** (`models.rs`, `error.rs`): Implement `DownloadTarget`, `YouTubeMode`, `VideoResolution`, `CookieConfig`, `JobSnapshot`, `JobState`, `AppSettings`, `SidecarStatus`, `HistoryEntry`, and `CoreError`.
 - [x] **Settings & History** (`config.rs`, `history.rs`):
-  - OS paths via `directories` crate; legacy prototype `settings.json` auto-import.
+  - OS paths via `directories` crate (*the prototype `settings.json` import was removed on 2026-12-25*).
   - Atomic `settings.json` save/load with corrupt-file fallback.
   - Bundled SQLite (`rusqlite`) `history.db` with `PRAGMA user_version` migrations and 500-entry retention pruning.
 - [x] **Cross-Platform Cookie Resolver** (`cookies/`):
@@ -62,7 +62,7 @@ This table tracks how every feature and hard-won fix from the legacy Python/Fast
 - [x] **Sidecar Manager & Atomic Updater** (`sidecars/`):
   - Implement resolution precedence (user-managed -> bundled -> optional system `PATH`).
   - Implement async startup readiness probe (`yt-dlp --version`, `ffmpeg -version`, `deno --version`).
-  - Implement atomic, SHA-256-verified `yt-dlp` self-update with rollback and active-job guard.
+  - Implement atomic, SHA-256-verified `yt-dlp` self-update with rollback and active-job guard. *2026-12-25*: `auto_check_yt_dlp_updates` now works. The setting was saved and shown but nothing read it; core now updates `yt-dlp` at most daily.
 - [x] **Download Engine** (`engine/`):
   - `args.rs`: Exact `yt-dlp` argv builder for YouTube MP4 (1080/720/480), YouTube MP3 (192K), Instagram, cookies, `deno`, and `ffmpeg`.
   - `progress.rs`: ANSI stripping + `__UD_PROG__`, `__UD_POST__`, `__UD_FILE__` sentinel parser + 10 Hz progress throttling.
@@ -145,7 +145,7 @@ This table tracks how every feature and hard-won fix from the legacy Python/Fast
 - [x] **macOS** (`.github/workflows/macos.yml`): Apple Silicon (`arm64`) `.app` build with arm64 sidecars (*2026-12-17: switched from universal2 to arm64-only release builds*), XCTest + SwiftPM smoke tests, optional inside-out Developer ID signing & notarization/stapling, and `.dmg` packaging (Sparkle `appcast.xml` & Homebrew Cask follow first public tag).
 - [x] macOS Deno signing (2026-12-24). The version check passed even when V8 could not reserve its code range. Grant JIT to Deno when re-signing and run an offline JavaScript check before local install and DMG packaging. Reproduced the old crash and verified the corrected ad-hoc build on Apple Silicon. Developer ID signing requires the release credentials.
 - [x] **Windows** (`.github/workflows/windows.yml`): Self-contained `win-x64` publish, C# UniFFI binding generation + xUnit tests, Inno Setup per-user installer (`UniversalDownloader.iss`), and portable ZIP packaging (winget manifest follows first public tag; Authenticode signing dropped by owner decision on 2026-12-17, releases ship unsigned).
-- [x] **Linux** (`.github/workflows/linux.yml`): Headless GTK4/Libadwaita `xvfb-run` tests, `.desktop`/AppStream/Flatpak validation, and `x86_64` AppImage packaging alongside Flathub-ready Flatpak manifest (`apps/linux/packaging/flatpak/`).
+- [x] **Linux** (`.github/workflows/linux.yml`): Headless GTK4/Libadwaita `xvfb-run` tests, `.desktop`/AppStream validation, and `x86_64` AppImage packaging. *2026-12-25*: AppImage is the only Linux package (owner decision); the unpublished Flatpak manifest and `.deb` metadata were removed.
 - [x] Add `THIRD_PARTY_LICENSES.md` covering `yt-dlp` (Unlicense), `ffmpeg`/`ffprobe` (LGPL-3.0+ BtbN `lgpl` builds, built with `--enable-version3` — corrected from LGPL-2.1+ on 2026-12-17 — + GPL-3.0 macOS `ffmpeg-static` compliance notice), `deno` (MIT), and Rust/UI dependencies, registered across all doc indices.
 - [x] Create unified `.github/workflows/release.yml` triggered on `v*` Git tags publishing all platform artifacts + `SHA256SUMS`. *2026-12-17*: asset names standardised to `Dabbler-<version>-x64.exe` / `-x64.zip` / `-arm64.dmg` / `-x86_64.AppImage`, release body gets a downloads table, and the `prepare` job fails if the tag doesn't match the repo version. *2026-12-17*: v0.1.0 published; added `docs/specs/RELEASES_AND_VERSIONING.md`, `CHANGELOG.md` (feeds release notes) and `scripts/bump-version.py` (bumps/verifies all version-bearing files; `release.yml` uses `--check`). `apps/linux` now inherits the workspace version. *2026-12-17*: `release.yml` now also calls `core-ci.yml` on the tag, and publishing requires it to pass, so releases never rely on CI having run on `main`.
 - [x] **Windows licensing review (2026-12-17)**: Windows App SDK is proprietary but redistributable (§3) and compatible with Dabbler's MIT license. The installer and ZIP now ship a `licenses\` folder (MIT, third-party notices, Windows App SDK, WebView2, .NET, FFmpeg LGPLv3/GPLv3), and the installer shows `EULA.txt` passing through Microsoft's terms. Open items: pin a dated BtbN FFmpeg build and publish its matching source; bundle Rust crate notices (e.g. `cargo-about`) and yt-dlp's third-party notices; same gaps apply to the Linux AppImage. See `docs/platforms/WINDOWS.md` §6.1.

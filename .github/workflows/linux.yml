@@ -97,7 +97,7 @@ jobs:
       - name: Run headless pure-GTK4 tests under Xvfb
         run: xvfb-run -a cargo test -p universal-downloader-linux
 
-      - name: Validate desktop entry, AppStream metainfo & Flatpak manifest
+      - name: Validate desktop entry & AppStream metainfo
         run: |
           cp apps/linux/data/io.github.moemohammad.Dabbler.desktop.in \
             "${RUNNER_TEMP}/io.github.moemohammad.Dabbler.desktop"
@@ -105,7 +105,6 @@ jobs:
             "${RUNNER_TEMP}/io.github.moemohammad.Dabbler.metainfo.xml"
           desktop-file-validate "${RUNNER_TEMP}/io.github.moemohammad.Dabbler.desktop"
           appstreamcli validate --no-net "${RUNNER_TEMP}/io.github.moemohammad.Dabbler.metainfo.xml"
-          python3 -c "import pathlib; text = pathlib.Path('apps/linux/packaging/flatpak/io.github.moemohammad.Dabbler.yml').read_text(); assert 'io.github.moemohammad.Dabbler' in text"
 
       - name: Fetch Linux sidecars (yt-dlp, ffmpeg, ffprobe, deno)
         run: python3 scripts/fetch-sidecars.py --platform linux --arch x86_64

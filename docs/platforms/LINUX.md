@@ -18,7 +18,7 @@
   - **Traditional Desktops (`de-traditional` — XFCE, Cinnamon, MATE, LXQt, COSMIC)**: Native WM **SSD titlebar**, slim toolbar, balanced `6px` radii, and system GTK4 theme surface inheritance.
   - **Tiling WMs (`de-tiling` — Hyprland, Sway, i3, niri, river)**: Clean borderless/SSD chrome with zero CSD window buttons, compact `34px` toolbar showing `"Dabbler"`, and crisp `4px` radii.
   - **Other (`de-other`)**: Safe SSD default respecting the active GTK4 theme.
-- **Minimum Runtime**: GTK `>= 4.14` (Ubuntu 24.04+ / Fedora 40+ / Arch / Flatpak GNOME 47+ runtime).
+- **Minimum Runtime**: GTK `>= 4.14` (Ubuntu 24.04+ / Fedora 40+ / Arch).
 - **Strict Ubuntu 24.04 / CI Compatibility**: Templates and stylesheets strictly avoid GTK 4.16+ CSS features (`color-mix()`, CSS `--custom-properties`, `@media (prefers-color-scheme: ...)`). On GTK 4.20+, `AppearanceMonitor` probes `gtk-interface-color-scheme` dynamically at runtime (falling back to `gtk-application-prefer-dark-theme` on GTK 4.14) to eliminate deprecation warnings while remaining 100% compatible with Ubuntu 24.04.
 
 ---
@@ -79,12 +79,8 @@ apps/linux/
 ├── tests/
 │   └── gtk_smoke.rs                         # Headless pure-GTK4 template, CSS, DE-chrome, ClampBin, live controller & playlist progress smoke tests (run under xvfb-run)
 └── packaging/
-    ├── flatpak/
-    │   └── io.github.moemohammad.Dabbler.yml  # Flatpak manifest (GNOME 47 runtime + gtk-4.0 theme passthrough + bundled deno/yt-dlp/ffmpeg)
-    ├── appimage/
-    │   └── build-appimage.sh                # AppImage bundle script
-    └── deb/
-        └── control                          # Debian/Ubuntu package metadata (`libgtk-4-1 >= 4.14`, no Libadwaita dependency)
+    └── appimage/
+        └── build-appimage.sh                # AppImage bundle script
 ```
 
 ---
@@ -99,11 +95,9 @@ Because `apps/linux` links `downloader-core` directly:
 
 ### Bundled Sidecars Resolution
 On startup, `main.rs` / `app.rs` determines `bundled_bin_dir` automatically via `state::model::detect_bundled_bin_dir()`:
-1. Flatpak environment (`/.flatpak-info` exists): `/app/bin`.
-2. AppImage environment (`APPDIR` env var set): `$APPDIR/usr/bin`.
-3. Executable sibling directory: `<exe_dir>/bin`.
-4. Installed distro path: `/usr/lib/dabbler/bin` (with legacy fallbacks `/usr/lib/snatch/bin` and `/usr/lib/universal-downloader/bin`).
-5. Development tree fallback: `apps/linux/bin`, and debug builds (`cfg!(debug_assertions)`) permit falling back to system `PATH` binaries (`allow_system_binaries = true`) when no bundled directory is present.
+1. AppImage environment (`APPDIR` env var set): `$APPDIR/usr/bin`.
+2. Executable sibling directory: `<exe_dir>/bin`.
+3. Development tree fallback: `apps/linux/bin`, and debug builds (`cfg!(debug_assertions)`) permit falling back to system `PATH` binaries (`allow_system_binaries = true`) when no bundled directory is present.
 
 ---
 
@@ -133,7 +127,7 @@ On startup, `main.rs` / `app.rs` determines `bundled_bin_dir` automatically via 
 - **Minimal Top Bar**: Plain `"Dabbler"` title (shown on GNOME CSD and Tiling WMs; delegated to native OS titlebar on KDE/Traditional SSD), borderless one-click Light ↔ Dark theme toggle (icon tracks visible appearance via `AppearanceMonitor`; "Follow system" lives in Preferences > Appearance), borderless Preferences button (`Ctrl+,`), and a borderless `Downloads` Sidebar toggle (`sidebar-show-right-symbolic`, `Ctrl+Shift+D`, displaying a quiet numeric active count next to the icon only when collapsed and active/queued transfers exist). The Tool Status indicator is hidden at rest (`Ready` and initial `Checking`) and appears only for `Updating…` or `Tools Issue`.
 - **Capture Area (`hero_card.rs`, `advanced_cookies.rs`)**:
   - Neutral flat linked `Gtk.ToggleButton` source tabs (`YouTube | Instagram`) using crisp `16×16` monochrome symbolic SVGs (`ud-youtube-symbolic` and `ud-instagram-symbolic`), calm `44px` `url_entry` with borderless inline Clear (`×`) and `Paste` (`Ctrl+Shift+V`) + Enter-to-submit, compact inline linked `Video | Audio MP3` and `1080p | 720p | 480p` (`Gtk.Revealer`).
-  - Native `Gtk.CheckButton` (`Firefox cookies`) + quiet inline `Gtk.Expander` (`advanced_cookies_expander`) with native `Gtk.DropDown` selectors and muted text suffix (`· Brave` / `· cookies.txt`), preserving strict visual mutual exclusivity and Flatpak sandbox guidance.
+  - Native `Gtk.CheckButton` (`Firefox cookies`) + quiet inline `Gtk.Expander` (`advanced_cookies_expander`) with native `Gtk.DropDown` selectors and muted text suffix (`· Brave` / `· cookies.txt`), preserving strict visual mutual exclusivity.
   - Flat subtle inline error notice (`Gtk.Revealer`) with assertive Orca announcements, quiet folder path + borderless `Change…` (`Gtk.FileDialog::select_folder` via XDG FileChooser Portal), and a single matte Primary CTA (`Download` / `Download MP3` / `Add to Queue`).
 - **Minimal Transfer Status (`status_card.rs`)**:
   - Separated by a single `1px` hairline (`Gtk.Stack` transitioning between calm Idle line and Active/Terminal view with `28pt` tabular `%`, flat `4px` `status_progress_bar`, single metadata line, and flat error notice with `Retry` + 1-click `Use Firefox Cookies & Retry`).
@@ -160,21 +154,13 @@ On startup, `main.rs` / `app.rs` determines `bundled_bin_dir` automatically via 
 
 ---
 
-## 5. Packaging & Sandbox Trade-Offs
+## 5. Packaging
 
-Linux users expect clean distribution options. Each format has distinct trade-offs around browser cookie access:
+Dabbler ships for Linux as an **AppImage** only (owner decision, 2026-12-25). It runs on any distro with GTK `>= 4.14` and has unsandboxed access to native, Snap and Flatpak **browser** profiles (`~/.mozilla`, `~/.config`, `~/snap`, `~/.var/app`). It bundles `yt-dlp`, `ffmpeg`, `ffprobe` and `deno` in `$APPDIR/usr/bin`. Don't add Flatpak, `.deb` or `.rpm` packaging unless asked.
 
-| Format | Target Audience | Sidecar Bundling | Browser Cookie Access |
-|---|---|---|---|
-| **AppImage (`x86_64` / `aarch64`)** | Universal Linux (works on Ubuntu, Fedora, Arch, Mint out of the box) | Bundles `yt-dlp`, `ffmpeg`, `ffprobe`, `deno` inside `$APPDIR/usr/bin` | **Full native access** to native, Snap, and Flatpak browser profiles (`~/.mozilla`, `~/.config`, `~/snap`, `~/.var/app`). |
-| **Flatpak (Flathub-ready)** | GNOME / KDE / Fedora Silverblue / SteamOS / immutable distros | Uses Freedesktop/GNOME runtime + bundles `yt-dlp`, `ffmpeg`, `ffprobe` & `deno` in `/app/bin`; includes `--filesystem=xdg-config/gtk-4.0:ro` for KDE/system theme passthrough | Requires explicit read-only filesystem overrides in manifest (or user opt-in via Flatseal) for `~/.mozilla/firefox:ro`, `~/.config/mozilla/firefox:ro`, etc., plus always supports Netscape `cookies.txt` via XDG FileChooser Portal! |
-| **`.deb` / `.rpm` (Optional v1.1)** | Native distro package managers | Bundles `yt-dlp` + `deno` in `/usr/lib/dabbler/bin` and declares `libgtk-4-1 (>= 4.14)` & `ffmpeg` dependency (zero Libadwaita dependency) | **Full native access** to all browser profiles. |
+> **Current GitHub Releases**: `.github/workflows/release.yml` ships `Dabbler-<version>-x86_64.AppImage` (built by `.github/workflows/linux.yml` via `apps/linux/packaging/appimage/build-appimage.sh`). `aarch64` AppImages are not published yet.
 
-> **Current GitHub Releases**: `.github/workflows/release.yml` ships `Dabbler-<version>-x86_64.AppImage` (built by `.github/workflows/linux.yml` via `apps/linux/packaging/appimage/build-appimage.sh`). `aarch64` AppImages and Flatpak are not published yet.
-
-> **App self-update** ([APP_UPDATES.md](../specs/APP_UPDATES.md)): only the AppImage updates itself. When `$APPIMAGE` points at a file in a writable folder, **Update** downloads the new `Dabbler-<version>-x86_64.AppImage`, checks it against `SHA256SUMS`, and renames it over `$APPIMAGE`. **Restart to update** then quits GTK, and `UniversalDownloaderApp::run` launches the replaced file once `app.run()` returns. That ordering is needed because GApplication uniqueness would otherwise hand activation back to the dying instance. Entries under the old `$APPDIR` are removed from `PATH` and `XDG_DATA_DIRS` first. Source, `cargo install`, `.deb` and Flatpak builds are notify-only: the banner's **Download** button opens the release page. Debug builds honor `DABBLER_UPDATE_FEED_URL` to test against a local fake feed.
-
-> **Recommendation for v1 Release**: Ship **AppImage** (zero sandbox friction for Firefox/Chromium cookies across every distro) **and** **Flatpak** (with read-only Firefox profile permission + GTK4 theme passthrough + documented Flatseal instructions for Chromium browsers in the UI help note).
+> **App self-update** ([APP_UPDATES.md](../specs/APP_UPDATES.md)): only the AppImage updates itself. When `$APPIMAGE` points at a file in a writable folder, **Update** downloads the new `Dabbler-<version>-x86_64.AppImage`, checks it against `SHA256SUMS`, and renames it over `$APPIMAGE`. **Restart to update** then quits GTK, and `UniversalDownloaderApp::run` launches the replaced file once `app.run()` returns. That ordering is needed because GApplication uniqueness would otherwise hand activation back to the dying instance. Entries under the old `$APPDIR` are removed from `PATH` and `XDG_DATA_DIRS` first. Source and `cargo install` builds are notify-only: the banner's **Download** button opens the release page. Debug builds honor `DABBLER_UPDATE_FEED_URL` to test against a local fake feed.
 
 ---
 

@@ -47,9 +47,6 @@ impl AdvancedCookiesController {
         let clear_cookie_file_btn: Button = builder
             .object("clear_cookie_file_btn")
             .expect("window.ui missing `clear_cookie_file_btn`");
-        let flatpak_hint_row: gtk::Box = builder
-            .object("flatpak_cookie_hint_row")
-            .expect("window.ui missing `flatpak_cookie_hint_row`");
 
         clear_cookie_file_btn.update_property(&[accessible::Property::Label("Clear cookie file")]);
 
@@ -57,7 +54,6 @@ impl AdvancedCookiesController {
         let browser_labels = initial_snapshot.alternate_browser_labels();
         let browser_label_refs: Vec<&str> = browser_labels.iter().map(String::as_str).collect();
         other_browser_row.set_model(Some(&StringList::new(&browser_label_refs)));
-        flatpak_hint_row.set_visible(initial_snapshot.is_flatpak);
 
         let syncing = Rc::new(Cell::new(false));
 

@@ -31,9 +31,9 @@ When `SidecarManager` resolves a binary (e.g., `yt-dlp`), it checks locations in
 2. **App-Bundled Sidecar (`<bundled_bin_dir>/<binary>`)**:
    - macOS: `Dabbler.app/Contents/Resources/bin/`
    - Windows: `<InstallDir>\bin\`
-   - Linux: `/app/bin/` (Flatpak), `$APPDIR/usr/bin/` (AppImage), or `/usr/lib/universal-downloader/bin/` (`.deb`/`.rpm`)
-3. **Optional System `PATH` Fallback** *(development mode & Linux distro builds where system `ffmpeg`/`deno` are preferred)*:
-   - Controlled by `Settings::allow_system_binaries` (default `false` in bundled macOS/Windows releases to avoid broken old system copies; `true` in debug builds and native Linux system packages).
+   - Linux: `$APPDIR/usr/bin/` (AppImage) or `<exe_dir>/bin/` (local installs)
+3. **Optional System `PATH` Fallback** *(development mode)*:
+   - Controlled by `Settings::allow_system_binaries` (default `false`, to avoid broken old system copies; Linux debug builds without bundled sidecars turn it on).
 
 ---
 
@@ -47,7 +47,7 @@ When `SidecarManager` resolves a binary (e.g., `yt-dlp`), it checks locations in
 | **macOS `x86_64`** | `yt-dlp_macos` *(universal2)* | Static signed macOS `x86_64` build | `deno-x86_64-apple-darwin.zip` |
 | **Windows `x86_64`** | `yt-dlp.exe` | BtbN / Gyan essentials `win64` static `ffmpeg.exe` + `ffprobe.exe` | `deno-x86_64-pc-windows-msvc.zip` |
 | **Windows `arm64`** | `yt-dlp_arm64.exe` *(or x64 fallback via emulation if unavailable)* | BtbN `winarm64` static build | `deno-aarch64-pc-windows-msvc.zip` *(or x64 fallback)* |
-| **Linux `x86_64`** | `yt-dlp_linux` | BtbN `linux64` static build (or Flatpak Freedesktop SDK FFmpeg extension) | `deno-x86_64-unknown-linux-gnu.zip` |
+| **Linux `x86_64`** | `yt-dlp_linux` | BtbN `linux64` static build | `deno-x86_64-unknown-linux-gnu.zip` |
 | **Linux `aarch64`** | `yt-dlp_linux_aarch64` | BtbN `linuxarm64` static build | `deno-aarch64-unknown-linux-gnu.zip` |
 
 > **Licensing Note**: Check FFmpeg build licensing (`LGPL` vs `GPL` if linking `libmp3lame` / `libx264`). Since `ffmpeg` is invoked strictly as a separate standalone process (not linked into our binary) and `libmp3lame` is LGPL, shipping LGPL static builds (or including the matching license notice + source offer for GPL builds) keeps distribution cleanly compliant. Document the chosen FFmpeg build license in `THIRD_PARTY_LICENSES.md` when packaging is implemented.
@@ -81,21 +81,31 @@ It emits `DownloaderEvent::SidecarStatusChanged(SidecarStatus)` reporting:
 
 ## 5. Safe Atomic Self-Update for `yt-dlp` (`sidecars/updater.rs`)
 
-Because YouTube and Instagram frequently change site internals, users must be able to update `yt-dlp` inside the app (and optionally check on launch, throttled to once per 24 hours).
+Because YouTube and Instagram frequently change site internals, Dabbler updates `yt-dlp` on its own once a day, and users can also start an update from Settings.
 
 ### TLS, Root Certificates & Proxy Support
 `reqwest` is compiled with `rustls-tls-native-roots`, `rustls-tls-webpki-roots`, and `system-proxy` (zero OpenSSL dependency), AND `updater.rs` explicitly loads custom PEM bundles from `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE`, or `CURL_CA_BUNDLE` if set. This ensures HTTPS calls to GitHub Releases work reliably across macOS (Keychain + System Proxy), Windows (Schannel Root Store + WinHTTP Proxy), and Linux (`/etc/ssl/certs` + `SSL_CERT_FILE` + minimal containers via Mozilla webpki roots). Errors format the full nested `std::error::Error::source()` chain for clear diagnostics.
 
+### Automatic Updates
+`DownloaderService::start_automatic_app_update_checks()` also starts the `yt-dlp` loop, so UIs have nothing extra to call. It looks 8 s after launch and then every hour, and runs the algorithm below when all of these hold:
+- `auto_check_yt_dlp_updates` is on (re-read each time);
+- GitHub last answered a check, automatic or manual, at least 24 hours ago. The time is the mtime of `<app_data_dir>/bin/.last-update-check`. An offline attempt doesn't count, so it is retried within the hour. A failed download does count, so it is not retried hourly;
+- no download is active and no other `yt-dlp` update is running;
+- the current `yt-dlp` version is known.
+
+It is silent: only an installed update emits `SidecarStatusChanged`, and failures go to the log. If a download starts before the swap, the update is dropped, `.last-update-check` is deleted, and the next hourly look tries again.
+
 ### Update Algorithm
-1. **Guard**: Refuse or defer update while any download job is actively running (`Preparing`, `Downloading`, `Processing`).
+1. **Guard**: Refuse update while any download job is actively running (`Preparing`, `Downloading`, `Processing`).
 2. **Release Check**: Query GitHub Releases API (`https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest`) over TLS with an explicit `User-Agent` (`Dabbler/<version>`) and `20s` timeout. Compare `tag_name` (e.g., `2026.12.10`) with current active `yt-dlp --version`.
 3. **Download & Checksum Verification**:
-   - Download `SHA2-256SUMS` and the platform asset (`yt-dlp_macos`, `yt-dlp.exe`, `yt-dlp_linux`, etc.) into `<app_data_dir>/bin/.staging/<temp_name>`.
+   - Download `SHA2-256SUMS` and the platform asset (`yt-dlp_macos`, `yt-dlp.exe`, `yt-dlp_linux`, etc.) into `<app_data_dir>/bin/.staging/<temp_name>`, clearing anything an interrupted update left there. The asset download has a 20 s connect timeout and a 60 s stall timeout but no total limit, so slow connections can finish.
    - Compute SHA-256 of the downloaded file in Rust (`sha2` crate) and verify exact match against `SHA2-256SUMS`. Abort & delete temp file immediately on mismatch.
 4. **Executable Permissions & Smoke Test**:
    - Unix: set mode `0o755`.
    - macOS: ensure no quarantine xattr blocks execution; verify it launches cleanly via `<temp_path> --version` (`30s` timeout).
 5. **Atomic Swap with Rollback**:
+   - Check again that no download has started; if one has, delete the staged file and stop.
    - Move current `<app_data_dir>/bin/<yt-dlp>` (if present) to `<yt-dlp>.prev`.
    - Atomically rename `<temp_path>` -> `<app_data_dir>/bin/<yt-dlp>`.
    - Verify the swapped binary is executable (rolling back `<yt-dlp>.prev` if invalid), record the smoke-tested version into `sidecar-probe-cache.json` (avoiding redundant 10s PyInstaller re-unpacks), and re-run `probe_all()` to emit the updated `SidecarStatus`.

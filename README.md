@@ -20,8 +20,8 @@ A fast, privacy-respecting, **truly native desktop downloader** for **YouTube** 
   - **Clean, Focused Layout with Collapsible `Downloads` Sidebar** (`700–720 × 600` default): logo-free minimal header (conditional `Updating…` / `Tools Issue` only), flat luminance-stepped Light & Dark surfaces (zero gradients, zero glows, zero card-in-card clutter), centered Capture Area with authentic monochrome YouTube/Instagram vector glyphs, inline segmented Format & Resolution controls and drag-and-drop URL capture, matte primary CTA, minimal Transfer Status with flat `4pt` progress bar and tabular metrics, quiet flat monospace Activity Log, and a **collapsible native `Downloads` sidebar** (`All · Active · History`, collapsed by default, toggled via header button or `Cmd+Shift+D` / `Ctrl+Shift+D`).
   - **macOS**: Native SwiftUI + AppKit (`apps/macos`), native `.navigationTitle("Dabbler")` unified toolbar, collapsible trailing sidebar, native folder picker, Dock progress, Reveal in Finder, `NSApp.appearance` Light/Dark/System sync (release builds are currently **unsigned** — see [Installing on macOS](#installing-on-macos)).
   - **Windows**: Native WinUI 3 + C# (.NET 8/9) (`apps/windows`), Fluent Design 2 / Mica, native `SplitView` right sidebar, flat `Light`/`Dark`/`HighContrast` theme dictionaries, native folder picker, Taskbar progress, Reveal in Explorer, unpackaged self-contained build.
-  - **Linux**: Native pure-GTK4 (`>= 4.14`) DE-adaptive + Blueprint in Rust (`apps/linux`), zero Libadwaita dependency — auto-detects GNOME (CSD header bar), KDE Plasma (native KWin SSD titlebar + Breeze-GTK surfaces + live Plasma accent), XFCE/Cinnamon/MATE (SSD + system GTK4 theme), and tiling WMs (borderless compact chrome), with responsive inline/overlay sidebar, XDG Desktop Portals, Reveal in Files, and Flatpak / AppImage / `.deb` / `.rpm`.
-  - Multi-item download queue, instant job cancellation with clean temp cleanup, Light/Dark/System appearance, and self-updating `yt-dlp` sidecar.
+  - **Linux**: Native pure-GTK4 (`>= 4.14`) DE-adaptive + Blueprint in Rust (`apps/linux`), zero Libadwaita dependency — auto-detects GNOME (CSD header bar), KDE Plasma (native KWin SSD titlebar + Breeze-GTK surfaces + live Plasma accent), XFCE/Cinnamon/MATE (SSD + system GTK4 theme), and tiling WMs (borderless compact chrome), with responsive inline/overlay sidebar, XDG Desktop Portals, Reveal in Files, and an AppImage.
+  - Multi-item download queue, instant job cancellation with clean temp cleanup, Light/Dark/System appearance, and a `yt-dlp` sidecar that updates itself daily.
 
 ## Downloads & Releases
 
@@ -131,7 +131,7 @@ dabbler/
 ### Platform Guides
 - [docs/platforms/MACOS.md](docs/platforms/MACOS.md) — macOS SwiftUI + AppKit structure, XCFramework build, signing/notarization, and distribution.
 - [docs/platforms/WINDOWS.md](docs/platforms/WINDOWS.md) — Windows WinUI 3 + C# structure, UniFFI C# bindings, and unpackaged self-contained installer.
-- [docs/platforms/LINUX.md](docs/platforms/LINUX.md) — Linux pure-GTK4 DE-adaptive structure, Blueprint UI, XDG portals, and Flatpak/AppImage packaging.
+- [docs/platforms/LINUX.md](docs/platforms/LINUX.md) — Linux pure-GTK4 DE-adaptive structure, Blueprint UI, XDG portals, and AppImage packaging.
 
 ## Responsible Use & Disclaimer
 
