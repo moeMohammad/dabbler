@@ -82,10 +82,13 @@ The format ID list and title use JSON escaping so embedded tabs or newlines cann
 ```text
 --js-runtimes deno:<resolved_deno_path>
 --remote-components ejs:github
--f bestvideo[height=<RES>]+bestaudio/bestvideo[height<=<RES>]+bestaudio/best[height<=<RES>]/best
+-f bestvideo+bestaudio/best
+-S res:<RES>
 --merge-output-format mp4
 -o %(autonumber)04d__%(id)s__%(title)s.%(ext)s
 ```
+
+`-S res:<RES>` picks the largest format at or below `<RES>`, or the smallest above it when there is none. `res` is the smaller dimension, so vertical videos such as Shorts get the chosen resolution (1080p is `1080x1920`). Don't filter on `height`: that picks `608x1080`.
 
 ### 3.3 YouTube Audio (`YouTubeMode::AudioMp3`)
 ```text
