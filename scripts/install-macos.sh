@@ -77,7 +77,7 @@ xcodebuild \
   -scheme Dabbler \
   -configuration Release \
   -derivedDataPath "${DERIVED_DATA}" \
-  "${XCODE_ARCH_FLAGS[@]}" \
+  ${XCODE_ARCH_FLAGS[@]+"${XCODE_ARCH_FLAGS[@]}"} \
   build
 
 BUILT_APP="${DERIVED_DATA}/Build/Products/Release/Dabbler.app"
