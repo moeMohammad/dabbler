@@ -801,6 +801,10 @@ final class DownloaderStore {
         var updated = settings
         updated.theme = settings.theme.next
         updateSettings(updated)
+        // The toolbar button can be used while Settings, which shows this error, is closed.
+        if let settingsError {
+            showToast(settingsError)
+        }
     }
 
     func reapplyAppearance() {
@@ -827,7 +831,9 @@ final class DownloaderStore {
             try client.triggerYtDlpUpdate()
             showToast("Checking for yt-dlp updates…")
         } catch {
+            // Also reachable from the Download menu, where Settings may be closed.
             settingsError = error.displayMessage
+            showToast(error.displayMessage)
         }
     }
 

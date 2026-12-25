@@ -55,7 +55,7 @@ struct AppCommands: Commands {
             Button("Check for yt-dlp Updates") {
                 store.triggerYtDlpUpdate()
             }
-            .disabled(store.isUpdatingYtDlp)
+            .disabled(store.isUpdatingYtDlp || store.hasRunningJob)
         }
 
         CommandGroup(after: .toolbar) {

@@ -10,6 +10,8 @@ final class MockDownloaderClient: DownloaderCore.DownloaderClientProtocol, @unch
     var history: [HistoryEntryDto] = []
 
     var setOutputDirError: FfiError?
+    var updateSettingsError: FfiError?
+    var triggerYtDlpUpdateError: FfiError?
     var enqueueRequests: [DownloadRequestDto] = []
     var enqueueResult: Result<JobSnapshot, FfiError>?
     var retriedJobIds: [String] = []
@@ -184,9 +186,16 @@ final class MockDownloaderClient: DownloaderCore.DownloaderClientProtocol, @unch
         browsers
     }
 
-    func triggerYtDlpUpdate() throws {}
+    func triggerYtDlpUpdate() throws {
+        if let triggerYtDlpUpdateError {
+            throw triggerYtDlpUpdateError
+        }
+    }
 
     func updateSettings(settings: AppSettingsDto) throws -> AppSettingsDto {
+        if let updateSettingsError {
+            throw updateSettingsError
+        }
         self.settings = settings
         return settings
     }
@@ -843,6 +852,21 @@ final class DownloaderStoreTests: XCTestCase {
         store.urlInput = "https://youtube.com/watch?v=dQw4w9WgXcQ"
         store.submitDownload()
         XCTAssertNotEqual(store.statusCardJob?.id, "failed")
+    }
+
+    func testMenuAndToolbarFailuresShowAToastInTheMainWindow() {
+        let client = MockDownloaderClient()
+        let store = DownloaderStore(client: client, platform: SpyPlatformBridge())
+
+        client.triggerYtDlpUpdateError = .UpdateBlocked(message: "Cannot update yt-dlp while downloads are active.")
+        store.triggerYtDlpUpdate()
+        XCTAssertEqual(store.toastMessage, "Cannot update yt-dlp while downloads are active.")
+        XCTAssertEqual(store.settingsError, "Cannot update yt-dlp while downloads are active.")
+
+        client.updateSettingsError = .Internal(message: "Could not save settings.")
+        store.cycleTheme()
+        XCTAssertEqual(store.toastMessage, "Could not save settings.")
+        XCTAssertEqual(store.settings.theme, .system)
     }
 
     func testChangingASettingKeepsATypedOutputFolder() {
