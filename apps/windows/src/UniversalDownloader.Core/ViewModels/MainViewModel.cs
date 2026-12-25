@@ -85,8 +85,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private VideoResolution _resolution = VideoResolution.P1080;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasAdvancedCookieOverride))]
-    [NotifyPropertyChangedFor(nameof(AdvancedCookieBadgeText))]
     [NotifyPropertyChangedFor(nameof(AdvancedCookiesSummaryText))]
     private bool _useFirefoxCookies;
 
@@ -94,20 +92,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(IsAdvancedNone))]
     [NotifyPropertyChangedFor(nameof(IsAdvancedBrowser))]
     [NotifyPropertyChangedFor(nameof(IsAdvancedCookieFile))]
-    [NotifyPropertyChangedFor(nameof(HasAdvancedCookieOverride))]
-    [NotifyPropertyChangedFor(nameof(AdvancedCookieBadgeText))]
     [NotifyPropertyChangedFor(nameof(AdvancedCookiesSummaryText))]
     private AdvancedCookieSource _advancedCookieSource = AdvancedCookieSource.None;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasAdvancedCookieOverride))]
-    [NotifyPropertyChangedFor(nameof(AdvancedCookieBadgeText))]
     [NotifyPropertyChangedFor(nameof(AdvancedCookiesSummaryText))]
     private BrowserInfo? _selectedBrowser;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasAdvancedCookieOverride))]
-    [NotifyPropertyChangedFor(nameof(AdvancedCookieBadgeText))]
     [NotifyPropertyChangedFor(nameof(AdvancedCookiesSummaryText))]
     private string _cookieFilePath = string.Empty;
 
@@ -252,12 +244,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             AllowSystemBinaries: false,
             AutoCheckAppUpdates: true);
 
-        _sidecarStatus = new SidecarStatusDto(
-            Health: SidecarHealth.Checking,
-            YtDlp: new ToolVersionInfo("yt-dlp", false, null, null, false),
-            Ffmpeg: new ToolVersionInfo("ffmpeg", false, null, null, false),
-            Deno: new ToolVersionInfo("deno", false, null, null, false),
-            SummaryMessage: "Checking bundled tools...");
+        _sidecarStatus = Settings.SidecarStatus;
 
         _client.EventReceived += HandleEvent;
     }
@@ -295,38 +282,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public bool IsAdvancedBrowser => AdvancedCookieSource == AdvancedCookieSource.OtherBrowser;
     public bool IsAdvancedCookieFile => AdvancedCookieSource == AdvancedCookieSource.CookieFile;
 
-    public bool HasAdvancedCookieOverride =>
-        !UseFirefoxCookies &&
-        ((AdvancedCookieSource == AdvancedCookieSource.OtherBrowser && SelectedBrowser is not null) ||
-         (AdvancedCookieSource == AdvancedCookieSource.CookieFile && !string.IsNullOrWhiteSpace(CookieFilePath)));
-
-    public string AdvancedCookieBadgeText
-    {
-        get
-        {
-            if (UseFirefoxCookies)
-            {
-                return string.Empty;
-            }
-
-            if (AdvancedCookieSource == AdvancedCookieSource.OtherBrowser && SelectedBrowser is not null)
-            {
-                return SelectedBrowser.DisplayName;
-            }
-
-            if (AdvancedCookieSource == AdvancedCookieSource.CookieFile && !string.IsNullOrWhiteSpace(CookieFilePath))
-            {
-                return "cookies.txt";
-            }
-
-            return string.Empty;
-        }
-    }
-
     public string AdvancedCookiesSummaryText =>
-        HasAdvancedCookieOverride
-            ? $"Advanced cookies · {AdvancedCookieBadgeText}"
-            : "Advanced cookies";
+        BuildCookieConfig() switch
+        {
+            CookieConfig.Browser => $"Advanced cookies · {SelectedBrowser!.DisplayName}",
+            CookieConfig.CookieFile { Path: not "" } => "Advanced cookies · cookies.txt",
+            _ => "Advanced cookies",
+        };
 
     public string PrimaryActionLabel
     {
@@ -939,18 +901,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     public void ClearFinished()
     {
-        _client.ClearFinishedJobs();
-        try
-        {
-            _client.ClearHistory();
-        }
-        catch (DownloaderException)
-        {
-            // Keep UI responsive even if history store is unavailable.
-        }
-
-        SyncJobs(_client.ListJobs());
-        ReloadHistory();
+        ClearFinishedJobsOnly();
+        ClearHistoryOnly();
     }
 
     [RelayCommand]

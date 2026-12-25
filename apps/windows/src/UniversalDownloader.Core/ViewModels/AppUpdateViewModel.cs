@@ -23,7 +23,6 @@ public sealed partial class AppUpdateViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CurrentInfo))]
     [NotifyPropertyChangedFor(nameof(IsBannerVisible))]
-    [NotifyPropertyChangedFor(nameof(CanDismissBanner))]
     [NotifyPropertyChangedFor(nameof(IsBannerError))]
     [NotifyPropertyChangedFor(nameof(BannerMessage))]
     [NotifyPropertyChangedFor(nameof(BannerTooltip))]
@@ -66,7 +65,6 @@ public sealed partial class AppUpdateViewModel : ObservableObject
     /// True while the blocking <c>install_app_update</c> call runs on a worker thread.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanDismissBanner))]
     [NotifyPropertyChangedFor(nameof(ShowInstallingSpinner))]
     [NotifyPropertyChangedFor(nameof(ShowBannerActions))]
     [NotifyPropertyChangedFor(nameof(CanCheckForUpdates))]
@@ -119,10 +117,6 @@ public sealed partial class AppUpdateViewModel : ObservableObject
             return !string.Equals(DismissedVersion, info.LatestVersion, StringComparison.Ordinal);
         }
     }
-
-    public bool CanDismissBanner =>
-        !IsInstallRequested &&
-        State is AppUpdateState.Available or AppUpdateState.ReadyToInstall or AppUpdateState.Failed { Info: not null };
 
     public bool HasBannerInlineError => !string.IsNullOrWhiteSpace(BannerInlineError);
 

@@ -39,7 +39,6 @@ public sealed partial class QueueItemViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(CanRemove))]
     [NotifyPropertyChangedFor(nameof(IsActive))]
     [NotifyPropertyChangedFor(nameof(IsActiveOrQueued))]
-    [NotifyPropertyChangedFor(nameof(ShowRowProgress))]
     [NotifyPropertyChangedFor(nameof(IsRowProgressIndeterminate))]
     private JobState _state;
 
@@ -90,8 +89,6 @@ public sealed partial class QueueItemViewModel : ObservableObject
     public bool IsActive => DisplayFormatters.IsActiveState(State);
 
     public bool IsActiveOrQueued => State == JobState.Queued || DisplayFormatters.IsActiveState(State);
-
-    public bool ShowRowProgress => DisplayFormatters.IsActiveState(State);
 
     public bool IsRowProgressIndeterminate => IsActive && DisplayPercent is null;
 

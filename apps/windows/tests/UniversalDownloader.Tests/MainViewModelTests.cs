@@ -351,7 +351,7 @@ public sealed class MainViewModelTests : IDisposable
 
         Emit(job with { State = JobState.Completed, Percent = 100f });
         AssertProgress(vm, "Second", "100%", 100d, "Completed");
-        Assert.False(vm.QueueAndHistoryItems[0].ShowRowProgress);
+        Assert.False(vm.QueueAndHistoryItems[0].IsActive);
     }
 
     [Theory]
