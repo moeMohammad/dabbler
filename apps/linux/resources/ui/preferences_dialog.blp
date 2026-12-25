@@ -70,6 +70,29 @@ Gtk.Window preferences_dialog {
       }
     }
 
+    Gtk.Box pref_error_notice {
+      orientation: horizontal;
+      spacing: 8;
+      margin-top: 16;
+      margin-start: 24;
+      margin-end: 24;
+      visible: false;
+      styles ["quiet-error-notice"]
+
+      Gtk.Image {
+        icon-name: "dialog-error-symbolic";
+        valign: start;
+      }
+
+      Gtk.Label pref_error_label {
+        xalign: 0;
+        wrap: true;
+        selectable: true;
+        hexpand: true;
+        styles ["caption"]
+      }
+    }
+
     Gtk.Stack prefs_stack {
       vexpand: true;
       hexpand: true;

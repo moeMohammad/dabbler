@@ -8,8 +8,9 @@ use std::rc::Rc;
 use downloader_core::{SidecarHealth, ToolVersionInfo, CURRENT_APP_VERSION};
 use gtk::prelude::*;
 use gtk::{
-    accessible, gdk, glib, ApplicationWindow, Builder, Button, DropDown, EventControllerKey,
-    HeaderBar, Image, Label, SpinButton, Spinner, Stack, Switch, ToggleButton, Window,
+    accessible, gdk, glib, AccessibleAnnouncementPriority, ApplicationWindow, Builder, Button,
+    DropDown, EventControllerKey, HeaderBar, Image, Label, SpinButton, Spinner, Stack, Switch,
+    ToggleButton, Window,
 };
 
 use crate::platform::desktop::{apply_appearance_classes, AppearanceMonitor};
@@ -24,6 +25,8 @@ use crate::state::store::DownloaderStore;
 
 struct PrefWidgets {
     dialog: Window,
+    error_notice: gtk::Box,
+    error_label: Label,
     output_dir_subtitle: Label,
     theme_row: DropDown,
     yt_mode_row: DropDown,
@@ -54,6 +57,8 @@ struct PrefWidgets {
 
 struct PrefWeakWidgets {
     dialog: glib::WeakRef<Window>,
+    error_notice: glib::WeakRef<gtk::Box>,
+    error_label: glib::WeakRef<Label>,
     output_dir_subtitle: glib::WeakRef<Label>,
     theme_row: glib::WeakRef<DropDown>,
     yt_mode_row: glib::WeakRef<DropDown>,
@@ -86,6 +91,8 @@ impl PrefWidgets {
     fn downgrade(&self) -> PrefWeakWidgets {
         PrefWeakWidgets {
             dialog: self.dialog.downgrade(),
+            error_notice: self.error_notice.downgrade(),
+            error_label: self.error_label.downgrade(),
             output_dir_subtitle: self.output_dir_subtitle.downgrade(),
             theme_row: self.theme_row.downgrade(),
             yt_mode_row: self.yt_mode_row.downgrade(),
@@ -120,6 +127,8 @@ impl PrefWeakWidgets {
     fn upgrade(&self) -> Option<PrefWidgets> {
         Some(PrefWidgets {
             dialog: self.dialog.upgrade()?,
+            error_notice: self.error_notice.upgrade()?,
+            error_label: self.error_label.upgrade()?,
             output_dir_subtitle: self.output_dir_subtitle.upgrade()?,
             theme_row: self.theme_row.upgrade()?,
             yt_mode_row: self.yt_mode_row.upgrade()?,
@@ -186,6 +195,12 @@ pub fn present_preferences_dialog(
         dialog: builder
             .object("preferences_dialog")
             .expect("preferences_dialog.ui missing `preferences_dialog`"),
+        error_notice: builder
+            .object("pref_error_notice")
+            .expect("preferences_dialog.ui missing `pref_error_notice`"),
+        error_label: builder
+            .object("pref_error_label")
+            .expect("preferences_dialog.ui missing `pref_error_label`"),
         output_dir_subtitle: builder
             .object("pref_output_dir_subtitle")
             .expect("preferences_dialog.ui missing `pref_output_dir_subtitle`"),
@@ -473,6 +488,9 @@ pub fn present_preferences_dialog(
             });
     }
 
+    // An error from before this window opened is not about anything done here.
+    store.clear_settings_error();
+
     // Sync dialog contents weakly so closed windows are dropped cleanly.
     {
         let weak = widgets.downgrade();
@@ -517,6 +535,16 @@ pub fn present_preferences_dialog(
 
 fn sync_preferences_dialog(model: &UiModel, w: &PrefWidgets) {
     let _ = &w.dialog;
+    let error = model.settings_error.as_deref().unwrap_or_default();
+    w.error_notice.set_visible(!error.is_empty());
+    if w.error_label.label() != error {
+        w.error_label.set_label(error);
+        if !error.is_empty() {
+            w.error_label
+                .announce(error, AccessibleAnnouncementPriority::High);
+        }
+    }
+
     w.output_dir_subtitle.set_label(&model.settings.output_dir);
     w.output_dir_subtitle
         .set_tooltip_text(Some(&model.settings.output_dir));

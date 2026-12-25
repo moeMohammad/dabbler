@@ -8,6 +8,7 @@
 #![cfg(feature = "gui")]
 
 use std::cell::RefCell;
+use std::path::Path;
 use std::rc::Rc;
 
 use downloader_core::{
@@ -281,6 +282,7 @@ fn verify_live_window_controller_interactions() {
         dialog.titlebar().is_some(),
         appearance.desktop_env().use_csd()
     );
+    verify_failed_preference_save(&dialog, &store, &cfg_dir);
 
     // Drain any pending main-context callbacks briefly, then shut down cleanly.
     let ctx = glib::MainContext::default();
@@ -291,6 +293,42 @@ fn verify_live_window_controller_interactions() {
     controller.window().close();
     store.shutdown();
     let _ = std::fs::remove_dir_all(&tmp_root);
+}
+
+/// A preference that could not be saved goes back to the saved value and says why, in Preferences.
+fn verify_failed_preference_save(dialog: &gtk::Window, store: &DownloaderStore, cfg_dir: &Path) {
+    let root = dialog.upcast_ref::<gtk::Widget>();
+    let switch: gtk::Switch = find(root, "pref_firefox_cookies_row").unwrap();
+    let format: gtk::DropDown = find(root, "pref_yt_mode_row").unwrap();
+    let concurrent: gtk::SpinButton = find(root, "pref_max_concurrent_row").unwrap();
+    let notice: gtk::Box = find(root, "pref_error_notice").unwrap();
+    assert!(!notice.get_visible());
+
+    // A file where the settings folder belongs fails every save, also when running as root.
+    let settings_dir = cfg_dir.join("dabbler");
+    let moved = cfg_dir.join("moved");
+    std::fs::rename(&settings_dir, &moved).unwrap();
+    std::fs::write(&settings_dir, "").unwrap();
+
+    let saved = store.snapshot().settings;
+    switch.set_active(!switch.is_active());
+    assert_eq!(switch.is_active(), saved.default_use_firefox_cookies);
+    assert_eq!(switch.state(), saved.default_use_firefox_cookies);
+    assert!(notice.get_visible());
+    format.set_selected(1 - format.selected());
+    assert_eq!(format.selected(), 0);
+    concurrent.set_value(3.0);
+    assert_eq!((concurrent.value(), concurrent.text().as_str()), (1.0, "1"));
+    assert_eq!(store.snapshot().settings, saved);
+
+    std::fs::remove_file(&settings_dir).unwrap();
+    std::fs::rename(&moved, &settings_dir).unwrap();
+    switch.set_active(!switch.is_active());
+    assert_ne!(
+        store.snapshot().settings.default_use_firefox_cookies,
+        saved.default_use_firefox_cookies
+    );
+    assert!(!notice.get_visible());
 }
 
 /// GTK's own theme has to go dark with the app when it follows a dark system.

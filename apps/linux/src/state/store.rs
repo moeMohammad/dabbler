@@ -368,6 +368,7 @@ impl DownloaderStore {
                     let mut model = self.model_mut();
                     model.output_dir = resolved;
                     model.form_error = None;
+                    model.settings_error = None;
                 }
                 self.notify_all();
             }
@@ -375,6 +376,7 @@ impl DownloaderStore {
                 {
                     let mut model = self.model_mut();
                     model.form_error = Some(err.to_string());
+                    model.settings_error = Some(err.to_string());
                 }
                 self.notify_all();
             }
@@ -509,13 +511,24 @@ impl DownloaderStore {
     pub fn update_settings(&self, updated: AppSettings) {
         match self.service.update_settings(updated) {
             Ok(persisted) => {
-                self.model_mut().apply_settings(persisted);
+                {
+                    let mut model = self.model_mut();
+                    model.apply_settings(persisted);
+                    model.settings_error = None;
+                }
                 self.notify_all();
             }
             Err(err) => {
+                self.model_mut().settings_error = Some(err.to_string());
+                // The control that was changed has to go back to the saved value.
+                self.notify_all();
                 self.emit_toast(&err.to_string());
             }
         }
+    }
+
+    pub fn clear_settings_error(&self) {
+        self.model_mut().settings_error = None;
     }
 
     pub fn trigger_yt_dlp_update(&self) {

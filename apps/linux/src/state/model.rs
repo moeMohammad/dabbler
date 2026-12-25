@@ -154,6 +154,8 @@ pub struct UiModel {
     pub cookie_file_path: String,
     pub output_dir: String,
     pub form_error: Option<String>,
+    /// Why the last preference change was not saved, shown inside Preferences.
+    pub settings_error: Option<String>,
     pub settings: AppSettings,
     pub browsers: Vec<BrowserInfo>,
     pub sidecar_status: SidecarStatus,
@@ -195,6 +197,7 @@ impl UiModel {
             cookie_file_path: String::new(),
             output_dir: settings.output_dir.clone(),
             form_error: None,
+            settings_error: None,
             settings,
             browsers,
             sidecar_status,
