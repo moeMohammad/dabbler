@@ -845,6 +845,23 @@ final class DownloaderStoreTests: XCTestCase {
         XCTAssertNotEqual(store.statusCardJob?.id, "failed")
     }
 
+    func testChangingASettingKeepsATypedOutputFolder() {
+        let client = MockDownloaderClient()
+        let store = DownloaderStore(client: client, platform: SpyPlatformBridge())
+
+        store.outputDirInput = "/Users/test/Vid"
+        store.cycleTheme()
+        XCTAssertEqual(store.outputDirInput, "/Users/test/Vid")
+        store.handle(.settingsChanged(settings: client.settings))
+        XCTAssertEqual(store.outputDirInput, "/Users/test/Vid")
+
+        // Without a draft the field follows the saved folder.
+        store.commitOutputDir("/Users/test/Videos")
+        client.settings.outputDir = "/Users/test/Movies"
+        store.handle(.settingsChanged(settings: client.settings))
+        XCTAssertEqual(store.outputDirInput, "/Users/test/Movies")
+    }
+
     func testOutputFolderErrorShowsInMainWindowAndSettings() {
         let client = MockDownloaderClient()
         client.setOutputDirError = .OutputDirectoryUnavailable(message: "Folder is not writable.")

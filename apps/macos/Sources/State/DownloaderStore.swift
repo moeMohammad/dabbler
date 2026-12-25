@@ -810,10 +810,7 @@ final class DownloaderStore {
     func updateSettings(_ updated: AppSettingsDto) {
         settingsError = nil
         do {
-            let persisted = try client.updateSettings(settings: updated)
-            settings = persisted
-            outputDirInput = persisted.outputDir
-            platform.applyAppearance(persisted.theme)
+            applySettings(try client.updateSettings(settings: updated))
         } catch {
             settingsError = error.displayMessage
         }
@@ -1002,9 +999,7 @@ final class DownloaderStore {
             sidecarStatus = status
 
         case let .settingsChanged(newSettings):
-            settings = newSettings
-            outputDirInput = newSettings.outputDir
-            platform.applyAppearance(newSettings.theme)
+            applySettings(newSettings)
 
         case .historyChanged:
             reloadHistory()
@@ -1023,6 +1018,15 @@ final class DownloaderStore {
     }
 
     // MARK: - Private Helpers
+
+    private func applySettings(_ newSettings: AppSettingsDto) {
+        // Keep a folder that was typed but not committed yet.
+        if outputDirInput == settings.outputDir {
+            outputDirInput = newSettings.outputDir
+        }
+        settings = newSettings
+        platform.applyAppearance(newSettings.theme)
+    }
 
     private func handleAppUpdateStateChange(_ state: AppUpdateState) {
         appUpdateState = state
