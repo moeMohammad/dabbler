@@ -63,10 +63,10 @@ internal sealed class StressTestDownloaderClient : IDownloaderClient
             "[info] Resolving sidecar binaries from C:\\Users\\Administrator\\AppData\\Local\\Programs\\Dabbler\\bin",
             "[youtube] Extracting URL: https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL_ExtremelyLongPlaylistIdentifierForLayoutStressTesting2026",
             "[youtube] dQw4w9WgXcQ: Downloading webpage and player JS (deno EJS solver)",
-            "[WARNING] Some web client formats were skipped because Firefox cookies are not enabled.",
+            "yt-dlp warning: Some web client formats were skipped because Firefox cookies are not enabled.",
             "[download] Destination: C:\\Users\\Administrator\\Documents\\MediaArchives\\YouTube\\2026\\HighResolution\\Downloads\\.downloader-tmp\\job-active-1\\4K_HDR_Synthwave_Architecture.f137.mp4",
             "[download]  64.2% of ~66.71MiB at 3.42MiB/s ETA 00:12 (frag 42/65)",
-            "[ERROR] Simulated transient fragment retry #1 (automatically recovered)",
+            "yt-dlp error: Simulated transient fragment retry #1 (automatically recovered)",
         };
 
         Jobs.Clear();
@@ -150,7 +150,7 @@ internal sealed class StressTestDownloaderClient : IDownloaderClient
                 PlaylistCount: null,
                 Error: "Instagram requires authentication to access this private post or reel.",
                 ErrorHint: "Enable Firefox cookies and retry, or select a Netscape cookies.txt file under Advanced cookies.",
-                Logs: ["[ERROR] Requested content is not available, rate-limit reached or login required."],
+                Logs: ["yt-dlp error: Requested content is not available, rate-limit reached or login required."],
                 CreatedAtMs: 1765900000005),
             new JobSnapshot(
                 Id: "job-cancelled-5",
@@ -200,8 +200,8 @@ internal sealed class StressTestDownloaderClient : IDownloaderClient
                 Logs =
                 [
                     "[info] Extracting https://www.instagram.com/p/PrivateMembersClip123/",
-                    "[WARNING] No browser cookies configured; attempting anonymous extraction...",
-                    "[ERROR] Requested content is not available, rate-limit reached or login required. Enable Firefox cookies or provide cookies.txt.",
+                    "yt-dlp warning: No browser cookies configured; attempting anonymous extraction...",
+                    "yt-dlp error: Requested content is not available, rate-limit reached or login required. Enable Firefox cookies or provide cookies.txt.",
                 ],
             };
             Jobs.RemoveAt(failedIdx);

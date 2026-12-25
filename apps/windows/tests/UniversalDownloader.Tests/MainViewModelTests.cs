@@ -788,9 +788,9 @@ public sealed class MainViewModelTests : IDisposable
             Logs =
             [
                 "[download] 12.4% of 40.0MiB at 3.2MiB/s",
-                "WARNING: Falling back to default format",
+                "yt-dlp warning: Falling back to default format",
                 "[Merger] Merging formats into clip.mp4",
-                "ERROR: HTTP Error 403",
+                "yt-dlp error: HTTP Error 403",
             ],
         };
         _client.Emit(new DownloaderEvent.JobUpdated(job));
