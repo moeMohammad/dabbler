@@ -400,19 +400,7 @@ public sealed class MainViewModelTests : IDisposable
     [Fact]
     public void ProgressUpdates_KeepDownloadsRowsAndLogInPlace()
     {
-        _client.History.Add(new HistoryEntryDto(
-            Id: "h-1",
-            Target: DownloadTarget.YouTube,
-            Url: "https://youtube.com/watch?v=h1",
-            Title: "Older",
-            FormatSummary: "MP4 1080p",
-            OutputDir: @"C:\Downloads",
-            OutputFiles: [@"C:\Downloads\older.mp4"],
-            State: JobState.Completed,
-            ErrorMessage: null,
-            UsedCookies: false,
-            CreatedAtMs: 50,
-            FinishedAtMs: 80));
+        _client.History.Add(CreateHistoryEntry("h-1"));
         using var vm = CreateInitializedViewModel();
         var first = CreateSnapshot("a", JobState.Downloading, percent: 10f) with { CreatedAtMs = 100, Logs = ["line 1"] };
         var second = CreateSnapshot("b", JobState.Queued) with { CreatedAtMs = 200 };
@@ -503,32 +491,12 @@ public sealed class MainViewModelTests : IDisposable
     [Fact]
     public void QueueAndHistory_DeduplicatesByIdAndTracksRowCapabilities()
     {
-        _client.History.Add(new HistoryEntryDto(
-            Id: "j-active",
-            Target: DownloadTarget.YouTube,
-            Url: "https://youtube.com/watch?v=1",
-            Title: "Active Duplicate",
-            FormatSummary: "MP4 1080p",
-            OutputDir: @"C:\Downloads",
-            OutputFiles: [@"C:\Downloads\a.mp4"],
-            State: JobState.Completed,
-            ErrorMessage: null,
-            UsedCookies: false,
-            CreatedAtMs: 100,
-            FinishedAtMs: 200));
-        _client.History.Add(new HistoryEntryDto(
-            Id: "h-old",
-            Target: DownloadTarget.Instagram,
-            Url: "https://instagram.com/reel/abc/",
-            Title: null,
-            FormatSummary: "Instagram Media",
-            OutputDir: @"C:\Downloads",
-            OutputFiles: [@"C:\Downloads\creator_abc.mp4"],
-            State: JobState.Completed,
-            ErrorMessage: null,
-            UsedCookies: true,
-            CreatedAtMs: 50,
-            FinishedAtMs: 80));
+        _client.History.Add(CreateHistoryEntry("j-active"));
+        _client.History.Add(CreateHistoryEntry("h-old") with
+        {
+            Title = null,
+            OutputFiles = [@"C:\Downloads\creator_abc.mp4"],
+        });
 
         using var vm = CreateInitializedViewModel();
         _client.Emit(new DownloaderEvent.QueueChanged([CreateSnapshot("j-active", JobState.Queued)]));
@@ -610,19 +578,7 @@ public sealed class MainViewModelTests : IDisposable
     [Fact]
     public void QueueFilter_FiltersActiveAndHistoryItemsWithAccurateCountsAndEmptyStates()
     {
-        _client.History.Add(new HistoryEntryDto(
-            Id: "h-done",
-            Target: DownloadTarget.Instagram,
-            Url: "https://instagram.com/reel/done1/",
-            Title: "Finished Reel",
-            FormatSummary: "Instagram Media",
-            OutputDir: @"C:\Downloads",
-            OutputFiles: [@"C:\Downloads\done1.mp4"],
-            State: JobState.Completed,
-            ErrorMessage: null,
-            UsedCookies: false,
-            CreatedAtMs: 50,
-            FinishedAtMs: 90));
+        _client.History.Add(CreateHistoryEntry("h-done"));
 
         using var vm = CreateInitializedViewModel();
 
@@ -686,19 +642,12 @@ public sealed class MainViewModelTests : IDisposable
     [Fact]
     public void RetryItem_OnPersistedHistoryEntry_LoadsUrlAndTargetIntoCommandStage()
     {
-        _client.History.Add(new HistoryEntryDto(
-            Id: "h-failed",
-            Target: DownloadTarget.Instagram,
-            Url: "https://instagram.com/reel/retryme/",
-            Title: "Private Reel",
-            FormatSummary: "Instagram Media",
-            OutputDir: @"C:\Downloads",
-            OutputFiles: [],
-            State: JobState.Failed,
-            ErrorMessage: "Login required",
-            UsedCookies: false,
-            CreatedAtMs: 50,
-            FinishedAtMs: 80));
+        _client.History.Add(CreateHistoryEntry("h-failed") with
+        {
+            Target = DownloadTarget.Instagram,
+            Url = "https://instagram.com/reel/retryme/",
+            State = JobState.Failed,
+        });
 
         using var vm = CreateInitializedViewModel();
         var historyRow = Assert.Single(vm.QueueAndHistoryItems);
@@ -930,4 +879,19 @@ public sealed class MainViewModelTests : IDisposable
             ErrorHint: errorHint,
             Logs: [],
             CreatedAtMs: 1700000000000L);
+
+    private static HistoryEntryDto CreateHistoryEntry(string id) =>
+        new(
+            Id: id,
+            Target: DownloadTarget.YouTube,
+            Url: "https://www.youtube.com/watch?v=history",
+            Title: "Finished Video",
+            FormatSummary: "MP4 1080p",
+            OutputDir: @"C:\Downloads",
+            OutputFiles: [@"C:\Downloads\finished.mp4"],
+            State: JobState.Completed,
+            ErrorMessage: null,
+            UsedCookies: false,
+            CreatedAtMs: 50,
+            FinishedAtMs: 80);
 }
