@@ -82,37 +82,19 @@ pub fn detect_desktop_environment_from(
     xdg_current_desktop: Option<&str>,
     desktop_session: Option<&str>,
 ) -> DesktopEnvironment {
-    if let Some(raw) = override_var.map(str::trim).filter(|s| !s.is_empty()) {
-        if let Some(de) = classify_desktop_token(raw) {
-            return de;
-        }
-    }
-
-    if let Some(raw) = xdg_current_desktop {
-        for token in raw.split(':') {
-            let trimmed = token.trim();
-            if trimmed.is_empty() {
-                continue;
-            }
-            if let Some(de) = classify_desktop_token(trimmed) {
-                return de;
-            }
-        }
-    }
-
-    if let Some(raw) = desktop_session {
-        for token in raw.split([':', '/', ' ']) {
-            let trimmed = token.trim();
-            if trimmed.is_empty() {
-                continue;
-            }
-            if let Some(de) = classify_desktop_token(trimmed) {
-                return de;
-            }
-        }
-    }
-
-    DesktopEnvironment::Other
+    override_var
+        .and_then(classify_desktop_token)
+        .or_else(|| {
+            xdg_current_desktop?
+                .split(':')
+                .find_map(classify_desktop_token)
+        })
+        .or_else(|| {
+            desktop_session?
+                .split([':', '/', ' '])
+                .find_map(classify_desktop_token)
+        })
+        .unwrap_or(DesktopEnvironment::Other)
 }
 
 fn classify_desktop_token(token: &str) -> Option<DesktopEnvironment> {
@@ -374,45 +356,31 @@ pub fn accent_pair_for_portal(accent: RgbColor) -> (RgbColor, RgbColor) {
         g: 0x15 as f64 / 255.0,
         b: 0x18 as f64 / 255.0,
     };
-    const MIN_CONTRAST: f64 = 4.5;
 
-    let (h, s, l) = accent.to_hsl();
+    (
+        readable_on(accent, LIGHT_BG, 0.05),
+        readable_on(accent, DARK_BG, 0.92),
+    )
+}
 
-    // Light mode: darken lightness only if contrast against white is below 4.5:1.
-    let light = if accent.contrast_ratio(LIGHT_BG) >= MIN_CONTRAST {
-        accent
-    } else {
-        let mut lo = 0.05;
-        let mut hi = l;
-        for _ in 0..16 {
-            let mid = (lo + hi) * 0.5;
-            if RgbColor::from_hsl(h, s, mid).contrast_ratio(LIGHT_BG) >= MIN_CONTRAST {
-                lo = mid;
-            } else {
-                hi = mid;
-            }
+/// `accent` when it reaches 4.5:1 on `bg`, otherwise the closest lightness towards
+/// `readable_l` (a lightness that surely does) that reaches it.
+fn readable_on(accent: RgbColor, bg: RgbColor, readable_l: f64) -> RgbColor {
+    let readable = |color: RgbColor| color.contrast_ratio(bg) >= 4.5;
+    if readable(accent) {
+        return accent;
+    }
+    let (h, s, mut unreadable_l) = accent.to_hsl();
+    let mut readable_l = readable_l;
+    for _ in 0..16 {
+        let mid = (unreadable_l + readable_l) * 0.5;
+        if readable(RgbColor::from_hsl(h, s, mid)) {
+            readable_l = mid;
+        } else {
+            unreadable_l = mid;
         }
-        RgbColor::from_hsl(h, s, lo)
-    };
-
-    // Dark mode: brighten lightness only if contrast against dark canvas is below 4.5:1.
-    let dark = if accent.contrast_ratio(DARK_BG) >= MIN_CONTRAST {
-        accent
-    } else {
-        let mut lo = l;
-        let mut hi = 0.92;
-        for _ in 0..16 {
-            let mid = (lo + hi) * 0.5;
-            if RgbColor::from_hsl(h, s, mid).contrast_ratio(DARK_BG) >= MIN_CONTRAST {
-                hi = mid;
-            } else {
-                lo = mid;
-            }
-        }
-        RgbColor::from_hsl(h, s, hi)
-    };
-
-    (light, dark)
+    }
+    RgbColor::from_hsl(h, s, readable_l)
 }
 
 /// Generate a minimal GTK 4.14-compatible CSS snippet overriding `@qw_accent_light` and

@@ -8,6 +8,7 @@
 //! - Reduced Motion (`org.freedesktop.appearance.reduced-motion` + `gtk-enable-animations`)
 
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use downloader_core::ThemePreference;
@@ -278,33 +279,12 @@ impl AppearanceMonitor {
             .call_future("ReadAll", Some(&params), gio::DBusCallFlags::NONE, 2_000)
             .await
         {
-            if reply.n_children() >= 1 {
-                let namespaces = reply.child_value(0);
+            // {namespace: {key: value}}
+            type Namespaces = HashMap<String, HashMap<String, glib::Variant>>;
+            if let Some((mut namespaces,)) = reply.get::<(Namespaces,)>() {
                 let mut changed = false;
-                for i in 0..namespaces.n_children() {
-                    let ns_entry = namespaces.child_value(i);
-                    if ns_entry.n_children() < 2 {
-                        continue;
-                    }
-                    let Some(ns_name) = ns_entry.child_value(0).get::<String>() else {
-                        continue;
-                    };
-                    if ns_name != APPEARANCE_NAMESPACE {
-                        continue;
-                    }
-                    let kv_map = ns_entry.child_value(1);
-                    for j in 0..kv_map.n_children() {
-                        let kv = kv_map.child_value(j);
-                        if kv.n_children() < 2 {
-                            continue;
-                        }
-                        if let Some(key) = kv.child_value(0).get::<String>() {
-                            let val = kv.child_value(1);
-                            if self.apply_portal_key(&key, &val) {
-                                changed = true;
-                            }
-                        }
-                    }
+                for (key, value) in namespaces.remove(APPEARANCE_NAMESPACE).unwrap_or_default() {
+                    changed |= self.apply_portal_key(&key, &value);
                 }
                 if changed {
                     self.notify_all();
@@ -315,20 +295,14 @@ impl AppearanceMonitor {
         // Subscribe to live `SettingChanged` signals (e.g., Plasma color-scheme or accent switch).
         let (tx, rx) = async_channel::unbounded::<(String, glib::Variant)>();
         proxy.connect_g_signal(move |_proxy, _sender, signal_name, params| {
-            if signal_name != "SettingChanged" || params.n_children() < 3 {
+            if signal_name != "SettingChanged" {
                 return;
             }
-            let Some(ns) = params.child_value(0).get::<String>() else {
-                return;
-            };
-            if ns != APPEARANCE_NAMESPACE {
-                return;
+            if let Some((namespace, key, value)) = params.get::<(String, String, glib::Variant)>() {
+                if namespace == APPEARANCE_NAMESPACE {
+                    let _ = tx.try_send((key, value));
+                }
             }
-            let Some(key) = params.child_value(1).get::<String>() else {
-                return;
-            };
-            let val = params.child_value(2);
-            let _ = tx.try_send((key, val));
         });
 
         let mon_weak = Rc::downgrade(&self);
@@ -350,33 +324,22 @@ impl AppearanceMonitor {
 /// Apply all DE-profile and appearance CSS classes to a top-level `Gtk.Window` (main window
 /// or Preferences window).
 pub fn apply_appearance_classes<W: IsA<gtk::Widget>>(widget: &W, state: AppearanceState) {
-    widget.add_css_class(state.desktop_env.css_class());
-
-    if state.is_dark {
-        widget.remove_css_class("theme-light");
-        widget.add_css_class("theme-dark");
-    } else {
-        widget.remove_css_class("theme-dark");
-        widget.add_css_class("theme-light");
-    }
-
-    if state.follows_system && state.desktop_env.use_native_theme_surfaces() {
-        widget.add_css_class("theme-follows-system");
-    } else {
-        widget.remove_css_class("theme-follows-system");
-    }
-
-    if state.high_contrast {
-        widget.add_css_class("high-contrast");
-    } else {
-        widget.remove_css_class("high-contrast");
-    }
-
-    if state.reduced_motion {
-        widget.add_css_class("reduced-motion");
-    } else {
-        widget.remove_css_class("reduced-motion");
-    }
+    let set_class = |name: &str, on: bool| {
+        if on {
+            widget.add_css_class(name);
+        } else {
+            widget.remove_css_class(name);
+        }
+    };
+    set_class(state.desktop_env.css_class(), true);
+    set_class("theme-dark", state.is_dark);
+    set_class("theme-light", !state.is_dark);
+    set_class(
+        "theme-follows-system",
+        state.follows_system && state.desktop_env.use_native_theme_surfaces(),
+    );
+    set_class("high-contrast", state.high_contrast);
+    set_class("reduced-motion", state.reduced_motion);
 }
 
 fn unwrap_variant(value: &glib::Variant) -> glib::Variant {
