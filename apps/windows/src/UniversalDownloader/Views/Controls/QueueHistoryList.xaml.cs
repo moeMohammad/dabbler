@@ -58,43 +58,16 @@ public sealed partial class QueueHistoryList : UserControl
         ViewModel?.SelectQueueFilter(QueueFilter.History);
     }
 
-    private void OnCancelRowClick(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { Tag: QueueItemViewModel item })
-        {
-            ViewModel?.CancelItem(item);
-        }
-    }
+    private static QueueItemViewModel? RowItem(object sender) =>
+        (sender as FrameworkElement)?.Tag as QueueItemViewModel;
 
-    private void OnRevealRowClick(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { Tag: QueueItemViewModel item })
-        {
-            ViewModel?.RevealItem(item);
-        }
-    }
+    private void OnCancelRowClick(object sender, RoutedEventArgs e) => ViewModel?.CancelItem(RowItem(sender));
 
-    private void OnCopyUrlRowClick(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { Tag: QueueItemViewModel item })
-        {
-            ViewModel?.CopyItemUrl(item);
-        }
-    }
+    private void OnRevealRowClick(object sender, RoutedEventArgs e) => ViewModel?.RevealItem(RowItem(sender));
 
-    private void OnRetryRowClick(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { Tag: QueueItemViewModel item })
-        {
-            ViewModel?.RetryItem(item);
-        }
-    }
+    private void OnCopyUrlRowClick(object sender, RoutedEventArgs e) => ViewModel?.CopyItemUrl(RowItem(sender));
 
-    private void OnRemoveRowClick(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { Tag: QueueItemViewModel item })
-        {
-            ViewModel?.RemoveItem(item);
-        }
-    }
+    private void OnRetryRowClick(object sender, RoutedEventArgs e) => ViewModel?.RetryItem(RowItem(sender));
+
+    private void OnRemoveRowClick(object sender, RoutedEventArgs e) => ViewModel?.RemoveItem(RowItem(sender));
 }

@@ -21,8 +21,9 @@ use crate::engine::DownloadEngine;
 use crate::error::CoreError;
 use crate::history::HistoryStore;
 use crate::models::{
-    AppSettings, AppUpdateInstallResult, AppUpdateState, BrowserInfo, DownloadRequest,
-    DownloadTarget, DownloaderEvent, EventListener, HistoryEntry, JobSnapshot, SidecarStatus,
+    AppSettings, AppUpdateInstallResult, AppUpdateState, BrowserInfo, CookieSource,
+    DownloadRequest, DownloadTarget, DownloaderEvent, EventListener, HistoryEntry, JobSnapshot,
+    SidecarStatus,
 };
 use crate::queue::QueueManager;
 use crate::sidecars::updater::{auto_check_due, update_yt_dlp, UpdateOutcome};
@@ -230,23 +231,10 @@ impl DownloaderService {
 
         request.url = validate_url(&request.url, request.target)?;
 
-        let env = current_env_map();
-        let cookie_source = resolve_cookie_config(
-            &request.cookies,
-            TargetOs::current(),
-            &self.paths.home_dir,
-            &env,
-        )?;
-
-        let current_settings = self.get_settings();
-        let output_dir = resolve_output_dir(
-            request.output_dir.as_deref(),
-            &current_settings,
-            &self.paths.home_dir,
-        )?;
+        let (cookie_source, output_dir) = self.resolve_job_inputs(&request)?;
 
         let output_dir_str = output_dir.to_string_lossy().into_owned();
-        if request.output_dir.is_some() && current_settings.output_dir != output_dir_str {
+        if request.output_dir.is_some() && self.get_settings().output_dir != output_dir_str {
             let updated = {
                 let mut guard = self.settings.write().expect("settings lock poisoned");
                 guard.output_dir = output_dir_str;
@@ -260,6 +248,24 @@ impl DownloaderService {
             .queue
             .enqueue(request, output_dir, cookie_source, &self.rt_handle);
         Ok(snapshot)
+    }
+
+    fn resolve_job_inputs(
+        &self,
+        request: &DownloadRequest,
+    ) -> Result<(Option<CookieSource>, PathBuf), CoreError> {
+        let cookie_source = resolve_cookie_config(
+            &request.cookies,
+            TargetOs::current(),
+            &self.paths.home_dir,
+            &current_env_map(),
+        )?;
+        let output_dir = resolve_output_dir(
+            request.output_dir.as_deref(),
+            &self.get_settings(),
+            &self.paths.home_dir,
+        )?;
+        Ok((cookie_source, output_dir))
     }
 
     pub fn list_jobs(&self) -> Vec<JobSnapshot> {
@@ -282,19 +288,7 @@ impl DownloaderService {
         }
 
         let request = self.queue.job_request(job_id)?;
-        let env = current_env_map();
-        let cookie_source = resolve_cookie_config(
-            &request.cookies,
-            TargetOs::current(),
-            &self.paths.home_dir,
-            &env,
-        )?;
-        let settings = self.get_settings();
-        let output_dir = resolve_output_dir(
-            request.output_dir.as_deref(),
-            &settings,
-            &self.paths.home_dir,
-        )?;
+        let (cookie_source, output_dir) = self.resolve_job_inputs(&request)?;
 
         self.queue
             .retry_job(job_id, output_dir, cookie_source, &self.rt_handle)

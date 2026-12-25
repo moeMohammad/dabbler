@@ -56,15 +56,11 @@ impl DownloaderClient {
 
     // Validation & Discovery
     pub fn detect_target(&self, url: String) -> Option<DownloadTarget> {
-        self.service.detect_target(&url).map(Into::into)
+        self.service.detect_target(&url)
     }
 
     pub fn supported_browsers(&self) -> Vec<BrowserInfo> {
-        self.service
-            .supported_browsers()
-            .into_iter()
-            .map(Into::into)
-            .collect()
+        self.service.supported_browsers()
     }
 
     // Settings
@@ -85,22 +81,15 @@ impl DownloaderClient {
 
     // Downloads & Queue
     pub fn enqueue_download(&self, request: DownloadRequestDto) -> Result<JobSnapshot, FfiError> {
-        self.service
-            .enqueue_download(request.into())
-            .map(Into::into)
-            .map_err(Into::into)
+        self.service.enqueue_download(request).map_err(Into::into)
     }
 
     pub fn list_jobs(&self) -> Vec<JobSnapshot> {
-        self.service
-            .list_jobs()
-            .into_iter()
-            .map(Into::into)
-            .collect()
+        self.service.list_jobs()
     }
 
     pub fn get_job(&self, job_id: String) -> Option<JobSnapshot> {
-        self.service.get_job(&job_id).map(Into::into)
+        self.service.get_job(&job_id)
     }
 
     pub fn cancel_job(&self, job_id: String) -> Result<(), FfiError> {
@@ -108,10 +97,7 @@ impl DownloaderClient {
     }
 
     pub fn retry_job(&self, job_id: String) -> Result<JobSnapshot, FfiError> {
-        self.service
-            .retry_job(&job_id)
-            .map(Into::into)
-            .map_err(Into::into)
+        self.service.retry_job(&job_id).map_err(Into::into)
     }
 
     pub fn remove_job(&self, job_id: String) -> Result<(), FfiError> {
@@ -124,10 +110,7 @@ impl DownloaderClient {
 
     // History
     pub fn list_history(&self, limit: u32) -> Result<Vec<HistoryEntryDto>, FfiError> {
-        self.service
-            .list_history(limit)
-            .map(|entries| entries.into_iter().map(Into::into).collect())
-            .map_err(Into::into)
+        self.service.list_history(limit).map_err(Into::into)
     }
 
     pub fn delete_history_entry(&self, id: String) -> Result<(), FfiError> {
@@ -140,7 +123,7 @@ impl DownloaderClient {
 
     // Sidecars / Tools
     pub fn get_sidecar_status(&self) -> SidecarStatusDto {
-        self.service.get_sidecar_status().into()
+        self.service.get_sidecar_status()
     }
 
     pub fn refresh_sidecars(&self) {
@@ -157,7 +140,7 @@ impl DownloaderClient {
     }
 
     pub fn get_app_update_state(&self) -> AppUpdateState {
-        self.service.get_app_update_state().into()
+        self.service.get_app_update_state()
     }
 
     /// Call once after the main window is shown: launch check (after a short delay) plus
@@ -177,10 +160,7 @@ impl DownloaderClient {
     /// Blocking: call off the UI thread. On success shut down, relaunch `relaunch_path`
     /// (if any) and quit.
     pub fn install_app_update(&self) -> Result<AppUpdateInstallResult, FfiError> {
-        self.service
-            .install_app_update()
-            .map(Into::into)
-            .map_err(Into::into)
+        self.service.install_app_update().map_err(Into::into)
     }
 
     pub fn skip_app_update_version(&self, version: String) -> Result<(), FfiError> {

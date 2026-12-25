@@ -98,24 +98,23 @@ def detect_arch() -> str:
     raise RuntimeError(f"Unsupported host architecture: {machine}")
 
 
-def http_get_bytes(url: str, timeout: int = 30) -> bytes:
-    headers = {"User-Agent": USER_AGENT}
+def github_request(url: str, method: str = "GET") -> urllib.request.Request:
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT}, method=method)
     token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
-    if token and ("github.com" in url or "api.github.com" in url):
-        headers["Authorization"] = f"Bearer {token}"
-    req = urllib.request.Request(url, headers=headers)
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
+    if token:
+        req.add_header("Authorization", f"Bearer {token}")
+    return req
+
+
+def http_get_bytes(url: str, timeout: int = 30) -> bytes:
+    with urllib.request.urlopen(github_request(url), timeout=timeout) as resp:
         return resp.read()
 
 
 def http_download_file(url: str, dest: Path, timeout: int = 180) -> str:
     """Stream-download URL to dest and return lowercase hex SHA-256 digest."""
-    headers = {"User-Agent": USER_AGENT}
-    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
-    if token and ("github.com" in url or "api.github.com" in url):
-        headers["Authorization"] = f"Bearer {token}"
-    req = urllib.request.Request(url, headers=headers)
     hasher = hashlib.sha256()
+    req = github_request(url)
     with urllib.request.urlopen(req, timeout=timeout) as resp, dest.open("wb") as fh:
         while True:
             chunk = resp.read(1024 * 256)
@@ -130,12 +129,8 @@ def resolve_latest_tag(repo: str) -> str:
     # Prefer the web redirect (`/releases/latest` -> `/releases/tag/<tag>`) to avoid
     # consuming GitHub REST API rate limits; fall back to the JSON API if needed.
     redirect_url = f"https://github.com/{repo}/releases/latest"
-    headers = {"User-Agent": USER_AGENT}
-    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
     try:
-        req = urllib.request.Request(redirect_url, headers=headers, method="HEAD")
+        req = github_request(redirect_url, method="HEAD")
         with urllib.request.urlopen(req, timeout=20) as resp:
             final_url = resp.geturl()
         if "/releases/tag/" in final_url:

@@ -17,26 +17,24 @@ pub enum DownloaderEvent {
 impl From<core::DownloaderEvent> for DownloaderEvent {
     fn from(event: core::DownloaderEvent) -> Self {
         match event {
-            core::DownloaderEvent::JobUpdated { job } => Self::JobUpdated { job: job.into() },
+            core::DownloaderEvent::JobUpdated { job } => Self::JobUpdated { job },
             core::DownloaderEvent::JobLogAppended { job_id, line } => {
                 Self::JobLogAppended { job_id, line }
             }
             core::DownloaderEvent::FileCommitted { job_id, final_path } => {
                 Self::FileCommitted { job_id, final_path }
             }
-            core::DownloaderEvent::QueueChanged { jobs } => Self::QueueChanged {
-                jobs: jobs.into_iter().map(Into::into).collect(),
-            },
-            core::DownloaderEvent::SidecarStatusChanged { status } => Self::SidecarStatusChanged {
-                status: status.into(),
-            },
+            core::DownloaderEvent::QueueChanged { jobs } => Self::QueueChanged { jobs },
+            core::DownloaderEvent::SidecarStatusChanged { status } => {
+                Self::SidecarStatusChanged { status }
+            }
             core::DownloaderEvent::SettingsChanged { settings } => Self::SettingsChanged {
                 settings: settings.into(),
             },
             core::DownloaderEvent::HistoryChanged => Self::HistoryChanged,
-            core::DownloaderEvent::AppUpdateStateChanged { state } => Self::AppUpdateStateChanged {
-                state: state.into(),
-            },
+            core::DownloaderEvent::AppUpdateStateChanged { state } => {
+                Self::AppUpdateStateChanged { state }
+            }
         }
     }
 }

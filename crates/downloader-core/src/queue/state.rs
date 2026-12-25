@@ -39,10 +39,6 @@ impl LogRingBuffer {
         clean
     }
 
-    pub fn clear(&mut self) {
-        self.lines.clear();
-    }
-
     pub fn to_vec(&self) -> Vec<String> {
         self.lines.iter().cloned().collect()
     }
@@ -53,7 +49,6 @@ pub struct JobRecord {
     pub request: DownloadRequest,
     pub output_dir: PathBuf,
     pub cookie_source: Option<CookieSource>,
-    pub used_cookies: bool,
     pub title: Option<String>,
     pub format_summary: String,
     pub output_files: Vec<String>,
@@ -80,13 +75,11 @@ impl JobRecord {
         cookie_source: Option<CookieSource>,
     ) -> Self {
         let format_summary = request.format_summary();
-        let used_cookies = cookie_source.is_some();
         Self {
             id,
             request,
             output_dir,
             cookie_source,
-            used_cookies,
             title: None,
             format_summary,
             output_files: Vec::new(),
@@ -104,27 +97,6 @@ impl JobRecord {
             created_at_ms: now_epoch_ms(),
             cancel_tx: None,
         }
-    }
-
-    pub fn reset_for_retry(&mut self, output_dir: PathBuf, cookie_source: Option<CookieSource>) {
-        self.output_dir = output_dir;
-        self.used_cookies = cookie_source.is_some();
-        self.cookie_source = cookie_source;
-        self.title = None;
-        self.output_files.clear();
-        self.state = JobState::Queued;
-        self.status_message = "Queued".to_string();
-        self.percent = None;
-        self.total_size = None;
-        self.speed = None;
-        self.eta = None;
-        self.playlist_index = None;
-        self.playlist_count = None;
-        self.error = None;
-        self.error_hint = None;
-        self.logs.clear();
-        self.created_at_ms = now_epoch_ms();
-        self.cancel_tx = None;
     }
 
     pub fn snapshot(&self) -> JobSnapshot {
@@ -162,7 +134,7 @@ impl JobRecord {
             output_files: self.output_files.clone(),
             state: self.state,
             error_message: self.error.clone(),
-            used_cookies: self.used_cookies,
+            used_cookies: self.cookie_source.is_some(),
             created_at_ms: self.created_at_ms,
             finished_at_ms: now_epoch_ms(),
         }

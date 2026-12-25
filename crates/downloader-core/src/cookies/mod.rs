@@ -7,7 +7,7 @@ use std::path::Path;
 
 use crate::config::expand_tilde;
 use crate::cookies::discovery::{is_browser_detected, resolve_browser_profile};
-use crate::cookies::specs::{browser_spec, is_supported_on, supported_browser_kinds, TargetOs};
+use crate::cookies::specs::{is_supported_on, TargetOs, BROWSER_SPECS};
 use crate::error::CoreError;
 use crate::models::{BrowserInfo, BrowserKind, CookieConfig, CookieSource};
 
@@ -21,15 +21,14 @@ pub fn supported_browsers(
     home: &Path,
     env: &HashMap<String, String>,
 ) -> Vec<BrowserInfo> {
-    supported_browser_kinds(os)
-        .into_iter()
-        .map(|kind| {
-            let spec = browser_spec(kind);
-            BrowserInfo {
-                kind,
-                display_name: spec.display_name.to_string(),
-                detected: is_browser_detected(kind, os, home, env),
-            }
+    BROWSER_SPECS
+        .iter()
+        .map(|spec| spec.kind)
+        .filter(|kind| is_supported_on(*kind, os))
+        .map(|kind| BrowserInfo {
+            kind,
+            display_name: kind.display_name().to_string(),
+            detected: is_browser_detected(kind, os, home, env),
         })
         .collect()
 }

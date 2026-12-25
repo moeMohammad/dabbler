@@ -11,40 +11,27 @@ use gtk::{accessible, ApplicationWindow, Builder, Button, DropDown, Label, Strin
 use crate::platform::file_dialogs::pick_cookie_file;
 use crate::state::model::AdvancedCookieMode;
 use crate::state::store::DownloaderStore;
-use crate::ui::label_drop_down;
+use crate::ui::{label_drop_down, required};
 
 pub fn wire_advanced_cookies(
     builder: &Builder,
     window: &ApplicationWindow,
     store: Rc<DownloaderStore>,
 ) {
-    let suffix_label: Label = builder
-        .object("advanced_cookies_suffix")
-        .expect("window.ui missing `advanced_cookies_suffix`");
-    let cookie_mode_row: DropDown = builder
-        .object("cookie_mode_row")
-        .expect("window.ui missing `cookie_mode_row`");
-    let other_browser_box: gtk::Box = builder
-        .object("other_browser_box")
-        .expect("window.ui missing `other_browser_box`");
-    let other_browser_row: DropDown = builder
-        .object("other_browser_row")
-        .expect("window.ui missing `other_browser_row`");
-    let cookie_file_box: gtk::Box = builder
-        .object("cookie_file_box")
-        .expect("window.ui missing `cookie_file_box`");
-    let cookie_file_path_label: Label = builder
-        .object("cookie_file_path_label")
-        .expect("window.ui missing `cookie_file_path_label`");
-    let choose_cookie_file_btn: Button = builder
-        .object("choose_cookie_file_btn")
-        .expect("window.ui missing `choose_cookie_file_btn`");
-    let clear_cookie_file_btn: Button = builder
-        .object("clear_cookie_file_btn")
-        .expect("window.ui missing `clear_cookie_file_btn`");
+    let suffix_label: Label = required(builder, "advanced_cookies_suffix");
+    let cookie_mode_row: DropDown = required(builder, "cookie_mode_row");
+    let other_browser_box: gtk::Box = required(builder, "other_browser_box");
+    let other_browser_row: DropDown = required(builder, "other_browser_row");
+    let cookie_file_box: gtk::Box = required(builder, "cookie_file_box");
+    let cookie_file_path_label: Label = required(builder, "cookie_file_path_label");
+    let choose_cookie_file_btn: Button = required(builder, "choose_cookie_file_btn");
+    let clear_cookie_file_btn: Button = required(builder, "clear_cookie_file_btn");
 
-    label_drop_down(builder, &cookie_mode_row, "cookie_mode_title");
-    label_drop_down(builder, &other_browser_row, "other_browser_title");
+    label_drop_down(&cookie_mode_row, &required(builder, "cookie_mode_title"));
+    label_drop_down(
+        &other_browser_row,
+        &required(builder, "other_browser_title"),
+    );
     clear_cookie_file_btn.update_property(&[accessible::Property::Label("Clear cookie file")]);
 
     let initial_snapshot = store.snapshot();

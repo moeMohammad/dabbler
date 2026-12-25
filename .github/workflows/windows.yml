@@ -20,9 +20,8 @@ on:
   workflow_call:
     inputs:
       version:
-        required: false
+        required: true
         type: string
-        default: "0.1.0"
       ref:
         description: "Git ref to build (release.yml passes the tag; empty = triggering ref)"
         required: false
@@ -58,14 +57,8 @@ jobs:
         env:
           INPUT_VERSION: ${{ inputs.version }}
         run: |
-          $inputVer = $env:INPUT_VERSION
-          if (-not [string]::IsNullOrWhiteSpace($inputVer)) {
-            $ver = $inputVer
-          } elseif ("${{ github.ref_type }}" -eq "tag") {
-            $ver = "${{ github.ref_name }}".TrimStart("v")
-          } else {
-            $ver = "0.1.0"
-          }
+          $ver = $env:INPUT_VERSION
+          if (-not $ver) { $ver = python scripts/bump-version.py current }
           "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
       - name: Install Rust toolchain (x86_64-pc-windows-msvc)

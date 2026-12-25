@@ -54,19 +54,11 @@ struct UpdateBannerView: View {
             }
 
             if case .downloading = state {
-                if let fraction = state.downloadFraction {
-                    ProgressView(value: fraction)
-                        .progressViewStyle(.linear)
-                        .controlSize(.mini)
-                        .tint(palette.accentPrimary)
-                        .accessibilityLabel("Update download progress")
-                } else {
-                    ProgressView()
-                        .progressViewStyle(.linear)
-                        .controlSize(.mini)
-                        .tint(palette.accentPrimary)
-                        .accessibilityLabel("Update download progress")
-                }
+                ProgressView(value: state.downloadFraction)
+                    .progressViewStyle(.linear)
+                    .controlSize(.mini)
+                    .tint(palette.accentPrimary)
+                    .accessibilityLabel("Update download progress")
             }
 
             if let actionError = store.appUpdateActionError {

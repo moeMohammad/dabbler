@@ -21,6 +21,7 @@ use crate::platform::file_manager::reveal_in_file_manager;
 use crate::state::model::{QueueFilter, QueueRowItem, RESOURCE_PREFIX};
 use crate::state::store::DownloaderStore;
 use crate::ui::progress_indicator::ProgressIndicator;
+use crate::ui::{connect_segment, required, switch_css_class};
 
 pub fn wire_queue_section(
     builder: &Builder,
@@ -28,58 +29,24 @@ pub fn wire_queue_section(
     store: Rc<DownloaderStore>,
     appearance: Rc<AppearanceMonitor>,
 ) {
-    let clear_done_btn: Button = builder
-        .object("clear_done_btn")
-        .expect("window.ui missing `clear_done_btn`");
-    let clear_history_btn: Button = builder
-        .object("clear_history_btn")
-        .expect("window.ui missing `clear_history_btn`");
-    let filter_all_btn: ToggleButton = builder
-        .object("filter_all_btn")
-        .expect("window.ui missing `filter_all_btn`");
-    let filter_active_btn: ToggleButton = builder
-        .object("filter_active_btn")
-        .expect("window.ui missing `filter_active_btn`");
-    let filter_history_btn: ToggleButton = builder
-        .object("filter_history_btn")
-        .expect("window.ui missing `filter_history_btn`");
-    let empty_label: Label = builder
-        .object("queue_empty_label")
-        .expect("window.ui missing `queue_empty_label`");
-    let list_scroll: ScrolledWindow = builder
-        .object("queue_list_scroll")
-        .expect("window.ui missing `queue_list_scroll`");
-    let list_box: ListBox = builder
-        .object("queue_list_box")
-        .expect("window.ui missing `queue_list_box`");
+    let clear_done_btn: Button = required(builder, "clear_done_btn");
+    let clear_history_btn: Button = required(builder, "clear_history_btn");
+    let filter_all_btn: ToggleButton = required(builder, "filter_all_btn");
+    let filter_active_btn: ToggleButton = required(builder, "filter_active_btn");
+    let filter_history_btn: ToggleButton = required(builder, "filter_history_btn");
+    let empty_label: Label = required(builder, "queue_empty_label");
+    let list_scroll: ScrolledWindow = required(builder, "queue_list_scroll");
+    let list_box: ListBox = required(builder, "queue_list_box");
 
     let syncing = Rc::new(Cell::new(false));
 
-    {
-        let store = Rc::clone(&store);
-        let syncing = Rc::clone(&syncing);
-        filter_all_btn.connect_toggled(move |btn| {
-            if !syncing.get() && btn.is_active() {
-                store.set_queue_filter(QueueFilter::All);
-            }
-        });
-    }
-    {
-        let store = Rc::clone(&store);
-        let syncing = Rc::clone(&syncing);
-        filter_active_btn.connect_toggled(move |btn| {
-            if !syncing.get() && btn.is_active() {
-                store.set_queue_filter(QueueFilter::Active);
-            }
-        });
-    }
-    {
-        let store = Rc::clone(&store);
-        let syncing = Rc::clone(&syncing);
-        filter_history_btn.connect_toggled(move |btn| {
-            if !syncing.get() && btn.is_active() {
-                store.set_queue_filter(QueueFilter::History);
-            }
+    for (button, filter) in [
+        (&filter_all_btn, QueueFilter::All),
+        (&filter_active_btn, QueueFilter::Active),
+        (&filter_history_btn, QueueFilter::History),
+    ] {
+        connect_segment(button, &store, &syncing, move |store| {
+            store.set_queue_filter(filter);
         });
     }
 
@@ -200,45 +167,21 @@ impl QueueRow {
     ) -> Self {
         let builder = Builder::from_resource(&format!("{RESOURCE_PREFIX}/ui/queue_row.ui"));
         let row = Self {
-            widget: builder
-                .object("queue_row")
-                .expect("queue_row.ui missing `queue_row`"),
-            source_icon: builder
-                .object("row_source_icon")
-                .expect("queue_row.ui missing `row_source_icon`"),
-            title_label: builder
-                .object("row_title_label")
-                .expect("queue_row.ui missing `row_title_label`"),
-            format_label: builder
-                .object("row_format_label")
-                .expect("queue_row.ui missing `row_format_label`"),
-            error_dot: builder
-                .object("row_error_dot")
-                .expect("queue_row.ui missing `row_error_dot`"),
-            status_label: builder
-                .object("row_status_label")
-                .expect("queue_row.ui missing `row_status_label`"),
+            widget: required(&builder, "queue_row"),
+            source_icon: required(&builder, "row_source_icon"),
+            title_label: required(&builder, "row_title_label"),
+            format_label: required(&builder, "row_format_label"),
+            error_dot: required(&builder, "row_error_dot"),
+            status_label: required(&builder, "row_status_label"),
             progress: ProgressIndicator::new(
-                builder
-                    .object("row_micro_progress")
-                    .expect("queue_row.ui missing `row_micro_progress`"),
+                required(&builder, "row_micro_progress"),
                 Rc::clone(appearance),
             ),
-            cancel_btn: builder
-                .object("row_cancel_btn")
-                .expect("queue_row.ui missing `row_cancel_btn`"),
-            reveal_btn: builder
-                .object("row_reveal_btn")
-                .expect("queue_row.ui missing `row_reveal_btn`"),
-            copy_url_btn: builder
-                .object("row_copy_url_btn")
-                .expect("queue_row.ui missing `row_copy_url_btn`"),
-            retry_btn: builder
-                .object("row_retry_btn")
-                .expect("queue_row.ui missing `row_retry_btn`"),
-            remove_btn: builder
-                .object("row_remove_btn")
-                .expect("queue_row.ui missing `row_remove_btn`"),
+            cancel_btn: required(&builder, "row_cancel_btn"),
+            reveal_btn: required(&builder, "row_reveal_btn"),
+            copy_url_btn: required(&builder, "row_copy_url_btn"),
+            retry_btn: required(&builder, "row_retry_btn"),
+            remove_btn: required(&builder, "row_remove_btn"),
             item: Rc::new(RefCell::new(item)),
         };
 
@@ -341,17 +284,16 @@ impl QueueRow {
 
         self.error_dot.set_visible(item.show_error_dot);
         self.status_label.set_label(&item.status_text);
-        for class_name in [
-            "row-status-muted",
-            "row-status-active",
-            "row-status-done",
-            "row-status-error",
-        ] {
-            if class_name != item.status_css_class {
-                self.status_label.remove_css_class(class_name);
-            }
-        }
-        self.status_label.add_css_class(item.status_css_class);
+        switch_css_class(
+            &self.status_label,
+            &[
+                "row-status-muted",
+                "row-status-active",
+                "row-status-done",
+                "row-status-error",
+            ],
+            item.status_css_class,
+        );
 
         self.progress.bar().set_visible(item.show_micro_progress);
         if item.show_micro_progress {

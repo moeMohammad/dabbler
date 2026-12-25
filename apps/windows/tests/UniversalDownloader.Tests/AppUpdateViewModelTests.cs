@@ -72,7 +72,7 @@ public sealed class AppUpdateViewModelTests : IDisposable
         Assert.Equal("Update", vm.AppUpdate.PrimaryBannerActionLabel);
         Assert.True(vm.AppUpdate.ShowReleaseNotesAction);
         Assert.True(vm.AppUpdate.ShowSkipAction);
-        Assert.True(vm.AppUpdate.CanDismissBanner);
+        Assert.True(vm.AppUpdate.ShowBannerActions);
         Assert.False(vm.AppUpdate.IsBannerError);
         Assert.Same(vm.AppUpdate, vm.Settings.AppUpdate);
     }
@@ -128,7 +128,6 @@ public sealed class AppUpdateViewModelTests : IDisposable
         Assert.False(vm.AppUpdate.IsDownloadProgressIndeterminate);
         Assert.Equal(25d, vm.AppUpdate.DownloadProgressPercent, precision: 3);
         Assert.False(vm.AppUpdate.ShowBannerActions);
-        Assert.False(vm.AppUpdate.CanDismissBanner);
         Assert.False(vm.AppUpdate.CanCheckForUpdates);
         Assert.Equal(vm.AppUpdate.BannerTooltip, vm.AppUpdate.SettingsStatusText);
     }
@@ -279,7 +278,7 @@ public sealed class AppUpdateViewModelTests : IDisposable
         Assert.Equal("Update failed: Checksum mismatch", vm.AppUpdate.BannerMessage);
         Assert.Equal("Retry", vm.AppUpdate.PrimaryBannerActionLabel);
         Assert.True(vm.AppUpdate.ShowDownloadManuallyAction);
-        Assert.True(vm.AppUpdate.CanDismissBanner);
+        Assert.True(vm.AppUpdate.ShowBannerActions);
         Assert.Equal("Checksum mismatch", vm.AppUpdate.SettingsStatusText);
 
         await vm.AppUpdate.PrimaryBannerActionCommand.ExecuteAsync(null);

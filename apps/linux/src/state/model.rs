@@ -1178,26 +1178,15 @@ pub fn resolve_linux_bundled_bin_dir(
     exe_dir: Option<&Path>,
     dir_exists: impl Fn(&Path) -> bool,
 ) -> Option<PathBuf> {
-    if let Some(appdir) = appdir_env.map(str::trim).filter(|s| !s.is_empty()) {
-        let appimage_bin = PathBuf::from(appdir).join("usr").join("bin");
-        if dir_exists(&appimage_bin) {
-            return Some(appimage_bin);
-        }
-    }
-
-    if let Some(dir) = exe_dir {
-        let sibling_bin = dir.join("bin");
-        if dir_exists(&sibling_bin) {
-            return Some(sibling_bin);
-        }
-    }
-
-    let dev_bin = PathBuf::from("apps/linux/bin");
-    if dir_exists(&dev_bin) {
-        return Some(dev_bin);
-    }
-
-    None
+    let appdir = appdir_env.map(str::trim).filter(|s| !s.is_empty());
+    [
+        appdir.map(|dir| Path::new(dir).join("usr").join("bin")),
+        exe_dir.map(|dir| dir.join("bin")),
+        Some(PathBuf::from("apps/linux/bin")),
+    ]
+    .into_iter()
+    .flatten()
+    .find(|dir| dir_exists(dir))
 }
 
 /// Convenience helper invoking [`resolve_linux_bundled_bin_dir`] against the live filesystem.
@@ -1234,25 +1223,6 @@ pub fn resolve_reveal_target(
         return Some(RevealTarget::Folder(output_dir.to_path_buf()));
     }
     None
-}
-
-/// Format a path into a RFC 8089 `file://` URI for `org.freedesktop.FileManager1`.
-pub fn path_to_file_uri(path: &Path) -> String {
-    let raw = path.to_string_lossy();
-    let mut encoded = String::with_capacity(raw.len() + 7);
-    encoded.push_str("file://");
-    for byte in raw.as_bytes() {
-        let keep = matches!(
-            byte,
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' | b'/'
-        );
-        if keep {
-            encoded.push(*byte as char);
-        } else {
-            encoded.push_str(&format!("%{:02X}", byte));
-        }
-    }
-    encoded
 }
 
 #[cfg(test)]
@@ -1697,9 +1667,6 @@ mod tests {
             "2026.12.06 · Updated"
         );
         assert_eq!(format_tool_version_text(&ready.ffmpeg).1, "Missing");
-
-        let uri = path_to_file_uri(Path::new("/home/user/My Videos/clip [1].mp4"));
-        assert_eq!(uri, "file:///home/user/My%20Videos/clip%20%5B1%5D.mp4");
     }
 
     #[test]

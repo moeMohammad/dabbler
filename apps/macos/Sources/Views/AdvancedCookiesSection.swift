@@ -15,7 +15,14 @@ struct AdvancedCookiesSection: View {
                 .frame(width: 2)
 
             VStack(alignment: .leading, spacing: 10) {
-                modeSelector(palette: palette)
+                flatSegmentedTrack(
+                    items: AdvancedCookieMode.allCases,
+                    selection: store.advancedCookieMode,
+                    label: \.label,
+                    accessibilityPrefix: "Cookie source",
+                    palette: palette,
+                    onSelect: store.selectAdvancedCookieMode
+                )
 
                 switch store.advancedCookieMode {
                 case .none:
@@ -33,35 +40,6 @@ struct AdvancedCookiesSection: View {
             .padding(.vertical, 2)
         }
         .padding(.leading, 4)
-    }
-
-    private func modeSelector(palette: StudioPalette) -> some View {
-        HStack(spacing: 2) {
-            ForEach(AdvancedCookieMode.allCases) { mode in
-                let isSelected = store.advancedCookieMode == mode
-                Button {
-                    store.selectAdvancedCookieMode(mode)
-                } label: {
-                    Text(mode.label)
-                        .font(.system(size: 12, weight: isSelected ? .medium : .regular))
-                        .foregroundStyle(isSelected ? palette.textPrimary : palette.textSecondary)
-                        .padding(.horizontal, 10)
-                        .frame(height: 24)
-                        .background {
-                            if isSelected {
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .fill(palette.surfaceControlActive)
-                            }
-                        }
-                        .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(isSelected ? [.isSelected] : [])
-            }
-        }
-        .padding(3)
-        .background(palette.surfaceControl, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .fixedSize()
     }
 
     private var browserBinding: Binding<BrowserKind?> {

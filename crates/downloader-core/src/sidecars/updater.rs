@@ -4,10 +4,10 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use reqwest::Client;
-use serde::Deserialize;
 use tokio::io::AsyncWriteExt;
 use uuid::Uuid;
 
+use crate::app_update::ReleaseJson;
 use crate::error::CoreError;
 use crate::sidecars::manifest::{
     compare_yt_dlp_versions, current_yt_dlp_asset_name, parse_sha256_sums, verify_file_sha256,
@@ -67,22 +67,66 @@ pub(crate) fn format_error_chain(err: &dyn std::error::Error) -> String {
     parts.join(": ")
 }
 
+/// Send a request, treating an HTTP error status as a failure. Errors are ready to show to the user.
+pub(crate) async fn send(request: reqwest::RequestBuilder) -> Result<reqwest::Response, String> {
+    request
+        .send()
+        .await
+        .and_then(reqwest::Response::error_for_status)
+        .map_err(|err| format_error_chain(&err))
+}
+
+pub(crate) async fn fetch_release(client: &Client, url: &str) -> Result<ReleaseJson, String> {
+    send(
+        client
+            .get(url)
+            .header(reqwest::header::ACCEPT, "application/vnd.github+json"),
+    )
+    .await?
+    .json()
+    .await
+    .map_err(|err| format!("Invalid release metadata: {err}"))
+}
+
+/// Stream `response` into `path` and return its size. `on_chunk` gets the bytes written so far.
+/// A failed download leaves no partial file behind.
+pub(crate) async fn download_to_file(
+    mut response: reqwest::Response,
+    path: &Path,
+    mut on_chunk: impl FnMut(u64),
+) -> Result<u64, String> {
+    let result = async {
+        let mut out = tokio::fs::File::create(path)
+            .await
+            .map_err(|err| format!("Could not create {}: {err}", path.display()))?;
+        let mut downloaded = 0;
+        while let Some(chunk) = response
+            .chunk()
+            .await
+            .map_err(|err| format!("Download interrupted: {}", format_error_chain(&err)))?
+        {
+            out.write_all(&chunk)
+                .await
+                .map_err(|err| format!("Write failed: {err}"))?;
+            downloaded += chunk.len() as u64;
+            on_chunk(downloaded);
+        }
+        out.sync_all()
+            .await
+            .map_err(|err| format!("Sync failed: {err}"))?;
+        Ok(downloaded)
+    }
+    .await;
+    if result.is_err() {
+        let _ = fs::remove_file(path);
+    }
+    result
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum UpdateOutcome {
     AlreadyUpToDate { version: String },
     Updated { new_version: String, path: PathBuf },
-}
-
-#[derive(Debug, Deserialize)]
-struct GitHubRelease {
-    tag_name: String,
-    assets: Vec<GitHubAsset>,
-}
-
-#[derive(Debug, Deserialize)]
-struct GitHubAsset {
-    name: String,
-    browser_download_url: String,
 }
 
 /// Whether an automatic check may ask GitHub again. Any check GitHub answered counts, including
@@ -129,28 +173,10 @@ pub async fn update_yt_dlp_from_release_url(
 
     let api_client = build_http_client(http_client_builder().timeout(UPDATE_HTTP_TIMEOUT))?;
 
-    let release: GitHubRelease = api_client
-        .get(release_api_url)
-        .header(reqwest::header::ACCEPT, "application/vnd.github+json")
-        .send()
+    let release = fetch_release(&api_client, release_api_url)
         .await
         .map_err(|err| {
-            CoreError::SidecarUpdateFailed(format!(
-                "Failed to check yt-dlp releases: {}",
-                format_error_chain(&err)
-            ))
-        })?
-        .error_for_status()
-        .map_err(|err| {
-            CoreError::SidecarUpdateFailed(format!(
-                "GitHub releases request failed: {}",
-                format_error_chain(&err)
-            ))
-        })?
-        .json()
-        .await
-        .map_err(|err| {
-            CoreError::SidecarUpdateFailed(format!("Invalid release metadata JSON: {err}"))
+            CoreError::SidecarUpdateFailed(format!("Failed to check yt-dlp releases: {err}"))
         })?;
 
     let last_check_path = user_bin_dir.join(LAST_CHECK_FILE_NAME);
@@ -165,54 +191,36 @@ pub async fn update_yt_dlp_from_release_url(
         }
     }
 
-    let sums_asset = release
-        .assets
-        .iter()
-        .find(|a| a.name == YT_DLP_SUMS_ASSET_NAME)
-        .ok_or_else(|| {
-            CoreError::SidecarUpdateFailed(format!(
-                "Release {} is missing {YT_DLP_SUMS_ASSET_NAME}",
-                release.tag_name
-            ))
-        })?;
+    let sums_url = release.asset_url(YT_DLP_SUMS_ASSET_NAME).ok_or_else(|| {
+        CoreError::SidecarUpdateFailed(format!(
+            "Release {} is missing {YT_DLP_SUMS_ASSET_NAME}",
+            release.tag_name
+        ))
+    })?;
+    let binary_url = release.asset_url(asset_name).ok_or_else(|| {
+        CoreError::SidecarUpdateFailed(format!(
+            "Release {} does not contain asset '{asset_name}'",
+            release.tag_name
+        ))
+    })?;
 
-    let target_asset = release
-        .assets
-        .iter()
-        .find(|a| a.name == asset_name)
-        .ok_or_else(|| {
-            CoreError::SidecarUpdateFailed(format!(
-                "Release {} does not contain asset '{asset_name}'",
-                release.tag_name
-            ))
-        })?;
+    let sums_text = async {
+        let response = send(api_client.get(sums_url)).await?;
+        response
+            .text()
+            .await
+            .map_err(|err| format_error_chain(&err))
+    }
+    .await
+    .map_err(|err| {
+        CoreError::SidecarUpdateFailed(format!(
+            "Failed to download {YT_DLP_SUMS_ASSET_NAME}: {err}"
+        ))
+    })?;
 
-    let sums_text = api_client
-        .get(&sums_asset.browser_download_url)
-        .send()
-        .await
-        .map_err(|err| {
-            CoreError::SidecarUpdateFailed(format!(
-                "Failed to download {YT_DLP_SUMS_ASSET_NAME}: {}",
-                format_error_chain(&err)
-            ))
-        })?
-        .error_for_status()
-        .map_err(|err| {
-            CoreError::SidecarUpdateFailed(format!("{YT_DLP_SUMS_ASSET_NAME} HTTP error: {err}"))
-        })?
-        .text()
-        .await
-        .map_err(|err| {
-            CoreError::SidecarUpdateFailed(format!(
-                "Failed to read {YT_DLP_SUMS_ASSET_NAME}: {err}"
-            ))
-        })?;
-
-    let expected_sha256 = parse_sha256_sums(&sums_text, &target_asset.name).ok_or_else(|| {
+    let expected_sha256 = parse_sha256_sums(&sums_text, asset_name).ok_or_else(|| {
         CoreError::SidecarCorrupt(format!(
-            "No SHA-256 entry found for '{}' in {YT_DLP_SUMS_ASSET_NAME}",
-            target_asset.name
+            "No SHA-256 entry found for '{asset_name}' in {YT_DLP_SUMS_ASSET_NAME}"
         ))
     })?;
 
@@ -235,47 +243,14 @@ pub async fn update_yt_dlp_from_release_url(
             .read_timeout(DOWNLOAD_READ_TIMEOUT),
     )?;
 
-    let mut response = download_client
-        .get(&target_asset.browser_download_url)
-        .send()
-        .await
-        .map_err(|err| {
-            CoreError::SidecarUpdateFailed(format!(
-                "Failed to download yt-dlp binary: {}",
-                format_error_chain(&err)
-            ))
-        })?
-        .error_for_status()
-        .map_err(|err| CoreError::SidecarUpdateFailed(format!("yt-dlp asset HTTP error: {err}")))?;
-
-    {
-        let mut out = tokio::fs::File::create(&staged_path).await.map_err(|err| {
-            CoreError::InternalIo(format!(
-                "Could not create staged binary {}: {err}",
-                staged_path.display()
-            ))
-        })?;
-        while let Some(chunk) = response.chunk().await.map_err(|err| {
-            let _ = fs::remove_file(&staged_path);
-            CoreError::SidecarUpdateFailed(format!(
-                "Download stream interrupted: {}",
-                format_error_chain(&err)
-            ))
-        })? {
-            if let Err(err) = out.write_all(&chunk).await {
-                let _ = fs::remove_file(&staged_path);
-                return Err(CoreError::InternalIo(format!(
-                    "Failed writing staged yt-dlp binary: {err}"
-                )));
-            }
-        }
-        if let Err(err) = out.sync_all().await {
-            let _ = fs::remove_file(&staged_path);
-            return Err(CoreError::InternalIo(format!(
-                "Failed syncing staged yt-dlp binary: {err}"
-            )));
-        }
+    async {
+        let response = send(download_client.get(binary_url)).await?;
+        download_to_file(response, &staged_path, |_| {}).await
     }
+    .await
+    .map_err(|err| {
+        CoreError::SidecarUpdateFailed(format!("Failed to download yt-dlp binary: {err}"))
+    })?;
 
     let result = install_verified_binary(
         user_bin_dir,
@@ -300,29 +275,23 @@ pub async fn install_verified_binary(
     expected_sha256: &str,
     has_active_downloads: impl Fn() -> bool,
 ) -> Result<UpdateOutcome, CoreError> {
-    if let Err(err) = verify_file_sha256(staged_path, expected_sha256) {
-        let _ = fs::remove_file(staged_path);
-        return Err(err);
-    }
+    // Every early return below discards the staged file. After the swap there is nothing left to remove.
+    let _discard = RemoveOnDrop(staged_path);
 
-    set_executable_permissions(staged_path).inspect_err(|_| {
-        let _ = fs::remove_file(staged_path);
-    })?;
+    verify_file_sha256(staged_path, expected_sha256)?;
+    set_executable_permissions(staged_path)?;
 
     // Smoke test before swapping over the live binary.
-    let staged_version = match probe_binary_version(staged_path, &["--version"]).await {
-        Some(ver) => ver,
-        None => {
-            let _ = fs::remove_file(staged_path);
-            return Err(CoreError::SidecarCorrupt(
+    let staged_version = probe_binary_version(staged_path, &["--version"])
+        .await
+        .ok_or_else(|| {
+            CoreError::SidecarCorrupt(
                 "Downloaded yt-dlp binary failed '--version' smoke test.".to_string(),
-            ));
-        }
-    };
+            )
+        })?;
 
     // Checked after the smoke test, which can take 10 s or more on a cold PyInstaller unpack.
     if has_active_downloads() {
-        let _ = fs::remove_file(staged_path);
         return Err(CoreError::SidecarUpdateBlocked(
             "A download started while fetching yt-dlp update; aborting binary swap.".to_string(),
         ));
@@ -335,13 +304,11 @@ pub async fn install_verified_binary(
     if had_existing {
         let _ = fs::remove_file(&backup_path);
         fs::rename(&target_path, &backup_path).map_err(|err| {
-            let _ = fs::remove_file(staged_path);
             CoreError::InternalIo(format!("Could not back up existing yt-dlp binary: {err}"))
         })?;
     }
 
     if let Err(err) = fs::rename(staged_path, &target_path) {
-        let _ = fs::remove_file(staged_path);
         if had_existing {
             let _ = fs::rename(&backup_path, &target_path);
         }
@@ -374,6 +341,14 @@ pub async fn install_verified_binary(
     }
 }
 
+struct RemoveOnDrop<'a>(&'a Path);
+
+impl Drop for RemoveOnDrop<'_> {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(self.0);
+    }
+}
+
 #[cfg(unix)]
 fn set_executable_permissions(path: &Path) -> Result<(), CoreError> {
     use std::os::unix::fs::PermissionsExt;
@@ -402,11 +377,8 @@ mod tests {
 
     #[cfg(unix)]
     fn write_mock_yt_dlp(path: &Path, version: &str) {
-        use std::os::unix::fs::PermissionsExt;
         fs::write(path, format!("#!/bin/sh\necho \"{version}\"\n")).unwrap();
-        let mut perms = fs::metadata(path).unwrap().permissions();
-        perms.set_mode(0o755);
-        fs::set_permissions(path, perms).unwrap();
+        set_executable_permissions(path).unwrap();
     }
 
     #[cfg(unix)]

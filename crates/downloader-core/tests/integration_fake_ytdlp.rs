@@ -44,8 +44,8 @@ fn wait_until(timeout: Duration, mut pred: impl FnMut() -> bool) -> bool {
 }
 
 /// Build mock sidecar executables (`yt-dlp`, `ffmpeg`, `deno`) in `bin_dir`.
-/// The caller passes the body of the fake yt-dlp: a POSIX shell script on Unix, Rust source on
-/// Windows, where the helper runs `rustc` on every call.
+/// The caller passes what the fake yt-dlp does with a download: POSIX shell commands on Unix, Rust
+/// source with `fn run(_args: Vec<String>)` on Windows. `--version` is answered here.
 #[cfg(unix)]
 fn install_mock_sidecars(bin_dir: &Path, yt_dlp_script: &str) {
     use std::os::unix::fs::PermissionsExt;
@@ -60,7 +60,12 @@ fn install_mock_sidecars(bin_dir: &Path, yt_dlp_script: &str) {
         fs::set_permissions(&path, perms).unwrap();
     };
 
-    write_exec("yt-dlp", yt_dlp_script);
+    write_exec(
+        "yt-dlp",
+        &format!(
+            "#!/bin/sh\nif [ \"$1\" = --version ]; then echo 2026.12.10; exit 0; fi\n{yt_dlp_script}"
+        ),
+    );
     write_exec("ffmpeg", "#!/bin/sh\necho \"ffmpeg version 7.1-mock\"\n");
     write_exec("deno", "#!/bin/sh\necho \"deno 2.3.1-mock\"\n");
 }
@@ -84,9 +89,19 @@ fn compile_rust_exe(src: &str, dest_exe: &Path) {
 }
 
 #[cfg(windows)]
-fn install_mock_windows_sidecars(bin_dir: &Path, yt_dlp_rs: &str) {
+fn install_mock_sidecars(bin_dir: &Path, yt_dlp_rs: &str) {
     fs::create_dir_all(bin_dir).unwrap();
-    compile_rust_exe(yt_dlp_rs, &bin_dir.join("yt-dlp.exe"));
+    let main = r#"
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("--version") {
+        println!("2026.12.10");
+        return;
+    }
+    run(args);
+}
+"#;
+    compile_rust_exe(&format!("{yt_dlp_rs}{main}"), &bin_dir.join("yt-dlp.exe"));
     compile_rust_exe(
         r#"fn main() { println!("ffmpeg version 7.1-mock"); }"#,
         &bin_dir.join("ffmpeg.exe"),
@@ -135,12 +150,7 @@ fn end_to_end_streaming_progress_playlist_dedup_and_history() {
     #[cfg(unix)]
     {
         let script = format!(
-            r#"#!/bin/sh
-if [ "$1" = "--version" ]; then
-    echo "2026.12.10"
-    exit 0
-fi
-
+            r#"
 : > "{args_dump}"
 for arg in "$@"; do
     printf '%s\n' "$arg" >> "{args_dump}"
@@ -173,12 +183,7 @@ use std::fs;
 use std::thread;
 use std::time::Duration;
 
-fn main() {{
-    let args: Vec<String> = env::args().skip(1).collect();
-    if args.first().map(String::as_str) == Some("--version") {{
-        println!("2026.12.10");
-        return;
-    }}
+fn run(args: Vec<String>) {{
     let dump = r"{args_dump}";
     fs::write(dump, args.join("\n")).unwrap();
     eprintln!("\x1b[0;33mWARNING:\x1b[0m synthetic warning message");
@@ -197,7 +202,7 @@ fn main() {{
 "#,
             args_dump = args_dump.display()
         );
-        install_mock_windows_sidecars(&bin_dir, &rs_src);
+        install_mock_sidecars(&bin_dir, &rs_src);
     }
 
     let listener = RecordingListener::new();
@@ -323,9 +328,7 @@ fn macos_firefox_checks_profile_on_each_attempt_and_sanitizes_sidecar_failure() 
     let bin = temp.path().join("bin");
     install_mock_sidecars(
         &bin,
-        r#"#!/bin/sh
-if [ "$1" = "--version" ]; then echo "2026.12.10"; exit 0; fi
-for arg in "$@"; do
+        r#"for arg in "$@"; do
     if [ "$arg" = "--cookies-from-browser" ]; then
         echo "ERROR: could not find firefox cookies database in 'private-profile-path'" >&2
         exit 1
@@ -387,9 +390,7 @@ fn playlist_publishes_each_title_and_stream_progress_before_commit() {
     #[cfg(unix)]
     install_mock_sidecars(
         &bin,
-        r#"#!/bin/sh
-if [ "$1" = "--version" ]; then echo "2026.12.10"; exit 0; fi
-for arg in "$@"; do
+        r#"for arg in "$@"; do
     case "$arg" in
         --progress) progress=yes ;;
         before_dl:__UD_ITEM__*'%(title)j') items=yes ;;
@@ -412,17 +413,12 @@ printf '__UD_FILE__0002__Second.mp4\n'
 "#,
     );
     #[cfg(windows)]
-    install_mock_windows_sidecars(
+    install_mock_sidecars(
         &bin,
         r#"
-use std::{env, fs, process, thread, time::Duration};
+use std::{fs, process, thread, time::Duration};
 
-fn main() {
-    let args: Vec<String> = env::args().skip(1).collect();
-    if args.first().map(String::as_str) == Some("--version") {
-        println!("2026.12.10");
-        return;
-    }
+fn run(args: Vec<String>) {
     let progress = args.iter().any(|a| a == "--progress");
     let items = args
         .iter()
@@ -520,12 +516,7 @@ fn queue_cancellation_cleans_staging_and_blocks_update_while_active() {
     #[cfg(unix)]
     {
         let script = format!(
-            r#"#!/bin/sh
-if [ "$1" = "--version" ]; then
-    echo "2026.12.10"
-    exit 0
-fi
-printf '__UD_PROG__downloading\t10.0%%\t100MiB\tNA\t1MiB/s\t01:30\tNA\tNA\n'
+            r#"printf '__UD_PROG__downloading\t10.0%%\t100MiB\tNA\t1MiB/s\t01:30\tNA\tNA\n'
 # Spawn a child sleeper to verify process-group tree termination.
 sleep 30 &
 echo $! > "{pid_file}"
@@ -539,21 +530,15 @@ wait
     #[cfg(windows)]
     {
         let rs_src = r#"
-use std::env;
 use std::thread;
 use std::time::Duration;
 
-fn main() {
-    let args: Vec<String> = env::args().skip(1).collect();
-    if args.first().map(String::as_str) == Some("--version") {
-        println!("2026.12.10");
-        return;
-    }
+fn run(_args: Vec<String>) {
     println!("__UD_PROG__downloading\t10.0%\t100MiB\tNA\t1MiB/s\t01:30\tNA\tNA");
     thread::sleep(Duration::from_secs(30));
 }
 "#;
-        install_mock_windows_sidecars(&bin_dir, rs_src);
+        install_mock_sidecars(&bin_dir, rs_src);
     }
 
     let service = DownloaderService::new_with_paths(paths, Some(bin_dir), None).unwrap();
@@ -651,12 +636,7 @@ fn failed_job_attaches_error_hint_and_retries_cleanly() {
     #[cfg(unix)]
     {
         let script = format!(
-            r#"#!/bin/sh
-if [ "$1" = "--version" ]; then
-    echo "2026.12.10"
-    exit 0
-fi
-if [ -f "{marker}" ]; then
+            r#"if [ -f "{marker}" ]; then
     printf '\033[0;31mERROR:\033[0m Could not copy Chrome cookie database.\n' >&2
     exit 1
 fi
@@ -677,12 +657,7 @@ use std::env;
 use std::fs;
 use std::path::Path;
 
-fn main() {{
-    let args: Vec<String> = env::args().skip(1).collect();
-    if args.first().map(String::as_str) == Some("--version") {{
-        println!("2026.12.10");
-        return;
-    }}
+fn run(_args: Vec<String>) {{
     if Path::new(r"{marker}").exists() {{
         eprintln!("\x1b[0;31mERROR:\x1b[0m Could not copy Chrome cookie database.");
         std::process::exit(1);
@@ -695,7 +670,7 @@ fn main() {{
 "#,
             marker = fail_marker.display()
         );
-        install_mock_windows_sidecars(&bin_dir, &rs_src);
+        install_mock_sidecars(&bin_dir, &rs_src);
     }
 
     let service = DownloaderService::new_with_paths(paths, Some(bin_dir), None).unwrap();
@@ -782,9 +757,9 @@ fn run_that_saves_nothing_is_reported_as_failed() {
     let temp = TempDir::new().unwrap();
     let bin = temp.path().join("bin");
     #[cfg(unix)]
-    install_mock_sidecars(&bin, "#!/bin/sh\necho 2026.12.10\n");
+    install_mock_sidecars(&bin, "");
     #[cfg(windows)]
-    install_mock_windows_sidecars(&bin, r#"fn main() { println!("2026.12.10"); }"#);
+    install_mock_sidecars(&bin, "fn run(_args: Vec<String>) {}");
 
     let service =
         DownloaderService::new_with_paths(AppPaths::from_test_root(temp.path()), Some(bin), None)
@@ -820,12 +795,7 @@ fn shutdown_cancels_active_download_and_cleans_staging_within_budget() {
 
     #[cfg(unix)]
     {
-        let script = r#"#!/bin/sh
-if [ "$1" = "--version" ]; then
-    echo "2026.12.10"
-    exit 0
-fi
-printf '__UD_PROG__downloading\t15.0%%\t50MiB\tNA\t1MiB/s\t00:40\tNA\tNA\n'
+        let script = r#"printf '__UD_PROG__downloading\t15.0%%\t50MiB\tNA\t1MiB/s\t00:40\tNA\tNA\n'
 sleep 30
 "#;
         install_mock_sidecars(&bin_dir, script);
@@ -834,21 +804,15 @@ sleep 30
     #[cfg(windows)]
     {
         let rs_src = r#"
-use std::env;
 use std::thread;
 use std::time::Duration;
 
-fn main() {
-    let args: Vec<String> = env::args().skip(1).collect();
-    if args.first().map(String::as_str) == Some("--version") {
-        println!("2026.12.10");
-        return;
-    }
+fn run(_args: Vec<String>) {
     println!("__UD_PROG__downloading\t15.0%\t50MiB\tNA\t1MiB/s\t00:40\tNA\tNA");
     thread::sleep(Duration::from_secs(30));
 }
 "#;
-        install_mock_windows_sidecars(&bin_dir, rs_src);
+        install_mock_sidecars(&bin_dir, rs_src);
     }
 
     let service = DownloaderService::new_with_paths(paths.clone(), Some(bin_dir), None).unwrap();

@@ -27,28 +27,30 @@
 
 ## 2. Exported Data Types (`crates/downloader-ffi/src/types.rs`)
 
+Except for `AppSettingsDto`, `DownloaderEvent` and `FfiError`, these are the `downloader-core` types themselves, described to UniFFI with `#[uniffi::remote]` instead of being copied. The `Dto` names are type aliases. A field or variant that differs from the core type is a compile error.
+
 ### 2.1 Enums
 ```rust
-#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+#[uniffi::remote(Enum)]
 pub enum DownloadTarget {
     YouTube,
     Instagram,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+#[uniffi::remote(Enum)]
 pub enum YouTubeMode {
     Video,
     AudioMp3,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+#[uniffi::remote(Enum)]
 pub enum VideoResolution {
     P1080,
     P720,
     P480,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+#[uniffi::remote(Enum)]
 pub enum BrowserKind {
     Firefox,
     Chrome,
@@ -60,7 +62,7 @@ pub enum BrowserKind {
     Safari, // macOS only; rejected on Windows/Linux
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, uniffi::Enum)]
+#[uniffi::remote(Enum)]
 pub enum CookieConfig {
     None,
     FirefoxDefault,
@@ -68,14 +70,14 @@ pub enum CookieConfig {
     CookieFile { path: String },
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+#[uniffi::remote(Enum)]
 pub enum ThemePreference {
     System,
     Light,
     Dark,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+#[uniffi::remote(Enum)]
 pub enum JobState {
     Queued,
     Preparing,
@@ -86,7 +88,7 @@ pub enum JobState {
     Cancelled,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+#[uniffi::remote(Enum)]
 pub enum SidecarHealth {
     Checking,
     Ready,
@@ -98,7 +100,7 @@ pub enum SidecarHealth {
 
 ### 2.2 Records (DTOs)
 ```rust
-#[derive(Clone, Debug, uniffi::Record)]
+#[uniffi::remote(Record)]
 pub struct DownloadRequestDto {
     pub target: DownloadTarget,
     pub url: String,
@@ -108,7 +110,7 @@ pub struct DownloadRequestDto {
     pub cookies: CookieConfig,
 }
 
-#[derive(Clone, Debug, uniffi::Record)]
+#[uniffi::remote(Record)]
 pub struct JobSnapshot {
     pub id: String,
     pub target: DownloadTarget,
@@ -147,14 +149,14 @@ pub struct AppSettingsDto {
     // `update_settings` preserves the stored value.
 }
 
-#[derive(Clone, Debug, uniffi::Record)]
+#[uniffi::remote(Record)]
 pub struct BrowserInfo {
     pub kind: BrowserKind,
     pub display_name: String,
     pub detected: bool,
 }
 
-#[derive(Clone, Debug, uniffi::Record)]
+#[uniffi::remote(Record)]
 pub struct ToolVersionInfo {
     pub name: String,                   // "yt-dlp" | "ffmpeg" | "deno"
     pub available: bool,
@@ -163,7 +165,7 @@ pub struct ToolVersionInfo {
     pub is_user_updated: bool,
 }
 
-#[derive(Clone, Debug, uniffi::Record)]
+#[uniffi::remote(Record)]
 pub struct SidecarStatusDto {
     pub health: SidecarHealth,
     pub yt_dlp: ToolVersionInfo,
@@ -172,7 +174,7 @@ pub struct SidecarStatusDto {
     pub summary_message: String,
 }
 
-#[derive(Clone, Debug, uniffi::Record)]
+#[uniffi::remote(Record)]
 pub struct HistoryEntryDto {
     pub id: String,
     pub target: DownloadTarget,
@@ -189,7 +191,7 @@ pub struct HistoryEntryDto {
 }
 
 // App self-update (docs/specs/APP_UPDATES.md)
-#[derive(Clone, Debug, uniffi::Record)]
+#[uniffi::remote(Record)]
 pub struct AppUpdateInfo {
     pub current_version: String,
     pub latest_version: String,
@@ -200,7 +202,7 @@ pub struct AppUpdateInfo {
     pub can_auto_install: bool,         // false => UI opens release_url instead of downloading
 }
 
-#[derive(Clone, Debug, uniffi::Enum)]
+#[uniffi::remote(Enum)]
 pub enum AppUpdateState {
     Idle,
     Checking,
@@ -212,7 +214,7 @@ pub enum AppUpdateState {
     Failed { message: String, info: Option<AppUpdateInfo> },
 }
 
-#[derive(Clone, Debug, uniffi::Record)]
+#[uniffi::remote(Record)]
 pub struct AppUpdateInstallResult {
     pub relaunch_path: Option<String>,  // macOS .app / Linux AppImage; None on Windows
 }

@@ -21,12 +21,13 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use serde::Deserialize;
-use tokio::io::AsyncWriteExt;
 
 use crate::error::CoreError;
 use crate::models::{AppUpdateInfo, AppUpdateInstallResult, AppUpdateState};
 use crate::sidecars::manifest::{parse_sha256_sums, verify_file_sha256};
-use crate::sidecars::updater::{format_error_chain, http_client_builder};
+use crate::sidecars::updater::{
+    download_to_file, fetch_release, format_error_chain, http_client_builder, send,
+};
 
 pub use install::InstallTarget;
 
@@ -63,6 +64,17 @@ pub(crate) struct ReleaseJson {
     pub prerelease: bool,
     #[serde(default)]
     pub assets: Vec<ReleaseAssetJson>,
+}
+
+impl ReleaseJson {
+    fn asset(&self, name: &str) -> Option<&ReleaseAssetJson> {
+        self.assets.iter().find(|asset| asset.name == name)
+    }
+
+    pub(crate) fn asset_url(&self, name: &str) -> Option<&str> {
+        self.asset(name)
+            .map(|asset| asset.browser_download_url.as_str())
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -271,19 +283,9 @@ impl AppUpdater {
             .timeout(API_TIMEOUT)
             .build()
             .map_err(|err| CoreError::AppUpdateFailed(format!("HTTP client error: {err}")))?;
-        let release: ReleaseJson = client
-            .get(&self.release_api_url)
-            .header(reqwest::header::ACCEPT, "application/vnd.github+json")
-            .send()
+        let release = fetch_release(&client, &self.release_api_url)
             .await
-            .map_err(|err| CoreError::AppUpdateFailed(format_error_chain(&err)))?
-            .error_for_status()
-            .map_err(|err| CoreError::AppUpdateFailed(format_error_chain(&err)))?
-            .json()
-            .await
-            .map_err(|err| {
-                CoreError::AppUpdateFailed(format!("Invalid release metadata: {err}"))
-            })?;
+            .map_err(CoreError::AppUpdateFailed)?;
 
         let prepared = self.evaluate_release(release);
         match prepared {
@@ -304,13 +306,8 @@ impl AppUpdater {
             return None;
         }
         let latest = release.tag_name.trim().trim_start_matches('v').to_string();
-        let asset = platform_asset_name(&latest)
-            .and_then(|name| release.assets.iter().find(|a| a.name == name).cloned());
-        let sums = release
-            .assets
-            .iter()
-            .find(|a| a.name == APP_SUMS_ASSET_NAME)
-            .cloned();
+        let asset = platform_asset_name(&latest).and_then(|name| release.asset(&name).cloned());
+        let sums = release.asset(APP_SUMS_ASSET_NAME).cloned();
         let can_auto_install = self.install_target.is_some() && asset.is_some() && sums.is_some();
 
         let info = AppUpdateInfo {
@@ -427,18 +424,12 @@ impl AppUpdater {
             .build()
             .map_err(|err| CoreError::AppUpdateFailed(format!("HTTP client error: {err}")))?;
 
-        let sums_text = client
-            .get(&sums_url)
-            .send()
+        let sums_text = send(client.get(&sums_url))
             .await
-            .map_err(|err| CoreError::AppUpdateFailed(format_error_chain(&err)))?
-            .error_for_status()
-            .map_err(|err| CoreError::AppUpdateFailed(format_error_chain(&err)))?
+            .map_err(CoreError::AppUpdateFailed)?
             .text()
             .await
-            .map_err(|err| {
-                CoreError::AppUpdateFailed(format!("Reading {APP_SUMS_ASSET_NAME}: {err}"))
-            })?;
+            .map_err(|err| CoreError::AppUpdateFailed(format_error_chain(&err)))?;
         let expected_sha = parse_sha256_sums(&sums_text, &asset_name).ok_or_else(|| {
             CoreError::AppUpdateFailed(format!(
                 "{APP_SUMS_ASSET_NAME} has no checksum for {asset_name}"
@@ -455,59 +446,30 @@ impl AppUpdater {
         let final_path = self.updates_dir.join(&asset_name);
         let partial_path = self.updates_dir.join(format!("{asset_name}.partial"));
 
-        let mut response = client
-            .get(&asset_url)
-            .send()
+        let response = send(client.get(&asset_url))
             .await
-            .map_err(|err| CoreError::AppUpdateFailed(format_error_chain(&err)))?
-            .error_for_status()
-            .map_err(|err| CoreError::AppUpdateFailed(format_error_chain(&err)))?;
+            .map_err(CoreError::AppUpdateFailed)?;
         let total = response.content_length().or(info.asset_size);
-
-        let write_result: Result<u64, CoreError> = async {
-            let mut out = tokio::fs::File::create(&partial_path)
-                .await
-                .map_err(|err| {
-                    CoreError::AppUpdateFailed(format!("Could not create file: {err}"))
-                })?;
-            let mut downloaded: u64 = 0;
-            let mut last_emit = Instant::now();
-            while let Some(chunk) = response.chunk().await.map_err(|err| {
-                CoreError::AppUpdateFailed(format!(
-                    "Download interrupted: {}",
-                    format_error_chain(&err)
-                ))
-            })? {
-                out.write_all(&chunk)
-                    .await
-                    .map_err(|err| CoreError::AppUpdateFailed(format!("Write failed: {err}")))?;
-                downloaded += chunk.len() as u64;
-                if last_emit.elapsed() >= PROGRESS_EMIT_INTERVAL {
-                    last_emit = Instant::now();
-                    self.set_state(
-                        AppUpdateState::Downloading {
-                            info: info.clone(),
-                            downloaded_bytes: downloaded,
-                            total_bytes: total,
-                        },
-                        emit,
-                    );
-                }
-            }
-            out.sync_all()
-                .await
-                .map_err(|err| CoreError::AppUpdateFailed(format!("Sync failed: {err}")))?;
-            Ok(downloaded)
-        }
-        .await;
-
-        let downloaded = match write_result {
-            Ok(n) => n,
-            Err(err) => {
-                let _ = fs::remove_file(&partial_path);
-                return Err(err);
-            }
+        let report_progress = |downloaded_bytes| {
+            self.set_state(
+                AppUpdateState::Downloading {
+                    info: info.clone(),
+                    downloaded_bytes,
+                    total_bytes: total,
+                },
+                emit,
+            );
         };
+
+        let mut last_emit = Instant::now();
+        let downloaded = download_to_file(response, &partial_path, |downloaded| {
+            if last_emit.elapsed() >= PROGRESS_EMIT_INTERVAL {
+                last_emit = Instant::now();
+                report_progress(downloaded);
+            }
+        })
+        .await
+        .map_err(CoreError::AppUpdateFailed)?;
         if let Some(expected_len) = total {
             if downloaded != expected_len {
                 let _ = fs::remove_file(&partial_path);
@@ -516,14 +478,7 @@ impl AppUpdater {
                 )));
             }
         }
-        self.set_state(
-            AppUpdateState::Downloading {
-                info: info.clone(),
-                downloaded_bytes: downloaded,
-                total_bytes: total,
-            },
-            emit,
-        );
+        report_progress(downloaded);
 
         if let Err(err) = verify_file_sha256(&partial_path, &expected_sha) {
             let _ = fs::remove_file(&partial_path);

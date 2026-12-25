@@ -26,16 +26,6 @@ pub struct BrowserCandidate {
     pub path: PathBuf,
 }
 
-fn push_rel_segments(base: &Path, rel: &str) -> PathBuf {
-    let mut out = base.to_path_buf();
-    for segment in rel.split(['/', '\\']) {
-        if !segment.is_empty() {
-            out.push(segment);
-        }
-    }
-    out
-}
-
 fn env_non_empty<'a>(env: &'a HashMap<String, String>, key: &str) -> Option<&'a str> {
     env.get(key)
         .map(String::as_str)
@@ -62,39 +52,23 @@ pub fn browser_data_candidates(
             if browser == BrowserKind::Firefox {
                 candidates.push(BrowserCandidate {
                     installation: "xdg",
-                    path: config_home.join("mozilla").join("firefox"),
+                    path: config_home.join("mozilla/firefox"),
                 });
                 candidates.push(BrowserCandidate {
                     installation: "legacy",
-                    path: home.join(".mozilla").join("firefox"),
+                    path: home.join(".mozilla/firefox"),
                 });
                 candidates.push(BrowserCandidate {
                     installation: "flatpak-config",
-                    path: home
-                        .join(".var")
-                        .join("app")
-                        .join("org.mozilla.firefox")
-                        .join("config")
-                        .join("mozilla")
-                        .join("firefox"),
+                    path: home.join(".var/app/org.mozilla.firefox/config/mozilla/firefox"),
                 });
                 candidates.push(BrowserCandidate {
                     installation: "flatpak-legacy",
-                    path: home
-                        .join(".var")
-                        .join("app")
-                        .join("org.mozilla.firefox")
-                        .join(".mozilla")
-                        .join("firefox"),
+                    path: home.join(".var/app/org.mozilla.firefox/.mozilla/firefox"),
                 });
                 candidates.push(BrowserCandidate {
                     installation: "snap",
-                    path: home
-                        .join("snap")
-                        .join("firefox")
-                        .join("common")
-                        .join(".mozilla")
-                        .join("firefox"),
+                    path: home.join("snap/firefox/common/.mozilla/firefox"),
                 });
                 return candidates;
             }
@@ -102,7 +76,7 @@ pub fn browser_data_candidates(
             if let Some(linux_path) = spec.linux_path {
                 candidates.push(BrowserCandidate {
                     installation: "native",
-                    path: push_rel_segments(&config_home, linux_path),
+                    path: config_home.join(linux_path),
                 });
                 if let Some(snap_name) = spec.snap_name {
                     let snap_root = home.join("snap").join(snap_name);
@@ -110,22 +84,18 @@ pub fn browser_data_candidates(
                     let snap_base = if browser == BrowserKind::Chromium {
                         snap_root.join("common")
                     } else {
-                        snap_root.join("current").join(".config")
+                        snap_root.join("current/.config")
                     };
                     candidates.push(BrowserCandidate {
                         installation: "snap",
-                        path: push_rel_segments(&snap_base, linux_path),
+                        path: snap_base.join(linux_path),
                     });
                 }
                 if let Some(flatpak_id) = spec.flatpak_id {
-                    let flatpak_base = home
-                        .join(".var")
-                        .join("app")
-                        .join(flatpak_id)
-                        .join("config");
+                    let flatpak_base = home.join(".var/app").join(flatpak_id).join("config");
                     candidates.push(BrowserCandidate {
                         installation: "flatpak",
-                        path: push_rel_segments(&flatpak_base, linux_path),
+                        path: flatpak_base.join(linux_path),
                     });
                 }
             }
@@ -134,31 +104,25 @@ pub fn browser_data_candidates(
             if browser == BrowserKind::Safari {
                 candidates.push(BrowserCandidate {
                     installation: "native",
-                    path: home
-                        .join("Library")
-                        .join("Containers")
-                        .join("com.apple.Safari")
-                        .join("Data")
-                        .join("Library")
-                        .join("Cookies"),
+                    path: home.join("Library/Containers/com.apple.Safari/Data/Library/Cookies"),
                 });
                 return candidates;
             }
             if let Some(macos_path) = spec.macos_path {
-                let app_support = home.join("Library").join("Application Support");
+                let app_support = home.join("Library/Application Support");
                 candidates.push(BrowserCandidate {
                     installation: "native",
-                    path: push_rel_segments(&app_support, macos_path),
+                    path: app_support.join(macos_path),
                 });
             }
         }
         TargetOs::Windows => {
             let local = env_non_empty(env, "LOCALAPPDATA")
                 .map(PathBuf::from)
-                .unwrap_or_else(|| home.join("AppData").join("Local"));
+                .unwrap_or_else(|| home.join("AppData/Local"));
             let roaming = env_non_empty(env, "APPDATA")
                 .map(PathBuf::from)
-                .unwrap_or_else(|| home.join("AppData").join("Roaming"));
+                .unwrap_or_else(|| home.join("AppData/Roaming"));
             if let Some(win_path) = spec.windows_path {
                 let base = if spec.windows_roaming {
                     &roaming
@@ -167,7 +131,7 @@ pub fn browser_data_candidates(
                 };
                 candidates.push(BrowserCandidate {
                     installation: "native",
-                    path: push_rel_segments(base, win_path),
+                    path: base.join(win_path),
                 });
             }
         }
@@ -183,7 +147,7 @@ pub fn chromium_profile_with_cookies(root: &Path) -> Option<PathBuf> {
         let profile_dir = root.join(profile_name);
         let cookie_candidates = [
             profile_dir.join("Cookies"),
-            profile_dir.join("Network").join("Cookies"),
+            profile_dir.join("Network/Cookies"),
         ];
         for cookie_file in &cookie_candidates {
             let Ok(meta) = fs::metadata(cookie_file) else {

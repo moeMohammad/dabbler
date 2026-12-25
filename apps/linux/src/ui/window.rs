@@ -33,6 +33,7 @@ use crate::ui::preferences_dialog::present_preferences_dialog;
 use crate::ui::queue_section::wire_queue_section;
 use crate::ui::status_card::wire_status_card;
 use crate::ui::update_banner::build_update_banner;
+use crate::ui::{attach_header_bar, required, switch_css_class};
 
 pub struct MainWindowController {
     window: ApplicationWindow,
@@ -109,14 +110,8 @@ impl SidebarHost {
     }
 }
 
-/// Configure DE-adaptive window chrome on `main_window`.
-///
-/// - **GNOME**: detaches `header_bar` from `window_root_box`, enables CSD window buttons, and
-///   attaches it via `window.set_titlebar(Some(&header_bar))`.
-/// - **KDE Plasma / XFCE / Cinnamon / Tiling / Other**: leaves `window` undecorated by CSD so the
-///   compositor/WM draws a native SSD titlebar (or clean borderless tiling frame), keeps
-///   `header_bar` inside `window_root_box` as a slim `.ssd-toolbar` with title buttons hidden,
-///   and hides the redundant `"Dabbler"` brand label when an OS titlebar is present.
+/// Configure DE-adaptive window chrome: the header bar (see [`attach_header_bar`]) and the
+/// `"Dabbler"` brand label, which is hidden where an OS titlebar already shows the name.
 pub fn configure_window_chrome(
     window: &ApplicationWindow,
     window_root_box: &gtk::Box,
@@ -124,24 +119,7 @@ pub fn configure_window_chrome(
     brand_title_label: &Label,
     de: DesktopEnvironment,
 ) {
-    if de.use_csd() {
-        if header_bar
-            .parent()
-            .is_some_and(|p| p == *window_root_box.upcast_ref::<gtk::Widget>())
-        {
-            window_root_box.remove(header_bar);
-        }
-        header_bar.set_show_title_buttons(true);
-        header_bar.remove_css_class("ssd-toolbar");
-        window.set_titlebar(Some(header_bar));
-    } else {
-        window.set_titlebar(gtk::Widget::NONE);
-        header_bar.set_show_title_buttons(false);
-        header_bar.add_css_class("ssd-toolbar");
-        if header_bar.parent().is_none() {
-            window_root_box.prepend(header_bar);
-        }
-    }
+    attach_header_bar(window, window_root_box, header_bar, de);
     brand_title_label.set_visible(de.show_window_brand_title());
 }
 
@@ -153,71 +131,29 @@ impl MainWindowController {
     ) -> Rc<Self> {
         let builder = Builder::from_resource(&format!("{RESOURCE_PREFIX}/ui/window.ui"));
 
-        let window: ApplicationWindow = builder
-            .object("main_window")
-            .expect("window.ui missing `main_window`");
+        let window: ApplicationWindow = required(&builder, "main_window");
         window.set_application(Some(app));
 
-        let window_root_box: gtk::Box = builder
-            .object("window_root_box")
-            .expect("window.ui missing `window_root_box`");
-        let header_bar: HeaderBar = builder
-            .object("header_bar")
-            .expect("window.ui missing `header_bar`");
-        let brand_title_label: Label = builder
-            .object("brand_title_label")
-            .expect("window.ui missing `brand_title_label`");
-        let left_pane_scroll: ScrolledWindow = builder
-            .object("left_pane_scroll")
-            .expect("window.ui missing `left_pane_scroll`");
-        let left_stage: gtk::Box = builder
-            .object("left_stage")
-            .expect("window.ui missing `left_stage`");
-        let inline_sidebar_revealer: Revealer = builder
-            .object("inline_sidebar_revealer")
-            .expect("window.ui missing `inline_sidebar_revealer`");
-        let overlay_drawer_layer: gtk::Box = builder
-            .object("overlay_drawer_layer")
-            .expect("window.ui missing `overlay_drawer_layer`");
-        let overlay_backdrop: gtk::Box = builder
-            .object("overlay_backdrop")
-            .expect("window.ui missing `overlay_backdrop`");
-        let overlay_sidebar_revealer: Revealer = builder
-            .object("overlay_sidebar_revealer")
-            .expect("window.ui missing `overlay_sidebar_revealer`");
-        let queue_rail: gtk::Box = builder
-            .object("queue_rail")
-            .expect("window.ui missing `queue_rail`");
-        let toast_revealer: Revealer = builder
-            .object("toast_revealer")
-            .expect("window.ui missing `toast_revealer`");
-        let toast_label: Label = builder
-            .object("toast_label")
-            .expect("window.ui missing `toast_label`");
-        let sidebar_toggle_button: ToggleButton = builder
-            .object("sidebar_toggle_button")
-            .expect("window.ui missing `sidebar_toggle_button`");
-        let sidebar_active_count_label: Label = builder
-            .object("sidebar_active_count_label")
-            .expect("window.ui missing `sidebar_active_count_label`");
-        let tool_status_button: Button = builder
-            .object("tool_status_button")
-            .expect("window.ui missing `tool_status_button`");
-        let tool_status_dot: gtk::Box = builder
-            .object("tool_status_dot")
-            .expect("window.ui missing `tool_status_dot`");
-        let tool_status_spinner: Spinner = builder
-            .object("tool_status_spinner")
-            .expect("window.ui missing `tool_status_spinner`");
-        let tool_status_label: Label = builder
-            .object("tool_status_label")
-            .expect("window.ui missing `tool_status_label`");
-        let theme_button: Button = builder
-            .object("theme_button")
-            .expect("window.ui missing `theme_button`");
-        let preferences_button: Button = builder
-            .object("preferences_button")
-            .expect("window.ui missing `preferences_button`");
+        let window_root_box: gtk::Box = required(&builder, "window_root_box");
+        let header_bar: HeaderBar = required(&builder, "header_bar");
+        let brand_title_label: Label = required(&builder, "brand_title_label");
+        let left_pane_scroll: ScrolledWindow = required(&builder, "left_pane_scroll");
+        let left_stage: gtk::Box = required(&builder, "left_stage");
+        let inline_sidebar_revealer: Revealer = required(&builder, "inline_sidebar_revealer");
+        let overlay_drawer_layer: gtk::Box = required(&builder, "overlay_drawer_layer");
+        let overlay_backdrop: gtk::Box = required(&builder, "overlay_backdrop");
+        let overlay_sidebar_revealer: Revealer = required(&builder, "overlay_sidebar_revealer");
+        let queue_rail: gtk::Box = required(&builder, "queue_rail");
+        let toast_revealer: Revealer = required(&builder, "toast_revealer");
+        let toast_label: Label = required(&builder, "toast_label");
+        let sidebar_toggle_button: ToggleButton = required(&builder, "sidebar_toggle_button");
+        let sidebar_active_count_label: Label = required(&builder, "sidebar_active_count_label");
+        let tool_status_button: Button = required(&builder, "tool_status_button");
+        let tool_status_dot: gtk::Box = required(&builder, "tool_status_dot");
+        let tool_status_spinner: Spinner = required(&builder, "tool_status_spinner");
+        let tool_status_label: Label = required(&builder, "tool_status_label");
+        let theme_button: Button = required(&builder, "theme_button");
+        let preferences_button: Button = required(&builder, "preferences_button");
 
         // 1. Center the main capture/status/log stage to at most 660px using pure-GTK4 ClampBin.
         left_pane_scroll.set_child(gtk::Widget::NONE);
@@ -565,17 +501,16 @@ fn sync_header(
     tool_status_button.set_tooltip_text(Some(&chip.tooltip));
     tool_status_button.update_property(&[accessible::Property::Label(&chip.label)]);
 
-    for class_name in [
-        "tool-status-checking",
-        "tool-status-ready",
-        "tool-status-updating",
-        "tool-status-issue",
-    ] {
-        if class_name != chip.css_class {
-            tool_status_button.remove_css_class(class_name);
-        }
-    }
-    tool_status_button.add_css_class(chip.css_class);
+    switch_css_class(
+        tool_status_button,
+        &[
+            "tool-status-checking",
+            "tool-status-ready",
+            "tool-status-updating",
+            "tool-status-issue",
+        ],
+        chip.css_class,
+    );
 
     tool_status_spinner.set_visible(show_tool_status && chip.spinning);
     tool_status_spinner.set_spinning(show_tool_status && chip.spinning);
@@ -593,96 +528,46 @@ fn register_window_actions(
 ) {
     {
         let hero = Rc::clone(&hero);
-        let action = gio::SimpleAction::new("focus-url", None);
-        action.connect_activate(move |_, _| {
-            hero.focus_url_entry();
-        });
-        window.add_action(&action);
+        add_action(window, "focus-url", move || hero.focus_url_entry());
     }
-
     {
         let hero = Rc::clone(&hero);
-        let action = gio::SimpleAction::new("paste-url", None);
-        action.connect_activate(move |_, _| {
-            hero.paste_from_clipboard();
-        });
-        window.add_action(&action);
+        add_action(window, "paste-url", move || hero.paste_from_clipboard());
     }
-
+    add_action(window, "choose-folder", move || hero.open_folder_picker());
+    for (name, target) in [
+        ("tab-youtube", DownloadTarget::YouTube),
+        ("tab-instagram", DownloadTarget::Instagram),
+    ] {
+        let store = Rc::clone(&store);
+        add_action(window, name, move || store.set_target(target));
+    }
     {
         let store = Rc::clone(&store);
-        let action = gio::SimpleAction::new("tab-youtube", None);
-        action.connect_activate(move |_, _| {
-            store.set_target(DownloadTarget::YouTube);
-        });
-        window.add_action(&action);
-    }
-
-    {
-        let store = Rc::clone(&store);
-        let action = gio::SimpleAction::new("tab-instagram", None);
-        action.connect_activate(move |_, _| {
-            store.set_target(DownloadTarget::Instagram);
-        });
-        window.add_action(&action);
-    }
-
-    {
-        let hero = Rc::clone(&hero);
-        let action = gio::SimpleAction::new("choose-folder", None);
-        action.connect_activate(move |_, _| {
-            hero.open_folder_picker();
-        });
-        window.add_action(&action);
-    }
-
-    {
-        let store = Rc::clone(&store);
-        let user_toggled = Rc::clone(&user_toggled_sidebar);
-        let action = gio::SimpleAction::new("toggle-downloads-sidebar", None);
-        action.connect_activate(move |_, _| {
-            user_toggled.set(true);
+        add_action(window, "toggle-downloads-sidebar", move || {
+            user_toggled_sidebar.set(true);
             store.toggle_downloads_sidebar();
         });
-        window.add_action(&action);
     }
-
-    {
-        let activity_log = Rc::clone(&activity_log);
-        let action = gio::SimpleAction::new("toggle-log", None);
-        action.connect_activate(move |_, _| {
-            activity_log.toggle_expanded();
-        });
-        window.add_action(&action);
-    }
-
+    add_action(window, "toggle-log", move || activity_log.toggle_expanded());
     {
         let window_ref = window.clone();
         let store = Rc::clone(&store);
-        let appearance = Rc::clone(&appearance);
-        let action = gio::SimpleAction::new("preferences", None);
-        action.connect_activate(move |_, _| {
+        add_action(window, "preferences", move || {
             present_preferences_dialog(&window_ref, Rc::clone(&store), &appearance, false);
         });
-        window.add_action(&action);
     }
+    add_action(window, "cancel-active", move || {
+        store.cancel_active_download()
+    });
 
-    {
-        let store = Rc::clone(&store);
-        let action = gio::SimpleAction::new("cancel-active", None);
-        action.connect_activate(move |_, _| {
-            store.cancel_active_download();
-        });
-        window.add_action(&action);
-    }
+    // Triggers `Application::shutdown`, which stops running downloads.
+    let app = app.clone();
+    add_action(window, "quit", move || app.quit());
+}
 
-    // Ctrl+Q: Quit application cleanly (triggers `Application::shutdown`).
-    {
-        let app = app.clone();
-        let action = gio::SimpleAction::new("quit", None);
-        action.connect_activate(move |_, _| {
-            app.quit();
-        });
-        window.add_action(&action);
-    }
+fn add_action(window: &ApplicationWindow, name: &str, run: impl Fn() + 'static) {
+    let action = gio::SimpleAction::new(name, None);
+    action.connect_activate(move |_, _| run());
+    window.add_action(&action);
 }

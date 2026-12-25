@@ -23,7 +23,7 @@ struct ToolsSettingsTab: View {
             }
 
             Section {
-                Toggle("Check for Dabbler updates automatically", isOn: autoCheckAppUpdatesBinding)
+                Toggle("Check for Dabbler updates automatically", isOn: store.settingBinding(\.autoCheckAppUpdates))
                 appVersionRow(palette: palette)
             } header: {
                 Text("App Updates")
@@ -34,7 +34,7 @@ struct ToolsSettingsTab: View {
             }
 
             Section {
-                Toggle("Check for yt-dlp updates automatically", isOn: autoCheckUpdatesBinding)
+                Toggle("Check for yt-dlp updates automatically", isOn: store.settingBinding(\.autoCheckYtDlpUpdates))
             } header: {
                 Text("Updates")
             } footer: {
@@ -58,16 +58,6 @@ struct ToolsSettingsTab: View {
 
     private func summaryRow(palette: StudioPalette) -> some View {
         let health = store.sidecarStatus.health
-        let dotColor: Color = {
-            switch health {
-            case .ready: return palette.success
-            case .updating: return palette.accentPrimary
-            case .degraded: return palette.warning
-            case .missing: return palette.danger
-            case .checking: return palette.textTertiary
-            }
-        }()
-
         return HStack(alignment: .center, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
@@ -76,7 +66,7 @@ struct ToolsSettingsTab: View {
                             .controlSize(.mini)
                     } else {
                         Circle()
-                            .fill(dotColor)
+                            .fill(toolIndicatorColor(for: health, palette: palette))
                             .frame(width: 7, height: 7)
                     }
 
@@ -203,27 +193,5 @@ struct ToolsSettingsTab: View {
             }
         }
         .padding(.vertical, 2)
-    }
-
-    private var autoCheckAppUpdatesBinding: Binding<Bool> {
-        Binding(
-            get: { store.settings.autoCheckAppUpdates },
-            set: { newValue in
-                var updated = store.settings
-                updated.autoCheckAppUpdates = newValue
-                store.updateSettings(updated)
-            }
-        )
-    }
-
-    private var autoCheckUpdatesBinding: Binding<Bool> {
-        Binding(
-            get: { store.settings.autoCheckYtDlpUpdates },
-            set: { newValue in
-                var updated = store.settings
-                updated.autoCheckYtDlpUpdates = newValue
-                store.updateSettings(updated)
-            }
-        )
     }
 }

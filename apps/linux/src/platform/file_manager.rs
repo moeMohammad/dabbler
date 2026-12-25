@@ -7,7 +7,7 @@ use std::path::Path;
 use gtk::prelude::*;
 use gtk::{gio, glib, FileLauncher};
 
-use crate::state::model::{path_to_file_uri, resolve_reveal_target, RevealTarget};
+use crate::state::model::{resolve_reveal_target, RevealTarget};
 
 /// Highlight `primary_file` in the user's native Linux file manager when it still exists on disk,
 /// or fall back cleanly to opening `output_dir` if the file was moved/deleted (per
@@ -23,15 +23,15 @@ pub fn reveal_in_file_manager(parent: gtk::Window, primary_file: Option<&Path>, 
             RevealTarget::Folder(p) => ("ShowFolders", p.as_path()),
         };
 
-        let uri = path_to_file_uri(path);
-        if try_dbus_file_manager(method, &uri).await.is_ok() {
+        if try_dbus_file_manager(method, path).await.is_ok() {
             return;
         }
         fallback_file_launcher(&parent, &target);
     });
 }
 
-async fn try_dbus_file_manager(method: &str, uri: &str) -> Result<(), glib::Error> {
+async fn try_dbus_file_manager(method: &str, path: &Path) -> Result<(), glib::Error> {
+    let uri = glib::filename_to_uri(path, None)?;
     let proxy = gio::DBusProxy::for_bus_future(
         gio::BusType::Session,
         gio::DBusProxyFlags::NONE,
@@ -42,8 +42,7 @@ async fn try_dbus_file_manager(method: &str, uri: &str) -> Result<(), glib::Erro
     )
     .await?;
 
-    let uris = vec![uri.to_string()];
-    let params = (uris, "").to_variant();
+    let params = (vec![uri.as_str()], "").to_variant();
 
     let _reply = proxy
         .call_future(method, Some(&params), gio::DBusCallFlags::NONE, 5_000)

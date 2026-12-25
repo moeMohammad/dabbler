@@ -51,6 +51,7 @@ apps/linux/
 │   │   ├── queue_section.rs                 # Collapsible Downloads sidebar: underline All · Active · History tabs, Clear, airy hairline-separated rows
 │   │   ├── update_banner.rs                 # Self-update banner (Revealer + accent-tinted card, progress bar, action buttons)
 │   │   ├── activity_log.rs                  # Quiet bottom GtkExpander + flat monospace GtkTextView with error/warning TextTags + Copy overlay button
+│   │   ├── prefs_row.rs                     # `$DabblerPrefsRow`: title, subtitle & control of one Preferences setting (names the control for Orca)
 │   │   └── preferences_dialog.rs            # DE-adaptive GtkWindow Preferences (General + Tools incl. App Updates group, GNOME CSD vs SSD native titlebar)
 │   └── platform/
 │       ├── mod.rs
@@ -64,6 +65,7 @@ apps/linux/
 │   ├── ui/
 │   │   ├── window.blp                       # Pure-GTK4 Quiet Workbench (720x600, inline/overlay Downloads sidebar, toast pill)
 │   │   ├── preferences_dialog.blp           # Pure-GTK4 Blueprint template for Preferences window (General + Tools)
+│   │   ├── tool_row.blp                     # One managed binary on Preferences > Tools (yt-dlp, FFmpeg, Deno)
 │   │   └── queue_row.blp                    # Pure-GTK4 Blueprint template for airy Downloads sidebar row (16px icon, single metadata line, 2px bar)
 │   └── icons/
 │       └── hicolor/
@@ -144,13 +146,13 @@ On startup, `main.rs` / `app.rs` determines `bundled_bin_dir` automatically via 
   - Native `Gtk.Window` (`modal`, `transient_for` main window, `Escape` to close, GNOME CSD headerbar vs SSD OS titlebar + borderless `General | Tools` underline tabs) across **General** and **Tools** pages using native `Gtk.DropDown`, `Gtk.Switch`, `Gtk.SpinButton`, and selectable monospace tool paths. When a change cannot be saved, the control returns to the saved value and `pref_error_notice` above the pages says why, because the main window's toast is hidden behind this modal window.
 - **Reveal in Files & Accessibility**:
   - Calls D-Bus `org.freedesktop.FileManager1.ShowItems` (or `ShowFolders` fallback) via `gio::DBusProxy`, falling back to `gtk::FileLauncher` (`open_containing_folder` / `launch`).
-  - All icon-only controls and inputs expose explicit accessible names via `AccessibleExtManual::update_property`. Switches and spin buttons use Blueprint's `labelled-by` with their visible title. Dropdowns go through `ui::label_drop_down`, which keeps the selected value in the name because GTK before 4.22 exposes it nowhere else. Preferences rows are not focusable, so Tab goes straight to the controls. Inline errors / download completions / failures / unsaved preferences emit `AccessibleExt::announce` announcements for Orca.
+  - All icon-only controls and inputs expose explicit accessible names via `AccessibleExtManual::update_property`. In Preferences, `PrefsRow` names each switch and spin button after its visible title. Dropdowns go through `ui::label_drop_down`, which keeps the selected value in the name because GTK before 4.22 exposes it nowhere else. Preferences rows are not focusable, so Tab goes straight to the controls. Inline errors / download completions / failures / unsaved preferences emit `AccessibleExt::announce` announcements for Orca.
 
 ### Icon Theme Compatibility (GNOME Adwaita, KDE Breeze, others)
 - `app.rs` registers `IconTheme::add_resource_path("/io/github/moemohammad/Dabbler/icons/hicolor")`. GTK treats resource paths as **hicolor roots**, so the path must directly contain the size directories (`scalable/actions/…`); pointing at `…/icons` silently loses every bundled icon.
 - Only use themed icon names that exist in **both** Adwaita and Breeze (e.g. `object-select-symbolic`, not `emblem-ok-symbolic`, which Adwaita 47+ dropped; never the non-existent `dark-mode-symbolic`). On KDE Plasma, GTK apps resolve icons from Breeze.
 - Avoid Breeze `applets/48` icons such as `weather-clear-symbolic`: they are built from strokes + `<use>` clones, which GTK's symbolic recoloring renders as a solid dot. The theme switcher therefore ships its own filled-path `ud-theme-*-symbolic` SVGs. Bundled symbolic SVGs must use filled paths only (no strokes, `<use>`, or `<style>`), single `fill="#2e3436"`, `16×16` viewBox.
-- When a desired name is missing from a major theme, ship an original fallback SVG under `resources/icons/hicolor/scalable/actions/` with the same name (currently `sidebar-show-right-symbolic`, absent from Breeze). The active theme's icon still wins when it exists; the bundled hicolor copy only fills gaps. Register new files in both `resources.gresource.xml` and `build.rs` `EXTRA_RESOURCE_FILES`.
+- When a desired name is missing from a major theme, ship an original fallback SVG under `resources/icons/hicolor/scalable/actions/` with the same name (currently `sidebar-show-right-symbolic`, absent from Breeze). The active theme's icon still wins when it exists; the bundled hicolor copy only fills gaps. Register new files in `resources.gresource.xml`.
 
 ---
 

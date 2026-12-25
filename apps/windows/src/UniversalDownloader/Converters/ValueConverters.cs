@@ -35,6 +35,17 @@ internal static class ThemeBrushHelper
 
         return new SolidColorBrush(fallbackColor);
     }
+
+    public static void ApplyPrimaryCtaStateBrushes(Button button)
+    {
+        var baseBrush = ResolveBrush("PrimaryCtaBackgroundBrush", Colors.Black);
+        var foreground = ResolveBrush("PrimaryCtaForegroundBrush", Colors.White);
+
+        button.Resources["ButtonBackgroundPointerOver"] = ResolveBrush("PrimaryCtaHoverBrush", Colors.DimGray);
+        button.Resources["ButtonBackgroundPressed"] = baseBrush;
+        button.Resources["ButtonForegroundPointerOver"] = foreground;
+        button.Resources["ButtonForegroundPressed"] = foreground;
+    }
 }
 
 public sealed class BoolToNullableBoolConverter : IValueConverter
@@ -46,60 +57,53 @@ public sealed class BoolToNullableBoolConverter : IValueConverter
         value is bool b && b;
 }
 
-public sealed class BoolToVisibilityConverter : IValueConverter
+public abstract class OneWayConverter : IValueConverter
 {
-    public object Convert(object value, Type targetType, object parameter, string language) =>
+    public abstract object Convert(object value, Type targetType, object parameter, string language);
+
+    public object ConvertBack(object value, Type targetType, object parameter, string language) =>
+        throw new NotSupportedException();
+}
+
+public sealed class BoolToVisibilityConverter : OneWayConverter
+{
+    public override object Convert(object value, Type targetType, object parameter, string language) =>
         value is true ? Visibility.Visible : Visibility.Collapsed;
-
-    public object ConvertBack(object value, Type targetType, object parameter, string language) =>
-        value is Visibility.Visible;
 }
 
-public sealed class InverseBoolToVisibilityConverter : IValueConverter
+public sealed class InverseBoolToVisibilityConverter : OneWayConverter
 {
-    public object Convert(object value, Type targetType, object parameter, string language) =>
+    public override object Convert(object value, Type targetType, object parameter, string language) =>
         value is true ? Visibility.Collapsed : Visibility.Visible;
-
-    public object ConvertBack(object value, Type targetType, object parameter, string language) =>
-        value is not Visibility.Visible;
 }
 
-public sealed class NullOrEmptyToVisibilityConverter : IValueConverter
+public sealed class NullOrEmptyToVisibilityConverter : OneWayConverter
 {
-    public object Convert(object value, Type targetType, object parameter, string language) =>
+    public override object Convert(object value, Type targetType, object parameter, string language) =>
         value is string text && !string.IsNullOrWhiteSpace(text)
             ? Visibility.Visible
             : Visibility.Collapsed;
-
-    public object ConvertBack(object value, Type targetType, object parameter, string language) =>
-        throw new NotSupportedException();
 }
 
-public sealed class ResolutionLabelConverter : IValueConverter
+public sealed class ResolutionLabelConverter : OneWayConverter
 {
-    public object Convert(object value, Type targetType, object parameter, string language) =>
+    public override object Convert(object value, Type targetType, object parameter, string language) =>
         value is VideoResolution resolution
             ? DisplayFormatters.FormatResolutionLabel(resolution)
             : string.Empty;
-
-    public object ConvertBack(object value, Type targetType, object parameter, string language) =>
-        throw new NotSupportedException();
 }
 
-public sealed class YouTubeModeLabelConverter : IValueConverter
+public sealed class YouTubeModeLabelConverter : OneWayConverter
 {
-    public object Convert(object value, Type targetType, object parameter, string language) =>
+    public override object Convert(object value, Type targetType, object parameter, string language) =>
         value is YouTubeMode mode
             ? mode == YouTubeMode.AudioMp3 ? "Audio MP3 (192 kbps)" : "Video (MP4)"
             : string.Empty;
-
-    public object ConvertBack(object value, Type targetType, object parameter, string language) =>
-        throw new NotSupportedException();
 }
 
-public sealed class JobStateToBrushConverter : IValueConverter
+public sealed class JobStateToBrushConverter : OneWayConverter
 {
-    public object Convert(object value, Type targetType, object parameter, string language)
+    public override object Convert(object value, Type targetType, object parameter, string language)
     {
         var key = value is JobState state
             ? state switch
@@ -113,14 +117,11 @@ public sealed class JobStateToBrushConverter : IValueConverter
 
         return ThemeBrushHelper.ResolveBrush(key, Colors.Gray);
     }
-
-    public object ConvertBack(object value, Type targetType, object parameter, string language) =>
-        throw new NotSupportedException();
 }
 
-public sealed class TransferToneToBrushConverter : IValueConverter
+public sealed class TransferToneToBrushConverter : OneWayConverter
 {
-    public object Convert(object value, Type targetType, object parameter, string language)
+    public override object Convert(object value, Type targetType, object parameter, string language)
     {
         var key = value is TransferTone tone
             ? tone switch
@@ -134,14 +135,11 @@ public sealed class TransferToneToBrushConverter : IValueConverter
 
         return ThemeBrushHelper.ResolveBrush(key, Colors.Gray);
     }
-
-    public object ConvertBack(object value, Type targetType, object parameter, string language) =>
-        throw new NotSupportedException();
 }
 
-public sealed class SidecarHealthToBrushConverter : IValueConverter
+public sealed class SidecarHealthToBrushConverter : OneWayConverter
 {
-    public object Convert(object value, Type targetType, object parameter, string language)
+    public override object Convert(object value, Type targetType, object parameter, string language)
     {
         var key = value is SidecarHealth health
             ? health switch
@@ -156,14 +154,11 @@ public sealed class SidecarHealthToBrushConverter : IValueConverter
 
         return ThemeBrushHelper.ResolveBrush(key, Colors.Gray);
     }
-
-    public object ConvertBack(object value, Type targetType, object parameter, string language) =>
-        throw new NotSupportedException();
 }
 
-public sealed class SidecarHealthToHeaderBgConverter : IValueConverter
+public sealed class SidecarHealthToHeaderBgConverter : OneWayConverter
 {
-    public object Convert(object value, Type targetType, object parameter, string language) =>
+    public override object Convert(object value, Type targetType, object parameter, string language) =>
         value is SidecarHealth health
             ? health switch
             {
@@ -172,14 +167,11 @@ public sealed class SidecarHealthToHeaderBgConverter : IValueConverter
                 _ => new SolidColorBrush(Colors.Transparent),
             }
             : new SolidColorBrush(Colors.Transparent);
-
-    public object ConvertBack(object value, Type targetType, object parameter, string language) =>
-        throw new NotSupportedException();
 }
 
-public sealed class SidecarHealthToHeaderTextBrushConverter : IValueConverter
+public sealed class SidecarHealthToHeaderTextBrushConverter : OneWayConverter
 {
-    public object Convert(object value, Type targetType, object parameter, string language)
+    public override object Convert(object value, Type targetType, object parameter, string language)
     {
         var key = value is SidecarHealth health
             ? health switch
@@ -192,102 +184,46 @@ public sealed class SidecarHealthToHeaderTextBrushConverter : IValueConverter
 
         return ThemeBrushHelper.ResolveBrush(key, Colors.Gray);
     }
-
-    public object ConvertBack(object value, Type targetType, object parameter, string language) =>
-        throw new NotSupportedException();
 }
 
-public sealed class BoolToSegmentBackgroundConverter : IValueConverter
+/// <summary>
+/// Picks one of two theme brushes by key. Transparent when the chosen key is not set.
+/// </summary>
+public sealed class BoolToBrushConverter : OneWayConverter
 {
-    public object Convert(object value, Type targetType, object parameter, string language) =>
-        value is true
-            ? ThemeBrushHelper.ResolveBrush("ControlActiveBrush", Colors.White)
+    public string? TrueKey { get; set; }
+    public string? FalseKey { get; set; }
+
+    public override object Convert(object value, Type targetType, object parameter, string language) =>
+        (value is true ? TrueKey : FalseKey) is { } key
+            ? ThemeBrushHelper.ResolveBrush(key, Colors.Gray)
             : new SolidColorBrush(Colors.Transparent);
-
-    public object ConvertBack(object value, Type targetType, object parameter, string language) =>
-        throw new NotSupportedException();
-}
-
-public sealed class BoolToSegmentForegroundConverter : IValueConverter
-{
-    public object Convert(object value, Type targetType, object parameter, string language) =>
-        ThemeBrushHelper.ResolveBrush(
-            value is true ? "PrimaryTextBrush" : "SecondaryTextBrush",
-            Colors.Gray);
-
-    public object ConvertBack(object value, Type targetType, object parameter, string language) =>
-        throw new NotSupportedException();
 }
 
 /// <summary>
 /// Accessible name for a segment button. Plain buttons have no selection pattern, so without this
 /// the current choice is conveyed by colour only.
 /// </summary>
-public sealed class SelectedNameConverter : IValueConverter
+public sealed class SelectedNameConverter : OneWayConverter
 {
-    public object Convert(object value, Type targetType, object parameter, string language) =>
+    public override object Convert(object value, Type targetType, object parameter, string language) =>
         value is true ? $"{parameter}, selected" : $"{parameter}";
-
-    public object ConvertBack(object value, Type targetType, object parameter, string language) =>
-        throw new NotSupportedException();
 }
 
-public sealed class BoolToSidebarButtonBgConverter : IValueConverter
+public sealed class BoolToInfoBarSeverityConverter : OneWayConverter
 {
-    public object Convert(object value, Type targetType, object parameter, string language) =>
-        value is true
-            ? ThemeBrushHelper.ResolveBrush("ControlTrackBrush", Colors.Transparent)
-            : new SolidColorBrush(Colors.Transparent);
-
-    public object ConvertBack(object value, Type targetType, object parameter, string language) =>
-        throw new NotSupportedException();
-}
-
-public sealed class BoolToUnderlineBrushConverter : IValueConverter
-{
-    public object Convert(object value, Type targetType, object parameter, string language) =>
-        value is true
-            ? ThemeBrushHelper.ResolveBrush("PrimaryTextBrush", Colors.Black)
-            : new SolidColorBrush(Colors.Transparent);
-
-    public object ConvertBack(object value, Type targetType, object parameter, string language) =>
-        throw new NotSupportedException();
-}
-
-public sealed class BoolToInfoBarSeverityConverter : IValueConverter
-{
-    public object Convert(object value, Type targetType, object parameter, string language) =>
+    public override object Convert(object value, Type targetType, object parameter, string language) =>
         value is true ? InfoBarSeverity.Error : InfoBarSeverity.Informational;
-
-    public object ConvertBack(object value, Type targetType, object parameter, string language) =>
-        throw new NotSupportedException();
 }
 
-public sealed class BoolToToolAvailabilityGlyphConverter : IValueConverter
+public sealed class BoolToToolAvailabilityGlyphConverter : OneWayConverter
 {
-    public object Convert(object value, Type targetType, object parameter, string language) =>
+    public override object Convert(object value, Type targetType, object parameter, string language) =>
         value is true ? "\uE73E" : "\uE7BA";
-
-    public object ConvertBack(object value, Type targetType, object parameter, string language) =>
-        throw new NotSupportedException();
 }
 
-public sealed class BoolToToolAvailabilityBrushConverter : IValueConverter
+public sealed class BoolToChevronGlyphConverter : OneWayConverter
 {
-    public object Convert(object value, Type targetType, object parameter, string language) =>
-        ThemeBrushHelper.ResolveBrush(
-            value is true ? "SuccessTextBrush" : "WarningTextBrush",
-            Colors.Gray);
-
-    public object ConvertBack(object value, Type targetType, object parameter, string language) =>
-        throw new NotSupportedException();
-}
-
-public sealed class BoolToChevronGlyphConverter : IValueConverter
-{
-    public object Convert(object value, Type targetType, object parameter, string language) =>
+    public override object Convert(object value, Type targetType, object parameter, string language) =>
         value is true ? "\uE70D" : "\uE76C";
-
-    public object ConvertBack(object value, Type targetType, object parameter, string language) =>
-        throw new NotSupportedException();
 }

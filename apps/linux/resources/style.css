@@ -102,14 +102,16 @@ window.theme-dark separator.section-hairline {
    3. Adaptive Pinned Header / SSD Toolbar & Quiet Tool Status
    ============================================================================ */
 
-headerbar.quiet-header {
+headerbar.quiet-header,
+headerbar.prefs-header {
   border-bottom: 1px solid rgba(0, 0, 0, 0.08);
   background-color: @qw_primary_light;
   background-image: none;
   box-shadow: none;
 }
 
-window.theme-dark headerbar.quiet-header {
+window.theme-dark headerbar.quiet-header,
+window.theme-dark headerbar.prefs-header {
   border-bottom-color: rgba(255, 255, 255, 0.08);
   background-color: @qw_primary_dark;
 }
@@ -354,38 +356,6 @@ entry.url-entry:focus-within {
   box-shadow: none;
 }
 
-button.inline-url-btn,
-button.inline-paste-btn {
-  padding: 4px 8px;
-  min-height: 28px;
-  border-radius: 6px;
-  border: none;
-  box-shadow: none;
-  background-color: transparent;
-  background-image: none;
-  font-size: 0.88em;
-  font-weight: 500;
-  color: @qw_text_secondary_light;
-  transition: background-color 150ms ease-out, color 150ms ease-out;
-}
-
-window.theme-dark button.inline-url-btn,
-window.theme-dark button.inline-paste-btn {
-  color: @qw_text_secondary_dark;
-}
-
-button.inline-url-btn:hover,
-button.inline-paste-btn:hover {
-  background-color: rgba(0, 0, 0, 0.04);
-  color: @qw_text_primary_light;
-}
-
-window.theme-dark button.inline-url-btn:hover,
-window.theme-dark button.inline-paste-btn:hover {
-  background-color: rgba(255, 255, 255, 0.05);
-  color: @qw_text_primary_dark;
-}
-
 /* Native Firefox Checkbox & Quiet Pure-GTK4 Disclosures (`Gtk.Expander`) */
 checkbutton.quiet-check {
   font-size: 1.0em;
@@ -451,7 +421,9 @@ window.theme-dark .quiet-suffix-text {
 }
 
 /* Quiet Borderless Text Actions */
-button.quiet-text-btn {
+button.quiet-text-btn,
+button.quiet-cancel-btn,
+button.quiet-accent-btn {
   padding: 4px 8px;
   min-height: 28px;
   border-radius: 6px;
@@ -480,15 +452,6 @@ window.theme-dark button.quiet-text-btn:hover {
 }
 
 button.quiet-cancel-btn {
-  padding: 4px 8px;
-  min-height: 28px;
-  border-radius: 6px;
-  border: none;
-  box-shadow: none;
-  background-color: transparent;
-  background-image: none;
-  font-size: 0.88em;
-  font-weight: 500;
   color: @qw_danger_light;
 }
 
@@ -497,14 +460,6 @@ window.theme-dark button.quiet-cancel-btn {
 }
 
 button.quiet-accent-btn {
-  padding: 4px 8px;
-  min-height: 28px;
-  border-radius: 6px;
-  border: none;
-  box-shadow: none;
-  background-color: transparent;
-  background-image: none;
-  font-size: 0.88em;
   font-weight: 600;
   color: @qw_accent_light;
 }
@@ -552,7 +507,8 @@ window.theme-dark entry.quiet-path-entry:focus-within {
 }
 
 /* Single Matte Monochrome Primary CTA (zero gradient, zero glow) */
-button.matte-cta {
+button.matte-cta,
+button.matte-cta-sm {
   min-height: 38px;
   padding: 6px 18px;
   border-radius: 9px;
@@ -570,7 +526,8 @@ button.matte-cta:hover {
   background-color: @qw_cta_hover_light;
 }
 
-window.theme-dark button.matte-cta {
+window.theme-dark button.matte-cta,
+window.theme-dark button.matte-cta-sm {
   background-color: @qw_cta_bg_dark;
   color: @qw_cta_fg_dark;
 }
@@ -583,18 +540,7 @@ button.matte-cta-sm {
   min-height: 32px;
   padding: 4px 12px;
   border-radius: 8px;
-  border: none;
-  box-shadow: none;
-  background-image: none;
-  background-color: @qw_cta_bg_light;
-  color: @qw_cta_fg_light;
-  font-weight: 600;
   font-size: 0.88em;
-}
-
-window.theme-dark button.matte-cta-sm {
-  background-color: @qw_cta_bg_dark;
-  color: @qw_cta_fg_dark;
 }
 
 /* Self-update banner (docs/specs/APP_UPDATES.md §5): accent-tinted, flat, no outline */
@@ -749,18 +695,21 @@ window.theme-dark .status-meta {
 }
 
 /* Flat 4px Solid Progress Bar (zero gradient) */
-progressbar.quiet-progress > trough {
+progressbar.quiet-progress > trough,
+progressbar.row-progress > trough {
   min-height: 4px;
   border-radius: 2px;
   background-color: rgba(0, 0, 0, 0.08);
   border: none;
 }
 
-window.theme-dark progressbar.quiet-progress > trough {
+window.theme-dark progressbar.quiet-progress > trough,
+window.theme-dark progressbar.row-progress > trough {
   background-color: rgba(255, 255, 255, 0.08);
 }
 
-progressbar.quiet-progress > trough > progress {
+progressbar.quiet-progress > trough > progress,
+progressbar.row-progress > trough > progress {
   min-height: 4px;
   margin: 0; /* the theme's -1px overlaps a trough border these bars do not have */
   border-radius: 2px;
@@ -769,7 +718,8 @@ progressbar.quiet-progress > trough > progress {
   border: none;
 }
 
-window.theme-dark progressbar.quiet-progress.progress-active > trough > progress {
+window.theme-dark progressbar.quiet-progress.progress-active > trough > progress,
+window.theme-dark progressbar.row-progress > trough > progress {
   background-color: @qw_accent_dark;
 }
 
@@ -834,7 +784,8 @@ window.theme-dark textview.log-view text {
   font-weight: 600;
 }
 
-button.quiet-filter-tab {
+button.quiet-filter-tab,
+button.prefs-tab {
   padding: 4px 2px 8px 2px;
   min-height: 26px;
   border-radius: 0px;
@@ -849,15 +800,18 @@ button.quiet-filter-tab {
   transition: color 150ms ease-out, border-color 150ms ease-out;
 }
 
-window.theme-dark button.quiet-filter-tab {
+window.theme-dark button.quiet-filter-tab,
+window.theme-dark button.prefs-tab {
   color: @qw_text_secondary_dark;
 }
 
-button.quiet-filter-tab:hover {
+button.quiet-filter-tab:hover,
+button.prefs-tab:hover {
   color: @qw_text_primary_light;
 }
 
-window.theme-dark button.quiet-filter-tab:hover {
+window.theme-dark button.quiet-filter-tab:hover,
+window.theme-dark button.prefs-tab:hover {
   color: @qw_text_primary_dark;
 }
 
@@ -1008,28 +962,10 @@ window.theme-dark button.row-action-btn:hover {
 }
 
 /* Thin 2px Flat Progress Hairline on Active Rows */
-progressbar.row-progress > trough {
-  min-height: 2px;
-  border-radius: 1px;
-  border: none;
-  background-color: rgba(0, 0, 0, 0.08);
-}
-
-window.theme-dark progressbar.row-progress > trough {
-  background-color: rgba(255, 255, 255, 0.08);
-}
-
+progressbar.row-progress > trough,
 progressbar.row-progress > trough > progress {
   min-height: 2px;
-  margin: 0;
   border-radius: 1px;
-  border: none;
-  background-image: none;
-  background-color: @qw_accent_light;
-}
-
-window.theme-dark progressbar.row-progress > trough > progress {
-  background-color: @qw_accent_dark;
 }
 
 /* ============================================================================
@@ -1037,47 +973,15 @@ window.theme-dark progressbar.row-progress > trough > progress {
    ============================================================================ */
 
 headerbar.prefs-header {
-  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
-  background-color: @qw_primary_light;
-  background-image: none;
-  box-shadow: none;
   min-height: 36px;
   padding-top: 0;
   padding-bottom: 0;
 }
 
-window.theme-dark headerbar.prefs-header {
-  border-bottom-color: rgba(255, 255, 255, 0.08);
-  background-color: @qw_primary_dark;
-}
-
 button.prefs-tab {
   padding: 8px 6px 6px 6px;
   min-height: 34px;
-  border-radius: 0px;
-  border: none;
-  border-bottom: 2px solid transparent;
-  background-color: transparent;
-  background-image: none;
-  box-shadow: none;
   font-size: 0.92em;
-  font-weight: 500;
-  color: @qw_text_secondary_light;
-  transition: color 150ms ease-out, border-color 150ms ease-out;
-}
-
-window.theme-dark button.prefs-tab {
-  color: @qw_text_secondary_dark;
-}
-
-button.prefs-tab:hover {
-  background-color: transparent;
-  color: @qw_text_primary_light;
-}
-
-window.theme-dark button.prefs-tab:hover {
-  background-color: transparent;
-  color: @qw_text_primary_dark;
 }
 
 button.prefs-tab:checked {
@@ -1216,8 +1120,6 @@ window.de-kde button.matte-cta {
 window.de-kde button.matte-cta-sm,
 window.de-kde button.header-icon-btn,
 window.de-kde button.quiet-text-btn,
-window.de-kde button.inline-url-btn,
-window.de-kde button.inline-paste-btn,
 window.de-kde button.row-action-btn,
 window.de-kde .quiet-error-notice,
 window.de-kde .log-scroll,

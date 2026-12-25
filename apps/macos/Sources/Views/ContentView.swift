@@ -126,7 +126,11 @@ struct ContentView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     if let startupError = store.startupError {
-                        startupErrorBanner(startupError, palette: palette)
+                        errorBanner(
+                            "Core failed to initialize: \(startupError)",
+                            symbol: "exclamationmark.triangle",
+                            palette: palette
+                        )
                     }
 
                     if store.isAppUpdateBannerVisible {
@@ -163,7 +167,7 @@ struct ContentView: View {
         .background(palette.surfacePrimary)
     }
 
-    // MARK: - Quiet Toast & Startup Banner
+    // MARK: - Quiet Toast
 
     private func toastNotice(_ message: String, palette: StudioPalette) -> some View {
         Text(message)
@@ -173,22 +177,6 @@ struct ContentView: View {
             .padding(.vertical, 7)
             .background(palette.ctaBg, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             .accessibilityLabel(message)
-    }
-
-    private func startupErrorBanner(_ message: String, palette: StudioPalette) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: "exclamationmark.triangle")
-                .font(.system(size: 13))
-                .foregroundStyle(palette.danger)
-            Text("Core failed to initialize: \(message)")
-                .font(.system(size: 12.5))
-                .foregroundStyle(palette.danger)
-                .textSelection(.enabled)
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .background(palette.dangerBg, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 
     // MARK: - Drag & Drop

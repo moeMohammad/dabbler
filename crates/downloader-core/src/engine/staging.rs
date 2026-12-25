@@ -75,52 +75,26 @@ impl StagingGuard {
 
 impl Drop for StagingGuard {
     fn drop(&mut self) {
-        remove_dir_all_resilient(&self.staging_dir);
+        remove_resilient(&self.staging_dir, 10, |path| fs::remove_dir_all(path));
         if let Some(parent) = &self.cleanup_parent_if_empty {
             // `remove_dir` only removes the directory if it is completely empty.
-            remove_empty_dir_resilient(parent);
+            remove_resilient(parent, 5, |path| fs::remove_dir(path));
         }
     }
 }
 
-#[cfg(windows)]
-fn remove_dir_all_resilient(path: &Path) {
-    if fs::remove_dir_all(path).is_ok() || !path.exists() {
-        return;
-    }
-
-    // On Windows, a just-terminated child process can briefly hold a handle on its
-    // current working directory for a few milliseconds after exit.
-    for _ in 0..10 {
-        std::thread::sleep(Duration::from_millis(25));
-        if fs::remove_dir_all(path).is_ok() || !path.exists() {
+/// On Windows, a just-terminated child process can briefly hold a handle on its current working
+/// directory for a few milliseconds after exit, so retry there.
+fn remove_resilient(path: &Path, windows_retries: u32, remove: impl Fn(&Path) -> io::Result<()>) {
+    let retries = if cfg!(windows) { windows_retries } else { 0 };
+    for attempt in 0..=retries {
+        if attempt > 0 {
+            std::thread::sleep(Duration::from_millis(25));
+        }
+        if remove(path).is_ok() || !path.exists() {
             return;
         }
     }
-}
-
-#[cfg(not(windows))]
-fn remove_dir_all_resilient(path: &Path) {
-    let _ = fs::remove_dir_all(path);
-}
-
-#[cfg(windows)]
-fn remove_empty_dir_resilient(path: &Path) {
-    if fs::remove_dir(path).is_ok() || !path.exists() {
-        return;
-    }
-
-    for _ in 0..5 {
-        std::thread::sleep(Duration::from_millis(25));
-        if fs::remove_dir(path).is_ok() || !path.exists() {
-            return;
-        }
-    }
-}
-
-#[cfg(not(windows))]
-fn remove_empty_dir_resilient(path: &Path) {
-    let _ = fs::remove_dir(path);
 }
 
 /// Sweep orphaned staging subdirectories older than `max_age` (default 24h) left behind by crashes.

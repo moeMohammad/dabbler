@@ -76,7 +76,7 @@ public sealed partial class HeroDownloadCard : UserControl
     {
         Bindings.Update();
         UpdateUrlWellAppearance();
-        UpdatePrimaryCtaResources();
+        ThemeBrushHelper.ApplyPrimaryCtaStateBrushes(PrimaryCtaButton);
         AdvancedCookiesDrawer?.RefreshThemeBrushes();
     }
 
@@ -136,20 +136,6 @@ public sealed partial class HeroDownloadCard : UserControl
         UrlWellBorder.BorderBrush = isHighlighted
             ? ThemeBrushHelper.ResolveBrush("QuietAccentBrush", Colors.RoyalBlue)
             : ThemeBrushHelper.ResolveBrush("ControlBorderBrush", Colors.Gray);
-    }
-
-    private void UpdatePrimaryCtaResources()
-    {
-        var baseBrush = ThemeBrushHelper.ResolveBrush("PrimaryCtaBackgroundBrush", Colors.Black);
-        var hoverBrush = ThemeBrushHelper.ResolveBrush("PrimaryCtaHoverBrush", Colors.DimGray);
-        var fgBrush = ThemeBrushHelper.ResolveBrush("PrimaryCtaForegroundBrush", Colors.White);
-
-        PrimaryCtaButton.Background = baseBrush;
-        PrimaryCtaButton.Foreground = fgBrush;
-        PrimaryCtaButton.Resources["ButtonBackgroundPointerOver"] = hoverBrush;
-        PrimaryCtaButton.Resources["ButtonBackgroundPressed"] = baseBrush;
-        PrimaryCtaButton.Resources["ButtonForegroundPointerOver"] = fgBrush;
-        PrimaryCtaButton.Resources["ButtonForegroundPressed"] = fgBrush;
     }
 
     private void OnYouTubeTargetClick(object sender, RoutedEventArgs e)

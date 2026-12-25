@@ -12,12 +12,10 @@
             </Grid.ColumnDefinitions>
 
             <Button
+                Style="{StaticResource QuietButtonStyle}"
                 Grid.Column="0"
                 HorizontalAlignment="Left"
                 Padding="0,4"
-                Background="Transparent"
-                BorderThickness="0"
-                CornerRadius="6"
                 Command="{x:Bind ViewModel.ToggleLogCommand}"
                 ToolTipService.ToolTip="Toggle Activity Log (Ctrl+Shift+L)"
                 AutomationProperties.Name="Toggle Activity Log">
@@ -36,13 +34,11 @@
             </Button>
 
             <Button
+                Style="{StaticResource QuietButtonStyle}"
                 Grid.Column="1"
                 Content="Copy"
                 Padding="8,4"
-                CornerRadius="6"
                 FontSize="12"
-                Background="Transparent"
-                BorderThickness="0"
                 Foreground="{ThemeResource SecondaryTextBrush}"
                 Command="{x:Bind ViewModel.CopyLogCommand}"
                 IsEnabled="{x:Bind ViewModel.HasLogs, Mode=OneWay}"

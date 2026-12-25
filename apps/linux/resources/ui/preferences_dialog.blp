@@ -168,45 +168,17 @@ Gtk.Window preferences_dialog {
                   };
                 }
 
-                Gtk.ListBoxRow {
-                  activatable: false;
-                  selectable: false;
-                  focusable: false;
-                  styles ["prefs-row"]
-
-                  child: Gtk.Box {
-                    orientation: horizontal;
-                    spacing: 12;
-
-                    Gtk.Box {
-                      orientation: vertical;
-                      spacing: 2;
-                      hexpand: true;
-                      valign: center;
-
-                      Gtk.Label pref_theme_title {
-                        label: "Appearance";
-                        xalign: 0;
-                        styles ["prefs-row-title"]
-                      }
-
-                      Gtk.Label {
-                        label: "Follow system theme or force Light/Dark";
-                        xalign: 0;
-                        styles ["prefs-row-subtitle"]
-                      }
-                    }
-
-                    Gtk.DropDown pref_theme_row {
-                      valign: center;
-                      model: Gtk.StringList {
-                        strings [
-                          "System",
-                          "Light",
-                          "Dark"
-                        ]
-                      };
-                    }
+                $DabblerPrefsRow {
+                  title: "Appearance";
+                  subtitle: "Follow system theme or force Light/Dark";
+                  suffix: Gtk.DropDown pref_theme_row {
+                    model: Gtk.StringList {
+                      strings [
+                        "System",
+                        "Light",
+                        "Dark"
+                      ]
+                    };
                   };
                 }
               }
@@ -226,143 +198,41 @@ Gtk.Window preferences_dialog {
                 selection-mode: none;
                 styles ["prefs-group"]
 
-                Gtk.ListBoxRow {
-                  activatable: false;
-                  selectable: false;
-                  focusable: false;
-                  styles ["prefs-row"]
-
-                  child: Gtk.Box {
-                    orientation: horizontal;
-                    spacing: 12;
-
-                    Gtk.Label pref_yt_mode_title {
-                      label: "Default YouTube Format";
-                      xalign: 0;
-                      hexpand: true;
-                      valign: center;
-                      styles ["prefs-row-title"]
-                    }
-
-                    Gtk.DropDown pref_yt_mode_row {
-                      valign: center;
-                      model: Gtk.StringList {
-                        strings [
-                          "Video (MP4)",
-                          "Audio MP3 (192 kbps)"
-                        ]
-                      };
-                    }
+                $DabblerPrefsRow {
+                  title: "Default YouTube Format";
+                  suffix: Gtk.DropDown pref_yt_mode_row {
+                    model: Gtk.StringList {
+                      strings [
+                        "Video (MP4)",
+                        "Audio MP3 (192 kbps)"
+                      ]
+                    };
                   };
                 }
 
-                Gtk.ListBoxRow {
-                  activatable: false;
-                  selectable: false;
-                  focusable: false;
-                  styles ["prefs-row"]
-
-                  child: Gtk.Box {
-                    orientation: horizontal;
-                    spacing: 12;
-
-                    Gtk.Label pref_yt_resolution_title {
-                      label: "Default YouTube Resolution";
-                      xalign: 0;
-                      hexpand: true;
-                      valign: center;
-                      styles ["prefs-row-title"]
-                    }
-
-                    Gtk.DropDown pref_yt_resolution_row {
-                      valign: center;
-                      model: Gtk.StringList {
-                        strings [
-                          "1080p",
-                          "720p",
-                          "480p"
-                        ]
-                      };
-                    }
+                $DabblerPrefsRow {
+                  title: "Default YouTube Resolution";
+                  suffix: Gtk.DropDown pref_yt_resolution_row {
+                    model: Gtk.StringList {
+                      strings [
+                        "1080p",
+                        "720p",
+                        "480p"
+                      ]
+                    };
                   };
                 }
 
-                Gtk.ListBoxRow {
-                  activatable: false;
-                  selectable: false;
-                  focusable: false;
-                  styles ["prefs-row"]
-
-                  child: Gtk.Box {
-                    orientation: horizontal;
-                    spacing: 12;
-
-                    Gtk.Box {
-                      orientation: vertical;
-                      spacing: 2;
-                      hexpand: true;
-                      valign: center;
-
-                      Gtk.Label pref_firefox_cookies_title {
-                        label: "Use Firefox Cookies by Default";
-                        xalign: 0;
-                        styles ["prefs-row-title"]
-                      }
-
-                      Gtk.Label {
-                        label: "Enable Firefox browser cookies on startup";
-                        xalign: 0;
-                        styles ["prefs-row-subtitle"]
-                      }
-                    }
-
-                    Gtk.Switch pref_firefox_cookies_row {
-                      valign: center;
-
-                      accessibility {
-                        labelled-by: pref_firefox_cookies_title;
-                      }
-                    }
-                  };
+                $DabblerPrefsRow {
+                  title: "Use Firefox Cookies by Default";
+                  subtitle: "Enable Firefox browser cookies on startup";
+                  suffix: Gtk.Switch pref_firefox_cookies_row {};
                 }
 
-                Gtk.ListBoxRow {
-                  activatable: false;
-                  selectable: false;
-                  focusable: false;
-                  styles ["prefs-row"]
-
-                  child: Gtk.Box {
-                    orientation: horizontal;
-                    spacing: 12;
-
-                    Gtk.Box {
-                      orientation: vertical;
-                      spacing: 2;
-                      hexpand: true;
-                      valign: center;
-
-                      Gtk.Label pref_auto_detect_title {
-                        label: "Auto-Switch Tab on Pasted URL";
-                        xalign: 0;
-                        styles ["prefs-row-title"]
-                      }
-
-                      Gtk.Label {
-                        label: "Automatically switch between YouTube and Instagram tabs";
-                        xalign: 0;
-                        styles ["prefs-row-subtitle"]
-                      }
-                    }
-
-                    Gtk.Switch pref_auto_detect_row {
-                      valign: center;
-
-                      accessibility {
-                        labelled-by: pref_auto_detect_title;
-                      }
-                    }
-                  };
+                $DabblerPrefsRow {
+                  title: "Auto-Switch Tab on Pasted URL";
+                  subtitle: "Automatically switch between YouTube and Instagram tabs";
+                  suffix: Gtk.Switch pref_auto_detect_row {};
                 }
               }
             }
@@ -381,94 +251,26 @@ Gtk.Window preferences_dialog {
                 selection-mode: none;
                 styles ["prefs-group"]
 
-                Gtk.ListBoxRow {
-                  activatable: false;
-                  selectable: false;
-                  focusable: false;
-                  styles ["prefs-row"]
-
-                  child: Gtk.Box {
-                    orientation: horizontal;
-                    spacing: 12;
-
-                    Gtk.Box {
-                      orientation: vertical;
-                      spacing: 2;
-                      hexpand: true;
-                      valign: center;
-
-                      Gtk.Label pref_max_concurrent_title {
-                        label: "Max Concurrent Downloads";
-                        xalign: 0;
-                        styles ["prefs-row-title"]
-                      }
-
-                      Gtk.Label {
-                        label: "1 is recommended to avoid YouTube/Instagram rate-limiting (up to 3)";
-                        xalign: 0;
-                        wrap: true;
-                        styles ["prefs-row-subtitle"]
-                      }
-                    }
-
-                    Gtk.SpinButton pref_max_concurrent_row {
-                      valign: center;
-
-                      accessibility {
-                        labelled-by: pref_max_concurrent_title;
-                      }
-
-                      digits: 0;
-                      numeric: true;
-                      adjustment: Gtk.Adjustment {
-                        lower: 1;
-                        upper: 3;
-                        step-increment: 1;
-                        page-increment: 1;
-                        value: 1;
-                      };
-                    }
+                $DabblerPrefsRow {
+                  title: "Max Concurrent Downloads";
+                  subtitle: "1 is recommended to avoid YouTube/Instagram rate-limiting (up to 3)";
+                  suffix: Gtk.SpinButton pref_max_concurrent_row {
+                    digits: 0;
+                    numeric: true;
+                    adjustment: Gtk.Adjustment {
+                      lower: 1;
+                      upper: 3;
+                      step-increment: 1;
+                      page-increment: 1;
+                      value: 1;
+                    };
                   };
                 }
 
-                Gtk.ListBoxRow {
-                  activatable: false;
-                  selectable: false;
-                  focusable: false;
-                  styles ["prefs-row"]
-
-                  child: Gtk.Box {
-                    orientation: horizontal;
-                    spacing: 12;
-
-                    Gtk.Box {
-                      orientation: vertical;
-                      spacing: 2;
-                      hexpand: true;
-                      valign: center;
-
-                      Gtk.Label pref_allow_system_bins_title {
-                        label: "Allow System PATH Binaries";
-                        xalign: 0;
-                        styles ["prefs-row-title"]
-                      }
-
-                      Gtk.Label {
-                        label: "Fall back to system-installed yt-dlp, ffmpeg, or deno if not bundled";
-                        xalign: 0;
-                        wrap: true;
-                        styles ["prefs-row-subtitle"]
-                      }
-                    }
-
-                    Gtk.Switch pref_allow_system_bins_row {
-                      valign: center;
-
-                      accessibility {
-                        labelled-by: pref_allow_system_bins_title;
-                      }
-                    }
-                  };
+                $DabblerPrefsRow {
+                  title: "Allow System PATH Binaries";
+                  subtitle: "Fall back to system-installed yt-dlp, ffmpeg, or deno if not bundled";
+                  suffix: Gtk.Switch pref_allow_system_bins_row {};
                 }
               }
             }
@@ -546,43 +348,10 @@ Gtk.Window preferences_dialog {
                   };
                 }
 
-                Gtk.ListBoxRow {
-                  activatable: false;
-                  selectable: false;
-                  focusable: false;
-                  styles ["prefs-row"]
-
-                  child: Gtk.Box {
-                    orientation: horizontal;
-                    spacing: 12;
-
-                    Gtk.Box {
-                      orientation: vertical;
-                      spacing: 2;
-                      hexpand: true;
-                      valign: center;
-
-                      Gtk.Label pref_auto_check_app_updates_title {
-                        label: "Check for Dabbler Updates Automatically";
-                        xalign: 0;
-                        styles ["prefs-row-title"]
-                      }
-
-                      Gtk.Label {
-                        label: "Get notified when a new version is released on GitHub";
-                        xalign: 0;
-                        styles ["prefs-row-subtitle"]
-                      }
-                    }
-
-                    Gtk.Switch pref_auto_check_app_updates_row {
-                      valign: center;
-
-                      accessibility {
-                        labelled-by: pref_auto_check_app_updates_title;
-                      }
-                    }
-                  };
+                $DabblerPrefsRow {
+                  title: "Check for Dabbler Updates Automatically";
+                  subtitle: "Get notified when a new version is released on GitHub";
+                  suffix: Gtk.Switch pref_auto_check_app_updates_row {};
                 }
               }
             }
@@ -657,43 +426,10 @@ Gtk.Window preferences_dialog {
                   };
                 }
 
-                Gtk.ListBoxRow {
-                  activatable: false;
-                  selectable: false;
-                  focusable: false;
-                  styles ["prefs-row"]
-
-                  child: Gtk.Box {
-                    orientation: horizontal;
-                    spacing: 12;
-
-                    Gtk.Box {
-                      orientation: vertical;
-                      spacing: 2;
-                      hexpand: true;
-                      valign: center;
-
-                      Gtk.Label pref_auto_check_updates_title {
-                        label: "Check for yt-dlp Updates Automatically";
-                        xalign: 0;
-                        styles ["prefs-row-title"]
-                      }
-
-                      Gtk.Label {
-                        label: "Verify SHA-256 checksums before replacing yt-dlp";
-                        xalign: 0;
-                        styles ["prefs-row-subtitle"]
-                      }
-                    }
-
-                    Gtk.Switch pref_auto_check_updates_row {
-                      valign: center;
-
-                      accessibility {
-                        labelled-by: pref_auto_check_updates_title;
-                      }
-                    }
-                  };
+                $DabblerPrefsRow {
+                  title: "Check for yt-dlp Updates Automatically";
+                  subtitle: "Verify SHA-256 checksums before replacing yt-dlp";
+                  suffix: Gtk.Switch pref_auto_check_updates_row {};
                 }
               }
             }
@@ -720,141 +456,9 @@ Gtk.Window preferences_dialog {
                 }
               }
 
-              Gtk.ListBox {
+              Gtk.ListBox pref_tools_list {
                 selection-mode: none;
                 styles ["prefs-group"]
-
-                Gtk.ListBoxRow {
-                  activatable: false;
-                  selectable: false;
-                  focusable: false;
-                  styles ["prefs-row"]
-
-                  child: Gtk.Box {
-                    orientation: horizontal;
-                    spacing: 10;
-
-                    Gtk.Image pref_ytdlp_status_icon {
-                      icon-name: "object-select-symbolic";
-                      valign: center;
-                    }
-
-                    Gtk.Box {
-                      orientation: vertical;
-                      spacing: 2;
-                      hexpand: true;
-                      valign: center;
-
-                      Gtk.Label {
-                        label: "yt-dlp";
-                        xalign: 0;
-                        styles ["prefs-row-title"]
-                      }
-
-                      Gtk.Label pref_ytdlp_path_label {
-                        label: "Checking…";
-                        xalign: 0;
-                        ellipsize: middle;
-                        selectable: true;
-                        styles ["prefs-row-subtitle", "tool-path-text"]
-                      }
-                    }
-
-                    Gtk.Label pref_ytdlp_version_label {
-                      label: "…";
-                      valign: center;
-                      styles ["numeric", "pref-version-text"]
-                    }
-                  };
-                }
-
-                Gtk.ListBoxRow {
-                  activatable: false;
-                  selectable: false;
-                  focusable: false;
-                  styles ["prefs-row"]
-
-                  child: Gtk.Box {
-                    orientation: horizontal;
-                    spacing: 10;
-
-                    Gtk.Image pref_ffmpeg_status_icon {
-                      icon-name: "object-select-symbolic";
-                      valign: center;
-                    }
-
-                    Gtk.Box {
-                      orientation: vertical;
-                      spacing: 2;
-                      hexpand: true;
-                      valign: center;
-
-                      Gtk.Label {
-                        label: "FFmpeg / FFprobe";
-                        xalign: 0;
-                        styles ["prefs-row-title"]
-                      }
-
-                      Gtk.Label pref_ffmpeg_path_label {
-                        label: "Checking…";
-                        xalign: 0;
-                        ellipsize: middle;
-                        selectable: true;
-                        styles ["prefs-row-subtitle", "tool-path-text"]
-                      }
-                    }
-
-                    Gtk.Label pref_ffmpeg_version_label {
-                      label: "…";
-                      valign: center;
-                      styles ["numeric", "pref-version-text"]
-                    }
-                  };
-                }
-
-                Gtk.ListBoxRow {
-                  activatable: false;
-                  selectable: false;
-                  focusable: false;
-                  styles ["prefs-row"]
-
-                  child: Gtk.Box {
-                    orientation: horizontal;
-                    spacing: 10;
-
-                    Gtk.Image pref_deno_status_icon {
-                      icon-name: "object-select-symbolic";
-                      valign: center;
-                    }
-
-                    Gtk.Box {
-                      orientation: vertical;
-                      spacing: 2;
-                      hexpand: true;
-                      valign: center;
-
-                      Gtk.Label {
-                        label: "Deno (YouTube EJS)";
-                        xalign: 0;
-                        styles ["prefs-row-title"]
-                      }
-
-                      Gtk.Label pref_deno_path_label {
-                        label: "Checking…";
-                        xalign: 0;
-                        ellipsize: middle;
-                        selectable: true;
-                        styles ["prefs-row-subtitle", "tool-path-text"]
-                      }
-                    }
-
-                    Gtk.Label pref_deno_version_label {
-                      label: "…";
-                      valign: center;
-                      styles ["numeric", "pref-version-text"]
-                    }
-                  };
-                }
               }
             }
           };

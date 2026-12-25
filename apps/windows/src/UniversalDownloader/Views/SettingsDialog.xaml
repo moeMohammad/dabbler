@@ -3,6 +3,7 @@
     x:Class="UniversalDownloader.Views.SettingsDialog"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:UniversalDownloader.Core.ViewModels"
     Title="Settings"
     PrimaryButtonText="Save"
     CloseButtonText="Close"
@@ -67,43 +68,40 @@
                             </Grid.ColumnDefinitions>
 
                             <Button
+                                Content="System"
+                                Style="{StaticResource SegmentButtonStyle}"
+                                FontSize="12.5"
                                 Grid.Column="0"
                                 Click="OnSystemThemeClick"
                                 HorizontalAlignment="Stretch"
                                 Padding="8,6"
-                                CornerRadius="6"
-                                BorderThickness="0"
                                 Background="{x:Bind ViewModel.IsSystemThemeSelected, Mode=OneWay, Converter={StaticResource BoolToSegmentBackgroundConverter}}"
                                 Foreground="{x:Bind ViewModel.IsSystemThemeSelected, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}"
-                                AutomationProperties.Name="{x:Bind ViewModel.IsSystemThemeSelected, Mode=OneWay, Converter={StaticResource SelectedNameConverter}, ConverterParameter='System appearance'}">
-                                <TextBlock Text="System" FontSize="12.5" FontWeight="Medium" HorizontalAlignment="Center" />
-                            </Button>
+                                AutomationProperties.Name="{x:Bind ViewModel.IsSystemThemeSelected, Mode=OneWay, Converter={StaticResource SelectedNameConverter}, ConverterParameter='System appearance'}" />
 
                             <Button
+                                Content="Light"
+                                Style="{StaticResource SegmentButtonStyle}"
+                                FontSize="12.5"
                                 Grid.Column="1"
                                 Click="OnLightThemeClick"
                                 HorizontalAlignment="Stretch"
                                 Padding="8,6"
-                                CornerRadius="6"
-                                BorderThickness="0"
                                 Background="{x:Bind ViewModel.IsLightThemeSelected, Mode=OneWay, Converter={StaticResource BoolToSegmentBackgroundConverter}}"
                                 Foreground="{x:Bind ViewModel.IsLightThemeSelected, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}"
-                                AutomationProperties.Name="{x:Bind ViewModel.IsLightThemeSelected, Mode=OneWay, Converter={StaticResource SelectedNameConverter}, ConverterParameter='Light appearance'}">
-                                <TextBlock Text="Light" FontSize="12.5" FontWeight="Medium" HorizontalAlignment="Center" />
-                            </Button>
+                                AutomationProperties.Name="{x:Bind ViewModel.IsLightThemeSelected, Mode=OneWay, Converter={StaticResource SelectedNameConverter}, ConverterParameter='Light appearance'}" />
 
                             <Button
+                                Content="Dark"
+                                Style="{StaticResource SegmentButtonStyle}"
+                                FontSize="12.5"
                                 Grid.Column="2"
                                 Click="OnDarkThemeClick"
                                 HorizontalAlignment="Stretch"
                                 Padding="8,6"
-                                CornerRadius="6"
-                                BorderThickness="0"
                                 Background="{x:Bind ViewModel.IsDarkThemeSelected, Mode=OneWay, Converter={StaticResource BoolToSegmentBackgroundConverter}}"
                                 Foreground="{x:Bind ViewModel.IsDarkThemeSelected, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}"
-                                AutomationProperties.Name="{x:Bind ViewModel.IsDarkThemeSelected, Mode=OneWay, Converter={StaticResource SelectedNameConverter}, ConverterParameter='Dark appearance'}">
-                                <TextBlock Text="Dark" FontSize="12.5" FontWeight="Medium" HorizontalAlignment="Center" />
-                            </Button>
+                                AutomationProperties.Name="{x:Bind ViewModel.IsDarkThemeSelected, Mode=OneWay, Converter={StaticResource SelectedNameConverter}, ConverterParameter='Dark appearance'}" />
                         </Grid>
                     </Border>
                 </StackPanel>
@@ -205,13 +203,11 @@
                         </StackPanel>
 
                         <Button
+                            Style="{StaticResource QuietButtonStyle}"
                             Grid.Column="1"
                             Content="Re-check"
                             Padding="8,4"
-                            CornerRadius="6"
                             FontSize="12"
-                            Background="Transparent"
-                            BorderThickness="0"
                             Foreground="{ThemeResource SecondaryTextBrush}"
                             Command="{x:Bind ViewModel.RefreshSidecarsCommand}" />
                     </Grid>
@@ -244,154 +240,67 @@
 
                 <Border Height="1" Background="{ThemeResource HairlineBorderBrush}" />
 
-                <!-- yt-dlp Row -->
-                <StackPanel Spacing="3">
-                    <Grid ColumnSpacing="8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
+                <ItemsControl ItemsSource="{x:Bind ViewModel.ToolRows, Mode=OneWay}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Spacing="14" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ToolRow">
+                            <StackPanel Spacing="3">
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
 
-                        <FontIcon
-                            Grid.Column="0"
-                            Glyph="{x:Bind ViewModel.IsYtDlpAvailable, Mode=OneWay, Converter={StaticResource BoolToToolAvailabilityGlyphConverter}}"
-                            FontSize="12"
-                            VerticalAlignment="Center"
-                            Foreground="{x:Bind ViewModel.IsYtDlpAvailable, Mode=OneWay, Converter={StaticResource BoolToToolAvailabilityBrushConverter}}" />
+                                    <FontIcon
+                                        Grid.Column="0"
+                                        Glyph="{x:Bind IsAvailable, Converter={StaticResource BoolToToolAvailabilityGlyphConverter}}"
+                                        FontSize="12"
+                                        VerticalAlignment="Center"
+                                        Foreground="{x:Bind IsAvailable, Converter={StaticResource BoolToToolAvailabilityBrushConverter}}" />
 
-                        <TextBlock
-                            Grid.Column="1"
-                            Text="yt-dlp"
-                            FontSize="13"
-                            FontWeight="Medium"
-                            Foreground="{ThemeResource PrimaryTextBrush}"
-                            VerticalAlignment="Center" />
+                                    <TextBlock
+                                        Grid.Column="1"
+                                        Text="{x:Bind Name}"
+                                        FontSize="13"
+                                        FontWeight="Medium"
+                                        Foreground="{ThemeResource PrimaryTextBrush}"
+                                        VerticalAlignment="Center" />
 
-                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                            <TextBlock
-                                Text="Updated"
-                                FontSize="11.5"
-                                Foreground="{ThemeResource QuietAccentBrush}"
-                                Visibility="{x:Bind ViewModel.IsYtDlpUserUpdated, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
-                            <TextBlock
-                                Text="{x:Bind ViewModel.YtDlpRawVersionText, Mode=OneWay}"
-                                FontFamily="Cascadia Mono, Consolas, Courier New"
-                                FontSize="11.5"
-                                MaxWidth="160"
-                                TextTrimming="CharacterEllipsis"
-                                ToolTipService.ToolTip="{x:Bind ViewModel.YtDlpRawVersionText, Mode=OneWay}"
-                                Typography.NumeralAlignment="Tabular"
-                                Foreground="{ThemeResource SecondaryTextBrush}" />
-                        </StackPanel>
-                    </Grid>
-                    <TextBlock
-                        Margin="20,0,0,0"
-                        Text="{x:Bind ViewModel.YtDlpPathText, Mode=OneWay}"
-                        FontFamily="Cascadia Mono, Consolas, Courier New"
-                        FontSize="11"
-                        Foreground="{ThemeResource TertiaryTextBrush}"
-                        IsTextSelectionEnabled="True"
-                        TextTrimming="CharacterEllipsis" />
-                </StackPanel>
-
-                <Border Height="1" Background="{ThemeResource HairlineBorderBrush}" />
-
-                <!-- FFmpeg / FFprobe Row -->
-                <StackPanel Spacing="3">
-                    <Grid ColumnSpacing="8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-
-                        <FontIcon
-                            Grid.Column="0"
-                            Glyph="{x:Bind ViewModel.IsFfmpegAvailable, Mode=OneWay, Converter={StaticResource BoolToToolAvailabilityGlyphConverter}}"
-                            FontSize="12"
-                            VerticalAlignment="Center"
-                            Foreground="{x:Bind ViewModel.IsFfmpegAvailable, Mode=OneWay, Converter={StaticResource BoolToToolAvailabilityBrushConverter}}" />
-
-                        <TextBlock
-                            Grid.Column="1"
-                            Text="FFmpeg / FFprobe"
-                            FontSize="13"
-                            FontWeight="Medium"
-                            Foreground="{ThemeResource PrimaryTextBrush}"
-                            VerticalAlignment="Center" />
-
-                        <TextBlock
-                            Grid.Column="2"
-                            Text="{x:Bind ViewModel.FfmpegRawVersionText, Mode=OneWay}"
-                            FontFamily="Cascadia Mono, Consolas, Courier New"
-                            FontSize="11.5"
-                            MaxWidth="180"
-                            TextTrimming="CharacterEllipsis"
-                            ToolTipService.ToolTip="{x:Bind ViewModel.FfmpegRawVersionText, Mode=OneWay}"
-                            Typography.NumeralAlignment="Tabular"
-                            Foreground="{ThemeResource SecondaryTextBrush}"
-                            VerticalAlignment="Center" />
-                    </Grid>
-                    <TextBlock
-                        Margin="20,0,0,0"
-                        Text="{x:Bind ViewModel.FfmpegPathText, Mode=OneWay}"
-                        FontFamily="Cascadia Mono, Consolas, Courier New"
-                        FontSize="11"
-                        Foreground="{ThemeResource TertiaryTextBrush}"
-                        IsTextSelectionEnabled="True"
-                        TextTrimming="CharacterEllipsis" />
-                </StackPanel>
-
-                <Border Height="1" Background="{ThemeResource HairlineBorderBrush}" />
-
-                <!-- Deno Row -->
-                <StackPanel Spacing="3">
-                    <Grid ColumnSpacing="8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-
-                        <FontIcon
-                            Grid.Column="0"
-                            Glyph="{x:Bind ViewModel.IsDenoAvailable, Mode=OneWay, Converter={StaticResource BoolToToolAvailabilityGlyphConverter}}"
-                            FontSize="12"
-                            VerticalAlignment="Center"
-                            Foreground="{x:Bind ViewModel.IsDenoAvailable, Mode=OneWay, Converter={StaticResource BoolToToolAvailabilityBrushConverter}}" />
-
-                        <TextBlock
-                            Grid.Column="1"
-                            Text="Deno (YouTube EJS)"
-                            FontSize="13"
-                            FontWeight="Medium"
-                            Foreground="{ThemeResource PrimaryTextBrush}"
-                            VerticalAlignment="Center" />
-
-                        <TextBlock
-                            Grid.Column="2"
-                            Text="{x:Bind ViewModel.DenoRawVersionText, Mode=OneWay}"
-                            FontFamily="Cascadia Mono, Consolas, Courier New"
-                            FontSize="11.5"
-                            MaxWidth="180"
-                            TextTrimming="CharacterEllipsis"
-                            ToolTipService.ToolTip="{x:Bind ViewModel.DenoRawVersionText, Mode=OneWay}"
-                            Typography.NumeralAlignment="Tabular"
-                            Foreground="{ThemeResource SecondaryTextBrush}"
-                            VerticalAlignment="Center" />
-                    </Grid>
-                    <TextBlock
-                        Margin="20,0,0,0"
-                        Text="{x:Bind ViewModel.DenoPathText, Mode=OneWay}"
-                        FontFamily="Cascadia Mono, Consolas, Courier New"
-                        FontSize="11"
-                        Foreground="{ThemeResource TertiaryTextBrush}"
-                        IsTextSelectionEnabled="True"
-                        TextTrimming="CharacterEllipsis" />
-                </StackPanel>
-
-                <Border Height="1" Background="{ThemeResource HairlineBorderBrush}" />
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                        <TextBlock
+                                            Text="Updated"
+                                            FontSize="11.5"
+                                            Foreground="{ThemeResource QuietAccentBrush}"
+                                            Visibility="{x:Bind IsUserUpdated, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                        <TextBlock
+                                            Text="{x:Bind VersionText}"
+                                            FontFamily="Cascadia Mono, Consolas, Courier New"
+                                            FontSize="11.5"
+                                            MaxWidth="160"
+                                            TextTrimming="CharacterEllipsis"
+                                            ToolTipService.ToolTip="{x:Bind VersionText}"
+                                            Typography.NumeralAlignment="Tabular"
+                                            Foreground="{ThemeResource SecondaryTextBrush}" />
+                                    </StackPanel>
+                                </Grid>
+                                <TextBlock
+                                    Margin="20,0,0,0"
+                                    Text="{x:Bind PathText}"
+                                    FontFamily="Cascadia Mono, Consolas, Courier New"
+                                    FontSize="11"
+                                    Foreground="{ThemeResource TertiaryTextBrush}"
+                                    IsTextSelectionEnabled="True"
+                                    TextTrimming="CharacterEllipsis" />
+                                <Border Margin="0,11,0,0" Height="1" Background="{ThemeResource HairlineBorderBrush}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
 
                 <ToggleSwitch
                     Header="Check for yt-dlp updates automatically"

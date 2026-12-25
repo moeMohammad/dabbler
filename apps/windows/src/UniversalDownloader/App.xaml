@@ -46,6 +46,8 @@
 
                     <SolidColorBrush x:Key="LogSurfaceBrush" Color="#F6F7F9" />
                     <SolidColorBrush x:Key="LogForegroundBrush" Color="#27272A" />
+
+                    <SolidColorBrush x:Key="OverlayScrimBrush" Color="#2E000000" />
                 </ResourceDictionary>
 
                 <!-- =========================================================
@@ -83,6 +85,8 @@
 
                     <SolidColorBrush x:Key="LogSurfaceBrush" Color="#0E0F12" />
                     <SolidColorBrush x:Key="LogForegroundBrush" Color="#D4D4D8" />
+
+                    <SolidColorBrush x:Key="OverlayScrimBrush" Color="#5C000000" />
                 </ResourceDictionary>
 
                 <!-- =========================================================
@@ -119,8 +123,33 @@
 
                     <SolidColorBrush x:Key="LogSurfaceBrush" Color="{ThemeResource SystemColorWindowColor}" />
                     <SolidColorBrush x:Key="LogForegroundBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+
+                    <SolidColorBrush x:Key="OverlayScrimBrush" Color="#5C000000" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
+
+            <!-- Borderless button on a plain surface -->
+            <Style x:Key="QuietButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="CornerRadius" Value="6" />
+            </Style>
+
+            <!-- Square icon action in a Downloads row -->
+            <Style x:Key="RowIconButtonStyle" TargetType="Button" BasedOn="{StaticResource QuietButtonStyle}">
+                <Setter Property="Width" Value="26" />
+                <Setter Property="Height" Value="26" />
+                <Setter Property="Padding" Value="0" />
+            </Style>
+
+            <!-- One choice in a segmented control. Colours are bound per button because they follow the selection. -->
+            <Style x:Key="SegmentButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="CornerRadius" Value="6" />
+                <Setter Property="VerticalAlignment" Value="Stretch" />
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="FontWeight" Value="Medium" />
+            </Style>
 
             <!-- Value Converters -->
             <converters:BoolToNullableBoolConverter x:Key="BoolToNullableBoolConverter" />
@@ -134,14 +163,14 @@
             <converters:SidecarHealthToBrushConverter x:Key="SidecarHealthToBrushConverter" />
             <converters:SidecarHealthToHeaderBgConverter x:Key="SidecarHealthToHeaderBgConverter" />
             <converters:SidecarHealthToHeaderTextBrushConverter x:Key="SidecarHealthToHeaderTextBrushConverter" />
-            <converters:BoolToSegmentBackgroundConverter x:Key="BoolToSegmentBackgroundConverter" />
-            <converters:BoolToSegmentForegroundConverter x:Key="BoolToSegmentForegroundConverter" />
+            <converters:BoolToBrushConverter x:Key="BoolToSegmentBackgroundConverter" TrueKey="ControlActiveBrush" />
+            <converters:BoolToBrushConverter x:Key="BoolToSegmentForegroundConverter" TrueKey="PrimaryTextBrush" FalseKey="SecondaryTextBrush" />
             <converters:SelectedNameConverter x:Key="SelectedNameConverter" />
-            <converters:BoolToSidebarButtonBgConverter x:Key="BoolToSidebarButtonBgConverter" />
-            <converters:BoolToUnderlineBrushConverter x:Key="BoolToUnderlineBrushConverter" />
+            <converters:BoolToBrushConverter x:Key="BoolToSidebarButtonBgConverter" TrueKey="ControlTrackBrush" />
+            <converters:BoolToBrushConverter x:Key="BoolToUnderlineBrushConverter" TrueKey="PrimaryTextBrush" />
             <converters:BoolToInfoBarSeverityConverter x:Key="BoolToInfoBarSeverityConverter" />
             <converters:BoolToToolAvailabilityGlyphConverter x:Key="BoolToToolAvailabilityGlyphConverter" />
-            <converters:BoolToToolAvailabilityBrushConverter x:Key="BoolToToolAvailabilityBrushConverter" />
+            <converters:BoolToBrushConverter x:Key="BoolToToolAvailabilityBrushConverter" TrueKey="SuccessTextBrush" FalseKey="WarningTextBrush" />
             <converters:BoolToChevronGlyphConverter x:Key="BoolToChevronGlyphConverter" />
         </ResourceDictionary>
     </Application.Resources>
