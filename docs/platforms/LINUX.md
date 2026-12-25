@@ -132,7 +132,7 @@ On startup, `main.rs` / `app.rs` determines `bundled_bin_dir` automatically via 
 - **Minimal Transfer Status (`status_card.rs`)**:
   - Separated by a single `1px` hairline (`Gtk.Stack` transitioning between calm Idle line and Active/Terminal view with `28pt` tabular `%`, flat `4px` `status_progress_bar`, single metadata line, and flat error notice with `Retry` + 1-click `Use Firefox Cookies & Retry`). The Firefox button follows the failed job's hint, not the form's `Firefox cookies` checkbox: `Retry` repeats the job's original cookie choice, so ticking the box must not remove the button that works.
 - **Right Downloads Sidebar (`queue_section.rs`, `queue_row.blp`)**:
-  - `"Downloads"` header + quiet borderless `Clear Done` / `Clear`, minimal `2px`-underlined `All · Active · History` `Gtk.ToggleButton` tabs, calm empty state, and airy hairline-separated rows.
+  - `"Downloads"` header + quiet borderless `Clear Done` (All: finished session jobs) / `Clear` (History: finished session jobs and saved history), minimal `2px`-underlined `All · Active · History` `Gtk.ToggleButton` tabs, calm empty state, and airy hairline-separated rows.
   - Rows are keyed by job id and updated in place. Progress arrives up to 10 times a second, so rebuilding a row would drop a click in progress, hover and keyboard focus.
 - **Playlist Progress (`state/model.rs`, `progress_indicator.rs`)**:
   - `display_percent` turns the core's per-entry `percent`, `playlist_index` and `playlist_count` into one overall value for the readout, `status_progress_bar` and the row's `row_micro_progress`, following [transfer status](../specs/UI_UX_SPEC.md#33-minimal-transfer-status-section-middle-of-left-main-pane). All yt-dlp parsing stays in the core.

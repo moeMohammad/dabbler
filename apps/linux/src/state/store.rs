@@ -481,12 +481,7 @@ impl DownloaderStore {
         self.service.clear_finished_jobs();
     }
 
-    pub fn clear_history_only(&self) {
-        if let Err(err) = self.service.clear_history() {
-            self.emit_toast(&err.to_string());
-        }
-    }
-
+    /// Everything the History tab lists: this session's finished jobs and the saved history.
     pub fn clear_done(&self) {
         self.service.clear_finished_jobs();
         if let Err(err) = self.service.clear_history() {

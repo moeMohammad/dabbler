@@ -25,7 +25,7 @@ use universal_downloader_linux::state::bridge::ChannelEventListener;
 use universal_downloader_linux::state::desktop::{
     format_accent_override_css, DesktopEnvironment, RgbColor,
 };
-use universal_downloader_linux::state::model::{AdvancedCookieMode, RESOURCE_PREFIX};
+use universal_downloader_linux::state::model::{AdvancedCookieMode, QueueFilter, RESOURCE_PREFIX};
 use universal_downloader_linux::state::store::DownloaderStore;
 use universal_downloader_linux::ui::clamp_bin::ClampBin;
 use universal_downloader_linux::ui::preferences_dialog::present_preferences_dialog;
@@ -216,7 +216,7 @@ fn verify_live_window_controller_interactions() {
         .expect("failed to register test gtk::Application");
 
     let appearance = AppearanceMonitor::new();
-    let (listener, _rx) = ChannelEventListener::pair();
+    let (listener, events) = ChannelEventListener::pair();
     let service = DownloaderService::new(None, Some(listener))
         .expect("failed to initialize DownloaderService");
     let store = DownloaderStore::new(service);
@@ -273,6 +273,11 @@ fn verify_live_window_controller_interactions() {
     verify_retry_from_transfer_area(controller.window(), &store);
 
     verify_output_folder_draft(controller.window(), &store, &tmp_root);
+    verify_clear_on_history_tab(controller.window(), &store, || {
+        while let Ok(event) = events.try_recv() {
+            store.handle_event(event);
+        }
+    });
 
     present_preferences_dialog(controller.window(), Rc::clone(&store), &appearance, true);
     let dialog = gtk::Window::list_toplevels()
@@ -338,6 +343,40 @@ fn verify_output_folder_draft(
     assert!(typed.is_dir());
     assert_eq!(folder.text(), typed.to_str().unwrap());
     store.commit_output_dir(saved);
+}
+
+/// Clear on the History tab removes everything the tab lists, not only the saved entries.
+fn verify_clear_on_history_tab(
+    window: &gtk::ApplicationWindow,
+    store: &DownloaderStore,
+    pump_events: impl Fn(),
+) {
+    let root = window.upcast_ref::<gtk::Widget>();
+    let clear: gtk::Button = find(root, "clear_history_btn").unwrap();
+    let list: gtk::ListBox = find(root, "queue_list_box").unwrap();
+
+    // Without yt-dlp the job fails at once, offline.
+    let mut settings = store.snapshot().settings;
+    settings.allow_system_binaries = false;
+    store.update_settings(settings);
+    store.set_url("https://www.youtube.com/watch?v=dQw4w9WgXcQ".to_string());
+    store.submit_download();
+    assert_eq!(store.snapshot().form_error, None);
+    wait_until("job failed and saved to history", || {
+        pump_events();
+        let model = store.snapshot();
+        model.has_finished_live_jobs() && model.has_history_entries()
+    });
+
+    store.set_queue_filter(QueueFilter::History);
+    assert!(clear.get_visible() && list.row_at_index(0).is_some());
+    clear.emit_clicked();
+    wait_until("history tab empty", || {
+        pump_events();
+        list.row_at_index(0).is_none()
+    });
+    assert!(!clear.get_visible());
+    store.set_queue_filter(QueueFilter::All);
 }
 
 /// A preference that could not be saved goes back to the saved value and says why, in Preferences.
