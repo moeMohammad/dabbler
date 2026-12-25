@@ -23,7 +23,7 @@ struct ToolsSettingsTab: View {
             }
 
             Section {
-                Toggle("Check for Dabbler updates automatically", isOn: autoCheckAppUpdatesBinding)
+                Toggle("Check for Dabbler updates automatically", isOn: store.settingBinding(\.autoCheckAppUpdates))
                 appVersionRow(palette: palette)
             } header: {
                 Text("App Updates")
@@ -34,7 +34,7 @@ struct ToolsSettingsTab: View {
             }
 
             Section {
-                Toggle("Check for yt-dlp updates automatically", isOn: autoCheckUpdatesBinding)
+                Toggle("Check for yt-dlp updates automatically", isOn: store.settingBinding(\.autoCheckYtDlpUpdates))
             } header: {
                 Text("Updates")
             } footer: {
@@ -203,27 +203,5 @@ struct ToolsSettingsTab: View {
             }
         }
         .padding(.vertical, 2)
-    }
-
-    private var autoCheckAppUpdatesBinding: Binding<Bool> {
-        Binding(
-            get: { store.settings.autoCheckAppUpdates },
-            set: { newValue in
-                var updated = store.settings
-                updated.autoCheckAppUpdates = newValue
-                store.updateSettings(updated)
-            }
-        )
-    }
-
-    private var autoCheckUpdatesBinding: Binding<Bool> {
-        Binding(
-            get: { store.settings.autoCheckYtDlpUpdates },
-            set: { newValue in
-                var updated = store.settings
-                updated.autoCheckYtDlpUpdates = newValue
-                store.updateSettings(updated)
-            }
-        )
     }
 }
