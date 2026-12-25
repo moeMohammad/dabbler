@@ -202,7 +202,7 @@ struct HeroDownloadCard: View {
                 }
                 .buttonStyle(QuietTextButtonStyle(palette: palette))
                 .accessibilityLabel("Advanced cookies")
-                .accessibilityValue(store.isAdvancedCookiesExpanded ? "Expanded" : "Collapsed")
+                .accessibilityValue(store.advancedCookiesAccessibilityValue)
 
                 Spacer(minLength: 0)
             }

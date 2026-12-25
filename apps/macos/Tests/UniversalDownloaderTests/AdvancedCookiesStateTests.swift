@@ -82,6 +82,17 @@ final class AdvancedCookiesStateTests: XCTestCase {
         XCTAssertTrue(kinds.contains(.chrome))
     }
 
+    func testAdvancedCookiesButtonTellsVoiceOverTheActiveSource() {
+        let store = DownloaderStore(client: MockDownloaderClient(), platform: SpyPlatformBridge())
+        XCTAssertEqual(store.advancedCookiesAccessibilityValue, "Collapsed")
+
+        store.selectAlternateBrowser(.brave)
+        XCTAssertEqual(store.advancedCookiesAccessibilityValue, "Brave, Collapsed")
+
+        store.isAdvancedCookiesExpanded = true
+        XCTAssertEqual(store.advancedCookiesAccessibilityValue, "Brave, Expanded")
+    }
+
     func testSubmitPassesEffectiveCookieConfigToCore() {
         let client = MockDownloaderClient()
         let store = DownloaderStore(client: client, platform: SpyPlatformBridge())

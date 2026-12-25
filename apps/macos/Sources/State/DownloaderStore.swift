@@ -405,6 +405,12 @@ final class DownloaderStore {
         }
     }
 
+    var advancedCookiesAccessibilityValue: String {
+        [activeAdvancedCookieBadge, isAdvancedCookiesExpanded ? "Expanded" : "Collapsed"]
+            .compactMap { $0 }
+            .joined(separator: ", ")
+    }
+
     /// Abbreviates the user's home directory to `~` purely for calm display in read-only labels.
     static func abbreviatedDisplayPath(_ path: String) -> String {
         let home = NSHomeDirectory()
