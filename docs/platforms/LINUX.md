@@ -158,7 +158,7 @@ On startup, `main.rs` / `app.rs` determines `bundled_bin_dir` automatically via 
 
 ## 5. Packaging
 
-Dabbler ships for Linux as an **AppImage** only (owner decision, 2026-12-25). It runs on any distro with GTK `>= 4.14` and has unsandboxed access to native, Snap and Flatpak **browser** profiles (`~/.mozilla`, `~/.config`, `~/snap`, `~/.var/app`). It bundles `yt-dlp`, `ffmpeg`, `ffprobe` and `deno` in `$APPDIR/usr/bin`. Don't add Flatpak, `.deb` or `.rpm` packaging unless asked.
+Dabbler ships for Linux as an **AppImage** only (owner decision, 2026-12-25). It runs on any distro with GTK `>= 4.14` and has unsandboxed access to native, Snap and Flatpak **browser** profiles (`~/.mozilla`, `~/.config`, `~/snap`, `~/.var/app`). It bundles `yt-dlp`, `ffmpeg`, `ffprobe`, `deno` and their `sidecars-manifest.json` in `$APPDIR/usr/bin`. The manifest gives the tool versions without running the tools: the AppImage mounts at a new path each launch, so the core's probe cache never matches there. Don't add Flatpak, `.deb` or `.rpm` packaging unless asked.
 
 > **Current GitHub Releases**: `.github/workflows/release.yml` ships `Dabbler-<version>-x86_64.AppImage` (built by `.github/workflows/linux.yml` via `apps/linux/packaging/appimage/build-appimage.sh`). `aarch64` AppImages are not published yet.
 
@@ -197,6 +197,7 @@ After `cargo build --release -p universal-downloader-linux` and fetching sidecar
 APPID=io.github.moemohammad.Dabbler; LIB=~/.local/lib/dabbler
 install -Dm755 target/release/dabbler $LIB/dabbler
 install -Dm755 -t $LIB/bin apps/linux/bin/{yt-dlp,ffmpeg,ffprobe,deno}
+install -Dm644 -t $LIB/bin apps/linux/bin/sidecars-manifest.json
 ln -sfn $LIB/dabbler ~/.local/bin/dabbler
 sed "s|^Exec=dabbler|Exec=$HOME/.local/bin/dabbler|" apps/linux/data/$APPID.desktop.in > ~/.local/share/applications/$APPID.desktop
 for s in 128x128 256x256 512x512 scalable; do ext=png; [ $s = scalable ] && ext=svg

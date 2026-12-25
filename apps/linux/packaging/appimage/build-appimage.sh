@@ -57,6 +57,13 @@ for tool in yt-dlp ffmpeg ffprobe deno; do
   fi
   install -Dm755 "${SIDECAR_DIR}/${tool}" "${APPDIR}/usr/bin/${tool}"
 done
+# Known versions. The AppImage mounts at a new path each launch, so cached probes never match and
+# without this every start would unpack yt-dlp only to read its version.
+if [[ -f "${SIDECAR_DIR}/sidecars-manifest.json" ]]; then
+  install -Dm644 "${SIDECAR_DIR}/sidecars-manifest.json" "${APPDIR}/usr/bin/sidecars-manifest.json"
+else
+  echo "warning: no sidecars-manifest.json; the app will probe its tools on every start" >&2
+fi
 
 echo "[3/4] Installing desktop entry, metainfo, icons, and AppRun..."
 install -Dm644 \
