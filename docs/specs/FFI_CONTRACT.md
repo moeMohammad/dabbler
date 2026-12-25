@@ -272,6 +272,9 @@ pub trait DownloaderEventListener: Send + Sync {
 }
 ```
 
+### Ordering Guarantee
+Job events are sent in the order the changes were made. Each `QueueChanged` list is at least as new as every `JobUpdated` before it. A finished job's `JobUpdated` comes before the `HistoryChanged` for its history entry.
+
 ### Threading Guarantee
 - `on_event` is ALWAYS invoked on a background Tokio worker thread, **never** holding internal mutexes in `downloader-core` (so re-entrant reads from the UI callback cannot deadlock).
 - Platform UIs MUST dispatch `on_event` handling onto their UI main thread asynchronously and return promptly from `on_event`.

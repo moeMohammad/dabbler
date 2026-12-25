@@ -47,6 +47,8 @@ and the release workflow publishes that section as the GitHub release notes.
 - When YouTube’s challenge solver fails, the failed download now says to check Deno and update yt-dlp.
 - Cookie error hints name the browser properly, such as “Google Chrome” instead of “chrome”.
 - The download speed no longer briefly reads “Unknown B/s” at the start of a transfer.
+- A finished download no longer stays listed as active when several downloads end at almost the same moment, and its notification is no longer skipped.
+- If a finished download can’t be added to the history, its Activity Log says so.
 - Linux: **Retry** and **Use Firefox Cookies & Retry** in the main window no longer crash the app.
 - **Check for yt-dlp updates automatically** now works. The setting was on by default but did nothing; Dabbler now updates yt-dlp in the background at most once a day, never during a download.
 - Updating yt-dlp on a slow connection no longer fails after two minutes.

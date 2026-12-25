@@ -12,7 +12,9 @@ use crate::engine::progress::ProgressUpdate;
 use crate::engine::{DownloadEngine, DownloadOutcome, EngineCallbacks, ExecutionContext};
 use crate::error::CoreError;
 use crate::history::HistoryStore;
-use crate::models::{CookieSource, DownloadRequest, DownloaderEvent, JobSnapshot, JobState};
+use crate::models::{
+    CookieSource, DownloadRequest, DownloaderEvent, HistoryEntry, JobSnapshot, JobState,
+};
 use crate::queue::state::JobRecord;
 
 struct QueueInner {
@@ -70,18 +72,11 @@ impl QueueManager {
         let record = JobRecord::new(id, request, output_dir, cookie_source);
         let snapshot = record.snapshot();
 
-        let all_snapshots = {
+        {
             let mut inner = self.inner.lock().expect("queue lock poisoned");
             inner.jobs.push(record);
-            inner.snapshots()
-        };
-
-        self.emit(DownloaderEvent::JobUpdated {
-            job: snapshot.clone(),
-        });
-        self.emit(DownloaderEvent::QueueChanged {
-            jobs: all_snapshots,
-        });
+            self.emit_changes(&inner, [snapshot.clone()]);
+        }
 
         self.schedule_next(rt_handle);
         snapshot
@@ -103,7 +98,7 @@ impl QueueManager {
 
     pub fn has_active_downloads(&self) -> bool {
         let inner = self.inner.lock().expect("queue lock poisoned");
-        inner.active_count > 0 || inner.jobs.iter().any(|j| j.state.is_active())
+        inner.jobs.iter().any(|j| j.state.is_active())
     }
 
     pub fn set_max_concurrent(self: &Arc<Self>, max_concurrent: u8, rt_handle: &Handle) {
@@ -115,14 +110,7 @@ impl QueueManager {
     }
 
     pub fn cancel_job(&self, job_id: &str) -> Result<(), CoreError> {
-        let mut immediate_cancel: Option<(
-            JobSnapshot,
-            Vec<JobSnapshot>,
-            crate::models::HistoryEntry,
-        )> = None;
-        let mut active_cancel_tx: Option<watch::Sender<bool>> = None;
-
-        {
+        let unstarted = {
             let mut inner = self.inner.lock().expect("queue lock poisoned");
             let Some(job) = inner.jobs.iter_mut().find(|j| j.id == job_id) else {
                 return Err(CoreError::JobNotFound(format!("Job '{job_id}' not found.")));
@@ -135,30 +123,23 @@ impl QueueManager {
                     job.logs.push("Download cancelled before starting.");
                     let snap = job.snapshot();
                     let entry = job.to_history_entry();
-                    let all = inner.snapshots();
-                    immediate_cancel = Some((snap, all, entry));
+                    self.emit_changes(&inner, [snap]);
+                    Some(entry)
                 }
                 JobState::Preparing | JobState::Downloading | JobState::Processing => {
-                    active_cancel_tx = job.cancel_tx.clone();
+                    if let Some(tx) = &job.cancel_tx {
+                        let _ = tx.send(true);
+                    }
+                    None
                 }
-                JobState::Completed | JobState::Failed | JobState::Cancelled => {
-                    // Already terminal; idempotent no-op.
-                }
+                // Already terminal; idempotent no-op.
+                JobState::Completed | JobState::Failed | JobState::Cancelled => None,
             }
-        }
+        };
 
-        if let Some(tx) = active_cancel_tx {
-            let _ = tx.send(true);
+        if let Some(entry) = unstarted {
+            self.record_history(&entry);
         }
-
-        if let Some((snap, all, history_entry)) = immediate_cancel {
-            if self.history.insert(&history_entry).is_ok() {
-                self.emit(DownloaderEvent::HistoryChanged);
-            }
-            self.emit(DownloaderEvent::JobUpdated { job: snap });
-            self.emit(DownloaderEvent::QueueChanged { jobs: all });
-        }
-
         Ok(())
     }
 
@@ -170,7 +151,7 @@ impl QueueManager {
         cookie_source: Option<CookieSource>,
         rt_handle: &Handle,
     ) -> Result<JobSnapshot, CoreError> {
-        let (snapshot, all_snapshots) = {
+        let snapshot = {
             let mut inner = self.inner.lock().expect("queue lock poisoned");
             let Some(idx) = inner.jobs.iter().position(|j| j.id == job_id) else {
                 return Err(CoreError::JobNotFound(format!("Job '{job_id}' not found.")));
@@ -187,16 +168,9 @@ impl QueueManager {
             let job = JobRecord::new(old.id, old.request, output_dir, cookie_source);
             let snap = job.snapshot();
             inner.jobs.push(job);
-            let all = inner.snapshots();
-            (snap, all)
+            self.emit_changes(&inner, [snap.clone()]);
+            snap
         };
-
-        self.emit(DownloaderEvent::JobUpdated {
-            job: snapshot.clone(),
-        });
-        self.emit(DownloaderEvent::QueueChanged {
-            jobs: all_snapshots,
-        });
 
         self.schedule_next(rt_handle);
         Ok(snapshot)
@@ -214,7 +188,7 @@ impl QueueManager {
 
     /// Remove a finished job together with its history entry, so its row disappears at once.
     pub fn remove_job(&self, job_id: &str) -> Result<(), CoreError> {
-        let all_snapshots = {
+        {
             let mut inner = self.inner.lock().expect("queue lock poisoned");
             let Some(idx) = inner.jobs.iter().position(|j| j.id == job_id) else {
                 return Err(CoreError::JobNotFound(format!("Job '{job_id}' not found.")));
@@ -225,12 +199,9 @@ impl QueueManager {
                 ));
             }
             inner.jobs.remove(idx);
-            inner.snapshots()
-        };
+            self.emit_changes(&inner, []);
+        }
 
-        self.emit(DownloaderEvent::QueueChanged {
-            jobs: all_snapshots,
-        });
         if self.history.delete(job_id)? {
             self.emit(DownloaderEvent::HistoryChanged);
         }
@@ -238,19 +209,12 @@ impl QueueManager {
     }
 
     pub fn clear_finished_jobs(&self) {
-        let all_snapshots = {
-            let mut inner = self.inner.lock().expect("queue lock poisoned");
-            let before = inner.jobs.len();
-            inner.jobs.retain(|j| !j.state.is_terminal());
-            if inner.jobs.len() == before {
-                return;
-            }
-            inner.snapshots()
-        };
-
-        self.emit(DownloaderEvent::QueueChanged {
-            jobs: all_snapshots,
-        });
+        let mut inner = self.inner.lock().expect("queue lock poisoned");
+        let before = inner.jobs.len();
+        inner.jobs.retain(|j| !j.state.is_terminal());
+        if inner.jobs.len() != before {
+            self.emit_changes(&inner, []);
+        }
     }
 
     /// Cancel all queued and active downloads and prevent new jobs from starting.
@@ -304,8 +268,8 @@ impl QueueManager {
     }
 
     fn schedule_next(self: &Arc<Self>, rt_handle: &Handle) {
-        let mut to_spawn: Vec<(ExecutionContext, watch::Receiver<bool>, JobSnapshot)> = Vec::new();
-        let mut queue_snapshot: Option<Vec<JobSnapshot>> = None;
+        let mut to_spawn: Vec<(ExecutionContext, watch::Receiver<bool>)> = Vec::new();
+        let mut started = Vec::new();
 
         {
             let mut inner = self.inner.lock().expect("queue lock poisoned");
@@ -334,25 +298,18 @@ impl QueueManager {
                     output_dir: next_job.output_dir.clone(),
                     cookie_source: next_job.cookie_source.clone(),
                 };
-                let snap = next_job.snapshot();
+                started.push(next_job.snapshot());
 
                 inner.active_count += 1;
-                to_spawn.push((ctx, cancel_rx, snap));
+                to_spawn.push((ctx, cancel_rx));
             }
 
-            if !to_spawn.is_empty() {
-                queue_snapshot = Some(inner.snapshots());
+            if !started.is_empty() {
+                self.emit_changes(&inner, started);
             }
         }
 
-        if let Some(jobs) = queue_snapshot {
-            for (_, _, snap) in &to_spawn {
-                self.emit(DownloaderEvent::JobUpdated { job: snap.clone() });
-            }
-            self.emit(DownloaderEvent::QueueChanged { jobs });
-        }
-
-        for (ctx, cancel_rx, _) in to_spawn {
+        for (ctx, cancel_rx) in to_spawn {
             let queue = Arc::clone(self);
             let handle = rt_handle.clone();
             rt_handle.spawn(async move {
@@ -375,20 +332,17 @@ impl QueueManager {
 
         let outcome = self.engine.execute(ctx, &callbacks, cancel_rx).await;
 
-        let (final_snapshot, all_snapshots, history_entry) = {
+        let history_entry = {
             let mut inner = self.inner.lock().expect("queue lock poisoned");
-            inner.active_count = inner.active_count.saturating_sub(1);
-            let is_now_idle = inner.active_count == 0;
-
             let updated = if let Some(job) = inner.jobs.iter_mut().find(|j| j.id == job_id) {
                 job.cancel_tx = None;
+                job.speed = None;
+                job.eta = None;
                 match outcome {
                     DownloadOutcome::Completed { primary_title } => {
                         job.state = JobState::Completed;
                         job.status_message = "Download completed successfully.".to_string();
                         job.percent = Some(100.0);
-                        job.speed = None;
-                        job.eta = None;
                         if primary_title.is_some() {
                             job.title = primary_title;
                         }
@@ -411,44 +365,62 @@ impl QueueManager {
                     DownloadOutcome::Cancelled { primary_title } => {
                         job.state = JobState::Cancelled;
                         job.status_message = "Cancelled".to_string();
-                        job.speed = None;
-                        job.eta = None;
                         if primary_title.is_some() {
                             job.title = primary_title;
                         }
                     }
                 }
-                let snap = job.snapshot();
-                let entry = job.to_history_entry();
-                Some((snap, entry))
+                Some((job.snapshot(), job.to_history_entry()))
             } else {
                 None
             };
-
-            let all = inner.snapshots();
-            if is_now_idle {
-                self.idle_notify.notify_waiters();
-            }
-
-            match updated {
-                Some((snap, entry)) => (Some(snap), all, Some(entry)),
-                None => (None, all, None),
-            }
+            let (snapshot, entry) = updated.unzip();
+            self.emit_changes(&inner, snapshot);
+            entry
         };
 
         if let Some(entry) = history_entry {
-            if self.history.insert(&entry).is_ok() {
-                self.emit(DownloaderEvent::HistoryChanged);
+            self.record_history(&entry);
+        }
+
+        {
+            let mut inner = self.inner.lock().expect("queue lock poisoned");
+            inner.active_count = inner.active_count.saturating_sub(1);
+            if inner.active_count == 0 {
+                self.idle_notify.notify_waiters();
             }
         }
-        if let Some(snap) = final_snapshot {
-            self.emit(DownloaderEvent::JobUpdated { job: snap });
-        }
-        self.emit(DownloaderEvent::QueueChanged {
-            jobs: all_snapshots,
-        });
 
         self.schedule_next(&rt_handle);
+    }
+
+    fn record_history(&self, entry: &HistoryEntry) {
+        match self.history.insert(entry) {
+            Ok(()) => self.emit(DownloaderEvent::HistoryChanged),
+            Err(err) => self.append_log(&entry.id, &format!("Not added to history: {err}")),
+        }
+    }
+
+    pub fn append_log(&self, job_id: &str, line: &str) {
+        let mut inner = self.inner.lock().expect("queue lock poisoned");
+        if let Some(job) = inner.jobs.iter_mut().find(|j| j.id == job_id) {
+            let line = job.logs.push(line);
+            self.emit(DownloaderEvent::JobLogAppended {
+                job_id: job_id.to_string(),
+                line,
+            });
+        }
+    }
+
+    /// Announce changed jobs and the new list. Taking `inner` means the caller still holds the
+    /// lock, so events go out in the order the changes were made.
+    fn emit_changes(&self, inner: &QueueInner, changed: impl IntoIterator<Item = JobSnapshot>) {
+        for job in changed {
+            self.emit(DownloaderEvent::JobUpdated { job });
+        }
+        self.emit(DownloaderEvent::QueueChanged {
+            jobs: inner.snapshots(),
+        });
     }
 
     fn emit(&self, event: DownloaderEvent) {
@@ -463,34 +435,19 @@ struct QueueEngineCallbacks {
 
 impl QueueEngineCallbacks {
     fn update_job(&self, update: impl FnOnce(&mut JobRecord)) {
-        let job = {
-            let mut inner = self.queue.inner.lock().expect("queue lock poisoned");
-            let Some(job) = inner.jobs.iter_mut().find(|j| j.id == self.job_id) else {
-                return;
-            };
+        let mut inner = self.queue.inner.lock().expect("queue lock poisoned");
+        if let Some(job) = inner.jobs.iter_mut().find(|j| j.id == self.job_id) {
             update(job);
-            job.snapshot()
-        };
-        self.queue.emit(DownloaderEvent::JobUpdated { job });
+            self.queue.emit(DownloaderEvent::JobUpdated {
+                job: job.snapshot(),
+            });
+        }
     }
 }
 
 impl EngineCallbacks for QueueEngineCallbacks {
     fn on_log(&self, line: String) {
-        let clean = {
-            let mut inner = self.queue.inner.lock().expect("queue lock poisoned");
-            inner
-                .jobs
-                .iter_mut()
-                .find(|j| j.id == self.job_id)
-                .map(|j| j.logs.push(&line))
-        };
-        if let Some(clean_line) = clean {
-            self.queue.emit(DownloaderEvent::JobLogAppended {
-                job_id: self.job_id.clone(),
-                line: clean_line,
-            });
-        }
+        self.queue.append_log(&self.job_id, &line);
     }
 
     fn on_item_start(&self, title: Option<String>, index: Option<u32>, count: Option<u32>) {

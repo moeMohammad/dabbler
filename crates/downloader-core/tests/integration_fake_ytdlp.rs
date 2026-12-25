@@ -24,6 +24,14 @@ impl RecordingListener {
     fn snapshot(&self) -> Vec<DownloaderEvent> {
         self.events.lock().unwrap().clone()
     }
+
+    /// Events arrive on another thread, slightly after the service reports the new state.
+    fn wait_for_finished_jobs(&self, count: usize) {
+        assert!(wait_until(Duration::from_secs(5), || {
+            let finished = |e: &&DownloaderEvent| matches!(e, DownloaderEvent::JobUpdated { job } if job.state.is_terminal());
+            self.events.lock().unwrap().iter().filter(finished).count() == count
+        }));
+    }
 }
 
 impl EventListener for RecordingListener {
@@ -463,6 +471,7 @@ fn run(args: Vec<String>) {
     assert_eq!(done.state, JobState::Completed, "{:?}", done.logs);
     assert_eq!(done.output_files.len(), 2);
     assert_eq!(done.title.as_deref(), Some("First"));
+    listener.wait_for_finished_jobs(1);
     let events = listener.snapshot();
     let snapshots: Vec<_> = events
         .iter()
@@ -635,6 +644,7 @@ fn failed_job_attaches_error_hint_and_retries_cleanly() {
     {
         let script = format!(
             r#"if [ -f "{marker}" ]; then
+    printf '__UD_PROG__downloading\t5%%\t9MiB\tNA\t1MiB/s\t00:09\tNA\tNA\n'
     printf '\033[0;31mERROR:\033[0m Could not copy Chrome cookie database.\n' >&2
     exit 1
 fi
@@ -657,6 +667,7 @@ use std::path::Path;
 
 fn run(_args: Vec<String>) {{
     if Path::new(r"{marker}").exists() {{
+        println!("__UD_PROG__downloading\t5%\t9MiB\tNA\t1MiB/s\t00:09\tNA\tNA");
         eprintln!("\x1b[0;31mERROR:\x1b[0m Could not copy Chrome cookie database.");
         std::process::exit(1);
     }}
@@ -706,6 +717,7 @@ fn run(_args: Vec<String>) {{
         failed.error.as_deref(),
         Some("ERROR: Could not copy Chrome cookie database.")
     );
+    assert_eq!((failed.speed, failed.eta), (None, None));
     assert!(failed
         .error_hint
         .as_deref()
@@ -796,6 +808,71 @@ esac
     let failed = run("challenge");
     assert!(failed.error_hint.unwrap().contains("verify Deno"));
     service.shutdown();
+}
+
+#[test]
+fn parallel_jobs_end_with_a_final_list_and_a_failed_history_write_is_logged() {
+    let temp = TempDir::new().unwrap();
+    let paths = AppPaths::from_test_root(temp.path());
+    let bin = temp.path().join("bin");
+    #[cfg(unix)]
+    install_mock_sidecars(&bin, "");
+    #[cfg(windows)]
+    install_mock_sidecars(&bin, "fn run(_args: Vec<String>) {}");
+    let listener = RecordingListener::new();
+    let service =
+        DownloaderService::new_with_paths(paths.clone(), Some(bin), Some(listener.clone()))
+            .unwrap();
+    wait_for_sidecars_ready(&service);
+    let mut settings = service.get_settings();
+    settings.max_concurrent_downloads = 3;
+    service.update_settings(settings).unwrap();
+    rusqlite::Connection::open(paths.history_db_path())
+        .unwrap()
+        .execute_batch("DROP TABLE download_history")
+        .unwrap();
+
+    for id in 0..6 {
+        service
+            .enqueue_download(DownloadRequest {
+                target: DownloadTarget::YouTube,
+                url: format!("https://youtu.be/{id}"),
+                output_dir: None,
+                youtube_mode: YouTubeMode::Video,
+                resolution: VideoResolution::P1080,
+                cookies: CookieConfig::None,
+            })
+            .unwrap();
+    }
+
+    assert!(wait_until(Duration::from_secs(10), || {
+        let jobs = service.list_jobs();
+        jobs.iter().all(|job| {
+            job.state == JobState::Failed
+                && job
+                    .logs
+                    .iter()
+                    .any(|line| line.starts_with("Not added to history: "))
+        })
+    }));
+    listener.wait_for_finished_jobs(6);
+    service.shutdown();
+
+    let mut latest = std::collections::HashMap::new();
+    for event in listener.snapshot() {
+        match event {
+            DownloaderEvent::JobUpdated { job } => {
+                latest.insert(job.id, job.state);
+            }
+            DownloaderEvent::QueueChanged { jobs } => {
+                for job in jobs {
+                    assert_eq!(latest[&job.id], job.state, "list and job events disagree");
+                }
+            }
+            _ => {}
+        }
+    }
+    assert!(latest.values().all(|state| *state == JobState::Failed));
 }
 
 #[test]
