@@ -198,7 +198,7 @@ Separated from the capture controls above by a single `1px` `border.hairline` â€
 5. **Actionable Error Notice** (shown only when `state == Failed`):
    - Flat `semantic.dangerBg` inset block (`8pt` radius, `12pt` padding, no heavy border) displaying selectable `job.error` headline, `job.error_hint` body, and clean recovery actions:
      - **`Retry`** in the header. On macOS, omit the duplicate retry in the notice. For an unavailable Firefox database the header and sidebar specify the current cookie selection. Offer **Retry Without Cookies** for a public link and **Open Privacy Settings** when macOS reports blocked access. Do not suggest switching back to Firefox for the same error.
-     - **`Use Firefox Cookies & Retry`** (shown for Firefox recommendations when Firefox cookies are off, excluding unavailable Firefox profiles on macOS)
+     - **`Use Firefox Cookies & Retry`** (shown whenever the failed job's hint recommends Firefox, whatever the form's Firefox checkbox says, excluding unavailable Firefox profiles on macOS)
      - **`Open Privacy Settings`** (macOS only, for Safari Full Disk Access or a blocked Firefox profile).
 
 #### Playlist progress

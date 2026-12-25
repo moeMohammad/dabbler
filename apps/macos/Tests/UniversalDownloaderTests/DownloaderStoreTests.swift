@@ -678,7 +678,7 @@ final class DownloaderStoreTests: XCTestCase {
         XCTAssertEqual(store.advancedCookieMode, .none)
         XCTAssertEqual(store.effectiveCookieConfig, .firefoxDefault)
         XCTAssertEqual(store.selectedTarget, .instagram)
-        XCTAssertFalse(store.canOfferFirefoxCookieRecovery(for: failedJob))
+        XCTAssertTrue(store.canOfferFirefoxCookieRecovery(for: failedJob))
 
         XCTAssertEqual(client.enqueueRequests.count, 1)
         let retriedRequest = client.enqueueRequests[0]

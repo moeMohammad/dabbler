@@ -478,8 +478,10 @@ final class DownloaderStore {
         return "Saving to \(job.outputDir)"
     }
 
+    /// Judged by the failed job, not the form: plain Retry reuses the job's own cookie choice, so
+    /// ticking the Firefox checkbox must not take this button away.
     func canOfferFirefoxCookieRecovery(for job: JobSnapshot) -> Bool {
-        job.state == .failed && job.isFirefoxCookieRecoverySuggested && !useFirefoxCookies
+        job.state == .failed && job.isFirefoxCookieRecoverySuggested
     }
 
     var hasFinishedJobs: Bool {
