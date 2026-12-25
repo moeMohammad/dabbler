@@ -1,25 +1,36 @@
 use downloader_core::{self as core, models::SETTINGS_SCHEMA_VERSION, CoreError};
+pub use downloader_core::{
+    AppUpdateInfo, AppUpdateInstallResult, AppUpdateState, BrowserInfo, BrowserKind, CookieConfig,
+    DownloadTarget, JobSnapshot, JobState, SidecarHealth, ThemePreference, ToolVersionInfo,
+    VideoResolution, YouTubeMode,
+};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+// The `remote` definitions below describe core types to UniFFI. They must list the same fields and
+// variants as the core type; the compiler checks this.
+pub type DownloadRequestDto = core::DownloadRequest;
+pub type SidecarStatusDto = core::SidecarStatus;
+pub type HistoryEntryDto = core::HistoryEntry;
+
+#[uniffi::remote(Enum)]
 pub enum DownloadTarget {
     YouTube,
     Instagram,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+#[uniffi::remote(Enum)]
 pub enum YouTubeMode {
     Video,
     AudioMp3,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+#[uniffi::remote(Enum)]
 pub enum VideoResolution {
     P1080,
     P720,
     P480,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+#[uniffi::remote(Enum)]
 pub enum BrowserKind {
     Firefox,
     Chrome,
@@ -31,7 +42,7 @@ pub enum BrowserKind {
     Safari,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, uniffi::Enum)]
+#[uniffi::remote(Enum)]
 pub enum CookieConfig {
     None,
     FirefoxDefault,
@@ -39,14 +50,14 @@ pub enum CookieConfig {
     CookieFile { path: String },
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+#[uniffi::remote(Enum)]
 pub enum ThemePreference {
     System,
     Light,
     Dark,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+#[uniffi::remote(Enum)]
 pub enum JobState {
     Queued,
     Preparing,
@@ -57,7 +68,7 @@ pub enum JobState {
     Cancelled,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+#[uniffi::remote(Enum)]
 pub enum SidecarHealth {
     Checking,
     Ready,
@@ -66,7 +77,7 @@ pub enum SidecarHealth {
     Updating,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+#[uniffi::remote(Record)]
 pub struct DownloadRequestDto {
     pub target: DownloadTarget,
     pub url: String,
@@ -76,7 +87,7 @@ pub struct DownloadRequestDto {
     pub cookies: CookieConfig,
 }
 
-#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+#[uniffi::remote(Record)]
 pub struct JobSnapshot {
     pub id: String,
     pub target: DownloadTarget,
@@ -114,7 +125,7 @@ pub struct AppSettingsDto {
 }
 
 /// Mirrors `downloader_core::AppUpdateInfo` (see docs/specs/APP_UPDATES.md).
-#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+#[uniffi::remote(Record)]
 pub struct AppUpdateInfo {
     pub current_version: String,
     pub latest_version: String,
@@ -125,7 +136,7 @@ pub struct AppUpdateInfo {
     pub can_auto_install: bool,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, uniffi::Enum)]
+#[uniffi::remote(Enum)]
 pub enum AppUpdateState {
     Idle,
     Checking,
@@ -154,19 +165,19 @@ pub enum AppUpdateState {
 
 /// After a successful `install_app_update` the UI must quit; when `relaunch_path` is set it
 /// launches that path first (macOS `.app` / Linux AppImage). Windows' installer relaunches itself.
-#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+#[uniffi::remote(Record)]
 pub struct AppUpdateInstallResult {
     pub relaunch_path: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+#[uniffi::remote(Record)]
 pub struct BrowserInfo {
     pub kind: BrowserKind,
     pub display_name: String,
     pub detected: bool,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+#[uniffi::remote(Record)]
 pub struct ToolVersionInfo {
     pub name: String,
     pub available: bool,
@@ -175,7 +186,7 @@ pub struct ToolVersionInfo {
     pub is_user_updated: bool,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+#[uniffi::remote(Record)]
 pub struct SidecarStatusDto {
     pub health: SidecarHealth,
     pub yt_dlp: ToolVersionInfo,
@@ -184,7 +195,7 @@ pub struct SidecarStatusDto {
     pub summary_message: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+#[uniffi::remote(Record)]
 pub struct HistoryEntryDto {
     pub id: String,
     pub target: DownloadTarget,
@@ -218,205 +229,13 @@ pub enum FfiError {
     Internal { message: String },
 }
 
-// ---------------------------------------------------------------------------
-// Lossless conversions: enums
-// ---------------------------------------------------------------------------
-
-impl From<core::DownloadTarget> for DownloadTarget {
-    fn from(value: core::DownloadTarget) -> Self {
-        match value {
-            core::DownloadTarget::YouTube => Self::YouTube,
-            core::DownloadTarget::Instagram => Self::Instagram,
-        }
-    }
-}
-
-impl From<DownloadTarget> for core::DownloadTarget {
-    fn from(value: DownloadTarget) -> Self {
-        match value {
-            DownloadTarget::YouTube => Self::YouTube,
-            DownloadTarget::Instagram => Self::Instagram,
-        }
-    }
-}
-
-impl From<core::YouTubeMode> for YouTubeMode {
-    fn from(value: core::YouTubeMode) -> Self {
-        match value {
-            core::YouTubeMode::Video => Self::Video,
-            core::YouTubeMode::AudioMp3 => Self::AudioMp3,
-        }
-    }
-}
-
-impl From<YouTubeMode> for core::YouTubeMode {
-    fn from(value: YouTubeMode) -> Self {
-        match value {
-            YouTubeMode::Video => Self::Video,
-            YouTubeMode::AudioMp3 => Self::AudioMp3,
-        }
-    }
-}
-
-impl From<core::VideoResolution> for VideoResolution {
-    fn from(value: core::VideoResolution) -> Self {
-        match value {
-            core::VideoResolution::P1080 => Self::P1080,
-            core::VideoResolution::P720 => Self::P720,
-            core::VideoResolution::P480 => Self::P480,
-        }
-    }
-}
-
-impl From<VideoResolution> for core::VideoResolution {
-    fn from(value: VideoResolution) -> Self {
-        match value {
-            VideoResolution::P1080 => Self::P1080,
-            VideoResolution::P720 => Self::P720,
-            VideoResolution::P480 => Self::P480,
-        }
-    }
-}
-
-impl From<core::BrowserKind> for BrowserKind {
-    fn from(value: core::BrowserKind) -> Self {
-        match value {
-            core::BrowserKind::Firefox => Self::Firefox,
-            core::BrowserKind::Chrome => Self::Chrome,
-            core::BrowserKind::Chromium => Self::Chromium,
-            core::BrowserKind::Brave => Self::Brave,
-            core::BrowserKind::Edge => Self::Edge,
-            core::BrowserKind::Opera => Self::Opera,
-            core::BrowserKind::Vivaldi => Self::Vivaldi,
-            core::BrowserKind::Safari => Self::Safari,
-        }
-    }
-}
-
-impl From<BrowserKind> for core::BrowserKind {
-    fn from(value: BrowserKind) -> Self {
-        match value {
-            BrowserKind::Firefox => Self::Firefox,
-            BrowserKind::Chrome => Self::Chrome,
-            BrowserKind::Chromium => Self::Chromium,
-            BrowserKind::Brave => Self::Brave,
-            BrowserKind::Edge => Self::Edge,
-            BrowserKind::Opera => Self::Opera,
-            BrowserKind::Vivaldi => Self::Vivaldi,
-            BrowserKind::Safari => Self::Safari,
-        }
-    }
-}
-
-impl From<CookieConfig> for core::CookieConfig {
-    fn from(value: CookieConfig) -> Self {
-        match value {
-            CookieConfig::None => Self::None,
-            CookieConfig::FirefoxDefault => Self::FirefoxDefault,
-            CookieConfig::Browser { browser } => Self::Browser {
-                browser: browser.into(),
-            },
-            CookieConfig::CookieFile { path } => Self::CookieFile { path },
-        }
-    }
-}
-
-impl From<core::ThemePreference> for ThemePreference {
-    fn from(value: core::ThemePreference) -> Self {
-        match value {
-            core::ThemePreference::System => Self::System,
-            core::ThemePreference::Light => Self::Light,
-            core::ThemePreference::Dark => Self::Dark,
-        }
-    }
-}
-
-impl From<ThemePreference> for core::ThemePreference {
-    fn from(value: ThemePreference) -> Self {
-        match value {
-            ThemePreference::System => Self::System,
-            ThemePreference::Light => Self::Light,
-            ThemePreference::Dark => Self::Dark,
-        }
-    }
-}
-
-impl From<core::JobState> for JobState {
-    fn from(value: core::JobState) -> Self {
-        match value {
-            core::JobState::Queued => Self::Queued,
-            core::JobState::Preparing => Self::Preparing,
-            core::JobState::Downloading => Self::Downloading,
-            core::JobState::Processing => Self::Processing,
-            core::JobState::Completed => Self::Completed,
-            core::JobState::Failed => Self::Failed,
-            core::JobState::Cancelled => Self::Cancelled,
-        }
-    }
-}
-
-impl From<core::SidecarHealth> for SidecarHealth {
-    fn from(value: core::SidecarHealth) -> Self {
-        match value {
-            core::SidecarHealth::Checking => Self::Checking,
-            core::SidecarHealth::Ready => Self::Ready,
-            core::SidecarHealth::Degraded => Self::Degraded,
-            core::SidecarHealth::Missing => Self::Missing,
-            core::SidecarHealth::Updating => Self::Updating,
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Lossless conversions: records
-// ---------------------------------------------------------------------------
-
-impl From<DownloadRequestDto> for core::DownloadRequest {
-    fn from(value: DownloadRequestDto) -> Self {
-        Self {
-            target: value.target.into(),
-            url: value.url,
-            output_dir: value.output_dir,
-            youtube_mode: value.youtube_mode.into(),
-            resolution: value.resolution.into(),
-            cookies: value.cookies.into(),
-        }
-    }
-}
-
-impl From<core::JobSnapshot> for JobSnapshot {
-    fn from(value: core::JobSnapshot) -> Self {
-        Self {
-            id: value.id,
-            target: value.target.into(),
-            url: value.url,
-            title: value.title,
-            format_summary: value.format_summary,
-            output_dir: value.output_dir,
-            output_files: value.output_files,
-            state: value.state.into(),
-            status_message: value.status_message,
-            percent: value.percent,
-            total_size: value.total_size,
-            speed: value.speed,
-            eta: value.eta,
-            playlist_index: value.playlist_index,
-            playlist_count: value.playlist_count,
-            error: value.error,
-            error_hint: value.error_hint,
-            logs: value.logs,
-            created_at_ms: value.created_at_ms,
-        }
-    }
-}
-
 impl From<core::AppSettings> for AppSettingsDto {
     fn from(value: core::AppSettings) -> Self {
         Self {
             output_dir: value.output_dir,
-            theme: value.theme.into(),
-            default_youtube_mode: value.default_youtube_mode.into(),
-            default_youtube_resolution: value.default_youtube_resolution.into(),
+            theme: value.theme,
+            default_youtube_mode: value.default_youtube_mode,
+            default_youtube_resolution: value.default_youtube_resolution,
             default_use_firefox_cookies: value.default_use_firefox_cookies,
             max_concurrent_downloads: value.max_concurrent_downloads,
             auto_check_yt_dlp_updates: value.auto_check_yt_dlp_updates,
@@ -432,9 +251,9 @@ impl From<AppSettingsDto> for core::AppSettings {
         Self {
             schema_version: SETTINGS_SCHEMA_VERSION,
             output_dir: value.output_dir,
-            theme: value.theme.into(),
-            default_youtube_mode: value.default_youtube_mode.into(),
-            default_youtube_resolution: value.default_youtube_resolution.into(),
+            theme: value.theme,
+            default_youtube_mode: value.default_youtube_mode,
+            default_youtube_resolution: value.default_youtube_resolution,
             default_use_firefox_cookies: value.default_use_firefox_cookies,
             max_concurrent_downloads: value.max_concurrent_downloads,
             auto_check_yt_dlp_updates: value.auto_check_yt_dlp_updates,
@@ -446,115 +265,6 @@ impl From<AppSettingsDto> for core::AppSettings {
         }
     }
 }
-
-impl From<core::AppUpdateInfo> for AppUpdateInfo {
-    fn from(v: core::AppUpdateInfo) -> Self {
-        Self {
-            current_version: v.current_version,
-            latest_version: v.latest_version,
-            release_notes: v.release_notes,
-            release_url: v.release_url,
-            published_at: v.published_at,
-            asset_size: v.asset_size,
-            can_auto_install: v.can_auto_install,
-        }
-    }
-}
-
-impl From<core::AppUpdateState> for AppUpdateState {
-    fn from(v: core::AppUpdateState) -> Self {
-        match v {
-            core::AppUpdateState::Idle => Self::Idle,
-            core::AppUpdateState::Checking => Self::Checking,
-            core::AppUpdateState::UpToDate { current_version } => {
-                Self::UpToDate { current_version }
-            }
-            core::AppUpdateState::Available { info } => Self::Available { info: info.into() },
-            core::AppUpdateState::Downloading {
-                info,
-                downloaded_bytes,
-                total_bytes,
-            } => Self::Downloading {
-                info: info.into(),
-                downloaded_bytes,
-                total_bytes,
-            },
-            core::AppUpdateState::ReadyToInstall { info } => {
-                Self::ReadyToInstall { info: info.into() }
-            }
-            core::AppUpdateState::Installing { info } => Self::Installing { info: info.into() },
-            core::AppUpdateState::Failed { message, info } => Self::Failed {
-                message,
-                info: info.map(Into::into),
-            },
-        }
-    }
-}
-
-impl From<core::AppUpdateInstallResult> for AppUpdateInstallResult {
-    fn from(v: core::AppUpdateInstallResult) -> Self {
-        Self {
-            relaunch_path: v.relaunch_path,
-        }
-    }
-}
-
-impl From<core::BrowserInfo> for BrowserInfo {
-    fn from(value: core::BrowserInfo) -> Self {
-        Self {
-            kind: value.kind.into(),
-            display_name: value.display_name,
-            detected: value.detected,
-        }
-    }
-}
-
-impl From<core::ToolVersionInfo> for ToolVersionInfo {
-    fn from(value: core::ToolVersionInfo) -> Self {
-        Self {
-            name: value.name,
-            available: value.available,
-            version: value.version,
-            resolved_path: value.resolved_path,
-            is_user_updated: value.is_user_updated,
-        }
-    }
-}
-
-impl From<core::SidecarStatus> for SidecarStatusDto {
-    fn from(value: core::SidecarStatus) -> Self {
-        Self {
-            health: value.health.into(),
-            yt_dlp: value.yt_dlp.into(),
-            ffmpeg: value.ffmpeg.into(),
-            deno: value.deno.into(),
-            summary_message: value.summary_message,
-        }
-    }
-}
-
-impl From<core::HistoryEntry> for HistoryEntryDto {
-    fn from(value: core::HistoryEntry) -> Self {
-        Self {
-            id: value.id,
-            target: value.target.into(),
-            url: value.url,
-            title: value.title,
-            format_summary: value.format_summary,
-            output_dir: value.output_dir,
-            output_files: value.output_files,
-            state: value.state.into(),
-            error_message: value.error_message,
-            used_cookies: value.used_cookies,
-            created_at_ms: value.created_at_ms,
-            finished_at_ms: value.finished_at_ms,
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Error mapping
-// ---------------------------------------------------------------------------
 
 impl From<CoreError> for FfiError {
     fn from(err: CoreError) -> Self {
