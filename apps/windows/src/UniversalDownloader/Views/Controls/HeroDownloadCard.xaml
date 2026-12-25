@@ -105,14 +105,12 @@
                 </TextBox>
 
                 <Button
+                    Style="{StaticResource QuietButtonStyle}"
                     Grid.Column="1"
                     Click="OnClearUrlClick"
                     Width="28"
                     Height="28"
                     Padding="0"
-                    CornerRadius="6"
-                    Background="Transparent"
-                    BorderThickness="0"
                     VerticalAlignment="Center"
                     Visibility="{x:Bind ViewModel.HasUrlText, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
                     ToolTipService.ToolTip="Clear URL"
@@ -124,11 +122,9 @@
                 </Button>
 
                 <Button
+                    Style="{StaticResource QuietButtonStyle}"
                     Grid.Column="2"
                     Padding="8,5"
-                    CornerRadius="6"
-                    Background="Transparent"
-                    BorderThickness="0"
                     VerticalAlignment="Center"
                     Command="{x:Bind ViewModel.PasteUrlCommand}"
                     ToolTipService.ToolTip="Paste link from clipboard (Ctrl+Shift+V)"
@@ -155,28 +151,22 @@
                 Background="{ThemeResource ControlTrackBrush}">
                 <StackPanel Orientation="Horizontal" Spacing="2">
                     <Button
+                        Content="Video"
+                        Style="{StaticResource SegmentButtonStyle}"
                         Click="OnVideoModeClick"
                         Padding="10,0"
-                        CornerRadius="6"
-                        BorderThickness="0"
-                        VerticalAlignment="Stretch"
                         Background="{x:Bind ViewModel.IsYouTubeVideoMode, Mode=OneWay, Converter={StaticResource BoolToSegmentBackgroundConverter}}"
                         Foreground="{x:Bind ViewModel.IsYouTubeVideoMode, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}"
-                        AutomationProperties.Name="{x:Bind ViewModel.IsYouTubeVideoMode, Mode=OneWay, Converter={StaticResource SelectedNameConverter}, ConverterParameter='Video MP4 format'}">
-                        <TextBlock Text="Video" FontSize="12" FontWeight="Medium" VerticalAlignment="Center" />
-                    </Button>
+                        AutomationProperties.Name="{x:Bind ViewModel.IsYouTubeVideoMode, Mode=OneWay, Converter={StaticResource SelectedNameConverter}, ConverterParameter='Video MP4 format'}" />
 
                     <Button
+                        Content="Audio MP3"
+                        Style="{StaticResource SegmentButtonStyle}"
                         Click="OnAudioModeClick"
                         Padding="10,0"
-                        CornerRadius="6"
-                        BorderThickness="0"
-                        VerticalAlignment="Stretch"
                         Background="{x:Bind ViewModel.IsYouTubeAudioMode, Mode=OneWay, Converter={StaticResource BoolToSegmentBackgroundConverter}}"
                         Foreground="{x:Bind ViewModel.IsYouTubeAudioMode, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}"
-                        AutomationProperties.Name="{x:Bind ViewModel.IsYouTubeAudioMode, Mode=OneWay, Converter={StaticResource SelectedNameConverter}, ConverterParameter='Audio MP3 format'}">
-                        <TextBlock Text="Audio MP3" FontSize="12" FontWeight="Medium" VerticalAlignment="Center" />
-                    </Button>
+                        AutomationProperties.Name="{x:Bind ViewModel.IsYouTubeAudioMode, Mode=OneWay, Converter={StaticResource SelectedNameConverter}, ConverterParameter='Audio MP3 format'}" />
                 </StackPanel>
             </Border>
 
@@ -189,55 +179,31 @@
                 Visibility="{x:Bind ViewModel.ShowResolutionPicker, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
                 <StackPanel Orientation="Horizontal" Spacing="2">
                     <Button
+                        Content="1080p"
+                        Style="{StaticResource SegmentButtonStyle}"
                         Click="OnRes1080Click"
                         Padding="10,0"
-                        CornerRadius="6"
-                        BorderThickness="0"
-                        VerticalAlignment="Stretch"
                         Background="{x:Bind ViewModel.IsP1080Selected, Mode=OneWay, Converter={StaticResource BoolToSegmentBackgroundConverter}}"
                         Foreground="{x:Bind ViewModel.IsP1080Selected, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}"
-                        AutomationProperties.Name="{x:Bind ViewModel.IsP1080Selected, Mode=OneWay, Converter={StaticResource SelectedNameConverter}, ConverterParameter='1080p video resolution'}">
-                        <TextBlock
-                            Text="1080p"
-                            FontSize="12"
-                            FontWeight="Medium"
-                            Typography.NumeralAlignment="Tabular"
-                            VerticalAlignment="Center" />
-                    </Button>
+                        AutomationProperties.Name="{x:Bind ViewModel.IsP1080Selected, Mode=OneWay, Converter={StaticResource SelectedNameConverter}, ConverterParameter='1080p video resolution'}" />
 
                     <Button
+                        Content="720p"
+                        Style="{StaticResource SegmentButtonStyle}"
                         Click="OnRes720Click"
                         Padding="10,0"
-                        CornerRadius="6"
-                        BorderThickness="0"
-                        VerticalAlignment="Stretch"
                         Background="{x:Bind ViewModel.IsP720Selected, Mode=OneWay, Converter={StaticResource BoolToSegmentBackgroundConverter}}"
                         Foreground="{x:Bind ViewModel.IsP720Selected, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}"
-                        AutomationProperties.Name="{x:Bind ViewModel.IsP720Selected, Mode=OneWay, Converter={StaticResource SelectedNameConverter}, ConverterParameter='720p video resolution'}">
-                        <TextBlock
-                            Text="720p"
-                            FontSize="12"
-                            FontWeight="Medium"
-                            Typography.NumeralAlignment="Tabular"
-                            VerticalAlignment="Center" />
-                    </Button>
+                        AutomationProperties.Name="{x:Bind ViewModel.IsP720Selected, Mode=OneWay, Converter={StaticResource SelectedNameConverter}, ConverterParameter='720p video resolution'}" />
 
                     <Button
+                        Content="480p"
+                        Style="{StaticResource SegmentButtonStyle}"
                         Click="OnRes480Click"
                         Padding="10,0"
-                        CornerRadius="6"
-                        BorderThickness="0"
-                        VerticalAlignment="Stretch"
                         Background="{x:Bind ViewModel.IsP480Selected, Mode=OneWay, Converter={StaticResource BoolToSegmentBackgroundConverter}}"
                         Foreground="{x:Bind ViewModel.IsP480Selected, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}"
-                        AutomationProperties.Name="{x:Bind ViewModel.IsP480Selected, Mode=OneWay, Converter={StaticResource SelectedNameConverter}, ConverterParameter='480p video resolution'}">
-                        <TextBlock
-                            Text="480p"
-                            FontSize="12"
-                            FontWeight="Medium"
-                            Typography.NumeralAlignment="Tabular"
-                            VerticalAlignment="Center" />
-                    </Button>
+                        AutomationProperties.Name="{x:Bind ViewModel.IsP480Selected, Mode=OneWay, Converter={StaticResource SelectedNameConverter}, ConverterParameter='480p video resolution'}" />
                 </StackPanel>
             </Border>
         </StackPanel>
@@ -257,12 +223,10 @@
                     ToolTipService.ToolTip="Use logged-in Firefox session cookies for age-restricted YouTube videos or private Instagram media" />
 
                 <Button
+                    Style="{StaticResource QuietButtonStyle}"
                     Grid.Column="1"
                     HorizontalAlignment="Left"
                     Padding="4,4"
-                    CornerRadius="6"
-                    Background="Transparent"
-                    BorderThickness="0"
                     VerticalAlignment="Center"
                     Command="{x:Bind ViewModel.ToggleAdvancedCookiesCommand}"
                     ToolTipService.ToolTip="Choose another browser profile or a Netscape cookies.txt file"
@@ -371,11 +335,9 @@
                 </TextBox>
 
                 <Button
+                    Style="{StaticResource QuietButtonStyle}"
                     Grid.Column="2"
                     Padding="6,4"
-                    CornerRadius="6"
-                    Background="Transparent"
-                    BorderThickness="0"
                     VerticalAlignment="Center"
                     Command="{x:Bind ViewModel.BrowseOutputDirCommand}"
                     ToolTipService.ToolTip="Choose save folder (Ctrl+O)"

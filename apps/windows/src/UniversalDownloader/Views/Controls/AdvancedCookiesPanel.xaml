@@ -18,37 +18,31 @@
                 HorizontalAlignment="Left">
                 <StackPanel Orientation="Horizontal" Spacing="2">
                     <Button
+                        Content="None"
+                        Style="{StaticResource SegmentButtonStyle}"
                         Click="OnNoneModeClick"
                         Padding="10,4"
-                        CornerRadius="6"
-                        BorderThickness="0"
                         Background="{x:Bind ViewModel.IsAdvancedNone, Mode=OneWay, Converter={StaticResource BoolToSegmentBackgroundConverter}}"
                         Foreground="{x:Bind ViewModel.IsAdvancedNone, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}"
-                        AutomationProperties.Name="{x:Bind ViewModel.IsAdvancedNone, Mode=OneWay, Converter={StaticResource SelectedNameConverter}, ConverterParameter='No advanced cookies'}">
-                        <TextBlock Text="None" FontSize="12" FontWeight="Medium" />
-                    </Button>
+                        AutomationProperties.Name="{x:Bind ViewModel.IsAdvancedNone, Mode=OneWay, Converter={StaticResource SelectedNameConverter}, ConverterParameter='No advanced cookies'}" />
 
                     <Button
+                        Content="Other Browser"
+                        Style="{StaticResource SegmentButtonStyle}"
                         Click="OnBrowserModeClick"
                         Padding="10,4"
-                        CornerRadius="6"
-                        BorderThickness="0"
                         Background="{x:Bind ViewModel.IsAdvancedBrowser, Mode=OneWay, Converter={StaticResource BoolToSegmentBackgroundConverter}}"
                         Foreground="{x:Bind ViewModel.IsAdvancedBrowser, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}"
-                        AutomationProperties.Name="{x:Bind ViewModel.IsAdvancedBrowser, Mode=OneWay, Converter={StaticResource SelectedNameConverter}, ConverterParameter='Use another browser profile'}">
-                        <TextBlock Text="Other Browser" FontSize="12" FontWeight="Medium" />
-                    </Button>
+                        AutomationProperties.Name="{x:Bind ViewModel.IsAdvancedBrowser, Mode=OneWay, Converter={StaticResource SelectedNameConverter}, ConverterParameter='Use another browser profile'}" />
 
                     <Button
+                        Content="cookies.txt"
+                        Style="{StaticResource SegmentButtonStyle}"
                         Click="OnCookieFileModeClick"
                         Padding="10,4"
-                        CornerRadius="6"
-                        BorderThickness="0"
                         Background="{x:Bind ViewModel.IsAdvancedCookieFile, Mode=OneWay, Converter={StaticResource BoolToSegmentBackgroundConverter}}"
                         Foreground="{x:Bind ViewModel.IsAdvancedCookieFile, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}"
-                        AutomationProperties.Name="{x:Bind ViewModel.IsAdvancedCookieFile, Mode=OneWay, Converter={StaticResource SelectedNameConverter}, ConverterParameter='Use Netscape cookies.txt file'}">
-                        <TextBlock Text="cookies.txt" FontSize="12" FontWeight="Medium" />
-                    </Button>
+                        AutomationProperties.Name="{x:Bind ViewModel.IsAdvancedCookieFile, Mode=OneWay, Converter={StaticResource SelectedNameConverter}, ConverterParameter='Use Netscape cookies.txt file'}" />
                 </StackPanel>
             </Border>
 

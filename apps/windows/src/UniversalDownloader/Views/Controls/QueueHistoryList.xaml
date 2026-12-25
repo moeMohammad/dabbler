@@ -241,12 +241,7 @@
                                 Spacing="1"
                                 VerticalAlignment="Center">
                                 <Button
-                                    Width="26"
-                                    Height="26"
-                                    Padding="0"
-                                    CornerRadius="6"
-                                    Background="Transparent"
-                                    BorderThickness="0"
+                                    Style="{StaticResource RowIconButtonStyle}"
                                     Tag="{x:Bind}"
                                     Click="OnCancelRowClick"
                                     Visibility="{x:Bind CanCancel, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
@@ -259,12 +254,7 @@
                                 </Button>
 
                                 <Button
-                                    Width="26"
-                                    Height="26"
-                                    Padding="0"
-                                    CornerRadius="6"
-                                    Background="Transparent"
-                                    BorderThickness="0"
+                                    Style="{StaticResource RowIconButtonStyle}"
                                     Tag="{x:Bind}"
                                     Click="OnRevealRowClick"
                                     Visibility="{x:Bind CanReveal, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
@@ -277,12 +267,7 @@
                                 </Button>
 
                                 <Button
-                                    Width="26"
-                                    Height="26"
-                                    Padding="0"
-                                    CornerRadius="6"
-                                    Background="Transparent"
-                                    BorderThickness="0"
+                                    Style="{StaticResource RowIconButtonStyle}"
                                     Tag="{x:Bind}"
                                     Click="OnRetryRowClick"
                                     Visibility="{x:Bind CanRetryAction, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
@@ -295,12 +280,7 @@
                                 </Button>
 
                                 <Button
-                                    Width="26"
-                                    Height="26"
-                                    Padding="0"
-                                    CornerRadius="6"
-                                    Background="Transparent"
-                                    BorderThickness="0"
+                                    Style="{StaticResource RowIconButtonStyle}"
                                     Tag="{x:Bind}"
                                     Click="OnCopyUrlRowClick"
                                     Visibility="{x:Bind CanCopyUrl, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
@@ -313,12 +293,7 @@
                                 </Button>
 
                                 <Button
-                                    Width="26"
-                                    Height="26"
-                                    Padding="0"
-                                    CornerRadius="6"
-                                    Background="Transparent"
-                                    BorderThickness="0"
+                                    Style="{StaticResource RowIconButtonStyle}"
                                     Tag="{x:Bind}"
                                     Click="OnRemoveRowClick"
                                     Visibility="{x:Bind CanRemove, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"

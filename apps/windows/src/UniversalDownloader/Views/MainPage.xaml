@@ -97,12 +97,10 @@
                     </Button>
 
                     <Button
+                        Style="{StaticResource QuietButtonStyle}"
                         Width="32"
                         Height="32"
                         Padding="0"
-                        CornerRadius="6"
-                        Background="Transparent"
-                        BorderThickness="0"
                         Command="{x:Bind ViewModel.CycleThemeCommand}"
                         ToolTipService.ToolTip="{x:Bind ViewModel.ThemeTooltipText, Mode=OneWay}"
                         AutomationProperties.Name="Switch appearance theme">
@@ -113,12 +111,10 @@
                     </Button>
 
                     <Button
+                        Style="{StaticResource QuietButtonStyle}"
                         Width="32"
                         Height="32"
                         Padding="0"
-                        CornerRadius="6"
-                        Background="Transparent"
-                        BorderThickness="0"
                         Click="OnSettingsClick"
                         ToolTipService.ToolTip="Settings (Ctrl+,)"
                         AutomationProperties.Name="Open Settings">

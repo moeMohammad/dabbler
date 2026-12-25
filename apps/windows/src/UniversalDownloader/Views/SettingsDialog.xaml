@@ -67,43 +67,40 @@
                             </Grid.ColumnDefinitions>
 
                             <Button
+                                Content="System"
+                                Style="{StaticResource SegmentButtonStyle}"
+                                FontSize="12.5"
                                 Grid.Column="0"
                                 Click="OnSystemThemeClick"
                                 HorizontalAlignment="Stretch"
                                 Padding="8,6"
-                                CornerRadius="6"
-                                BorderThickness="0"
                                 Background="{x:Bind ViewModel.IsSystemThemeSelected, Mode=OneWay, Converter={StaticResource BoolToSegmentBackgroundConverter}}"
                                 Foreground="{x:Bind ViewModel.IsSystemThemeSelected, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}"
-                                AutomationProperties.Name="{x:Bind ViewModel.IsSystemThemeSelected, Mode=OneWay, Converter={StaticResource SelectedNameConverter}, ConverterParameter='System appearance'}">
-                                <TextBlock Text="System" FontSize="12.5" FontWeight="Medium" HorizontalAlignment="Center" />
-                            </Button>
+                                AutomationProperties.Name="{x:Bind ViewModel.IsSystemThemeSelected, Mode=OneWay, Converter={StaticResource SelectedNameConverter}, ConverterParameter='System appearance'}" />
 
                             <Button
+                                Content="Light"
+                                Style="{StaticResource SegmentButtonStyle}"
+                                FontSize="12.5"
                                 Grid.Column="1"
                                 Click="OnLightThemeClick"
                                 HorizontalAlignment="Stretch"
                                 Padding="8,6"
-                                CornerRadius="6"
-                                BorderThickness="0"
                                 Background="{x:Bind ViewModel.IsLightThemeSelected, Mode=OneWay, Converter={StaticResource BoolToSegmentBackgroundConverter}}"
                                 Foreground="{x:Bind ViewModel.IsLightThemeSelected, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}"
-                                AutomationProperties.Name="{x:Bind ViewModel.IsLightThemeSelected, Mode=OneWay, Converter={StaticResource SelectedNameConverter}, ConverterParameter='Light appearance'}">
-                                <TextBlock Text="Light" FontSize="12.5" FontWeight="Medium" HorizontalAlignment="Center" />
-                            </Button>
+                                AutomationProperties.Name="{x:Bind ViewModel.IsLightThemeSelected, Mode=OneWay, Converter={StaticResource SelectedNameConverter}, ConverterParameter='Light appearance'}" />
 
                             <Button
+                                Content="Dark"
+                                Style="{StaticResource SegmentButtonStyle}"
+                                FontSize="12.5"
                                 Grid.Column="2"
                                 Click="OnDarkThemeClick"
                                 HorizontalAlignment="Stretch"
                                 Padding="8,6"
-                                CornerRadius="6"
-                                BorderThickness="0"
                                 Background="{x:Bind ViewModel.IsDarkThemeSelected, Mode=OneWay, Converter={StaticResource BoolToSegmentBackgroundConverter}}"
                                 Foreground="{x:Bind ViewModel.IsDarkThemeSelected, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}"
-                                AutomationProperties.Name="{x:Bind ViewModel.IsDarkThemeSelected, Mode=OneWay, Converter={StaticResource SelectedNameConverter}, ConverterParameter='Dark appearance'}">
-                                <TextBlock Text="Dark" FontSize="12.5" FontWeight="Medium" HorizontalAlignment="Center" />
-                            </Button>
+                                AutomationProperties.Name="{x:Bind ViewModel.IsDarkThemeSelected, Mode=OneWay, Converter={StaticResource SelectedNameConverter}, ConverterParameter='Dark appearance'}" />
                         </Grid>
                     </Border>
                 </StackPanel>
@@ -205,13 +202,11 @@
                         </StackPanel>
 
                         <Button
+                            Style="{StaticResource QuietButtonStyle}"
                             Grid.Column="1"
                             Content="Re-check"
                             Padding="8,4"
-                            CornerRadius="6"
                             FontSize="12"
-                            Background="Transparent"
-                            BorderThickness="0"
                             Foreground="{ThemeResource SecondaryTextBrush}"
                             Command="{x:Bind ViewModel.RefreshSidecarsCommand}" />
                     </Grid>
