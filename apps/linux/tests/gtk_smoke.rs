@@ -490,7 +490,13 @@ fn verify_following_dark_system(store: &DownloaderStore, appearance: &Appearance
     } else {
         assert!(settings.is_gtk_application_prefer_dark_theme());
     }
+
     settings.set_gtk_theme_name(theme_before.as_deref());
+
+    // That GTK setting alone makes a new start dark, before the portal answers.
+    store.set_theme(ThemePreference::Dark);
+    assert!(AppearanceMonitor::new().state().is_dark);
+    store.set_theme(ThemePreference::System);
 }
 
 /// First descendant of `root` with the given Blueprint id.

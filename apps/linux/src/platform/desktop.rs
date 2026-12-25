@@ -58,7 +58,7 @@ impl AppearanceMonitor {
         let (initial_gtk_prefer_dark, gtk_theme_name, gtk_animations_enabled) = Settings::default()
             .map(|s| {
                 (
-                    s.is_gtk_application_prefer_dark_theme(),
+                    starts_dark(&s),
                     s.gtk_theme_name().map(|g| g.to_string()),
                     s.is_gtk_enable_animations(),
                 )
@@ -319,6 +319,21 @@ impl AppearanceMonitor {
 
         *self.portal_proxy.borrow_mut() = Some(proxy);
     }
+}
+
+/// Whether GTK already prefers dark before the app changes that setting itself.
+fn starts_dark(settings: &Settings) -> bool {
+    // GTK 4.20+ only, see `sync_gtk_prefer_dark`.
+    if settings
+        .find_property("gtk-interface-color-scheme")
+        .is_some()
+    {
+        let scheme = settings.property_value("gtk-interface-color-scheme");
+        if glib::EnumValue::from_value(&scheme).is_some_and(|(_, scheme)| scheme.nick() == "dark") {
+            return true;
+        }
+    }
+    settings.is_gtk_application_prefer_dark_theme()
 }
 
 /// Apply all DE-profile and appearance CSS classes to a top-level `Gtk.Window` (main window
