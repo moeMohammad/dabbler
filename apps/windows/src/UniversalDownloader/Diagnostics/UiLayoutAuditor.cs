@@ -202,38 +202,13 @@ internal static class UiLayoutAuditor
                 AuditScrollViewerHorizontalOverflow(sv, Describe(sv), violations);
             }
 
-            if (sv.ScrollableHeight > 1.0)
-            {
-                var svRect = GetBoundsInRoot(sv, root);
-                var scrollbar = FindDescendantByName<ScrollBar>(sv, "VerticalScrollBar");
-                var gutterWidth = scrollbar is { Visibility: Visibility.Visible, ActualWidth: > 0 }
-                    ? Math.Max(10.0, scrollbar.ActualWidth)
-                    : 12.0;
-
-                foreach (var ctrl in FindAllDescendants<FrameworkElement>(sv))
-                {
-                    if (!IsTopLevelInteractiveControl(ctrl) || !IsEffectivelyVisible(ctrl, sv))
-                    {
-                        continue;
-                    }
-
-                    var ctrlRect = GetBoundsInRoot(ctrl, root);
-                    if (ctrlRect.Bottom <= svRect.Top || ctrlRect.Top >= svRect.Bottom)
-                    {
-                        continue;
-                    }
-
-                    if (ctrlRect.Right > svRect.Right - gutterWidth + 2.0)
-                    {
-                        violations.Add(new LayoutViolation(
-                            "DIALOG_SCROLLBAR_OVERLAP",
-                            "Warning",
-                            Describe(ctrl),
-                            $"Dialog control right ({ctrlRect.Right:F1}) intrudes into vertical scrollbar gutter (SV right={svRect.Right:F1}, gutter={gutterWidth:F1})."));
-                        break;
-                    }
-                }
-            }
+            AuditScrollbarGutter(
+                root,
+                sv,
+                FindAllDescendants<FrameworkElement>(sv).Where(IsTopLevelInteractiveControl),
+                "DIALOG_SCROLLBAR_OVERLAP",
+                "Dialog control",
+                violations);
         }
 
         AuditSubtree(
@@ -351,41 +326,62 @@ internal static class UiLayoutAuditor
             return;
         }
 
-        var sv = FindDescendant<ScrollViewer>(listView);
-        if (sv is null || sv.ScrollableHeight <= 1.0)
+        if (FindDescendant<ScrollViewer>(listView) is { } sv)
+        {
+            AuditScrollbarGutter(
+                root,
+                sv,
+                FindAllDescendants<Button>(listView),
+                "SCROLLBAR_OVERLAPS_ACTION",
+                "Row action",
+                violations);
+        }
+    }
+
+    /// <summary>
+    /// When a ScrollViewer scrolls vertically, reports the first visible control that sits in the
+    /// scrollbar gutter on its right edge.
+    /// </summary>
+    private static void AuditScrollbarGutter(
+        FrameworkElement root,
+        ScrollViewer sv,
+        IEnumerable<FrameworkElement> controls,
+        string code,
+        string subject,
+        List<LayoutViolation> violations)
+    {
+        if (sv.ScrollableHeight <= 1.0)
         {
             return;
         }
 
-        // When ListView vertically scrolls, check if the rightmost interactive button in visible rows
-        // sits within the 12-DIP scrollbar gutter on the right edge of the ScrollViewer.
         var svRect = GetBoundsInRoot(sv, root);
         var scrollbar = FindDescendantByName<ScrollBar>(sv, "VerticalScrollBar");
         var gutterWidth = scrollbar is { Visibility: Visibility.Visible, ActualWidth: > 0 }
             ? Math.Max(10.0, scrollbar.ActualWidth)
             : 12.0;
 
-        foreach (var btn in FindAllDescendants<Button>(listView))
+        foreach (var control in controls)
         {
-            if (!IsEffectivelyVisible(btn, listView))
+            if (!IsEffectivelyVisible(control, sv))
             {
                 continue;
             }
 
-            var btnRect = GetBoundsInRoot(btn, root);
-            if (btnRect.Bottom <= svRect.Top || btnRect.Top >= svRect.Bottom)
+            var rect = GetBoundsInRoot(control, root);
+            if (rect.Bottom <= svRect.Top || rect.Top >= svRect.Bottom)
             {
                 continue;
             }
 
-            if (btnRect.Right > svRect.Right - gutterWidth + 2.0)
+            if (rect.Right > svRect.Right - gutterWidth + 2.0)
             {
                 violations.Add(new LayoutViolation(
-                    "SCROLLBAR_OVERLAPS_ACTION",
+                    code,
                     "Warning",
-                    Describe(btn),
-                    $"Row action right ({btnRect.Right:F1}) intrudes into vertical scrollbar gutter (SV right={svRect.Right:F1}, gutter={gutterWidth:F1})."));
-                break; // report once per scenario
+                    Describe(control),
+                    $"{subject} right ({rect.Right:F1}) intrudes into vertical scrollbar gutter (SV right={svRect.Right:F1}, gutter={gutterWidth:F1})."));
+                break;
             }
         }
     }
@@ -503,20 +499,14 @@ internal static class UiLayoutAuditor
                     continue;
                 }
 
-                var interLeft = Math.Max(rectA.Left, rectB.Left);
-                var interTop = Math.Max(rectA.Top, rectB.Top);
-                var interRight = Math.Min(rectA.Right, rectB.Right);
-                var interBottom = Math.Min(rectA.Bottom, rectB.Bottom);
-                var overlapW = interRight - interLeft;
-                var overlapH = interBottom - interTop;
-
-                if (overlapW > 2.5 && overlapH > 2.5)
+                var overlap = IntersectRect(rectA, rectB);
+                if (overlap.Width > 2.5 && overlap.Height > 2.5)
                 {
                     violations.Add(new LayoutViolation(
                         "CONTROL_OVERLAP",
                         "Error",
                         $"{Describe(elA)} <-> {Describe(elB)}",
-                        $"[{layerName}] Controls overlap by {overlapW:F1}x{overlapH:F1} DIPs ({Fmt(rectA)} vs {Fmt(rectB)})."));
+                        $"[{layerName}] Controls overlap by {overlap.Width:F1}x{overlap.Height:F1} DIPs ({Fmt(rectA)} vs {Fmt(rectB)})."));
                 }
             }
         }
@@ -554,18 +544,7 @@ internal static class UiLayoutAuditor
         }
 
         // Horizontal clipping check against layer clip bounds & ScrollViewer horizontal bounds
-        var hBounds = clipBounds;
-        if (scrollHost is not null)
-        {
-            var svRect = GetBoundsInRoot(scrollHost, root);
-            // If vertically completely outside ScrollViewer viewport, skip horizontal check? No, horizontal still matters!
-            hBounds = new Rect(
-                Math.Max(clipBounds.Left, svRect.Left),
-                clipBounds.Top,
-                Math.Max(0, Math.Min(clipBounds.Right, svRect.Right) - Math.Max(clipBounds.Left, svRect.Left)),
-                clipBounds.Height);
-        }
-
+        var hBounds = ClipHorizontally(clipBounds, scrollHost, root);
         if (rect.Left < hBounds.Left - Epsilon || rect.Right > hBounds.Right + Epsilon)
         {
             violations.Add(new LayoutViolation(
@@ -639,17 +618,7 @@ internal static class UiLayoutAuditor
             return;
         }
 
-        var hBounds = clipBounds;
-        if (scrollHost is not null)
-        {
-            var svRect = GetBoundsInRoot(scrollHost, root);
-            hBounds = new Rect(
-                Math.Max(clipBounds.Left, svRect.Left),
-                clipBounds.Top,
-                Math.Max(0, Math.Min(clipBounds.Right, svRect.Right) - Math.Max(clipBounds.Left, svRect.Left)),
-                clipBounds.Height);
-        }
-
+        var hBounds = ClipHorizontally(clipBounds, scrollHost, root);
         if (rect.Left < hBounds.Left - Epsilon || rect.Right > hBounds.Right + Epsilon)
         {
             violations.Add(new LayoutViolation(
@@ -706,6 +675,19 @@ internal static class UiLayoutAuditor
             : new Rect(left, top, 0, 0);
     }
 
+    private static Rect ClipHorizontally(Rect clipBounds, ScrollViewer? scrollHost, FrameworkElement root)
+    {
+        if (scrollHost is null)
+        {
+            return clipBounds;
+        }
+
+        var svRect = GetBoundsInRoot(scrollHost, root);
+        var left = Math.Max(clipBounds.Left, svRect.Left);
+        var right = Math.Min(clipBounds.Right, svRect.Right);
+        return new Rect(left, clipBounds.Top, Math.Max(0, right - left), clipBounds.Height);
+    }
+
     private static Rect GetBoundsInRoot(FrameworkElement fe, UIElement root)
     {
         try
@@ -720,55 +702,11 @@ internal static class UiLayoutAuditor
         }
     }
 
-    private static T? FindDescendant<T>(DependencyObject? root) where T : DependencyObject
-    {
-        if (root is null)
-        {
-            return null;
-        }
+    private static T? FindDescendant<T>(DependencyObject? root) where T : DependencyObject =>
+        root is null ? null : FindAllDescendants<T>(root).FirstOrDefault();
 
-        if (root is T match)
-        {
-            return match;
-        }
-
-        var count = VisualTreeHelper.GetChildrenCount(root);
-        for (var i = 0; i < count; i++)
-        {
-            var found = FindDescendant<T>(VisualTreeHelper.GetChild(root, i));
-            if (found is not null)
-            {
-                return found;
-            }
-        }
-
-        return null;
-    }
-
-    private static T? FindDescendantByName<T>(DependencyObject? root, string name) where T : FrameworkElement
-    {
-        if (root is null)
-        {
-            return null;
-        }
-
-        if (root is T match && string.Equals(match.Name, name, StringComparison.Ordinal))
-        {
-            return match;
-        }
-
-        var count = VisualTreeHelper.GetChildrenCount(root);
-        for (var i = 0; i < count; i++)
-        {
-            var found = FindDescendantByName<T>(VisualTreeHelper.GetChild(root, i), name);
-            if (found is not null)
-            {
-                return found;
-            }
-        }
-
-        return null;
-    }
+    private static T? FindDescendantByName<T>(DependencyObject? root, string name) where T : FrameworkElement =>
+        root is null ? null : FindAllDescendants<T>(root).FirstOrDefault(match => match.Name == name);
 
     private static List<T> FindAllDescendants<T>(DependencyObject root) where T : DependencyObject
     {
