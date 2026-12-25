@@ -512,7 +512,7 @@ impl UiModel {
     }
 
     pub fn status_card_view(&self) -> StatusCardView {
-        format_status_card_with_cookies(self.focal_job(), &self.output_dir, self.firefox_cookies)
+        format_status_card(self.focal_job(), &self.output_dir)
     }
 
     /// Build sorted rows for the Downloads sidebar:
@@ -790,16 +790,12 @@ pub fn extract_dropped_url(raw: &str) -> Option<String> {
 }
 
 /// Whether the Transfer Status error notice should offer `"Use Firefox Cookies & Retry"`.
-pub fn should_offer_firefox_cookie_retry(
-    error_hint: Option<&str>,
-    firefox_cookies_enabled: bool,
-) -> bool {
-    if firefox_cookies_enabled {
-        return false;
-    }
-    error_hint
-        .map(|hint| hint.to_ascii_lowercase().contains("firefox"))
-        .unwrap_or(false)
+///
+/// Decided by the failed job alone: plain Retry repeats the job's own cookie choice, so this button
+/// has to stay when the user ticks `Firefox cookies` as the hint says. Hints about a Firefox profile
+/// that could not be read do not say "Firefox cookies" and are not offered the same thing again.
+pub fn should_offer_firefox_cookie_retry(error_hint: Option<&str>) -> bool {
+    error_hint.is_some_and(|hint| hint.to_ascii_lowercase().contains("firefox cookies"))
 }
 
 /// Infer YouTube format & resolution from a job's `format_summary` (e.g. `"MP3 192k"`, `"MP4 720p"`)
@@ -905,10 +901,9 @@ fn live_row_status_text(job: &JobSnapshot) -> String {
     }
 }
 
-pub fn format_status_card_with_cookies(
+pub fn format_status_card(
     focal: Option<&JobSnapshot>,
     fallback_output_dir: &str,
-    firefox_cookies_enabled: bool,
 ) -> StatusCardView {
     let Some(job) = focal else {
         let save_dir = if fallback_output_dir.trim().is_empty() {
@@ -1042,7 +1037,7 @@ pub fn format_status_card_with_cookies(
     };
     let show_header_retry = retry_job_id.is_some();
     let show_firefox_cookie_retry = job.state == JobState::Failed
-        && should_offer_firefox_cookie_retry(job.error_hint.as_deref(), firefox_cookies_enabled);
+        && should_offer_firefox_cookie_retry(job.error_hint.as_deref());
 
     StatusCardView {
         is_idle: false,
@@ -1843,8 +1838,10 @@ mod tests {
         failed.error_hint = Some("Enable Firefox cookies and retry.".to_string());
         model.upsert_job(failed);
 
-        let view = model.status_card_view();
-        assert!(view.show_firefox_cookie_retry);
+        assert!(model.status_card_view().show_firefox_cookie_retry);
+        // Ticking the checkbox, as the hint says, must not take the working retry away.
+        model.set_firefox_cookies(true);
+        assert!(model.status_card_view().show_firefox_cookie_retry);
 
         let req = model
             .switch_to_firefox_cookies_and_retry("f1")
@@ -1854,7 +1851,17 @@ mod tests {
         assert_eq!(req.cookies, CookieConfig::FirefoxDefault);
         assert_eq!(req.youtube_mode, YouTubeMode::AudioMp3);
         assert_eq!(req.url, "https://youtube.com/watch?v=f1");
-        assert!(!model.status_card_view().show_firefox_cookie_retry);
+    }
+
+    #[test]
+    fn firefox_retry_is_offered_only_when_the_hint_suggests_it() {
+        assert!(should_offer_firefox_cookie_retry(Some(
+            "YouTube requested authentication for this video. Enable 'Firefox cookies' and retry."
+        )));
+        assert!(!should_offer_firefox_cookie_retry(Some(
+            "No Firefox cookie database was found. Open Firefox and sign in to the site."
+        )));
+        assert!(!should_offer_firefox_cookie_retry(None));
     }
 
     #[test]
