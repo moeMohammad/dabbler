@@ -21,7 +21,7 @@ use crate::platform::file_manager::reveal_in_file_manager;
 use crate::state::model::{QueueFilter, QueueRowItem, RESOURCE_PREFIX};
 use crate::state::store::DownloaderStore;
 use crate::ui::progress_indicator::ProgressIndicator;
-use crate::ui::required;
+use crate::ui::{connect_segment, required, switch_css_class};
 
 pub fn wire_queue_section(
     builder: &Builder,
@@ -40,31 +40,13 @@ pub fn wire_queue_section(
 
     let syncing = Rc::new(Cell::new(false));
 
-    {
-        let store = Rc::clone(&store);
-        let syncing = Rc::clone(&syncing);
-        filter_all_btn.connect_toggled(move |btn| {
-            if !syncing.get() && btn.is_active() {
-                store.set_queue_filter(QueueFilter::All);
-            }
-        });
-    }
-    {
-        let store = Rc::clone(&store);
-        let syncing = Rc::clone(&syncing);
-        filter_active_btn.connect_toggled(move |btn| {
-            if !syncing.get() && btn.is_active() {
-                store.set_queue_filter(QueueFilter::Active);
-            }
-        });
-    }
-    {
-        let store = Rc::clone(&store);
-        let syncing = Rc::clone(&syncing);
-        filter_history_btn.connect_toggled(move |btn| {
-            if !syncing.get() && btn.is_active() {
-                store.set_queue_filter(QueueFilter::History);
-            }
+    for (button, filter) in [
+        (&filter_all_btn, QueueFilter::All),
+        (&filter_active_btn, QueueFilter::Active),
+        (&filter_history_btn, QueueFilter::History),
+    ] {
+        connect_segment(button, &store, &syncing, move |store| {
+            store.set_queue_filter(filter);
         });
     }
 
@@ -302,17 +284,16 @@ impl QueueRow {
 
         self.error_dot.set_visible(item.show_error_dot);
         self.status_label.set_label(&item.status_text);
-        for class_name in [
-            "row-status-muted",
-            "row-status-active",
-            "row-status-done",
-            "row-status-error",
-        ] {
-            if class_name != item.status_css_class {
-                self.status_label.remove_css_class(class_name);
-            }
-        }
-        self.status_label.add_css_class(item.status_css_class);
+        switch_css_class(
+            &self.status_label,
+            &[
+                "row-status-muted",
+                "row-status-active",
+                "row-status-done",
+                "row-status-error",
+            ],
+            item.status_css_class,
+        );
 
         self.progress.bar().set_visible(item.show_micro_progress);
         if item.show_micro_progress {

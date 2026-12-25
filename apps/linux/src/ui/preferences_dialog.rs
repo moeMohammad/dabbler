@@ -22,7 +22,7 @@ use crate::state::model::{
     youtube_mode_to_index, UiModel, RESOURCE_PREFIX,
 };
 use crate::state::store::DownloaderStore;
-use crate::ui::{label_drop_down, required};
+use crate::ui::{attach_header_bar, label_drop_down, required, switch_css_class};
 
 struct PrefWidgets {
     dialog: Window,
@@ -220,18 +220,12 @@ pub fn present_preferences_dialog(
 
     widgets.dialog.set_transient_for(Some(window));
 
-    // Adapt window chrome to the active Desktop Environment:
-    // GNOME uses CSD headerbar; KDE Plasma / XFCE / Cinnamon / Tiling use native SSD titlebar
-    // with the stack switcher bar cleanly integrated at the top of the window.
-    if appearance.desktop_env().use_csd() {
-        prefs_root_box.remove(&prefs_header_bar);
-        prefs_header_bar.set_show_title_buttons(true);
-        prefs_header_bar.remove_css_class("ssd-toolbar");
-        widgets.dialog.set_titlebar(Some(&prefs_header_bar));
-    } else {
-        prefs_header_bar.set_show_title_buttons(false);
-        prefs_header_bar.add_css_class("ssd-toolbar");
-    }
+    attach_header_bar(
+        &widgets.dialog,
+        &prefs_root_box,
+        &prefs_header_bar,
+        appearance.desktop_env(),
+    );
 
     {
         let dialog_weak = widgets.dialog.downgrade();
@@ -595,14 +589,15 @@ fn sync_tool_row(
 }
 
 fn apply_status_text_class(label: &Label, active_class: &str) {
-    for class_name in [
-        "row-status-active",
-        "row-status-done",
-        "row-status-warning",
-        "row-status-error",
-        "row-status-muted",
-    ] {
-        label.remove_css_class(class_name);
-    }
-    label.add_css_class(active_class);
+    switch_css_class(
+        label,
+        &[
+            "row-status-active",
+            "row-status-done",
+            "row-status-warning",
+            "row-status-error",
+            "row-status-muted",
+        ],
+        active_class,
+    );
 }

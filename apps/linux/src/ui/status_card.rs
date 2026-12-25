@@ -16,7 +16,7 @@ use crate::platform::file_manager::reveal_in_file_manager;
 use crate::state::model::StatusCardView;
 use crate::state::store::DownloaderStore;
 use crate::ui::progress_indicator::ProgressIndicator;
-use crate::ui::required;
+use crate::ui::{required, switch_css_class};
 
 struct StatusWidgets {
     mode_stack: Stack,
@@ -179,20 +179,16 @@ fn apply_status_card_view(
         widgets.percent_label.add_css_class("progress-percent-idle");
     }
 
-    for class_name in [
-        "progress-active",
-        "progress-success",
-        "progress-error",
-        "progress-muted",
-    ] {
-        if class_name != view.progress_css_class {
-            widgets.progress.bar().remove_css_class(class_name);
-        }
-    }
-    widgets
-        .progress
-        .bar()
-        .add_css_class(view.progress_css_class);
+    switch_css_class(
+        widgets.progress.bar(),
+        &[
+            "progress-active",
+            "progress-success",
+            "progress-error",
+            "progress-muted",
+        ],
+        view.progress_css_class,
+    );
     widgets.progress.set(view.progress_fraction);
 
     widgets.meta_label.set_label(&view.meta_line);

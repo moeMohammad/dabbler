@@ -15,7 +15,7 @@ use gtk::{
 
 use crate::platform::file_dialogs::pick_output_folder;
 use crate::state::store::DownloaderStore;
-use crate::ui::required;
+use crate::ui::{connect_segment, required};
 
 pub struct HeroCardController {
     window: gtk::ApplicationWindow,
@@ -56,22 +56,12 @@ impl HeroCardController {
         let syncing = Rc::new(Cell::new(false));
         let last_announced_error: RefCell<Option<String>> = RefCell::new(None);
 
-        {
-            let store = Rc::clone(&store);
-            let syncing = Rc::clone(&syncing);
-            tab_youtube.connect_toggled(move |btn| {
-                if !syncing.get() && btn.is_active() {
-                    store.set_target(DownloadTarget::YouTube);
-                }
-            });
-        }
-        {
-            let store = Rc::clone(&store);
-            let syncing = Rc::clone(&syncing);
-            tab_instagram.connect_toggled(move |btn| {
-                if !syncing.get() && btn.is_active() {
-                    store.set_target(DownloadTarget::Instagram);
-                }
+        for (button, target) in [
+            (&tab_youtube, DownloadTarget::YouTube),
+            (&tab_instagram, DownloadTarget::Instagram),
+        ] {
+            connect_segment(button, &store, &syncing, move |store| {
+                store.set_target(target);
             });
         }
 
@@ -99,50 +89,21 @@ impl HeroCardController {
             });
         }
 
-        {
-            let store = Rc::clone(&store);
-            let syncing = Rc::clone(&syncing);
-            mode_video_btn.connect_toggled(move |btn| {
-                if !syncing.get() && btn.is_active() {
-                    store.set_youtube_mode(YouTubeMode::Video);
-                }
+        for (button, mode) in [
+            (&mode_video_btn, YouTubeMode::Video),
+            (&mode_audio_btn, YouTubeMode::AudioMp3),
+        ] {
+            connect_segment(button, &store, &syncing, move |store| {
+                store.set_youtube_mode(mode);
             });
         }
-        {
-            let store = Rc::clone(&store);
-            let syncing = Rc::clone(&syncing);
-            mode_audio_btn.connect_toggled(move |btn| {
-                if !syncing.get() && btn.is_active() {
-                    store.set_youtube_mode(YouTubeMode::AudioMp3);
-                }
-            });
-        }
-
-        {
-            let store = Rc::clone(&store);
-            let syncing = Rc::clone(&syncing);
-            res_1080_btn.connect_toggled(move |btn| {
-                if !syncing.get() && btn.is_active() {
-                    store.set_resolution(VideoResolution::P1080);
-                }
-            });
-        }
-        {
-            let store = Rc::clone(&store);
-            let syncing = Rc::clone(&syncing);
-            res_720_btn.connect_toggled(move |btn| {
-                if !syncing.get() && btn.is_active() {
-                    store.set_resolution(VideoResolution::P720);
-                }
-            });
-        }
-        {
-            let store = Rc::clone(&store);
-            let syncing = Rc::clone(&syncing);
-            res_480_btn.connect_toggled(move |btn| {
-                if !syncing.get() && btn.is_active() {
-                    store.set_resolution(VideoResolution::P480);
-                }
+        for (button, resolution) in [
+            (&res_1080_btn, VideoResolution::P1080),
+            (&res_720_btn, VideoResolution::P720),
+            (&res_480_btn, VideoResolution::P480),
+        ] {
+            connect_segment(button, &store, &syncing, move |store| {
+                store.set_resolution(resolution);
             });
         }
 
