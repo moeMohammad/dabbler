@@ -44,7 +44,7 @@
 - `schema_version`: Integer (`1`). Unknown future fields are preserved or ignored safely without crashing.
 - `output_dir`: Non-empty path string. Supports `~` expansion (`shellexpand` / home prefix expansion). Resolved via `resolve_output_dir(override, &settings)`:
   - If missing, blank, or corrupt JSON -> falls back gracefully to OS default Downloads directory (never crashes on startup).
-  - Does **not** eagerly create nonexistent directories on read; creates the directory (`create_dir_all`) when saving settings or starting a download, returning `CoreError::OutputDirectoryUnavailable` if unwritable.
+  - Does **not** eagerly create nonexistent directories on read; creates the directory (`create_dir_all`) when the user picks a different directory or starts a download, returning `CoreError::OutputDirectoryUnavailable` if unwritable. Saving other settings doesn't check the directory, so they stay editable while its drive is unplugged.
 - `theme`: `"system"` | `"light"` | `"dark"` (default `"system"`).
 - `default_youtube_mode`: `"video"` | `"audio"` (default `"video"`).
 - `default_youtube_resolution`: `"1080"` | `"720"` | `"480"` (default `"1080"`).

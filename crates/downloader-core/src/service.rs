@@ -161,13 +161,17 @@ impl DownloaderService {
         let fallback_str = self.paths.default_output_dir.to_string_lossy().to_string();
         let normalized = updated.normalized(&fallback_str);
 
+        let current = self.get_settings();
         let resolved_out = expand_tilde(&normalized.output_dir, &self.paths.home_dir);
-        ensure_dir_writable(&resolved_out)?;
+        // The saved folder may be on an unplugged drive. That must not block other settings.
+        if resolved_out != expand_tilde(&current.output_dir, &self.paths.home_dir) {
+            ensure_dir_writable(&resolved_out)?;
+        }
 
         let mut persisted = normalized;
         persisted.output_dir = resolved_out.to_string_lossy().into_owned();
         // `skipped_app_version` is core-managed (see `skip_app_update_version`); FFI DTOs don't carry it.
-        persisted.skipped_app_version = self.get_settings().skipped_app_version;
+        persisted.skipped_app_version = current.skipped_app_version;
 
         save_settings(&persisted, &self.paths.settings_path())?;
 
@@ -657,5 +661,28 @@ mod tests {
         assert!(service.begin_automatic_yt_dlp_update().is_some());
         // That update now counts as running, so a second one must not start.
         assert!(service.begin_automatic_yt_dlp_update().is_none());
+    }
+
+    #[test]
+    fn unavailable_output_dir_does_not_block_other_settings() {
+        let temp = tempfile::TempDir::new().unwrap();
+        let service =
+            DownloaderService::new_with_paths(AppPaths::from_test_root(temp.path()), None, None)
+                .unwrap();
+        let drive = temp.path().join("drive");
+        let output_dir = drive.join("Videos").to_string_lossy().into_owned();
+        service.set_output_dir(output_dir.clone()).unwrap();
+        // A file in place of the drive makes the folder impossible to create.
+        std::fs::remove_dir_all(&drive).unwrap();
+        std::fs::write(&drive, "").unwrap();
+
+        let mut settings = service.get_settings();
+        settings.max_concurrent_downloads = 3;
+        let saved = service.update_settings(settings.clone()).unwrap();
+        assert_eq!(saved.max_concurrent_downloads, 3);
+        assert_eq!(saved.output_dir, output_dir);
+
+        settings.output_dir = drive.join("Other").to_string_lossy().into_owned();
+        assert!(service.update_settings(settings).is_err());
     }
 }
