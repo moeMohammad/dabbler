@@ -84,6 +84,18 @@ and the release workflow publishes that section as the GitHub release notes.
 - macOS: the Activity Log opens at its latest line.
 - Retrying a failed download with other cookies keeps its format and folder without changing your default folder.
 - Windows: small grey text and red error text are easier to read.
+- Linux: **Reveal in Files** now tells you when the file and its folder are gone or no file manager opens, instead of doing nothing.
+- Linux: the Activity Log keeps your selection and scroll position when new lines arrive, and follows its last line only while you are at the bottom.
+- Linux: the Activity Log now highlights yt-dlp warnings and errors, and no longer colours a line red because a title contains “ERROR”.
+- Linux: finished downloads are listed by when they finished.
+- Linux: on GNOME, the Downloads drawer no longer opens over the form in windows just under 820 pixels wide.
+- Linux: the form and the update banner no longer animate when the desktop asks for reduced motion.
+- Linux: screen readers now announce every finished or failed download, including one that fails again after **Retry**.
+- Linux: buttons that can’t be used now look disabled, and the yt-dlp update button says why.
+- Linux: small grey text, red error text, the link field’s hint and accent colours taken from the desktop are easier to read.
+- Linux: Dabbler’s launcher entry no longer claims to open links, which it ignored.
+- Linux: the AppImage starts checking its tools faster because it includes their versions.
+- The message about a failed app update no longer says “failed” twice.
 - Linux: **Retry** and **Use Firefox Cookies & Retry** in the main window no longer crash the app.
 - **Check for yt-dlp updates automatically** now works. The setting was on by default but did nothing; Dabbler now updates yt-dlp in the background at most once a day, never during a download.
 - Updating yt-dlp on a slow connection no longer fails after two minutes.
