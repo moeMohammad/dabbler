@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
@@ -101,9 +102,30 @@ public sealed partial class HeroDownloadCard : UserControl
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(MainViewModel.IsDragOver))
+        switch (e.PropertyName)
         {
-            UpdateUrlWellAppearance();
+            case nameof(MainViewModel.IsDragOver):
+                UpdateUrlWellAppearance();
+                break;
+            case nameof(MainViewModel.FormError):
+                Announce(ViewModel?.FormError, AutomationNotificationProcessing.ImportantMostRecent);
+                break;
+            case nameof(MainViewModel.AutoSwitchHint):
+                Announce(ViewModel?.AutoSwitchHint, AutomationNotificationProcessing.CurrentThenMostRecent);
+                break;
+        }
+    }
+
+    // AutomationProperties.LiveSetting alone is silent: XAML never raises LiveRegionChanged itself.
+    private void Announce(string? message, AutomationNotificationProcessing processing)
+    {
+        if (!string.IsNullOrWhiteSpace(message))
+        {
+            FrameworkElementAutomationPeer.CreatePeerForElement(UrlTextBox)?.RaiseNotificationEvent(
+                AutomationNotificationKind.Other,
+                processing,
+                message,
+                "HeroDownloadCardStatus");
         }
     }
 

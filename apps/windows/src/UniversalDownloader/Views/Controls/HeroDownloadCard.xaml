@@ -61,8 +61,7 @@
                 Text="{x:Bind ViewModel.AutoSwitchHint, Mode=OneWay}"
                 FontSize="12"
                 Foreground="{ThemeResource SecondaryTextBrush}"
-                Visibility="{x:Bind ViewModel.HasAutoSwitchHint, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
-                AutomationProperties.LiveSetting="Polite" />
+                Visibility="{x:Bind ViewModel.HasAutoSwitchHint, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
         </Grid>
 
         <Border
@@ -300,8 +299,7 @@
             Padding="12,10"
             CornerRadius="8"
             Background="{ThemeResource DangerBackgroundBrush}"
-            Visibility="{x:Bind ViewModel.HasFormError, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
-            AutomationProperties.LiveSetting="Assertive">
+            Visibility="{x:Bind ViewModel.HasFormError, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
             <Grid ColumnSpacing="8">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
