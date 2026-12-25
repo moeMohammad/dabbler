@@ -85,7 +85,7 @@ The format ID list and title use JSON escaping so embedded tabs or newlines cann
 -f bestvideo+bestaudio/best
 -S res:<RES>
 --merge-output-format mp4
--o %(autonumber)04d__%(title)s.%(ext)s
+-o %(autonumber)04d__%(title).200B.%(ext)s
 ```
 
 `-S res:<RES>` picks the largest format at or below `<RES>`, or the smallest above it when there is none. `res` is the smaller dimension, so vertical videos such as Shorts get the chosen resolution (1080p is `1080x1920`). Don't filter on `height`: that picks `608x1080`.
@@ -98,12 +98,12 @@ The format ID list and title use JSON escaping so embedded tabs or newlines cann
 -x
 --audio-format mp3
 --audio-quality 192K
--o %(autonumber)04d__%(title)s.%(ext)s
+-o %(autonumber)04d__%(title).200B.%(ext)s
 ```
 
 ### 3.4 Instagram (`DownloadTarget::Instagram`)
 ```text
--o %(autonumber)04d__%(uploader)s_%(id)s.%(ext)s
+-o %(autonumber)04d__%(uploader).150B_%(id)s.%(ext)s
 ```
 *(The internal `%(autonumber)04d__` prefix guarantees uniqueness across multi-slide carousels and playlists inside the staging directory before final commit.)*
 
@@ -156,7 +156,7 @@ When orchestrating the standalone `yt-dlp` binary from Rust, we achieve **identi
 2. **Staged Filenames**:
    - Inside `<staging_dir>`, `yt-dlp` writes files using prefix `%(autonumber)04d__<desired_name>.%(ext)s`.
    - Because `autonumber` increments per item (`0001`, `0002`, ...), `yt-dlp` **never** sees a filename collision inside the staging directory, even for a 50-video playlist where every title is `"same"`.
-   - Because `yt-dlp` itself generated `<desired_name>`, all OS-illegal characters (`:`, `*`, `?`, `"`, `<`, `>`, `|`, `/`, `\`, reserved Windows names `CON`/`NUL`, path length limits) are already sanitized accurately for the host OS.
+   - Because `yt-dlp` itself generated `<desired_name>`, all OS-illegal characters (`:`, `*`, `?`, `"`, `<`, `>`, `|`, `/`, `\`, reserved Windows names `CON`/`NUL`) are already sanitized accurately for the host OS. It does not limit the length, so the templates do: 200 bytes of title (150 of uploader), because Linux filesystems reject names over 255 bytes.
 3. **Atomic Commit on `__UD_FILE__<staged_path>`**:
    - Strip the leading `<4-digit-autonumber>__` prefix from the staged filename to obtain `(desired_stem, ext)`. The prefix holds only digits: video IDs and titles can contain `__` themselves, so neither may come before the separator.
    - Acquire the `OutputDirCommitLock` (per-directory mutex shared across active workers).

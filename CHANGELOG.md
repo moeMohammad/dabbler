@@ -19,6 +19,7 @@ and the release workflow publishes that section as the GitHub release notes.
 - YouTube Shorts and other vertical videos now download at the chosen resolution. Choosing 1080p used to save 608×1080 instead of 1080×1920.
 - A download no longer replaces an existing file whose name differs only in ways the disk ignores, such as how an accented letter is encoded. It is saved under a numbered name instead.
 - File names no longer start with a piece of the video ID when that ID contains two underscores in a row.
+- Linux: YouTube videos with very long titles in scripts such as Japanese or Arabic no longer fail with a “File name too long” error. The file name is shortened instead.
 - Linux: **Retry** and **Use Firefox Cookies & Retry** in the main window no longer crash the app.
 - **Check for yt-dlp updates automatically** now works. The setting was on by default but did nothing; Dabbler now updates yt-dlp in the background at most once a day, never during a download.
 - Updating yt-dlp on a slow connection no longer fails after two minutes.
