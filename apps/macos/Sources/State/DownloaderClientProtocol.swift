@@ -50,11 +50,14 @@ enum TerminalLineKind: Equatable, Sendable {
     case warning
     case plain
 
+    /// How `downloader-core` starts its error lines. Matching the start keeps titles and paths out of it.
+    private static let errorPrefixes = ["yt-dlp error:", "Download failed:", "File commit failed:"]
+
     static func classify(_ line: String) -> TerminalLineKind {
-        if line.contains("ERROR") {
+        if errorPrefixes.contains(where: line.hasPrefix) {
             return .error
         }
-        if line.contains("WARNING") {
+        if line.hasPrefix("yt-dlp warning:") {
             return .warning
         }
         return .plain
