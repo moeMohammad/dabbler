@@ -20,6 +20,20 @@ pub(super) fn is_firefox_database_error(error: &str) -> bool {
             && (lower.contains("operation not permitted") || lower.contains("permission denied")))
 }
 
+/// yt-dlp only warns when it can't solve YouTube's JavaScript challenge. The error comes later and
+/// doesn't name the cause.
+pub(super) fn is_js_challenge_warning(line: &str) -> bool {
+    line.contains("n challenge solving failed")
+        || line.contains("No supported JavaScript runtime could be found")
+}
+
+pub(super) fn js_challenge_hint(error: &str, challenge_failed: bool) -> Option<String> {
+    (challenge_failed && error.contains("Requested format is not available")).then(|| {
+        "YouTube challenge solver failed. Open Settings > Tools to verify Deno and update yt-dlp."
+            .to_string()
+    })
+}
+
 /// Inspect a cleaned `yt-dlp` error message and request context to produce an actionable hint
 /// per `docs/specs/DOWNLOAD_ENGINE.md` §7.
 pub fn derive_error_hint(
@@ -35,7 +49,7 @@ pub fn derive_error_hint(
         if let Some(b) = browser.filter(|b| b.is_chromium()) {
             return Some(format!(
                 "Close {} completely, wait a few seconds, then retry. Alternatively, switch to Firefox cookies or export a Netscape cookies.txt file in Advanced Cookies.",
-                b.as_str()
+                b.display_name()
             ));
         }
     }
@@ -45,7 +59,7 @@ pub fn derive_error_hint(
         if let Some(b) = browser {
             return Some(format!(
                 "Windows could not decrypt {} cookies (modern Chromium uses App-Bound Encryption). Enable Firefox cookies instead, or import a Netscape cookies.txt file in Advanced Cookies.",
-                b.as_str()
+                b.display_name()
             ));
         }
     }
@@ -87,17 +101,7 @@ pub fn derive_error_hint(
         );
     }
 
-    // 6. YouTube EJS / JS runtime challenge failure
-    if target == DownloadTarget::YouTube
-        && (lower.contains("n challenge solving failed") || lower.contains("js runtime"))
-    {
-        return Some(
-            "YouTube challenge solver failed. Open Settings > Tools to verify Deno and update yt-dlp."
-                .to_string(),
-        );
-    }
-
-    // 7. FFmpeg missing or merge failure
+    // 6. FFmpeg missing or merge failure
     if lower.contains("ffmpeg")
         && (lower.contains("not found")
             || lower.contains("not installed")
@@ -146,7 +150,7 @@ mod tests {
             Some(&chrome_cookie),
         )
         .unwrap();
-        assert!(hint.contains("Close brave completely"));
+        assert!(hint.contains("Close Brave completely"));
         assert!(hint.contains("Firefox cookies"));
 
         let dpapi = derive_error_hint(
@@ -155,7 +159,7 @@ mod tests {
             Some(&chrome_cookie),
         )
         .unwrap();
-        assert!(dpapi.contains("Windows could not decrypt brave cookies"));
+        assert!(dpapi.contains("Windows could not decrypt Brave cookies"));
         assert!(dpapi.contains("App-Bound Encryption"));
 
         let safari_cookie = CookieSource::Browser {
@@ -203,14 +207,6 @@ mod tests {
         )
         .unwrap();
         assert!(yt_age.contains("Enable 'Firefox cookies'"));
-
-        let yt_ejs = derive_error_hint(
-            "WARNING: n challenge solving failed (missing js runtime)",
-            DownloadTarget::YouTube,
-            None,
-        )
-        .unwrap();
-        assert!(yt_ejs.contains("verify Deno and update yt-dlp"));
 
         let ffmpeg = derive_error_hint(
             "ERROR: ffmpeg not found. Please install or provide --ffmpeg-location.",

@@ -37,6 +37,10 @@ impl ManagedProcess {
             cmd.process_group(0);
         }
 
+        // Under an older locale such as ISO-8859-1, yt-dlp would name files and print paths in it.
+        #[cfg(target_os = "linux")]
+        cmd.env("LC_ALL", "C.UTF-8");
+
         #[cfg(windows)]
         {
             const CREATE_NO_WINDOW: u32 = 0x0800_0000;

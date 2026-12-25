@@ -43,6 +43,10 @@ and the release workflow publishes that section as the GitHub release notes.
 - Linux: **Clear** on the History tab now also removes downloads finished in this session.
 - Linux: screen readers now announce the name of each switch, dropdown and number field in Preferences and Advanced Cookies.
 - The Activity Log no longer shows raw `__UD_POST__` marker lines.
+- A download no longer fails or loses its file when yt-dlp prints text that isn’t valid UTF-8, for example on Linux with an older language setting.
+- When YouTube’s challenge solver fails, the failed download now says to check Deno and update yt-dlp.
+- Cookie error hints name the browser properly, such as “Google Chrome” instead of “chrome”.
+- The download speed no longer briefly reads “Unknown B/s” at the start of a transfer.
 - Linux: **Retry** and **Use Firefox Cookies & Retry** in the main window no longer crash the app.
 - **Check for yt-dlp updates automatically** now works. The setting was on by default but did nothing; Dabbler now updates yt-dlp in the background at most once a day, never during a download.
 - Updating yt-dlp on a slow connection no longer fails after two minutes.

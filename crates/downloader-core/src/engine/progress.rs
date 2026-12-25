@@ -36,7 +36,8 @@ fn clean_field(raw: &str) -> Option<String> {
         || trimmed.eq_ignore_ascii_case("na")
         || trimmed.eq_ignore_ascii_case("n/a")
         || trimmed.eq_ignore_ascii_case("none")
-        || trimmed.eq_ignore_ascii_case("unknown")
+        // Also "Unknown B/s", before yt-dlp has measured a speed.
+        || trimmed.to_ascii_lowercase().starts_with("unknown")
     {
         None
     } else {
@@ -292,6 +293,18 @@ mod tests {
         } else {
             panic!("expected progress");
         }
+
+        let first = parse_stdout_line(
+            "__UD_PROG__downloading\t  0.0%\t10.2MiB\tNA\tUnknown B/s\tUnknown\tNA\tNA",
+        );
+        assert!(matches!(
+            first,
+            ParsedStdoutLine::Progress(ProgressUpdate {
+                speed: None,
+                eta: None,
+                ..
+            })
+        ));
 
         let file = parse_stdout_line("__UD_FILE__/tmp/stage/0001__Title.mp4");
         assert_eq!(

@@ -710,7 +710,7 @@ fn run(_args: Vec<String>) {{
         .error_hint
         .as_deref()
         .unwrap_or_default()
-        .contains("Close chrome completely"));
+        .contains("Close Google Chrome completely"));
 
     // Clear fail marker and retry -> succeeds!
     fs::remove_file(&fail_marker).unwrap();
@@ -747,6 +747,54 @@ fn run(_args: Vec<String>) {{
     assert!(service.list_history(10).unwrap().is_empty());
     service.clear_history().unwrap();
 
+    service.shutdown();
+}
+
+#[cfg(unix)]
+#[test]
+fn js_challenge_hint_and_output_that_is_not_utf8() {
+    let temp = TempDir::new().unwrap();
+    let bin = temp.path().join("bin");
+    install_mock_sidecars(
+        &bin,
+        r#"
+printf 'caf\351 on stdout\n'
+printf 'caf\351 on stderr\n' >&2
+case "$*" in
+    *no-challenge)
+        echo payload > 0001__Title.mp4
+        echo __UD_FILE__0001__Title.mp4 ;;
+    *)
+        echo 'WARNING: [youtube] x: n challenge solving failed: Some formats may be missing.' >&2
+        echo 'ERROR: [youtube] x: Requested format is not available.' >&2
+        exit 1 ;;
+esac
+"#,
+    );
+    let service =
+        DownloaderService::new_with_paths(AppPaths::from_test_root(temp.path()), Some(bin), None)
+            .unwrap();
+    wait_for_sidecars_ready(&service);
+    let run = |id: &str| {
+        let job = service
+            .enqueue_download(DownloadRequest {
+                target: DownloadTarget::YouTube,
+                url: format!("https://youtu.be/{id}"),
+                output_dir: None,
+                youtube_mode: YouTubeMode::Video,
+                resolution: VideoResolution::P1080,
+                cookies: CookieConfig::None,
+            })
+            .unwrap();
+        wait_for_job_terminal(&service, &job.id)
+    };
+
+    let done = run("no-challenge");
+    assert_eq!(done.state, JobState::Completed, "{:?}", done.logs);
+    assert_eq!(done.output_files.len(), 1);
+
+    let failed = run("challenge");
+    assert!(failed.error_hint.unwrap().contains("verify Deno"));
     service.shutdown();
 }
 
