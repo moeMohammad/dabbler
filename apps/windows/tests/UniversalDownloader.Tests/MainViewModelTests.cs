@@ -83,6 +83,20 @@ public sealed class MainViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task BrowseCommands_ShowAnErrorWhenThePickerFails()
+    {
+        using var vm = CreateInitializedViewModel();
+        _filePicker.PickException = new DownloaderException(DownloaderErrorKind.Internal, "No picker.");
+
+        await vm.BrowseOutputDirCommand.ExecuteAsync(null);
+        Assert.Equal("No picker.", vm.FormError);
+
+        vm.FormError = null;
+        await vm.BrowseCookieFileCommand.ExecuteAsync(null);
+        Assert.Equal("No picker.", vm.FormError);
+    }
+
+    [Fact]
     public void UrlAutoDetect_DoesNotSwitchTabs_WhenDisabledInSettings()
     {
         _client.Settings = _client.Settings with { AutoDetectUrlTarget = false };

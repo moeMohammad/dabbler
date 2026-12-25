@@ -239,10 +239,18 @@ public sealed partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private async Task BrowseOutputDirAsync()
     {
-        var picked = await _filePicker.PickFolderAsync(OutputDir);
-        if (!string.IsNullOrWhiteSpace(picked))
+        try
         {
-            OutputDir = picked;
+            var picked = await _filePicker.PickFolderAsync(OutputDir);
+            if (!string.IsNullOrWhiteSpace(picked))
+            {
+                OutputDir = picked;
+            }
+        }
+        catch (DownloaderException ex)
+        {
+            FeedbackMessage = ex.Message;
+            IsFeedbackError = true;
         }
     }
 

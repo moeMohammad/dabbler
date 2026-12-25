@@ -212,12 +212,13 @@ internal sealed class FakeDownloaderClient : IDownloaderClient
 internal sealed class FakeFilePickerService : IFilePickerService
 {
     public string? NextFolder { get; set; }
+    public Exception? PickException { get; set; }
 
     public Task<string?> PickFolderAsync(string? suggestedStartPath = null) =>
-        Task.FromResult(NextFolder);
+        PickException is null ? Task.FromResult(NextFolder) : Task.FromException<string?>(PickException);
 
     public Task<string?> PickCookieFileAsync() =>
-        Task.FromResult<string?>(null);
+        PickException is null ? Task.FromResult<string?>(null) : Task.FromException<string?>(PickException);
 }
 
 internal sealed class FakeExplorerService : IExplorerService

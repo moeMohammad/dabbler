@@ -667,13 +667,18 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task BrowseOutputDirAsync()
     {
-        var picked = await _filePicker.PickFolderAsync(OutputDir);
-        if (string.IsNullOrWhiteSpace(picked))
+        try
         {
-            return;
+            var picked = await _filePicker.PickFolderAsync(OutputDir);
+            if (!string.IsNullOrWhiteSpace(picked))
+            {
+                CommitOutputDir(picked);
+            }
         }
-
-        CommitOutputDir(picked);
+        catch (DownloaderException ex)
+        {
+            FormError = ex.Message;
+        }
     }
 
     public void CommitOutputDir(string path)
@@ -702,10 +707,17 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task BrowseCookieFileAsync()
     {
-        var picked = await _filePicker.PickCookieFileAsync();
-        if (!string.IsNullOrWhiteSpace(picked))
+        try
         {
-            CookieFilePath = picked;
+            var picked = await _filePicker.PickCookieFileAsync();
+            if (!string.IsNullOrWhiteSpace(picked))
+            {
+                CookieFilePath = picked;
+            }
+        }
+        catch (DownloaderException ex)
+        {
+            FormError = ex.Message;
         }
     }
 
