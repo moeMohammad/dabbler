@@ -351,6 +351,15 @@ window.theme-dark entry.url-entry {
   caret-color: @qw_text_primary_dark;
 }
 
+entry.url-entry > text > placeholder {
+  color: @qw_text_tertiary_light;
+  opacity: 1;
+}
+
+window.theme-dark entry.url-entry > text > placeholder {
+  color: @qw_text_tertiary_dark;
+}
+
 entry.url-entry:focus-within {
   outline: none;
   box-shadow: none;
