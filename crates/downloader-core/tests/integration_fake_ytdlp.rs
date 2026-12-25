@@ -623,11 +623,17 @@ fn main() {
         );
     }
 
-    // Removing terminal job and clearing finished jobs.
+    // Removing a terminal job also removes its history entry; clearing finished jobs keeps them.
+    let history_ids = || -> Vec<String> {
+        let history = service.list_history(10).unwrap();
+        history.into_iter().map(|entry| entry.id).collect()
+    };
+    assert!(history_ids().contains(&job2.id));
     service.remove_job(&job2.id).unwrap();
     assert!(service.get_job(&job2.id).is_none());
     service.clear_finished_jobs();
     assert!(service.list_jobs().is_empty());
+    assert_eq!(history_ids(), vec![job1.id]);
 
     service.shutdown();
 }

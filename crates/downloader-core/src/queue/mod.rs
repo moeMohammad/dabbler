@@ -214,6 +214,7 @@ impl QueueManager {
             .ok_or_else(|| CoreError::JobNotFound(format!("Job '{job_id}' not found.")))
     }
 
+    /// Remove a finished job together with its history entry, so its row disappears at once.
     pub fn remove_job(&self, job_id: &str) -> Result<(), CoreError> {
         let all_snapshots = {
             let mut inner = self.inner.lock().expect("queue lock poisoned");
@@ -236,6 +237,9 @@ impl QueueManager {
         self.emit(DownloaderEvent::QueueChanged {
             jobs: all_snapshots,
         });
+        if self.history.delete(job_id)? {
+            self.emit(DownloaderEvent::HistoryChanged);
+        }
         Ok(())
     }
 

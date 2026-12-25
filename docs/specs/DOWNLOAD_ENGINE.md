@@ -187,8 +187,8 @@ When orchestrating the standalone `yt-dlp` binary from Rust, we achieve **identi
   - `enqueue_download(request) -> Result<JobSnapshot, CoreError>`
   - `cancel_job(job_id) -> Result<(), CoreError>` (cancels immediately if `Queued`; terminates process tree if `Preparing`/`Downloading`/`Processing`)
   - `retry_job(job_id) -> Result<JobSnapshot, CoreError>` (clones request for a `Failed` or `Cancelled` job and re-queues it)
-  - `remove_job(job_id) -> Result<(), CoreError>` (removes terminal job from active queue list; history remains unless cleared)
-  - `clear_finished_jobs()`
+  - `remove_job(job_id) -> Result<(), CoreError>` (removes a terminal job and its history entry, so its row disappears in one step)
+  - `clear_finished_jobs()` (clears terminal jobs from the session; their history entries stay)
 
 ### 6.2 Clean Process-Tree Termination
 Cancelling a job or shutting down the app MUST kill both `yt-dlp` and any child `ffmpeg` or `deno` subprocesses:
