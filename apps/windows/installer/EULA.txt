@@ -90,14 +90,15 @@ license; nothing in these terms restricts the rights those licenses give you.
 
   * FFmpeg and FFprobe (bin\ffmpeg.exe, bin\ffprobe.exe) - GNU Lesser General
     Public License version 3 or later (LGPL-3.0-or-later; the build is the
-    "lgpl" variant from https://github.com/BtbN/FFmpeg-Builds, configured with
-    --enable-version3). License texts: licenses\FFmpeg-COPYING-LGPLv3.txt and
-    licenses\FFmpeg-COPYING-GPLv3.txt (the LGPL incorporates the GPL).
+    "lgpl" variant from https://github.com/FFmpeg-Builds/FFmpeg-Builds,
+    configured with --enable-version3). License texts:
+    licenses\FFmpeg-COPYING-LGPLv3.txt and licenses\FFmpeg-COPYING-GPLv3.txt
+    (the LGPL incorporates the GPL).
     Source code: FFmpeg source is available from https://ffmpeg.org/download.html
-    and https://git.ffmpeg.org/ffmpeg.git (the exact commit is shown in the
-    version string printed by "ffmpeg -version"); the build scripts are at
-    https://github.com/BtbN/FFmpeg-Builds. You may replace these executables
-    with any compatible FFmpeg build.
+    and https://git.ffmpeg.org/ffmpeg.git (commit 7deb6639f9, also shown
+    by "ffmpeg -version"); the build scripts are at
+    https://github.com/FFmpeg-Builds/FFmpeg-Builds. You may replace these
+    executables with any compatible FFmpeg build.
 
   * Deno (bin\deno.exe) - MIT License. https://github.com/denoland/deno
 

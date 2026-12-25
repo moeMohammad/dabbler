@@ -11,6 +11,7 @@ and the release workflow publishes that section as the GitHub release notes.
 ## [Unreleased]
 
 ### Changed
+- Windows and Linux: every build of Dabbler now contains the same, fixed FFmpeg version (30 November 2026) instead of whichever was newest that day.
 - Saving each file of a playlist is faster when the download folder already holds many files.
 - Linux: the window uses less CPU while downloads are running, especially with long playlists or a long download history.
 - Settings from “Snatch” and the original “Universal Downloader” prototype are no longer imported on first launch.

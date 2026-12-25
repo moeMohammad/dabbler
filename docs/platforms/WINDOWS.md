@@ -211,7 +211,7 @@ Reviewed 2026-12-17 against `Microsoft.WindowsAppSDK` `1.7.260224002`. This is a
 | .NET runtime, C#/WinRT, CommunityToolkit.Mvvm | MIT |
 | `Microsoft.Windows.SDK.NET.dll` (Windows SDK projection) | Microsoft Windows SDK license |
 | `bin\yt-dlp.exe` | Unlicense, plus bundled CPython/OpenSSL/etc. under their own licenses |
-| `bin\ffmpeg.exe`, `bin\ffprobe.exe` (BtbN `lgpl`, built with `--enable-version3`) | LGPL-3.0-or-later |
+| `bin\ffmpeg.exe`, `bin\ffprobe.exe` (FFmpeg-Builds `lgpl`, built with `--enable-version3`) | LGPL-3.0-or-later |
 | `bin\deno.exe` | MIT |
 
 **Obligations met**:
@@ -222,7 +222,7 @@ Reviewed 2026-12-17 against `Microsoft.WindowsAppSDK` `1.7.260224002`. This is a
 **Caveats the owner must know**:
 - **Indemnity (§3(b)(iii))**: whoever distributes the Windows binaries (the repository owner, for GitHub Releases) personally agrees to indemnify and defend Microsoft against claims related to the distribution or use of Dabbler, except claims based solely on the unmodified WASDK code. Downstream redistributors, such as a winget manifest pointing at our installer, don't change this for our own releases.
 - **Portable ZIP has no click-through**. It relies on the bundled `licenses\` files and on "by using the software, you accept these terms" in the Microsoft license. That is the common practice for unpackaged WinUI apps, but it is weaker than the installer's explicit acceptance.
-- **FFmpeg exact source isn't pinned**. `fetch-sidecars.py` takes BtbN's moving `latest` build (even though [SIDECAR_BINARIES.md](../specs/SIDECAR_BINARIES.md) describes FFmpeg as "pinned per app release"), and BtbN prunes old builds. LGPLv3 / GPLv3 §6 expect the corresponding source to stay available, so pin a dated `autobuild-…` tag and attach or mirror the matching FFmpeg source and BtbN scripts with each release.
+- **FFmpeg source isn't mirrored**. The exact build is pinned ([SIDECAR_BINARIES.md §3.1](../specs/SIDECAR_BINARIES.md)), but LGPLv3 / GPLv3 §6 expect the corresponding source to stay available. Attach or mirror the matching FFmpeg source and build scripts with each release.
 - **Not bundled yet**: yt-dlp's `THIRD_PARTY_LICENSES.txt` (linked, not shipped), full license texts for the Rust crates statically linked into `downloader_ffi.dll` (consider generating them with `cargo-about`), Deno's own notice file, and the Windows SDK projection's license.
 - **Verify after the first CI build**: `dotnet publish` couldn't be run on the Linux host where this was written. Check that `dist/publish-win-x64/licenses/` holds the expected files, and that the installer shows the license page.
 

@@ -16,7 +16,7 @@ To achieve this, `downloader-core` manages three standalone native sidecar tools
 | Tool | Role | Update Cadence |
 |---|---|---|
 | **`yt-dlp`** | Media metadata extraction, stream selection, playlist iteration, browser cookie extraction, and downloading. Standalone official release binaries bundle `yt-dlp-ejs` challenge scripts. | **Frequent (weekly/on-demand)** — YouTube & Instagram break extractors regularly; app supports one-click/auto self-update of `yt-dlp` without full app reinstall. |
-| **`ffmpeg` + `ffprobe`** | Merging separate `bestvideo + bestaudio` streams into MP4, extracting and encoding `192K` MP3 audio, and remuxing container metadata. | Bundled at build time. macOS is pinned to `ffmpeg-static` `b6.1.1`; Windows/Linux currently take BtbN's moving `latest` `lgpl` build, so the exact version is **not yet pinned** (pinning a dated BtbN autobuild is an open licensing item, see [THIRD_PARTY_LICENSES.md](../../THIRD_PARTY_LICENSES.md)). |
+| **`ffmpeg` + `ffprobe`** | Merging separate `bestvideo + bestaudio` streams into MP4, extracting and encoding `192K` MP3 audio, and remuxing container metadata. | Bundled at build time. **Pinned** by release tag and SHA-256 in `scripts/fetch-sidecars.py`: macOS to `ffmpeg-static` `b6.1.1`, Windows/Linux to one dated `FFmpeg-Builds` autobuild (§3.1). |
 | **`deno`** (`>= 2.3.0`) | Official recommended JavaScript runtime for `yt-dlp` External JavaScript (EJS) YouTube signature and `n`-parameter challenge solving. | **Pinned per app release** (updated with app releases). |
 
 ---
@@ -45,12 +45,22 @@ When `SidecarManager` resolves a binary (e.g., `yt-dlp`), it checks locations in
 |---|---|---|---|
 | **macOS `arm64`** | `yt-dlp_macos` *(universal2)* | Static signed macOS `arm64` build (LGPL/GPL-compliant distribution) | `deno-aarch64-apple-darwin.zip` |
 | **macOS `x86_64`** | `yt-dlp_macos` *(universal2)* | Static signed macOS `x86_64` build | `deno-x86_64-apple-darwin.zip` |
-| **Windows `x86_64`** | `yt-dlp.exe` | BtbN / Gyan essentials `win64` static `ffmpeg.exe` + `ffprobe.exe` | `deno-x86_64-pc-windows-msvc.zip` |
-| **Windows `arm64`** | `yt-dlp_arm64.exe` | BtbN `winarm64` static build | `deno-aarch64-pc-windows-msvc.zip` *(or x64 fallback)* |
-| **Linux `x86_64`** | `yt-dlp_linux` | BtbN `linux64` static build | `deno-x86_64-unknown-linux-gnu.zip` |
-| **Linux `aarch64`** | `yt-dlp_linux_aarch64` | BtbN `linuxarm64` static build | `deno-aarch64-unknown-linux-gnu.zip` |
+| **Windows `x86_64`** | `yt-dlp.exe` | FFmpeg-Builds `win64` static `ffmpeg.exe` + `ffprobe.exe` | `deno-x86_64-pc-windows-msvc.zip` |
+| **Windows `arm64`** | `yt-dlp_arm64.exe` | FFmpeg-Builds `winarm64` static build | `deno-aarch64-pc-windows-msvc.zip` *(or x64 fallback)* |
+| **Linux `x86_64`** | `yt-dlp_linux` | FFmpeg-Builds `linux64` static build | `deno-x86_64-unknown-linux-gnu.zip` |
+| **Linux `aarch64`** | `yt-dlp_linux_aarch64` | FFmpeg-Builds `linuxarm64` static build | `deno-aarch64-unknown-linux-gnu.zip` |
 
 > **Licensing Note**: Check FFmpeg build licensing (`LGPL` vs `GPL` if linking `libmp3lame` / `libx264`). Since `ffmpeg` is invoked strictly as a separate standalone process (not linked into our binary) and `libmp3lame` is LGPL, shipping LGPL static builds (or including the matching license notice + source offer for GPL builds) keeps distribution cleanly compliant. Document the chosen FFmpeg build license in `THIRD_PARTY_LICENSES.md` when packaging is implemented.
+
+### 3.1 Moving the Windows/Linux FFmpeg pin
+
+The builds come from [FFmpeg-Builds/FFmpeg-Builds](https://github.com/FFmpeg-Builds/FFmpeg-Builds), called `BtbN/FFmpeg-Builds` until 2026-12-25. Their checksums are published in the same release, so a checksum fetched at build time cannot show that a release was replaced. The SHA-256 values are therefore kept in our repository, and the build fails if a file differs.
+
+To move to a newer build:
+
+1. Choose the **last autobuild of a month**. Upstream keeps those for two years and other dated builds for 14 days. The current one, `autobuild-2026-11-30-12-45`, is available until about November 2028.
+2. Update `FFMPEG_AUTOBUILD_TAG`, `FFMPEG_AUTOBUILD_VERSION` and every entry of `FFMPEG_AUTOBUILD_SHA256` in `scripts/fetch-sidecars.py`. Compare that release's `checksums.sha256` with the digest and upload date GitHub shows for each file.
+3. Update the version and commit in [THIRD_PARTY_LICENSES.md](../../THIRD_PARTY_LICENSES.md) and `apps/windows/installer/EULA.txt`.
 
 ---
 
