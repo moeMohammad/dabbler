@@ -61,6 +61,17 @@ and the release workflow publishes that section as the GitHub release notes.
 - If the system blocks the bundled yt-dlp, **Refresh** now reports it as missing instead of ready, so it can be repaired by updating.
 - A slow yt-dlp start check no longer leaves a stray process and about 70 MB of temporary files behind.
 - A damaged certificate file in `SSL_CERT_FILE` or similar variables no longer blocks app and yt-dlp updates.
+- Windows: Settings no longer keeps showing “Checking for yt-dlp updates...” after the update has finished or failed.
+- Windows: leaving the output folder box empty now brings back the saved folder instead of staying blank.
+- Windows: yt-dlp warnings and errors are now highlighted in the Activity Log.
+- Windows: Browse no longer closes Dabbler when it runs as administrator. It shows an error instead.
+- Windows: an error is now shown when the download history can’t be cleared.
+- Windows: the selected option is easier to read in High Contrast.
+- Windows: colours now update when High Contrast is turned on or off while Dabbler is open.
+- Windows: a “Ctrl+L” tooltip no longer appears when the mouse rests on the window.
+- Windows: the Activity Log now opens at, and follows, its last line.
+- Windows: an update no longer stops to ask about the Visual C++ runtime.
+- Windows: the installer now refuses ARM64 Windows 10, which can’t run Dabbler, instead of installing an app that won’t start.
 - Linux: **Retry** and **Use Firefox Cookies & Retry** in the main window no longer crash the app.
 - **Check for yt-dlp updates automatically** now works. The setting was on by default but did nothing; Dabbler now updates yt-dlp in the background at most once a day, never during a download.
 - Updating yt-dlp on a slow connection no longer fails after two minutes.

@@ -1152,15 +1152,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private void ReloadHistory()
     {
-        _historyEntries.Clear();
         try
         {
             var entries = _client.ListHistory(DefaultHistoryLimit);
+            _historyEntries.Clear();
             _historyEntries.AddRange(entries);
         }
         catch (DownloaderException)
         {
-            // History retrieval error shouldn't block active downloads.
+            // Keep the entries already shown. "No history yet" would be wrong.
         }
 
         RefreshDerivedQueueState();
