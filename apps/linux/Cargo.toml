@@ -14,7 +14,6 @@ gui = ["dep:gtk", "dep:async-channel"]
 
 [dependencies]
 downloader-core = { path = "../../crates/downloader-core" }
-tracing = "0.1"
 gtk = { package = "gtk4", version = "0.11", features = ["v4_14"], optional = true }
 async-channel = { version = "2", optional = true }
 

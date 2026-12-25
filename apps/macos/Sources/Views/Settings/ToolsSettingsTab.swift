@@ -157,7 +157,7 @@ struct ToolsSettingsTab: View {
             Spacer(minLength: 8)
 
             Button("Check for Updates") {
-                store.checkForAppUpdates(userInitiated: true)
+                store.checkForAppUpdates()
             }
             .controlSize(.small)
             .disabled(!store.canCheckForAppUpdates)

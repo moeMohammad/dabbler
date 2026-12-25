@@ -6,7 +6,7 @@ use gtk::prelude::*;
 use gtk::{gio, FileDialog, FileFilter};
 
 /// Present a native folder picker dialog (delegates to XDG FileChooser Portal on Wayland).
-pub fn pick_output_folder<W, F>(parent: &W, initial_dir: Option<&str>, on_selected: F)
+pub fn pick_output_folder<W, F>(parent: &W, initial_dir: &str, on_selected: F)
 where
     W: IsA<gtk::Window>,
     F: Fn(PathBuf) + 'static,
@@ -17,12 +17,9 @@ where
         .modal(true)
         .build();
 
-    if let Some(dir) = initial_dir.map(str::trim).filter(|s| !s.is_empty()) {
-        let path = Path::new(dir);
-        if path.is_dir() {
-            let folder = gio::File::for_path(path);
-            dialog.set_initial_folder(Some(&folder));
-        }
+    let initial_dir = Path::new(initial_dir.trim());
+    if initial_dir.is_dir() {
+        dialog.set_initial_folder(Some(&gio::File::for_path(initial_dir)));
     }
 
     dialog.select_folder(Some(parent), gio::Cancellable::NONE, move |result| {

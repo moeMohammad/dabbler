@@ -164,8 +164,7 @@ pub fn save_settings(settings: &AppSettings, settings_path: &Path) -> Result<Pat
         ))
     })?;
 
-    let normalized = settings.clone().normalized(&settings.output_dir);
-    let mut json = serde_json::to_string_pretty(&normalized)
+    let mut json = serde_json::to_string_pretty(settings)
         .map_err(|err| CoreError::Storage(format!("Could not serialize settings: {err}")))?;
     json.push('\n');
 
@@ -210,46 +209,24 @@ pub fn save_settings(settings: &AppSettings, settings_path: &Path) -> Result<Pat
     Ok(settings_path.to_path_buf())
 }
 
-/// Resolve the target output directory, optionally creating it and verifying writability.
+/// Resolve the target output directory, creating it if needed and verifying writability.
 pub fn resolve_output_dir(
     selected: Option<&str>,
     settings: &AppSettings,
     home_dir: &Path,
-    fallback_output_dir: &Path,
-    ensure_writable: bool,
 ) -> Result<PathBuf, CoreError> {
     let raw = selected
         .map(str::trim)
         .filter(|s| !s.is_empty())
-        .or_else(|| {
-            let saved = settings.output_dir.trim();
-            if saved.is_empty() {
-                None
-            } else {
-                Some(saved)
-            }
-        });
+        .unwrap_or(&settings.output_dir);
+    let target = expand_tilde(raw, home_dir);
 
-    let target = match raw {
-        Some(value) => expand_tilde(value, home_dir),
-        None => fallback_output_dir.to_path_buf(),
-    };
-
-    if ensure_writable {
-        ensure_dir_writable(&target)?;
-    }
-
+    ensure_dir_writable(&target)?;
     Ok(target)
 }
 
 /// Ensure directory exists (creating it if needed) and is writable by the current user.
 pub fn ensure_dir_writable(dir: &Path) -> Result<(), CoreError> {
-    if dir.as_os_str().is_empty() {
-        return Err(CoreError::OutputDirectoryUnavailable(
-            "Output directory path cannot be empty.".to_string(),
-        ));
-    }
-
     if dir.exists() && !dir.is_dir() {
         return Err(CoreError::OutputDirectoryUnavailable(format!(
             "Output path exists but is not a directory: {}",
@@ -378,7 +355,7 @@ mod tests {
         .normalized("/fallback");
 
         assert_eq!(settings.max_concurrent_downloads, 3);
-        let resolved = resolve_output_dir(None, &settings, &home, &home, true).unwrap();
+        let resolved = resolve_output_dir(None, &settings, &home).unwrap();
         assert_eq!(resolved, home.join("Videos"));
         assert!(resolved.is_dir());
     }

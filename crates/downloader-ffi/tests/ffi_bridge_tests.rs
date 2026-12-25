@@ -101,19 +101,30 @@ fn enum_conversions_are_lossless() {
         assert_eq!(roundtrip, browser);
     }
 
-    for cookie in [
-        CookieConfig::None,
-        CookieConfig::FirefoxDefault,
-        CookieConfig::Browser {
-            browser: BrowserKind::Chrome,
-        },
-        CookieConfig::CookieFile {
-            path: "/tmp/cookies.txt".to_string(),
-        },
+    for (cookie, expected) in [
+        (CookieConfig::None, core::CookieConfig::None),
+        (
+            CookieConfig::FirefoxDefault,
+            core::CookieConfig::FirefoxDefault,
+        ),
+        (
+            CookieConfig::Browser {
+                browser: BrowserKind::Chrome,
+            },
+            core::CookieConfig::Browser {
+                browser: core::BrowserKind::Chrome,
+            },
+        ),
+        (
+            CookieConfig::CookieFile {
+                path: "/tmp/cookies.txt".to_string(),
+            },
+            core::CookieConfig::CookieFile {
+                path: "/tmp/cookies.txt".to_string(),
+            },
+        ),
     ] {
-        let core_val: core::CookieConfig = cookie.clone().into();
-        let roundtrip: CookieConfig = core_val.into();
-        assert_eq!(roundtrip, cookie);
+        assert_eq!(core::CookieConfig::from(cookie), expected);
     }
 
     for theme in [
@@ -126,30 +137,26 @@ fn enum_conversions_are_lossless() {
         assert_eq!(roundtrip, theme);
     }
 
-    for state in [
-        JobState::Queued,
-        JobState::Preparing,
-        JobState::Downloading,
-        JobState::Processing,
-        JobState::Completed,
-        JobState::Failed,
-        JobState::Cancelled,
+    for (state, expected) in [
+        (core::JobState::Queued, JobState::Queued),
+        (core::JobState::Preparing, JobState::Preparing),
+        (core::JobState::Downloading, JobState::Downloading),
+        (core::JobState::Processing, JobState::Processing),
+        (core::JobState::Completed, JobState::Completed),
+        (core::JobState::Failed, JobState::Failed),
+        (core::JobState::Cancelled, JobState::Cancelled),
     ] {
-        let core_val: core::JobState = state.into();
-        let roundtrip: JobState = core_val.into();
-        assert_eq!(roundtrip, state);
+        assert_eq!(JobState::from(state), expected);
     }
 
-    for health in [
-        SidecarHealth::Checking,
-        SidecarHealth::Ready,
-        SidecarHealth::Degraded,
-        SidecarHealth::Missing,
-        SidecarHealth::Updating,
+    for (health, expected) in [
+        (core::SidecarHealth::Checking, SidecarHealth::Checking),
+        (core::SidecarHealth::Ready, SidecarHealth::Ready),
+        (core::SidecarHealth::Degraded, SidecarHealth::Degraded),
+        (core::SidecarHealth::Missing, SidecarHealth::Missing),
+        (core::SidecarHealth::Updating, SidecarHealth::Updating),
     ] {
-        let core_val: core::SidecarHealth = health.into();
-        let roundtrip: SidecarHealth = core_val.into();
-        assert_eq!(roundtrip, health);
+        assert_eq!(SidecarHealth::from(health), expected);
     }
 }
 
@@ -163,8 +170,17 @@ fn record_and_event_conversions_are_lossless() {
         resolution: VideoResolution::P720,
         cookies: CookieConfig::FirefoxDefault,
     };
-    let core_req: core::DownloadRequest = request.clone().into();
-    assert_eq!(DownloadRequestDto::from(core_req), request);
+    assert_eq!(
+        core::DownloadRequest::from(request),
+        core::DownloadRequest {
+            target: core::DownloadTarget::YouTube,
+            url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ".to_string(),
+            output_dir: Some("/tmp/out".to_string()),
+            youtube_mode: core::YouTubeMode::AudioMp3,
+            resolution: core::VideoResolution::P720,
+            cookies: core::CookieConfig::FirefoxDefault,
+        }
+    );
 
     let snapshot = JobSnapshot {
         id: "job-1".to_string(),
@@ -187,7 +203,27 @@ fn record_and_event_conversions_are_lossless() {
         logs: vec!["[download] 42.5%".to_string()],
         created_at_ms: 1_700_000_000_000,
     };
-    let core_snap: core::JobSnapshot = snapshot.clone().into();
+    let core_snap = core::JobSnapshot {
+        id: "job-1".to_string(),
+        target: core::DownloadTarget::Instagram,
+        url: "https://www.instagram.com/reel/abc123/".to_string(),
+        title: Some("Sample Reel".to_string()),
+        format_summary: "Instagram Media".to_string(),
+        output_dir: "/tmp/out".to_string(),
+        output_files: vec!["/tmp/out/user_abc123.mp4".to_string()],
+        state: core::JobState::Downloading,
+        status_message: "Downloading...".to_string(),
+        percent: Some(42.5),
+        total_size: Some("12.4MiB".to_string()),
+        speed: Some("2.1MiB/s".to_string()),
+        eta: Some("00:04".to_string()),
+        playlist_index: Some(1),
+        playlist_count: Some(3),
+        error: None,
+        error_hint: None,
+        logs: vec!["[download] 42.5%".to_string()],
+        created_at_ms: 1_700_000_000_000,
+    };
     assert_eq!(JobSnapshot::from(core_snap.clone()), snapshot);
 
     let settings = AppSettingsDto {
@@ -209,14 +245,17 @@ fn record_and_event_conversions_are_lossless() {
     );
     assert_eq!(AppSettingsDto::from(core_settings.clone()), settings);
 
-    let browser_info = BrowserInfo {
-        kind: BrowserKind::Firefox,
-        display_name: "Firefox".to_string(),
-        detected: true,
-    };
     assert_eq!(
-        BrowserInfo::from(core::BrowserInfo::from(browser_info.clone())),
-        browser_info
+        BrowserInfo::from(core::BrowserInfo {
+            kind: core::BrowserKind::Firefox,
+            display_name: "Firefox".to_string(),
+            detected: true,
+        }),
+        BrowserInfo {
+            kind: BrowserKind::Firefox,
+            display_name: "Firefox".to_string(),
+            detected: true,
+        }
     );
 
     let sidecar = SidecarStatusDto {
@@ -244,7 +283,31 @@ fn record_and_event_conversions_are_lossless() {
         },
         summary_message: "All tools ready".to_string(),
     };
-    let core_sidecar: core::SidecarStatus = sidecar.clone().into();
+    let core_sidecar = core::SidecarStatus {
+        health: core::SidecarHealth::Ready,
+        yt_dlp: core::ToolVersionInfo {
+            name: "yt-dlp".to_string(),
+            available: true,
+            version: Some("2026.01.01".to_string()),
+            resolved_path: Some("/usr/local/bin/yt-dlp".to_string()),
+            is_user_updated: true,
+        },
+        ffmpeg: core::ToolVersionInfo {
+            name: "ffmpeg".to_string(),
+            available: true,
+            version: Some("7.1".to_string()),
+            resolved_path: Some("/usr/local/bin/ffmpeg".to_string()),
+            is_user_updated: false,
+        },
+        deno: core::ToolVersionInfo {
+            name: "deno".to_string(),
+            available: true,
+            version: Some("2.2.0".to_string()),
+            resolved_path: Some("/usr/local/bin/deno".to_string()),
+            is_user_updated: false,
+        },
+        summary_message: "All tools ready".to_string(),
+    };
     assert_eq!(SidecarStatusDto::from(core_sidecar.clone()), sidecar);
 
     let history = HistoryEntryDto {
@@ -262,7 +325,20 @@ fn record_and_event_conversions_are_lossless() {
         finished_at_ms: 2000,
     };
     assert_eq!(
-        HistoryEntryDto::from(core::HistoryEntry::from(history.clone())),
+        HistoryEntryDto::from(core::HistoryEntry {
+            id: "hist-1".to_string(),
+            target: core::DownloadTarget::YouTube,
+            url: "https://youtu.be/dQw4w9WgXcQ".to_string(),
+            title: Some("Video".to_string()),
+            format_summary: "MP4 1080p".to_string(),
+            output_dir: "/tmp/out".to_string(),
+            output_files: vec!["/tmp/out/Video.mp4".to_string()],
+            state: core::JobState::Completed,
+            error_message: None,
+            used_cookies: false,
+            created_at_ms: 1000,
+            finished_at_ms: 2000,
+        }),
         history
     );
 
@@ -336,18 +412,6 @@ fn core_error_maps_to_expected_ffi_error_variants() {
         }
     );
     assert_eq!(
-        FfiError::from(CoreError::CookieDatabaseLocked("locked".to_string())),
-        FfiError::InvalidOptions {
-            message: "locked".to_string()
-        }
-    );
-    assert_eq!(
-        FfiError::from(CoreError::CookieDecryptionFailed("dpapi".to_string())),
-        FfiError::InvalidOptions {
-            message: "dpapi".to_string()
-        }
-    );
-    assert_eq!(
         FfiError::from(CoreError::OutputDirectoryUnavailable("no dir".to_string())),
         FfiError::OutputDirectoryUnavailable {
             message: "no dir".to_string()
@@ -384,21 +448,6 @@ fn core_error_maps_to_expected_ffi_error_variants() {
         }
     );
     assert_eq!(
-        FfiError::from(CoreError::ExtractorFailed {
-            message: "403".to_string(),
-            hint: Some("Use Firefox cookies".to_string()),
-        }),
-        FfiError::Internal {
-            message: "403 (Use Firefox cookies)".to_string()
-        }
-    );
-    assert_eq!(
-        FfiError::from(CoreError::Cancelled),
-        FfiError::Internal {
-            message: "Download cancelled".to_string()
-        }
-    );
-    assert_eq!(
         FfiError::from(CoreError::Storage("sqlite".to_string())),
         FfiError::Internal {
             message: "sqlite".to_string()
@@ -425,7 +474,7 @@ fn client_lifecycle_events_settings_validation_and_shutdown() {
         DownloaderClient::new_with_paths(paths, None, listener).expect("create DownloaderClient");
 
     // 1. Background startup probe emits SidecarStatusChanged from a background worker thread.
-    let (event_thread_id, sidecar_event) = wait_for_event(&events, Duration::from_secs(5), |ev| {
+    let (event_thread_id, _) = wait_for_event(&events, Duration::from_secs(5), |ev| {
         matches!(ev, DownloaderEvent::SidecarStatusChanged { .. })
     })
     .expect("expected SidecarStatusChanged event on startup");
@@ -433,10 +482,6 @@ fn client_lifecycle_events_settings_validation_and_shutdown() {
         event_thread_id, test_thread_id,
         "callback must fire on a background Tokio worker thread"
     );
-    assert!(matches!(
-        sidecar_event,
-        DownloaderEvent::SidecarStatusChanged { .. }
-    ));
 
     // 2. Target detection & supported browsers
     assert_eq!(
@@ -535,7 +580,6 @@ fn client_lifecycle_events_settings_validation_and_shutdown() {
     // 5. Queue, history, and sidecar status methods
     assert!(client.list_jobs().is_empty());
     assert!(client.get_job("missing".to_string()).is_none());
-    client.clear_finished_jobs();
 
     assert!(client.list_history(50).expect("list_history").is_empty());
     client
@@ -551,7 +595,6 @@ fn client_lifecycle_events_settings_validation_and_shutdown() {
     assert_eq!(status.yt_dlp.name, "yt-dlp");
     assert_eq!(status.ffmpeg.name, "ffmpeg");
     assert_eq!(status.deno.name, "deno");
-    client.refresh_sidecars();
 
     // 6. Clean shutdown is idempotent and blocks subsequent enqueues cleanly
     client.shutdown();
@@ -567,7 +610,7 @@ fn app_update_api_defaults_and_skip_version_survives_settings_updates() {
     let temp = TempDir::new().expect("tempdir");
     let paths = AppPaths::from_test_root(temp.path());
     let settings_path = paths.settings_path();
-    let (listener, events) = RecordingListener::create();
+    let (listener, _events) = RecordingListener::create();
     let client =
         DownloaderClient::new_with_paths(paths, None, listener).expect("create DownloaderClient");
 
@@ -599,6 +642,5 @@ fn app_update_api_defaults_and_skip_version_survives_settings_updates() {
     assert_eq!(stored["skipped_app_version"], "9.9.9");
     assert_eq!(stored["auto_check_app_updates"], false);
 
-    let _ = events;
     client.shutdown();
 }

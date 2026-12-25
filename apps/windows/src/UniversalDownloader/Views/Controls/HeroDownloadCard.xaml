@@ -5,9 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:UniversalDownloader.Views.Controls">
 
-    <!-- Open Flat Capture Area (Zero Outer Card Frame) -->
     <StackPanel Spacing="14">
-        <!-- Source Segmented Tabs & Quiet Transient Auto-Switch Note -->
         <Grid ColumnSpacing="12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
@@ -32,7 +30,6 @@
                         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                             <controls:SourceIcon
                                 Target="YouTube"
-                                IconSize="14"
                                 Foreground="{x:Bind ViewModel.IsYouTubeSelected, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}" />
                             <TextBlock Text="YouTube" FontSize="13" FontWeight="Medium" />
                         </StackPanel>
@@ -50,7 +47,6 @@
                         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                             <controls:SourceIcon
                                 Target="Instagram"
-                                IconSize="14"
                                 Foreground="{x:Bind ViewModel.IsInstagramSelected, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}" />
                             <TextBlock Text="Instagram" FontSize="13" FontWeight="Medium" />
                         </StackPanel>
@@ -58,7 +54,6 @@
                 </StackPanel>
             </Border>
 
-            <!-- Quiet Transient Auto-Switch Text (No Pill Frame) -->
             <TextBlock
                 Grid.Column="1"
                 HorizontalAlignment="Right"
@@ -70,7 +65,6 @@
                 AutomationProperties.LiveSetting="Polite" />
         </Grid>
 
-        <!-- Calm 44dip Command-Bar URL Input (Borderless Inline Clear & Paste) -->
         <Border
             x:Name="UrlWellBorder"
             MinHeight="44"
@@ -111,7 +105,6 @@
                     </TextBox.Resources>
                 </TextBox>
 
-                <!-- Borderless Inline Clear Icon -->
                 <Button
                     Grid.Column="1"
                     Click="OnClearUrlClick"
@@ -131,7 +124,6 @@
                         Foreground="{ThemeResource TertiaryTextBrush}" />
                 </Button>
 
-                <!-- Borderless Quiet Inline Paste Action -->
                 <Button
                     Grid.Column="2"
                     Padding="8,5"
@@ -151,13 +143,12 @@
             </Grid>
         </Border>
 
-        <!-- Quiet Inline Format & Resolution Segmented Controls (YouTube only, Zero Uppercase Headings) -->
+        <!-- YouTube only -->
         <StackPanel
             Orientation="Horizontal"
             Spacing="10"
             Visibility="{x:Bind ViewModel.ShowYouTubeOptions, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
 
-            <!-- Flat Segmented Format: Video | Audio MP3 -->
             <Border
                 Height="32"
                 Padding="3"
@@ -252,7 +243,6 @@
             </Border>
         </StackPanel>
 
-        <!-- Quiet Cookies Row (Native Checkbox + Borderless Advanced Disclosure) -->
         <StackPanel Spacing="6">
             <Grid ColumnSpacing="16" VerticalAlignment="Center">
                 <Grid.ColumnDefinitions>
@@ -300,14 +290,12 @@
                 </Button>
             </Grid>
 
-            <!-- Inline Indented Advanced Cookies Disclosure -->
             <controls:AdvancedCookiesPanel
                 x:Name="AdvancedCookiesDrawer"
                 ViewModel="{x:Bind ViewModel, Mode=OneWay}"
                 Visibility="{x:Bind ViewModel.IsAdvancedCookiesExpanded, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
         </StackPanel>
 
-        <!-- Clean Flat Inline Validation Error Strip -->
         <Border
             Padding="12,10"
             CornerRadius="8"
@@ -336,14 +324,12 @@
             </Grid>
         </Border>
 
-        <!-- Clean Action Footer: Quiet Folder Path + Change... | Single Matte Primary CTA -->
         <Grid ColumnSpacing="12" Margin="0,4,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <!-- Quiet Unboxed Destination Strip -->
             <Grid Grid.Column="0" ColumnSpacing="6" VerticalAlignment="Center">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -404,7 +390,6 @@
                 </Button>
             </Grid>
 
-            <!-- Single Matte Monochrome Primary CTA (Zero Glow, Zero Gradient) -->
             <Button
                 x:Name="PrimaryCtaButton"
                 Grid.Column="1"

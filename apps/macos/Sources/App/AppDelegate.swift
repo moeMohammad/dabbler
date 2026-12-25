@@ -10,10 +10,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         store.reapplyAppearance()
     }
 
-    func applicationDidFinishLaunching(_ notification: Notification) {
-        store?.reapplyAppearance()
-    }
-
     func applicationWillTerminate(_ notification: Notification) {
         store?.shutdown()
     }

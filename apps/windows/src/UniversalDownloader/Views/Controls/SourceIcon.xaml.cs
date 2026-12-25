@@ -16,12 +16,6 @@ public sealed partial class SourceIcon : UserControl
         typeof(SourceIcon),
         new PropertyMetadata(DownloadTarget.YouTube, OnTargetChanged));
 
-    public static readonly DependencyProperty IconSizeProperty = DependencyProperty.Register(
-        nameof(IconSize),
-        typeof(double),
-        typeof(SourceIcon),
-        new PropertyMetadata(14d));
-
     public SourceIcon()
     {
         InitializeComponent();
@@ -32,12 +26,6 @@ public sealed partial class SourceIcon : UserControl
     {
         get => (DownloadTarget)GetValue(TargetProperty);
         set => SetValue(TargetProperty, value);
-    }
-
-    public double IconSize
-    {
-        get => (double)GetValue(IconSizeProperty);
-        set => SetValue(IconSizeProperty, value);
     }
 
     private static void OnTargetChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)

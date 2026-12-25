@@ -17,8 +17,6 @@ use crate::state::model::StatusCardView;
 use crate::state::store::DownloaderStore;
 use crate::ui::progress_indicator::ProgressIndicator;
 
-pub struct StatusCardController;
-
 struct StatusWidgets {
     mode_stack: Stack,
     idle_dest_label: Label,
@@ -37,119 +35,113 @@ struct StatusWidgets {
     retry_btn: Button,
 }
 
-impl StatusCardController {
-    pub fn new(
-        builder: &Builder,
-        window: &gtk::ApplicationWindow,
-        store: Rc<DownloaderStore>,
-        appearance: Rc<AppearanceMonitor>,
-    ) -> Rc<Self> {
-        let widgets = StatusWidgets {
-            mode_stack: builder
-                .object("status_mode_stack")
-                .expect("window.ui missing `status_mode_stack`"),
-            idle_dest_label: builder
-                .object("status_idle_dest_label")
-                .expect("window.ui missing `status_idle_dest_label`"),
-            job_title_label: builder
-                .object("status_job_title_label")
-                .expect("window.ui missing `status_job_title_label`"),
-            phase_label: builder
-                .object("status_phase_label")
-                .expect("window.ui missing `status_phase_label`"),
-            reveal_btn: builder
-                .object("status_reveal_btn")
-                .expect("window.ui missing `status_reveal_btn`"),
-            header_retry_btn: builder
-                .object("status_header_retry_btn")
-                .expect("window.ui missing `status_header_retry_btn`"),
-            cancel_btn: builder
-                .object("status_cancel_btn")
-                .expect("window.ui missing `status_cancel_btn`"),
-            percent_label: builder
-                .object("status_percent_label")
-                .expect("window.ui missing `status_percent_label`"),
-            progress: ProgressIndicator::new(
-                builder
-                    .object("status_progress_bar")
-                    .expect("window.ui missing `status_progress_bar`"),
-                Rc::clone(&appearance),
-            ),
-            meta_label: builder
-                .object("status_meta_label")
-                .expect("window.ui missing `status_meta_label`"),
-            error_box: builder
-                .object("status_error_box")
-                .expect("window.ui missing `status_error_box`"),
-            error_summary_label: builder
-                .object("status_error_summary_label")
-                .expect("window.ui missing `status_error_summary_label`"),
-            error_hint_label: builder
-                .object("status_error_hint_label")
-                .expect("window.ui missing `status_error_hint_label`"),
-            firefox_retry_btn: builder
-                .object("status_firefox_retry_btn")
-                .expect("window.ui missing `status_firefox_retry_btn`"),
-            retry_btn: builder
-                .object("status_retry_btn")
-                .expect("window.ui missing `status_retry_btn`"),
-        };
+pub fn wire_status_card(
+    builder: &Builder,
+    window: &gtk::ApplicationWindow,
+    store: Rc<DownloaderStore>,
+    appearance: Rc<AppearanceMonitor>,
+) {
+    let widgets = StatusWidgets {
+        mode_stack: builder
+            .object("status_mode_stack")
+            .expect("window.ui missing `status_mode_stack`"),
+        idle_dest_label: builder
+            .object("status_idle_dest_label")
+            .expect("window.ui missing `status_idle_dest_label`"),
+        job_title_label: builder
+            .object("status_job_title_label")
+            .expect("window.ui missing `status_job_title_label`"),
+        phase_label: builder
+            .object("status_phase_label")
+            .expect("window.ui missing `status_phase_label`"),
+        reveal_btn: builder
+            .object("status_reveal_btn")
+            .expect("window.ui missing `status_reveal_btn`"),
+        header_retry_btn: builder
+            .object("status_header_retry_btn")
+            .expect("window.ui missing `status_header_retry_btn`"),
+        cancel_btn: builder
+            .object("status_cancel_btn")
+            .expect("window.ui missing `status_cancel_btn`"),
+        percent_label: builder
+            .object("status_percent_label")
+            .expect("window.ui missing `status_percent_label`"),
+        progress: ProgressIndicator::new(
+            builder
+                .object("status_progress_bar")
+                .expect("window.ui missing `status_progress_bar`"),
+            Rc::clone(&appearance),
+        ),
+        meta_label: builder
+            .object("status_meta_label")
+            .expect("window.ui missing `status_meta_label`"),
+        error_box: builder
+            .object("status_error_box")
+            .expect("window.ui missing `status_error_box`"),
+        error_summary_label: builder
+            .object("status_error_summary_label")
+            .expect("window.ui missing `status_error_summary_label`"),
+        error_hint_label: builder
+            .object("status_error_hint_label")
+            .expect("window.ui missing `status_error_hint_label`"),
+        firefox_retry_btn: builder
+            .object("status_firefox_retry_btn")
+            .expect("window.ui missing `status_firefox_retry_btn`"),
+        retry_btn: builder
+            .object("status_retry_btn")
+            .expect("window.ui missing `status_retry_btn`"),
+    };
 
-        let active_job_id: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
-        let retry_job_id: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
-        let reveal_target: Rc<RefCell<(Option<String>, Option<String>)>> =
-            Rc::new(RefCell::new((None, None)));
-        let last_announced: Rc<RefCell<Option<(String, JobState)>>> = Rc::new(RefCell::new(None));
+    let active_job_id: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
+    let retry_job_id: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
+    let reveal_target: Rc<RefCell<(Option<String>, Option<String>)>> =
+        Rc::new(RefCell::new((None, None)));
+    let last_announced: Rc<RefCell<Option<(String, JobState)>>> = Rc::new(RefCell::new(None));
 
-        {
-            let store = Rc::clone(&store);
-            connect_job_action(&widgets.cancel_btn, &active_job_id, move |id| {
-                store.cancel_job(id);
-            });
-        }
-        for retry_btn in [&widgets.header_retry_btn, &widgets.retry_btn] {
-            let store = Rc::clone(&store);
-            connect_job_action(retry_btn, &retry_job_id, move |id| store.retry_job(id));
-        }
-        {
-            let store = Rc::clone(&store);
-            connect_job_action(&widgets.firefox_retry_btn, &retry_job_id, move |id| {
-                store.switch_to_firefox_cookies_and_retry(id);
-            });
-        }
+    {
+        let store = Rc::clone(&store);
+        connect_job_action(&widgets.cancel_btn, &active_job_id, move |id| {
+            store.cancel_job(id);
+        });
+    }
+    for retry_btn in [&widgets.header_retry_btn, &widgets.retry_btn] {
+        let store = Rc::clone(&store);
+        connect_job_action(retry_btn, &retry_job_id, move |id| store.retry_job(id));
+    }
+    {
+        let store = Rc::clone(&store);
+        connect_job_action(&widgets.firefox_retry_btn, &retry_job_id, move |id| {
+            store.switch_to_firefox_cookies_and_retry(id);
+        });
+    }
 
-        // Reveal in Files action.
-        {
-            let window = window.clone();
-            let reveal_target = Rc::clone(&reveal_target);
-            widgets.reveal_btn.connect_clicked(move |_| {
-                let (file, dir) = reveal_target.borrow().clone();
-                let dir_str = dir.unwrap_or_default();
-                reveal_in_file_manager(
-                    Some(window.clone().upcast()),
-                    file.as_deref().map(Path::new),
-                    Path::new(&dir_str),
-                );
-            });
-        }
-
-        store.subscribe(move |model| {
-            let view = model.status_card_view();
-            *active_job_id.borrow_mut() = view.active_job_id.clone();
-            *retry_job_id.borrow_mut() = view.retry_job_id.clone();
-            *reveal_target.borrow_mut() =
-                (view.reveal_file.clone(), view.reveal_output_dir.clone());
-
-            apply_status_card_view(
-                &view,
-                &widgets,
-                appearance.state().reduced_motion,
-                &last_announced,
+    {
+        let window = window.clone();
+        let reveal_target = Rc::clone(&reveal_target);
+        widgets.reveal_btn.connect_clicked(move |_| {
+            let (file, dir) = reveal_target.borrow().clone();
+            let dir_str = dir.unwrap_or_default();
+            reveal_in_file_manager(
+                window.clone().upcast(),
+                file.as_deref().map(Path::new),
+                Path::new(&dir_str),
             );
         });
-
-        Rc::new(Self)
     }
+
+    store.subscribe(move |model| {
+        let view = model.status_card_view();
+        *active_job_id.borrow_mut() = view.active_job_id.clone();
+        *retry_job_id.borrow_mut() = view.retry_job_id.clone();
+        *reveal_target.borrow_mut() = (view.reveal_file.clone(), view.reveal_output_dir.clone());
+
+        apply_status_card_view(
+            &view,
+            &widgets,
+            appearance.state().reduced_motion,
+            &last_announced,
+        );
+    });
 }
 
 /// Run `action` on the job in `job_id` when `button` is clicked.
@@ -243,7 +235,6 @@ fn apply_status_card_view(
         } else {
             widgets.error_hint_label.set_visible(false);
         }
-        widgets.retry_btn.set_visible(view.retry_job_id.is_some());
         widgets
             .firefox_retry_btn
             .set_visible(view.show_firefox_cookie_retry);

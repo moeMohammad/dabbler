@@ -27,7 +27,6 @@ public sealed partial class ActivityLogExpander : UserControl
     public ActivityLogExpander()
     {
         InitializeComponent();
-        Loaded += (_, _) => RenderTerminalLines(forceRebuild: true);
     }
 
     public MainViewModel? ViewModel

@@ -16,15 +16,11 @@ pub mod ui;
 /// Register the compiled GResource bundle (Blueprint `.ui`, `style.css`, and SVG icons).
 #[cfg(feature = "gui")]
 pub fn register_resources() {
-    use std::sync::Once;
-    static REGISTER: Once = Once::new();
-    REGISTER.call_once(|| {
-        let resource_bytes = gtk::glib::Bytes::from_static(include_bytes!(concat!(
-            env!("OUT_DIR"),
-            "/resources.gresource"
-        )));
-        let resource = gtk::gio::Resource::from_data(&resource_bytes)
-            .expect("Failed to load compiled GResource");
-        gtk::gio::resources_register(&resource);
-    });
+    let resource_bytes = gtk::glib::Bytes::from_static(include_bytes!(concat!(
+        env!("OUT_DIR"),
+        "/resources.gresource"
+    )));
+    let resource =
+        gtk::gio::Resource::from_data(&resource_bytes).expect("Failed to load compiled GResource");
+    gtk::gio::resources_register(&resource);
 }

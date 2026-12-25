@@ -10,7 +10,11 @@ namespace UniversalDownloader.Diagnostics;
 /// </summary>
 internal sealed class StressTestDownloaderClient : IDownloaderClient
 {
-    public event Action<DownloaderEvent>? EventReceived;
+    public event Action<DownloaderEvent>? EventReceived
+    {
+        add { }
+        remove { }
+    }
 
     public AppSettingsDto Settings { get; set; } = new(
         OutputDir: @"C:\Users\Administrator\Documents\MediaArchives\YouTube\2026\HighResolution\Downloads",
@@ -44,34 +48,8 @@ internal sealed class StressTestDownloaderClient : IDownloaderClient
 
     public List<HistoryEntryDto> History { get; } = [];
 
-    /// <summary>
-    /// App self-update state served to the banner; stays <c>Idle</c> unless a stress scenario sets it.
-    /// </summary>
-    public AppUpdateState UpdateState { get; set; } = new AppUpdateState.Idle();
-
-    public void Emit(DownloaderEvent ev) => EventReceived?.Invoke(ev);
-
-    public void ConfigureIdleClean()
-    {
-        Jobs.Clear();
-        History.Clear();
-        Settings = Settings with
-        {
-            OutputDir = @"C:\Users\User\Downloads",
-        };
-        SidecarStatus = SidecarStatus with
-        {
-            Health = SidecarHealth.Ready,
-            SummaryMessage = "All managed tools ready.",
-        };
-    }
-
     public void ConfigureActiveRich()
     {
-        Settings = Settings with
-        {
-            OutputDir = @"C:\Users\Administrator\Documents\MediaArchives\YouTube\2026\HighResolution\Downloads",
-        };
         SidecarStatus = SidecarStatus with
         {
             Health = SidecarHealth.Degraded,
@@ -263,31 +241,8 @@ internal sealed class StressTestDownloaderClient : IDownloaderClient
         return outputDir;
     }
 
-    public JobSnapshot EnqueueDownload(DownloadRequestDto request)
-    {
-        var snapshot = new JobSnapshot(
-            Id: $"stress-job-{Jobs.Count + 1}",
-            Target: request.Target,
-            Url: request.Url,
-            Title: "Queued Stress Test Item",
-            FormatSummary: request.Target == DownloadTarget.Instagram ? "Instagram Media" : "MP4 1080p",
-            OutputDir: request.OutputDir ?? Settings.OutputDir,
-            OutputFiles: [],
-            State: JobState.Queued,
-            StatusMessage: "Waiting in queue...",
-            Percent: null,
-            TotalSize: null,
-            Speed: null,
-            Eta: null,
-            PlaylistIndex: null,
-            PlaylistCount: null,
-            Error: null,
-            ErrorHint: null,
-            Logs: [],
-            CreatedAtMs: DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-        Jobs.Insert(0, snapshot);
-        return snapshot;
-    }
+    public JobSnapshot EnqueueDownload(DownloadRequestDto request) =>
+        throw new DownloaderException(DownloaderErrorKind.Internal, "Downloads are disabled during UI stress tests.");
 
     public IReadOnlyList<JobSnapshot> ListJobs() => Jobs.ToList();
 
@@ -322,7 +277,7 @@ internal sealed class StressTestDownloaderClient : IDownloaderClient
 
     public string CurrentAppVersion() => "0.1.0";
 
-    public AppUpdateState GetAppUpdateState() => UpdateState;
+    public AppUpdateState GetAppUpdateState() => new AppUpdateState.Idle();
 
     public void StartAutomaticAppUpdateChecks()
     {

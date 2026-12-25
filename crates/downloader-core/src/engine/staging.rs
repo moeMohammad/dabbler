@@ -377,11 +377,6 @@ fn is_cross_device_error(err: &io::Error) -> bool {
         // ERROR_NOT_SAME_DEVICE = 17
         err.raw_os_error() == Some(17)
     }
-    #[cfg(not(any(unix, windows)))]
-    {
-        let _ = err;
-        false
-    }
 }
 
 #[cfg(test)]

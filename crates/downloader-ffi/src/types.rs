@@ -308,19 +308,6 @@ impl From<BrowserKind> for core::BrowserKind {
     }
 }
 
-impl From<core::CookieConfig> for CookieConfig {
-    fn from(value: core::CookieConfig) -> Self {
-        match value {
-            core::CookieConfig::None => Self::None,
-            core::CookieConfig::FirefoxDefault => Self::FirefoxDefault,
-            core::CookieConfig::Browser { browser } => Self::Browser {
-                browser: browser.into(),
-            },
-            core::CookieConfig::CookieFile { path } => Self::CookieFile { path },
-        }
-    }
-}
-
 impl From<CookieConfig> for core::CookieConfig {
     fn from(value: CookieConfig) -> Self {
         match value {
@@ -368,20 +355,6 @@ impl From<core::JobState> for JobState {
     }
 }
 
-impl From<JobState> for core::JobState {
-    fn from(value: JobState) -> Self {
-        match value {
-            JobState::Queued => Self::Queued,
-            JobState::Preparing => Self::Preparing,
-            JobState::Downloading => Self::Downloading,
-            JobState::Processing => Self::Processing,
-            JobState::Completed => Self::Completed,
-            JobState::Failed => Self::Failed,
-            JobState::Cancelled => Self::Cancelled,
-        }
-    }
-}
-
 impl From<core::SidecarHealth> for SidecarHealth {
     fn from(value: core::SidecarHealth) -> Self {
         match value {
@@ -390,18 +363,6 @@ impl From<core::SidecarHealth> for SidecarHealth {
             core::SidecarHealth::Degraded => Self::Degraded,
             core::SidecarHealth::Missing => Self::Missing,
             core::SidecarHealth::Updating => Self::Updating,
-        }
-    }
-}
-
-impl From<SidecarHealth> for core::SidecarHealth {
-    fn from(value: SidecarHealth) -> Self {
-        match value {
-            SidecarHealth::Checking => Self::Checking,
-            SidecarHealth::Ready => Self::Ready,
-            SidecarHealth::Degraded => Self::Degraded,
-            SidecarHealth::Missing => Self::Missing,
-            SidecarHealth::Updating => Self::Updating,
         }
     }
 }
@@ -423,47 +384,8 @@ impl From<DownloadRequestDto> for core::DownloadRequest {
     }
 }
 
-impl From<core::DownloadRequest> for DownloadRequestDto {
-    fn from(value: core::DownloadRequest) -> Self {
-        Self {
-            target: value.target.into(),
-            url: value.url,
-            output_dir: value.output_dir,
-            youtube_mode: value.youtube_mode.into(),
-            resolution: value.resolution.into(),
-            cookies: value.cookies.into(),
-        }
-    }
-}
-
 impl From<core::JobSnapshot> for JobSnapshot {
     fn from(value: core::JobSnapshot) -> Self {
-        Self {
-            id: value.id,
-            target: value.target.into(),
-            url: value.url,
-            title: value.title,
-            format_summary: value.format_summary,
-            output_dir: value.output_dir,
-            output_files: value.output_files,
-            state: value.state.into(),
-            status_message: value.status_message,
-            percent: value.percent,
-            total_size: value.total_size,
-            speed: value.speed,
-            eta: value.eta,
-            playlist_index: value.playlist_index,
-            playlist_count: value.playlist_count,
-            error: value.error,
-            error_hint: value.error_hint,
-            logs: value.logs,
-            created_at_ms: value.created_at_ms,
-        }
-    }
-}
-
-impl From<JobSnapshot> for core::JobSnapshot {
-    fn from(value: JobSnapshot) -> Self {
         Self {
             id: value.id,
             target: value.target.into(),
@@ -587,16 +509,6 @@ impl From<core::BrowserInfo> for BrowserInfo {
     }
 }
 
-impl From<BrowserInfo> for core::BrowserInfo {
-    fn from(value: BrowserInfo) -> Self {
-        Self {
-            kind: value.kind.into(),
-            display_name: value.display_name,
-            detected: value.detected,
-        }
-    }
-}
-
 impl From<core::ToolVersionInfo> for ToolVersionInfo {
     fn from(value: core::ToolVersionInfo) -> Self {
         Self {
@@ -609,32 +521,8 @@ impl From<core::ToolVersionInfo> for ToolVersionInfo {
     }
 }
 
-impl From<ToolVersionInfo> for core::ToolVersionInfo {
-    fn from(value: ToolVersionInfo) -> Self {
-        Self {
-            name: value.name,
-            available: value.available,
-            version: value.version,
-            resolved_path: value.resolved_path,
-            is_user_updated: value.is_user_updated,
-        }
-    }
-}
-
 impl From<core::SidecarStatus> for SidecarStatusDto {
     fn from(value: core::SidecarStatus) -> Self {
-        Self {
-            health: value.health.into(),
-            yt_dlp: value.yt_dlp.into(),
-            ffmpeg: value.ffmpeg.into(),
-            deno: value.deno.into(),
-            summary_message: value.summary_message,
-        }
-    }
-}
-
-impl From<SidecarStatusDto> for core::SidecarStatus {
-    fn from(value: SidecarStatusDto) -> Self {
         Self {
             health: value.health.into(),
             yt_dlp: value.yt_dlp.into(),
@@ -664,25 +552,6 @@ impl From<core::HistoryEntry> for HistoryEntryDto {
     }
 }
 
-impl From<HistoryEntryDto> for core::HistoryEntry {
-    fn from(value: HistoryEntryDto) -> Self {
-        Self {
-            id: value.id,
-            target: value.target.into(),
-            url: value.url,
-            title: value.title,
-            format_summary: value.format_summary,
-            output_dir: value.output_dir,
-            output_files: value.output_files,
-            state: value.state.into(),
-            error_message: value.error_message,
-            used_cookies: value.used_cookies,
-            created_at_ms: value.created_at_ms,
-            finished_at_ms: value.finished_at_ms,
-        }
-    }
-}
-
 // ---------------------------------------------------------------------------
 // Error mapping
 // ---------------------------------------------------------------------------
@@ -691,9 +560,7 @@ impl From<CoreError> for FfiError {
     fn from(err: CoreError) -> Self {
         match err {
             CoreError::InvalidUrl(message) => Self::InvalidUrl { message },
-            CoreError::InvalidOptions(message)
-            | CoreError::CookieDatabaseLocked(message)
-            | CoreError::CookieDecryptionFailed(message) => Self::InvalidOptions { message },
+            CoreError::InvalidOptions(message) => Self::InvalidOptions { message },
             CoreError::OutputDirectoryUnavailable(message) => {
                 Self::OutputDirectoryUnavailable { message }
             }
@@ -705,18 +572,6 @@ impl From<CoreError> for FfiError {
                 Self::UpdateBlocked { message }
             }
             CoreError::AppUpdateFailed(message) => Self::Internal { message },
-            CoreError::ExtractorFailed { message, hint } => {
-                let full_message = match hint {
-                    Some(h) if !h.trim().is_empty() => format!("{message} ({h})"),
-                    _ => message,
-                };
-                Self::Internal {
-                    message: full_message,
-                }
-            }
-            CoreError::Cancelled => Self::Internal {
-                message: "Download cancelled".to_string(),
-            },
             CoreError::Storage(message) | CoreError::InternalIo(message) => {
                 Self::Internal { message }
             }

@@ -15,7 +15,6 @@ pub const YT_DLP_SUMS_ASSET_NAME: &str = "SHA2-256SUMS";
 pub enum SidecarTool {
     YtDlp,
     Ffmpeg,
-    Ffprobe,
     Deno,
 }
 
@@ -24,7 +23,6 @@ impl SidecarTool {
         match self {
             Self::YtDlp => "yt-dlp",
             Self::Ffmpeg => "ffmpeg",
-            Self::Ffprobe => "ffprobe",
             Self::Deno => "deno",
         }
     }
@@ -35,7 +33,6 @@ impl SidecarTool {
             match self {
                 Self::YtDlp => "yt-dlp.exe",
                 Self::Ffmpeg => "ffmpeg.exe",
-                Self::Ffprobe => "ffprobe.exe",
                 Self::Deno => "deno.exe",
             }
         }
@@ -46,19 +43,15 @@ impl SidecarTool {
     }
 }
 
-/// Official `yt-dlp` standalone release asset name for the given target OS and arch.
-pub fn yt_dlp_asset_name_for(os: &str, arch: &str) -> &'static str {
-    match (os, arch) {
+/// Official `yt-dlp` standalone release asset name for the current OS and arch.
+pub fn current_yt_dlp_asset_name() -> &'static str {
+    match (std::env::consts::OS, std::env::consts::ARCH) {
         ("macos", _) => "yt-dlp_macos",
         ("windows", "aarch64") => "yt-dlp_arm64.exe",
         ("windows", _) => "yt-dlp.exe",
         ("linux", "aarch64") => "yt-dlp_linux_aarch64",
         _ => "yt-dlp_linux",
     }
-}
-
-pub fn current_yt_dlp_asset_name() -> &'static str {
-    yt_dlp_asset_name_for(std::env::consts::OS, std::env::consts::ARCH)
 }
 
 /// Parse a standard `SHA2-256SUMS` file and return the lowercase hex digest for `asset_name`.

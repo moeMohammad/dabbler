@@ -33,12 +33,6 @@ APPDIR="${BUILD_ROOT}/Dabbler.AppDir"
 OUT_APPIMAGE="${BUILD_ROOT}/Dabbler-${APPIMAGE_ARCH}.AppImage"
 
 rm -rf "${APPDIR}"
-mkdir -p \
-  "${APPDIR}/usr/bin" \
-  "${APPDIR}/usr/share/applications" \
-  "${APPDIR}/usr/share/metainfo" \
-  "${APPDIR}/usr/share/icons/hicolor/scalable/apps" \
-  "${APPDIR}/usr/share/icons/hicolor/256x256/apps"
 
 echo "[1/4] Building dabbler (release)..."
 (cd "${REPO_ROOT}" && cargo build --release -p universal-downloader-linux)

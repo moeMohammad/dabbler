@@ -1,7 +1,6 @@
 import AppKit
 import DownloaderCore
 import Foundation
-import SwiftUI
 
 /// Production uses `DownloaderCore.DownloaderClient`, which conforms to
 /// `DownloaderCore.DownloaderClientProtocol`. Unit tests inject a mock conforming to this protocol.
@@ -180,17 +179,6 @@ extension ThemePreference {
         }
     }
 
-    var colorScheme: ColorScheme? {
-        switch self {
-        case .system:
-            return nil
-        case .light:
-            return .light
-        case .dark:
-            return .dark
-        }
-    }
-
     @MainActor
     var nsAppearance: NSAppearance? {
         switch self {
@@ -220,25 +208,6 @@ extension JobState {
             return true
         case .queued, .preparing, .downloading, .processing:
             return false
-        }
-    }
-
-    var pillLabel: String {
-        switch self {
-        case .queued:
-            return "Queued"
-        case .preparing:
-            return "Preparing"
-        case .downloading:
-            return "Running"
-        case .processing:
-            return "Processing"
-        case .completed:
-            return "Done"
-        case .failed:
-            return "Error"
-        case .cancelled:
-            return "Cancelled"
         }
     }
 
@@ -435,9 +404,6 @@ extension AppUpdateState {
         return formatter.string(fromByteCount: Int64(clamping: bytes))
     }
 }
-
-extension JobSnapshot: @retroactive Identifiable {}
-extension HistoryEntryDto: @retroactive Identifiable {}
 
 extension BrowserInfo: @retroactive Identifiable {
     public var id: BrowserKind { kind }

@@ -12,10 +12,6 @@ use gtk::{
 use crate::state::app_update::{update_banner, BannerAction, UpdateBanner};
 use crate::state::store::DownloaderStore;
 
-pub struct UpdateBannerController {
-    revealer: Revealer,
-}
-
 struct Widgets {
     card: gtk::Box,
     message: Label,
@@ -31,92 +27,87 @@ pub fn open_url(window: &ApplicationWindow, url: &str) {
     gtk::UriLauncher::new(url).launch(Some(window), None::<&gio::Cancellable>, |_| {});
 }
 
-impl UpdateBannerController {
-    pub fn new(window: &ApplicationWindow, store: Rc<DownloaderStore>) -> Rc<Self> {
-        // One slim row: message (+ thin progress bar while downloading), compact actions, ✕.
-        let card = gtk::Box::new(Orientation::Horizontal, 4);
-        card.add_css_class("update-banner");
+/// Build the banner and keep it in sync with `store`.
+pub fn build_update_banner(window: &ApplicationWindow, store: Rc<DownloaderStore>) -> Revealer {
+    // One slim row: message (+ thin progress bar while downloading), compact actions, ✕.
+    let card = gtk::Box::new(Orientation::Horizontal, 4);
+    card.add_css_class("update-banner");
 
-        let text_col = gtk::Box::new(Orientation::Vertical, 4);
-        text_col.set_hexpand(true);
-        text_col.set_valign(Align::Center);
-        let message = Label::new(None);
-        message.set_xalign(0.0);
-        message.set_ellipsize(gtk::pango::EllipsizeMode::End);
-        message.add_css_class("update-banner-message");
-        let progress = ProgressBar::new();
-        progress.add_css_class("update-banner-progress");
-        progress.set_visible(false);
-        text_col.append(&message);
-        text_col.append(&progress);
+    let text_col = gtk::Box::new(Orientation::Vertical, 4);
+    text_col.set_hexpand(true);
+    text_col.set_valign(Align::Center);
+    let message = Label::new(None);
+    message.set_xalign(0.0);
+    message.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    message.add_css_class("update-banner-message");
+    let progress = ProgressBar::new();
+    progress.add_css_class("update-banner-progress");
+    progress.set_visible(false);
+    text_col.append(&message);
+    text_col.append(&progress);
 
-        let spinner = Spinner::new();
-        spinner.set_valign(Align::Center);
-        spinner.set_visible(false);
+    let spinner = Spinner::new();
+    spinner.set_valign(Align::Center);
+    spinner.set_visible(false);
 
-        let actions_box = gtk::Box::new(Orientation::Horizontal, 2);
-        actions_box.set_valign(Align::Center);
+    let actions_box = gtk::Box::new(Orientation::Horizontal, 2);
+    actions_box.set_valign(Align::Center);
 
-        let close_button = Button::from_icon_name("window-close-symbolic");
-        close_button.add_css_class("flat");
-        close_button.add_css_class("update-banner-close");
-        close_button.set_valign(Align::Center);
-        close_button.set_tooltip_text(Some("Hide until next launch"));
+    let close_button = Button::from_icon_name("window-close-symbolic");
+    close_button.add_css_class("flat");
+    close_button.add_css_class("update-banner-close");
+    close_button.set_valign(Align::Center);
+    close_button.set_tooltip_text(Some("Hide until next launch"));
 
-        card.append(&text_col);
-        card.append(&spinner);
-        card.append(&actions_box);
-        card.append(&close_button);
+    card.append(&text_col);
+    card.append(&spinner);
+    card.append(&actions_box);
+    card.append(&close_button);
 
-        let revealer = Revealer::new();
-        revealer.set_transition_type(gtk::RevealerTransitionType::SlideDown);
-        revealer.set_child(Some(&card));
-        revealer.set_reveal_child(false);
+    let revealer = Revealer::new();
+    revealer.set_transition_type(gtk::RevealerTransitionType::SlideDown);
+    revealer.set_child(Some(&card));
+    revealer.set_reveal_child(false);
 
-        {
-            let store = Rc::clone(&store);
-            close_button.connect_clicked(move |_| store.dismiss_update_banner());
-        }
+    {
+        let store = Rc::clone(&store);
+        close_button.connect_clicked(move |_| store.dismiss_update_banner());
+    }
 
-        let widgets = Rc::new(Widgets {
-            card,
-            message,
-            progress,
-            spinner,
-            actions_box,
-            close_button,
-            last_actions: RefCell::new(Vec::new()),
-        });
+    let widgets = Rc::new(Widgets {
+        card,
+        message,
+        progress,
+        spinner,
+        actions_box,
+        close_button,
+        last_actions: RefCell::new(Vec::new()),
+    });
 
-        {
-            let widgets = Rc::clone(&widgets);
-            let revealer = revealer.clone();
-            let window = window.clone();
-            let store_weak = Rc::downgrade(&store);
-            store.subscribe(move |model| {
-                let banner = update_banner(
-                    &model.app_update,
-                    model.update_dismissed_version.as_deref(),
-                    model.update_inline_error.as_deref(),
-                );
-                match banner {
-                    Some(banner) => {
-                        if let Some(store) = store_weak.upgrade() {
-                            apply_banner(&widgets, &banner, &window, &store);
-                        }
-                        revealer.set_reveal_child(true);
+    {
+        let widgets = Rc::clone(&widgets);
+        let revealer = revealer.clone();
+        let window = window.clone();
+        let store_weak = Rc::downgrade(&store);
+        store.subscribe(move |model| {
+            let banner = update_banner(
+                &model.app_update,
+                model.update_dismissed_version.as_deref(),
+                model.update_inline_error.as_deref(),
+            );
+            match banner {
+                Some(banner) => {
+                    if let Some(store) = store_weak.upgrade() {
+                        apply_banner(&widgets, &banner, &window, &store);
                     }
-                    None => revealer.set_reveal_child(false),
+                    revealer.set_reveal_child(true);
                 }
-            });
-        }
-
-        Rc::new(Self { revealer })
+                None => revealer.set_reveal_child(false),
+            }
+        });
     }
 
-    pub fn widget(&self) -> &Revealer {
-        &self.revealer
-    }
+    revealer
 }
 
 fn apply_banner(

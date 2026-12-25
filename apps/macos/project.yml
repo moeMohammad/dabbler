@@ -1,6 +1,5 @@
 name: Dabbler
 options:
-  bundleIdPrefix: com.dabbler
   deploymentTarget:
     macOS: "14.0"
   xcodeVersion: "16.0"
@@ -14,8 +13,6 @@ packages:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    SWIFT_STRICT_CONCURRENCY: complete
-    MACOSX_DEPLOYMENT_TARGET: "14.0"
     MARKETING_VERSION: "0.2.0"
     CURRENT_PROJECT_VERSION: "2"
 
@@ -23,7 +20,6 @@ targets:
   Dabbler:
     type: application
     platform: macOS
-    deploymentTarget: "14.0"
     sources:
       - path: Sources
         excludes:
@@ -37,21 +33,13 @@ targets:
         product: DownloaderCore
     settings:
       base:
-        PRODUCT_NAME: Dabbler
         PRODUCT_BUNDLE_IDENTIFIER: com.dabbler.app
         INFOPLIST_FILE: Sources/Resources/Info.plist
         CODE_SIGN_ENTITLEMENTS: Sources/Resources/Entitlements.plist
         CODE_SIGN_STYLE: Manual
         CODE_SIGN_IDENTITY: "-"
-        DEVELOPMENT_TEAM: ""
-        AD_HOC_CODE_SIGNING_ALLOWED: YES
         ENABLE_HARDENED_RUNTIME: YES
-        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
-        COMBINE_HIDPI_IMAGES: YES
-        LD_RUNPATH_SEARCH_PATHS:
-          - "$(inherited)"
-          - "@executable_path/../Frameworks"
     postBuildScripts:
       - name: Copy Bundled Sidecars (If Present)
         basedOnDependencyAnalysis: false
@@ -66,7 +54,6 @@ targets:
   DabblerTests:
     type: bundle.unit-test
     platform: macOS
-    deploymentTarget: "14.0"
     sources:
       - path: Tests/UniversalDownloaderTests
     dependencies:
@@ -80,8 +67,6 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         CODE_SIGN_STYLE: Manual
         CODE_SIGN_IDENTITY: "-"
-        DEVELOPMENT_TEAM: ""
-        AD_HOC_CODE_SIGNING_ALLOWED: YES
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Dabbler.app/Contents/MacOS/Dabbler"
         BUNDLE_LOADER: "$(TEST_HOST)"
 
@@ -91,15 +76,6 @@ schemes:
       targets:
         Dabbler: all
         DabblerTests: [test]
-    run:
-      config: Debug
     test:
-      config: Debug
       targets:
         - DabblerTests
-    profile:
-      config: Release
-    analyze:
-      config: Debug
-    archive:
-      config: Release

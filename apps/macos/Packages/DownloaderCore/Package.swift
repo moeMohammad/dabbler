@@ -24,7 +24,6 @@ let package = Package(
             linkerSettings: [
                 .linkedFramework("SystemConfiguration"),
                 .linkedFramework("Security"),
-                .linkedLibrary("z"),
                 .linkedLibrary("iconv"),
             ]
         ),

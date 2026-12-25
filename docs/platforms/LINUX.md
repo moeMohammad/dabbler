@@ -19,7 +19,7 @@
   - **Tiling WMs (`de-tiling` — Hyprland, Sway, i3, niri, river)**: Clean borderless/SSD chrome with zero CSD window buttons, compact `34px` toolbar showing `"Dabbler"`, and crisp `4px` radii.
   - **Other (`de-other`)**: Safe SSD default respecting the active GTK4 theme.
 - **Minimum Runtime**: GTK `>= 4.14` (Ubuntu 24.04+ / Fedora 40+ / Arch).
-- **Strict Ubuntu 24.04 / CI Compatibility**: Templates and stylesheets strictly avoid GTK 4.16+ CSS features (`color-mix()`, CSS `--custom-properties`, `@media (prefers-color-scheme: ...)`). On GTK 4.20+, `AppearanceMonitor` probes `gtk-interface-color-scheme` dynamically at runtime (falling back to `gtk-application-prefer-dark-theme` on GTK 4.14) to eliminate deprecation warnings while remaining 100% compatible with Ubuntu 24.04.
+- **Strict Ubuntu 24.04 / CI Compatibility**: Templates and stylesheets strictly avoid GTK 4.16+ CSS features (`color-mix()`, CSS `--custom-properties`, `@media (prefers-color-scheme: ...)`). On GTK 4.20+, `AppearanceMonitor` sets `gtk-interface-color-scheme`, looked up at runtime (`gtk-application-prefer-dark-theme` on older GTK), to eliminate deprecation warnings while remaining 100% compatible with Ubuntu 24.04.
 
 ---
 

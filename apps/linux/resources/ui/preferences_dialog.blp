@@ -8,7 +8,6 @@ Gtk.Window preferences_dialog {
   width-request: 480;
   height-request: 420;
   destroy-with-parent: true;
-  styles ["prefs-window"]
 
   child: Gtk.Box prefs_root_box {
     orientation: vertical;
@@ -26,7 +25,6 @@ Gtk.Window preferences_dialog {
         spacing: 16;
         halign: center;
         valign: fill;
-        styles ["prefs-tab-bar"]
 
         Gtk.ToggleButton pref_tab_general {
           active: true;
@@ -78,13 +76,9 @@ Gtk.Window preferences_dialog {
       transition-type: crossfade;
       transition-duration: 150;
 
-      /* ==============================================================
-         GENERAL PAGE
-         ============================================================== */
       Gtk.StackPage {
         name: "general";
         title: "General";
-        icon-name: "preferences-system-symbolic";
 
         child: Gtk.ScrolledWindow {
           hscrollbar-policy: never;
@@ -98,7 +92,6 @@ Gtk.Window preferences_dialog {
             margin-start: 24;
             margin-end: 24;
 
-            /* Group 1: Storage & Appearance */
             Gtk.Box {
               orientation: vertical;
               spacing: 8;
@@ -194,7 +187,6 @@ Gtk.Window preferences_dialog {
               }
             }
 
-            /* Group 2: Download Defaults */
             Gtk.Box {
               orientation: vertical;
               spacing: 8;
@@ -338,7 +330,6 @@ Gtk.Window preferences_dialog {
               }
             }
 
-            /* Group 3: Queue & Runtime */
             Gtk.Box {
               orientation: vertical;
               spacing: 8;
@@ -437,13 +428,9 @@ Gtk.Window preferences_dialog {
         };
       }
 
-      /* ==============================================================
-         TOOLS PAGE
-         ============================================================== */
       Gtk.StackPage {
         name: "tools";
         title: "Tools";
-        icon-name: "applications-utilities-symbolic";
 
         child: Gtk.ScrolledWindow {
           hscrollbar-policy: never;
@@ -457,7 +444,7 @@ Gtk.Window preferences_dialog {
             margin-start: 24;
             margin-end: 24;
 
-            /* Group 0: Dabbler app self-updates (docs/specs/APP_UPDATES.md §5) */
+            /* Dabbler app self-updates (docs/specs/APP_UPDATES.md §5) */
             Gtk.Box {
               orientation: vertical;
               spacing: 8;
@@ -546,7 +533,6 @@ Gtk.Window preferences_dialog {
               }
             }
 
-            /* Group 1: Managed Sidecars */
             Gtk.Box {
               orientation: vertical;
               spacing: 8;
@@ -652,7 +638,6 @@ Gtk.Window preferences_dialog {
               }
             }
 
-            /* Group 2: Binaries */
             Gtk.Box {
               orientation: vertical;
               spacing: 8;
@@ -691,7 +676,6 @@ Gtk.Window preferences_dialog {
                     Gtk.Image pref_ytdlp_status_icon {
                       icon-name: "object-select-symbolic";
                       valign: center;
-                      styles ["tool-status-icon"]
                     }
 
                     Gtk.Box {
@@ -735,7 +719,6 @@ Gtk.Window preferences_dialog {
                     Gtk.Image pref_ffmpeg_status_icon {
                       icon-name: "object-select-symbolic";
                       valign: center;
-                      styles ["tool-status-icon"]
                     }
 
                     Gtk.Box {
@@ -779,7 +762,6 @@ Gtk.Window preferences_dialog {
                     Gtk.Image pref_deno_status_icon {
                       icon-name: "object-select-symbolic";
                       valign: center;
-                      styles ["tool-status-icon"]
                     }
 
                     Gtk.Box {

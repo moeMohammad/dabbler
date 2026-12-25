@@ -46,7 +46,7 @@ When `SidecarManager` resolves a binary (e.g., `yt-dlp`), it checks locations in
 | **macOS `arm64`** | `yt-dlp_macos` *(universal2)* | Static signed macOS `arm64` build (LGPL/GPL-compliant distribution) | `deno-aarch64-apple-darwin.zip` |
 | **macOS `x86_64`** | `yt-dlp_macos` *(universal2)* | Static signed macOS `x86_64` build | `deno-x86_64-apple-darwin.zip` |
 | **Windows `x86_64`** | `yt-dlp.exe` | BtbN / Gyan essentials `win64` static `ffmpeg.exe` + `ffprobe.exe` | `deno-x86_64-pc-windows-msvc.zip` |
-| **Windows `arm64`** | `yt-dlp_arm64.exe` *(or x64 fallback via emulation if unavailable)* | BtbN `winarm64` static build | `deno-aarch64-pc-windows-msvc.zip` *(or x64 fallback)* |
+| **Windows `arm64`** | `yt-dlp_arm64.exe` | BtbN `winarm64` static build | `deno-aarch64-pc-windows-msvc.zip` *(or x64 fallback)* |
 | **Linux `x86_64`** | `yt-dlp_linux` | BtbN `linux64` static build | `deno-x86_64-unknown-linux-gnu.zip` |
 | **Linux `aarch64`** | `yt-dlp_linux_aarch64` | BtbN `linuxarm64` static build | `deno-aarch64-unknown-linux-gnu.zip` |
 
@@ -93,7 +93,7 @@ Because YouTube and Instagram frequently change site internals, Dabbler updates 
 - no download is active and no other `yt-dlp` update is running;
 - the current `yt-dlp` version is known.
 
-It is silent: only an installed update emits `SidecarStatusChanged`, and failures go to the log. If a download starts before the swap, the update is dropped, `.last-update-check` is deleted, and the next hourly look tries again.
+It is silent: only an installed update emits `SidecarStatusChanged`, and failures are ignored (the button in Settings reports them). If a download starts before the swap, the update is dropped, `.last-update-check` is deleted, and the next hourly look tries again.
 
 ### Update Algorithm
 1. **Guard**: Refuse update while any download job is actively running (`Preparing`, `Downloading`, `Processing`).

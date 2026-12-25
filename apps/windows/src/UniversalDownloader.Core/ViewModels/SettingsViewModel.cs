@@ -15,13 +15,6 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly IFilePickerService _filePicker;
     private readonly IThemeService _themeService;
 
-    public IReadOnlyList<ThemePreference> ThemeOptions { get; } =
-    [
-        ThemePreference.System,
-        ThemePreference.Light,
-        ThemePreference.Dark,
-    ];
-
     public IReadOnlyList<YouTubeMode> YouTubeModeOptions { get; } =
     [
         YouTubeMode.Video,
@@ -39,7 +32,6 @@ public sealed partial class SettingsViewModel : ObservableObject
     private string _outputDir = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ThemeIndex))]
     [NotifyPropertyChangedFor(nameof(IsSystemThemeSelected))]
     [NotifyPropertyChangedFor(nameof(IsLightThemeSelected))]
     [NotifyPropertyChangedFor(nameof(IsDarkThemeSelected))]
@@ -81,15 +73,12 @@ public sealed partial class SettingsViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsYtDlpAvailable))]
     [NotifyPropertyChangedFor(nameof(IsYtDlpUserUpdated))]
     [NotifyPropertyChangedFor(nameof(YtDlpRawVersionText))]
-    [NotifyPropertyChangedFor(nameof(YtDlpVersionText))]
     [NotifyPropertyChangedFor(nameof(YtDlpPathText))]
     [NotifyPropertyChangedFor(nameof(IsFfmpegAvailable))]
     [NotifyPropertyChangedFor(nameof(FfmpegRawVersionText))]
-    [NotifyPropertyChangedFor(nameof(FfmpegVersionText))]
     [NotifyPropertyChangedFor(nameof(FfmpegPathText))]
     [NotifyPropertyChangedFor(nameof(IsDenoAvailable))]
     [NotifyPropertyChangedFor(nameof(DenoRawVersionText))]
-    [NotifyPropertyChangedFor(nameof(DenoVersionText))]
     [NotifyPropertyChangedFor(nameof(DenoPathText))]
     private SidecarStatusDto _sidecarStatus;
 
@@ -120,24 +109,6 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// Shared app self-update state for the "App Updates" group (version, Check for Updates, status line).
     /// </summary>
     public AppUpdateViewModel AppUpdate { get; }
-
-    public int ThemeIndex
-    {
-        get => Theme switch
-        {
-            ThemePreference.System => 0,
-            ThemePreference.Light => 1,
-            ThemePreference.Dark => 2,
-            _ => 0,
-        };
-        set
-        {
-            if (value >= 0 && value < ThemeOptions.Count)
-            {
-                Theme = ThemeOptions[value];
-            }
-        }
-    }
 
     public int DefaultYouTubeModeIndex
     {
@@ -207,17 +178,14 @@ public sealed partial class SettingsViewModel : ObservableObject
     public bool IsYtDlpAvailable => SidecarStatus.YtDlp.Available;
     public bool IsYtDlpUserUpdated => SidecarStatus.YtDlp.Available && SidecarStatus.YtDlp.IsUserUpdated;
     public string YtDlpRawVersionText => FormatToolRawVersion(SidecarStatus.YtDlp);
-    public string YtDlpVersionText => FormatToolVersion(SidecarStatus.YtDlp);
     public string YtDlpPathText => FormatToolPath(SidecarStatus.YtDlp);
 
     public bool IsFfmpegAvailable => SidecarStatus.Ffmpeg.Available;
     public string FfmpegRawVersionText => FormatToolRawVersion(SidecarStatus.Ffmpeg);
-    public string FfmpegVersionText => FormatToolVersion(SidecarStatus.Ffmpeg);
     public string FfmpegPathText => FormatToolPath(SidecarStatus.Ffmpeg);
 
     public bool IsDenoAvailable => SidecarStatus.Deno.Available;
     public string DenoRawVersionText => FormatToolRawVersion(SidecarStatus.Deno);
-    public string DenoVersionText => FormatToolVersion(SidecarStatus.Deno);
     public string DenoPathText => FormatToolPath(SidecarStatus.Deno);
 
     public void LoadFromClient()
@@ -260,7 +228,6 @@ public sealed partial class SettingsViewModel : ObservableObject
             AllowSystemBinaries: AllowSystemBinaries,
             AutoCheckAppUpdates: AutoCheckAppUpdates);
 
-    [RelayCommand]
     public void SelectTheme(ThemePreference theme)
     {
         Theme = theme;
@@ -276,9 +243,6 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
     }
 
-    [RelayCommand]
-    private void Save() => SaveSettings();
-
     public bool SaveSettings()
     {
         ClearFeedback();
@@ -287,8 +251,6 @@ public sealed partial class SettingsViewModel : ObservableObject
             var saved = _client.UpdateSettings(BuildDto());
             ApplySettings(saved);
             _themeService.ApplyTheme(saved.Theme);
-            FeedbackMessage = "Settings saved.";
-            IsFeedbackError = false;
             return true;
         }
         catch (DownloaderException ex)
@@ -337,17 +299,6 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
 
         return string.IsNullOrWhiteSpace(tool.Version) ? "Installed" : tool.Version!;
-    }
-
-    private static string FormatToolVersion(ToolVersionInfo tool)
-    {
-        if (!tool.Available)
-        {
-            return "Not found";
-        }
-
-        var version = string.IsNullOrWhiteSpace(tool.Version) ? "Installed" : tool.Version!;
-        return tool.IsUserUpdated ? $"{version} (Updated)" : version;
     }
 
     private static string FormatToolPath(ToolVersionInfo tool) =>

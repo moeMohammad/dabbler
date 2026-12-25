@@ -13,8 +13,6 @@ public sealed partial class QueueItemViewModel : ObservableObject
     public bool IsHistoryEntry { get; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsYouTubeTarget))]
-    [NotifyPropertyChangedFor(nameof(IsInstagramTarget))]
     private DownloadTarget _target;
 
     [ObservableProperty]
@@ -31,14 +29,12 @@ public sealed partial class QueueItemViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PrimaryOutputFile))]
-    [NotifyPropertyChangedFor(nameof(CanReveal))]
     private IReadOnlyList<string> _outputFiles;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsFailedState))]
     [NotifyPropertyChangedFor(nameof(CanCancel))]
     [NotifyPropertyChangedFor(nameof(CanReveal))]
-    [NotifyPropertyChangedFor(nameof(CanRetry))]
     [NotifyPropertyChangedFor(nameof(CanRetryAction))]
     [NotifyPropertyChangedFor(nameof(CanRemove))]
     [NotifyPropertyChangedFor(nameof(IsActive))]
@@ -51,17 +47,9 @@ public sealed partial class QueueItemViewModel : ObservableObject
     private string _rowStatusText;
 
     [ObservableProperty]
-    private string? _errorMessage;
-
-    [ObservableProperty]
-    private string? _errorHint;
-
-    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsRowProgressIndeterminate))]
     [NotifyPropertyChangedFor(nameof(RowProgressValue))]
     private double? _displayPercent;
-
-    public long CreatedAtMs { get; }
 
     public QueueItemViewModel(JobSnapshot snapshot)
     {
@@ -75,10 +63,7 @@ public sealed partial class QueueItemViewModel : ObservableObject
         _outputFiles = snapshot.OutputFiles;
         _state = snapshot.State;
         _rowStatusText = DisplayFormatters.FormatRowStatusText(snapshot);
-        _errorMessage = snapshot.Error;
-        _errorHint = snapshot.ErrorHint;
         _displayPercent = DisplayFormatters.ResolveDisplayPercent(snapshot);
-        CreatedAtMs = snapshot.CreatedAtMs;
     }
 
     public QueueItemViewModel(HistoryEntryDto entry)
@@ -95,19 +80,12 @@ public sealed partial class QueueItemViewModel : ObservableObject
         _outputFiles = entry.OutputFiles;
         _state = entry.State;
         _rowStatusText = DisplayFormatters.FormatRowStatusText(entry.State);
-        _errorMessage = entry.ErrorMessage;
-        _errorHint = null;
         _displayPercent = entry.State == JobState.Completed ? 100d : null;
-        CreatedAtMs = entry.CreatedAtMs;
     }
 
     public string? PrimaryOutputFile => OutputFiles.Count > 0 ? OutputFiles[0] : null;
 
     public bool IsFailedState => State == JobState.Failed;
-
-    public bool IsYouTubeTarget => Target == DownloadTarget.YouTube;
-
-    public bool IsInstagramTarget => Target == DownloadTarget.Instagram;
 
     public bool IsActive => DisplayFormatters.IsActiveState(State);
 
@@ -123,9 +101,6 @@ public sealed partial class QueueItemViewModel : ObservableObject
         !IsHistoryEntry && (State == JobState.Queued || DisplayFormatters.IsActiveState(State));
 
     public bool CanReveal => State == JobState.Completed;
-
-    public bool CanRetry =>
-        !IsHistoryEntry && State is JobState.Failed or JobState.Cancelled;
 
     public bool CanRetryAction =>
         State is JobState.Failed or JobState.Cancelled;
@@ -145,8 +120,6 @@ public sealed partial class QueueItemViewModel : ObservableObject
         OutputFiles = snapshot.OutputFiles;
         State = snapshot.State;
         RowStatusText = DisplayFormatters.FormatRowStatusText(snapshot);
-        ErrorMessage = snapshot.Error;
-        ErrorHint = snapshot.ErrorHint;
         DisplayPercent = DisplayFormatters.ResolveDisplayPercent(snapshot);
     }
 }

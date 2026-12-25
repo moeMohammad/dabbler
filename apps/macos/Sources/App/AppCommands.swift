@@ -7,7 +7,7 @@ struct AppCommands: Commands {
     var body: some Commands {
         CommandGroup(after: .appInfo) {
             Button("Check for Updates…") {
-                store.checkForAppUpdates(userInitiated: true, reportResultInAlert: true)
+                store.checkForAppUpdates(reportResultInAlert: true)
             }
             .disabled(!store.canCheckForAppUpdates)
         }
@@ -26,7 +26,7 @@ struct AppCommands: Commands {
             .keyboardShortcut("l", modifiers: .command)
 
             Button("Paste & Focus URL") {
-                store.pasteURLFromClipboard(focusField: true)
+                store.pasteURLFromClipboard()
             }
             .keyboardShortcut("v", modifiers: [.command, .shift])
 

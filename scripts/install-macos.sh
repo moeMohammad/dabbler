@@ -12,7 +12,6 @@ MACOS_DIR="${ROOT_DIR}/apps/macos"
 SIDECAR_DIR="${MACOS_DIR}/Sources/Resources/bin"
 DERIVED_DATA="${MACOS_DIR}/build/DerivedData"
 APP_DISPLAY_NAME="Dabbler.app"
-LEGACY_APP_NAMES=("Snatch.app" "Universal Downloader.app")
 
 if [ -w "/Applications" ]; then
   INSTALL_DIR="/Applications"
@@ -36,7 +35,7 @@ for arg in "$@"; do
   esac
 done
 
-# 1. Ensure macOS sidecar binaries (yt-dlp, ffmpeg, ffprobe, deno) are present
+# Ensure macOS sidecar binaries (yt-dlp, ffmpeg, ffprobe, deno) are present
 if [ "${REFRESH_SIDECARS}" -eq 1 ] \
   || [ ! -x "${SIDECAR_DIR}/yt-dlp" ] \
   || [ ! -x "${SIDECAR_DIR}/ffmpeg" ] \
@@ -48,15 +47,13 @@ else
   echo "==> Sidecars already present in ${SIDECAR_DIR} (pass --refresh-sidecars to re-fetch)."
 fi
 
-# 2. Rebuild Rust UniFFI XCFramework & Swift bindings (Release)
 echo "==> Building Rust UniFFI XCFramework and Swift bindings..."
 "${ROOT_DIR}/scripts/gen-swift-bindings.sh" --release
 
-# 3. Regenerate Xcode project from project.yml
 echo "==> Generating Xcode project via xcodegen..."
 (cd "${MACOS_DIR}" && xcodegen generate)
 
-# 4. Build Release .app bundle (match architectures present in DownloaderCoreFFI.xcframework)
+# Build Release .app bundle (match architectures present in DownloaderCoreFFI.xcframework)
 echo "==> Building Dabbler (Release)..."
 XCFW_LIB="$(find "${MACOS_DIR}/Packages/DownloaderCore/Binaries/DownloaderCoreFFI.xcframework" -name 'libdownloader_ffi.a' | head -n 1)"
 XCODE_ARCH_FLAGS=()
@@ -85,7 +82,7 @@ if [ ! -d "${BUILT_APP}" ]; then
   exit 1
 fi
 
-# 5. Ensure bundled sidecars are executable and ad-hoc signed with hardened runtime
+# Ensure bundled sidecars are executable and ad-hoc signed with hardened runtime
 # Note: yt-dlp_macos is a PyInstaller single-file binary that dlopens its extracted Python.framework,
 # so it requires YtDlpEntitlements.plist (disable-library-validation) under Hardened Runtime.
 APP_BIN_DIR="${BUILT_APP}/Contents/Resources/bin"
@@ -157,31 +154,18 @@ PY
 
 codesign --force --sign - --options runtime --entitlements "${MACOS_DIR}/Sources/Resources/Entitlements.plist" "${BUILT_APP}"
 
-# 6. Gracefully quit any running instance (new or legacy name) before replacing the installed bundle
-for proc_name in Dabbler Snatch UniversalDownloader; do
-  if pgrep -x "${proc_name}" >/dev/null 2>&1; then
-    echo "==> Quitting running ${proc_name} instance..."
-    osascript -e 'tell application "Dabbler" to quit' >/dev/null 2>&1 || true
-    osascript -e 'tell application "Snatch" to quit' >/dev/null 2>&1 || true
-    osascript -e 'tell application "Universal Downloader" to quit' >/dev/null 2>&1 || true
-    sleep 1
-    pkill -x "${proc_name}" >/dev/null 2>&1 || true
-  fi
-done
+# Quit a running instance before replacing the installed bundle
+if pgrep -x Dabbler >/dev/null 2>&1; then
+  echo "==> Quitting running Dabbler instance..."
+  osascript -e 'tell application "Dabbler" to quit' >/dev/null 2>&1 || true
+  sleep 1
+  pkill -x Dabbler >/dev/null 2>&1 || true
+fi
 
-# 7. Install to /Applications/Dabbler.app (and remove legacy app bundles if present)
-for legacy_name in "${LEGACY_APP_NAMES[@]}"; do
-  legacy_path="${INSTALL_DIR}/${legacy_name}"
-  if [ -d "${legacy_path}" ]; then
-    echo "==> Removing legacy ${legacy_path}..."
-    rm -rf "${legacy_path}"
-  fi
-done
 echo "==> Installing to ${INSTALL_PATH}..."
 rm -rf "${INSTALL_PATH}"
 ditto "${BUILT_APP}" "${INSTALL_PATH}"
 
-# 8. Verify installed bundle signature
 echo "==> Verifying installed bundle signature..."
 codesign --verify --deep --strict "${INSTALL_PATH}"
 echo "    yt-dlp : ${YTDLP_VER}"

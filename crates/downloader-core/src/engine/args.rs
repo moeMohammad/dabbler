@@ -278,6 +278,7 @@ mod tests {
             assert!(args.contains(&"--newline".to_string()));
             assert!(!args.contains(&"--no-warnings".to_string()));
             assert!(args.contains(&"deno:/opt/bin/deno".to_string()));
+            assert!(args.contains(&"--remote-components".to_string()));
             assert!(args.contains(&"ejs:github".to_string()));
             assert!(args.contains(&"--merge-output-format".to_string()));
             assert!(args.contains(&"mp4".to_string()));

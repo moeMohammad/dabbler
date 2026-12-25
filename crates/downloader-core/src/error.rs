@@ -34,21 +34,6 @@ pub enum CoreError {
     JobNotFound(String),
 
     #[error("{0}")]
-    CookieDatabaseLocked(String),
-
-    #[error("{0}")]
-    CookieDecryptionFailed(String),
-
-    #[error("{message}")]
-    ExtractorFailed {
-        message: String,
-        hint: Option<String>,
-    },
-
-    #[error("Download cancelled")]
-    Cancelled,
-
-    #[error("{0}")]
     Storage(String),
 
     #[error("{0}")]

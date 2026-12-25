@@ -15,7 +15,6 @@ pub(super) fn firefox_hint(kind: std::io::ErrorKind) -> &'static str {
 pub(super) fn is_firefox_database_error(error: &str) -> bool {
     let lower = error.to_ascii_lowercase();
     lower.contains("could not find firefox cookies database")
-        || lower.contains("could not find firefox cookie database")
         || ((lower.contains("cookies.sqlite")
             || (lower.contains("firefox") && lower.contains("profiles")))
             && (lower.contains("operation not permitted") || lower.contains("permission denied")))
@@ -98,13 +97,12 @@ pub fn derive_error_hint(
     }
 
     // 7. FFmpeg missing or merge failure
-    if lower.contains("merge failed")
-        || (lower.contains("ffmpeg")
-            && (lower.contains("not found")
-                || lower.contains("not installed")
-                || lower.contains("postprocessing")
-                || lower.contains("merge")
-                || lower.contains("ffprobe")))
+    if lower.contains("ffmpeg")
+        && (lower.contains("not found")
+            || lower.contains("not installed")
+            || lower.contains("postprocessing")
+            || lower.contains("merge")
+            || lower.contains("ffprobe"))
     {
         return Some(
             "FFmpeg is missing or unreadable. Open Settings > Tools to repair bundled media tools."

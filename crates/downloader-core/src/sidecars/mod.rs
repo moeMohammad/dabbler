@@ -15,7 +15,7 @@ use tokio::process::Command;
 use uuid::Uuid;
 
 use crate::error::CoreError;
-use crate::models::{DownloadTarget, SidecarHealth, SidecarStatus, ToolVersionInfo};
+use crate::models::{SidecarHealth, SidecarStatus, ToolVersionInfo};
 use crate::sidecars::manifest::{compare_yt_dlp_versions, SidecarTool};
 
 /// Timeout for lightweight native sidecar probes (`ffmpeg`, `deno`).
@@ -90,11 +90,7 @@ struct BundledSidecarsManifest {
 struct BundledManifestEntry {
     tool: String,
     #[serde(default)]
-    version: Option<String>,
-    #[serde(default)]
     resolved_version: Option<String>,
-    #[serde(default)]
-    outputs: Vec<String>,
     #[serde(default)]
     output_sizes: BTreeMap<String, u64>,
 }
@@ -111,14 +107,6 @@ pub struct SidecarManager {
 }
 
 impl SidecarManager {
-    pub fn new(
-        user_bin_dir: PathBuf,
-        bundled_bin_dir: Option<PathBuf>,
-        allow_system_binaries: bool,
-    ) -> Self {
-        Self::new_with_cache(user_bin_dir, bundled_bin_dir, allow_system_binaries, None)
-    }
-
     pub fn new_with_cache(
         user_bin_dir: PathBuf,
         bundled_bin_dir: Option<PathBuf>,
@@ -183,11 +171,7 @@ impl SidecarManager {
     /// Record a freshly verified binary version in the fingerprint probe cache so subsequent
     /// checks (e.g. immediately after a verified `yt-dlp` self-update) avoid re-spawning it.
     pub fn record_verified_probe(&self, path: &Path, version: &str) {
-        let trimmed = version.trim();
-        if trimmed.is_empty() {
-            return;
-        }
-        if self.cache_store(path, trimmed) {
+        if self.cache_store(path, version) {
             self.persist_probe_cache();
         }
     }
@@ -246,10 +230,7 @@ impl SidecarManager {
     /// Resolve tools required to execute a download.
     /// Prefers verified paths from the most recent probe when available and still executable,
     /// falling back to filesystem resolution.
-    pub fn resolve_for_download(
-        &self,
-        _target: DownloadTarget,
-    ) -> Result<ResolvedDownloadTools, CoreError> {
+    pub fn resolve_for_download(&self) -> Result<ResolvedDownloadTools, CoreError> {
         let cached = self.cached_status();
 
         let verified_path = |info: &ToolVersionInfo| -> Option<PathBuf> {
@@ -754,10 +735,10 @@ fn manifest_version(
 
     let exe_name = tool.executable_name();
     let display_name = tool.display_name();
-    let entry = manifest.entries.iter().find(|entry| {
-        entry.tool.eq_ignore_ascii_case(display_name)
-            || entry.outputs.iter().any(|out| out == exe_name)
-    })?;
+    let entry = manifest
+        .entries
+        .iter()
+        .find(|entry| entry.tool.eq_ignore_ascii_case(display_name))?;
 
     // If the manifest records exact output byte sizes, enforce an exact match so any modified,
     // replaced, or truncated binary falls back to a live subprocess probe.
@@ -767,30 +748,13 @@ fn manifest_version(
         }
     }
 
-    // Prefer an explicitly verified `resolved_version` (written after install/signing verification).
-    if let Some(resolved) = entry
+    // Without a `resolved_version` a live probe reads the exact version and warms the probe cache.
+    entry
         .resolved_version
         .as_deref()
         .map(str::trim)
-        .filter(|v| !v.is_empty() && !v.eq_ignore_ascii_case("latest"))
-    {
-        return Some(resolved.to_string());
-    }
-
-    // For `yt-dlp`, a concrete release tag (e.g. `2026.12.06`) in `version` matches `yt-dlp --version`.
-    // For `ffmpeg` and `deno`, only fast-path when `resolved_version` is present so native probes
-    // (~3ms) populate their exact human-readable version banner and warm the probe cache.
-    if tool == SidecarTool::YtDlp {
-        let ver = entry.version.as_deref().map(str::trim)?;
-        if !ver.is_empty()
-            && !ver.eq_ignore_ascii_case("latest")
-            && ver.as_bytes().first().is_some_and(u8::is_ascii_digit)
-        {
-            return Some(ver.to_string());
-        }
-    }
-
-    None
+        .filter(|v| !v.is_empty())
+        .map(str::to_owned)
 }
 
 fn cache_key(path: &Path) -> String {
@@ -911,14 +875,7 @@ pub async fn probe_binary_version_outcome(
     let output = match tokio::time::timeout(timeout, run).await {
         Ok(Ok(output)) => output,
         Ok(Err(_)) => return ProbeOutcome::Failed,
-        Err(_) => {
-            tracing::warn!(
-                path = %path.display(),
-                timeout_secs = timeout.as_secs(),
-                "sidecar version probe timed out"
-            );
-            return ProbeOutcome::TimedOut;
-        }
+        Err(_) => return ProbeOutcome::TimedOut,
     };
     if !output.status.success() {
         return ProbeOutcome::Failed;
@@ -1221,7 +1178,8 @@ mod tests {
         let bundled = temp.path().join("bundled");
 
         // Missing everything -> Missing
-        let mgr = SidecarManager::new(user_bin.clone(), Some(bundled.clone()), false);
+        let mgr =
+            SidecarManager::new_with_cache(user_bin.clone(), Some(bundled.clone()), false, None);
         let status = mgr.probe_all().await;
         assert_eq!(status.health, SidecarHealth::Missing);
 
@@ -1253,7 +1211,7 @@ mod tests {
         write_fake_bin(&bundled, "ffmpeg", "ffmpeg version 7.1");
         write_fake_bin(&bundled, "deno", "deno 2.3.1");
 
-        let mgr = SidecarManager::new(user_bin, Some(bundled), false);
+        let mgr = SidecarManager::new_with_cache(user_bin, Some(bundled), false, None);
         let status = mgr.probe_all().await;
         assert_eq!(status.health, SidecarHealth::Ready);
         assert_eq!(status.yt_dlp.version.as_deref(), Some("2026.12.10"));
@@ -1278,7 +1236,7 @@ mod tests {
         write_fake_bin(&bundled, "ffmpeg", "ffmpeg version 7.1");
         write_fake_bin(&bundled, "deno", "deno 2.3.1");
 
-        let mgr = SidecarManager::new(user_bin, Some(bundled), false);
+        let mgr = SidecarManager::new_with_cache(user_bin, Some(bundled), false, None);
         let status = mgr.probe_all().await;
         assert_eq!(status.yt_dlp.version.as_deref(), Some("2026.12.20"));
         assert!(status.yt_dlp.is_user_updated);
@@ -1309,7 +1267,7 @@ mod tests {
         write_fake_bin(&bundled, "ffmpeg", "ffmpeg version 7.1");
         write_fake_bin(&bundled, "deno", "deno 2.3.1");
 
-        let mgr = SidecarManager::new(user_bin, Some(bundled), false);
+        let mgr = SidecarManager::new_with_cache(user_bin, Some(bundled), false, None);
         let status = mgr.probe_all().await;
         assert_eq!(status.health, SidecarHealth::Ready);
         assert_eq!(
@@ -1319,7 +1277,7 @@ mod tests {
         assert!(!status.yt_dlp.is_user_updated);
         assert!(!broken_user.exists());
 
-        let tools = mgr.resolve_for_download(DownloadTarget::YouTube).unwrap();
+        let tools = mgr.resolve_for_download().unwrap();
         assert_eq!(tools.yt_dlp, bundled_ytdlp);
     }
 

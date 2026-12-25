@@ -206,27 +206,6 @@ window.theme-dark button.tool-status-btn:hover {
   min-width: 6px;
   min-height: 6px;
   border-radius: 999px;
-  background-color: @qw_text_tertiary_light;
-}
-
-window.theme-dark .tool-status-dot {
-  background-color: @qw_text_tertiary_dark;
-}
-
-window.theme-light .tool-status-ready .tool-status-dot {
-  background-color: @qw_success_light;
-}
-
-window.theme-dark .tool-status-ready .tool-status-dot {
-  background-color: @qw_success_dark;
-}
-
-window.theme-light .tool-status-updating .tool-status-dot {
-  background-color: @qw_accent_light;
-}
-
-window.theme-dark .tool-status-updating .tool-status-dot {
-  background-color: @qw_accent_dark;
 }
 
 window.theme-light button.tool-status-issue {
@@ -370,14 +349,6 @@ window.theme-dark entry.url-entry {
   caret-color: @qw_text_primary_dark;
 }
 
-entry.url-entry > placeholder {
-  color: @qw_text_tertiary_light;
-}
-
-window.theme-dark entry.url-entry > placeholder {
-  color: @qw_text_tertiary_dark;
-}
-
 entry.url-entry:focus-within {
   outline: none;
   box-shadow: none;
@@ -434,16 +405,6 @@ window.theme-dark checkbutton.quiet-check {
   color: @qw_text_primary_dark;
 }
 
-expander.quiet-expander > title {
-  padding: 4px 0;
-  border-radius: 6px;
-  color: @qw_text_secondary_light;
-}
-
-window.theme-dark expander.quiet-expander > title {
-  color: @qw_text_secondary_dark;
-}
-
 .quiet-expander-title {
   font-size: 0.90em;
   font-weight: 500;
@@ -487,10 +448,6 @@ window.theme-dark .quiet-setting-subtitle {
 
 window.theme-dark .quiet-suffix-text {
   color: @qw_text_secondary_dark;
-}
-
-button.log-copy-overlay-btn {
-  margin-top: 0;
 }
 
 /* Quiet Borderless Text Actions */
@@ -908,13 +865,11 @@ button.quiet-filter-tab:checked {
   color: @qw_text_primary_light;
   font-weight: 600;
   border-bottom-color: @qw_text_primary_light;
-  background-color: transparent;
 }
 
 window.theme-dark button.quiet-filter-tab:checked {
   color: @qw_text_primary_dark;
   border-bottom-color: @qw_text_primary_dark;
-  background-color: transparent;
 }
 
 .quiet-empty-label {
@@ -1126,14 +1081,12 @@ window.theme-dark button.prefs-tab:hover {
 }
 
 button.prefs-tab:checked {
-  background-color: transparent;
   color: @qw_text_primary_light;
   font-weight: 600;
   border-bottom-color: @qw_accent_light;
 }
 
 window.theme-dark button.prefs-tab:checked {
-  background-color: transparent;
   color: @qw_text_primary_dark;
   border-bottom-color: @qw_accent_dark;
 }
@@ -1204,12 +1157,7 @@ window.theme-dark .prefs-row-subtitle {
 /* Prevent theme `list row` selectors (such as Breeze-GTK's `list row { background: @theme_base_color_breeze; }`)
  * from painting a dark rectangle behind the selected item label (`row`) inside `Gtk.DropDown` buttons
  * nested within `Gtk.ListBox` preference groups. */
-dropdown > button row,
-dropdown > button row:hover,
-dropdown > button row:backdrop,
-list dropdown > button row,
-list dropdown > button row:hover,
-list dropdown > button row:backdrop {
+dropdown > button row {
   background-color: transparent;
   background-image: none;
   padding: 0;
@@ -1408,7 +1356,6 @@ window.theme-light:not(.theme-follows-system) checkbutton > check {
   background-image: none;
   border: 1px solid rgba(0, 0, 0, 0.26);
   color: @qw_text_primary_light;
-  -gtk-icon-palette: fg #FFFFFF;
 }
 
 window.theme-light:not(.theme-follows-system) checkbutton > check:hover {
@@ -1419,7 +1366,6 @@ window.theme-light:not(.theme-follows-system) checkbutton > check:checked {
   background-color: @qw_accent_light;
   border-color: @qw_accent_light;
   color: #FFFFFF;
-  -gtk-icon-palette: fg #FFFFFF;
 }
 
 window.theme-dark:not(.theme-follows-system) checkbutton > check {
@@ -1427,7 +1373,6 @@ window.theme-dark:not(.theme-follows-system) checkbutton > check {
   background-image: none;
   border: 1px solid rgba(255, 255, 255, 0.28);
   color: @qw_text_primary_dark;
-  -gtk-icon-palette: fg #111214;
 }
 
 window.theme-dark:not(.theme-follows-system) checkbutton > check:hover {
@@ -1438,7 +1383,6 @@ window.theme-dark:not(.theme-follows-system) checkbutton > check:checked {
   background-color: @qw_accent_dark;
   border-color: @qw_accent_dark;
   color: #111214;
-  -gtk-icon-palette: fg #111214;
 }
 
 window.theme-light:not(.theme-follows-system) switch {
@@ -1474,8 +1418,7 @@ window.theme-dark:not(.theme-follows-system) switch > slider {
 }
 
 window.theme-light:not(.theme-follows-system) dropdown > button,
-window.theme-light:not(.theme-follows-system) spinbutton,
-window.theme-light:not(.theme-follows-system) stackswitcher > button {
+window.theme-light:not(.theme-follows-system) spinbutton {
   background-color: @qw_input_light;
   background-image: none;
   color: @qw_text_primary_light;
@@ -1494,15 +1437,8 @@ window.theme-light:not(.theme-follows-system) popover listview > row {
   color: @qw_text_primary_light;
 }
 
-window.theme-light:not(.theme-follows-system) stackswitcher > button:checked {
-  background-color: @qw_control_light;
-  color: @qw_text_primary_light;
-  font-weight: 600;
-}
-
 window.theme-dark:not(.theme-follows-system) dropdown > button,
-window.theme-dark:not(.theme-follows-system) spinbutton,
-window.theme-dark:not(.theme-follows-system) stackswitcher > button {
+window.theme-dark:not(.theme-follows-system) spinbutton {
   background-color: @qw_input_dark;
   background-image: none;
   color: @qw_text_primary_dark;
@@ -1519,12 +1455,6 @@ window.theme-dark:not(.theme-follows-system) popover listview,
 window.theme-dark:not(.theme-follows-system) popover listview > row {
   background-color: transparent;
   color: @qw_text_primary_dark;
-}
-
-window.theme-dark:not(.theme-follows-system) stackswitcher > button:checked {
-  background-color: @qw_control_active_dark;
-  color: @qw_text_primary_dark;
-  font-weight: 600;
 }
 
 /* ============================================================================

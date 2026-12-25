@@ -35,19 +35,11 @@ impl HistoryStore {
         Self::init(conn)
     }
 
-    pub fn open_in_memory() -> Result<Self, CoreError> {
-        let conn = Connection::open_in_memory().map_err(|err| {
-            CoreError::Storage(format!("Could not open in-memory history DB: {err}"))
-        })?;
-        Self::init(conn)
-    }
-
     fn init(conn: Connection) -> Result<Self, CoreError> {
         conn.execute_batch(
             "
             PRAGMA journal_mode = WAL;
             PRAGMA synchronous = NORMAL;
-            PRAGMA foreign_keys = ON;
             ",
         )
         .map_err(|err| CoreError::Storage(format!("Could not configure SQLite pragmas: {err}")))?;
@@ -150,9 +142,6 @@ impl HistoryStore {
     }
 
     pub fn list(&self, limit: u32) -> Result<Vec<HistoryEntry>, CoreError> {
-        if limit == 0 {
-            return Ok(Vec::new());
-        }
         let capped = (limit as usize).min(MAX_HISTORY_ENTRIES) as i64;
 
         let conn = self
@@ -272,15 +261,14 @@ mod tests {
         let db_path = temp.path().join("data").join("history.db");
         let store = HistoryStore::open(&db_path).unwrap();
 
-        let e1 = sample_entry("job-1", 1000);
+        let mut e1 = sample_entry("job-1", 1000);
+        e1.state = JobState::Failed;
+        e1.error_message = Some("Video unavailable".to_string());
         let e2 = sample_entry("job-2", 2000);
         store.insert(&e1).unwrap();
         store.insert(&e2).unwrap();
 
-        let listed = store.list(10).unwrap();
-        assert_eq!(listed.len(), 2);
-        assert_eq!(listed[0].id, "job-2");
-        assert_eq!(listed[1].id, "job-1");
+        assert_eq!(store.list(10).unwrap(), vec![e2, e1]);
 
         assert!(store.delete("job-2").unwrap());
         assert!(!store.delete("does-not-exist").unwrap());
@@ -293,7 +281,8 @@ mod tests {
 
     #[test]
     fn prunes_beyond_500_most_recent_entries() {
-        let store = HistoryStore::open_in_memory().unwrap();
+        let temp = TempDir::new().unwrap();
+        let store = HistoryStore::open(&temp.path().join("history.db")).unwrap();
         for idx in 0..525 {
             let entry = sample_entry(&format!("job-{idx:04}"), 10_000 + idx as i64);
             store.insert(&entry).unwrap();

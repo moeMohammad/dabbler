@@ -248,32 +248,19 @@ impl StreamProgress {
 }
 
 /// Enforces `<= 10 Hz` progress event emission while allowing phase transitions immediately.
+#[derive(Default)]
 pub struct ProgressThrottler {
-    min_interval: Duration,
     last_emit: Option<Instant>,
 }
 
-impl Default for ProgressThrottler {
-    fn default() -> Self {
-        Self::new(MIN_PROGRESS_EMIT_INTERVAL)
-    }
-}
-
 impl ProgressThrottler {
-    pub fn new(min_interval: Duration) -> Self {
-        Self {
-            min_interval,
-            last_emit: None,
-        }
-    }
-
     pub fn should_emit(&mut self, now: Instant) -> bool {
         match self.last_emit {
             None => {
                 self.last_emit = Some(now);
                 true
             }
-            Some(prev) if now.duration_since(prev) >= self.min_interval => {
+            Some(prev) if now.duration_since(prev) >= MIN_PROGRESS_EMIT_INTERVAL => {
                 self.last_emit = Some(now);
                 true
             }

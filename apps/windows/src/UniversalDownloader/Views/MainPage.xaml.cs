@@ -56,14 +56,8 @@ public sealed partial class MainPage : Page
 
     public void Initialize(MainViewModel viewModel)
     {
-        if (ViewModel is not null)
-        {
-            ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
-        }
-
         ViewModel = viewModel;
         ViewModel.PropertyChanged += OnViewModelPropertyChanged;
-        DataContext = viewModel;
         Bindings.Update();
         UpdateSidebarLayout();
     }

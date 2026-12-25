@@ -46,14 +46,6 @@ impl LogRingBuffer {
     pub fn to_vec(&self) -> Vec<String> {
         self.lines.iter().cloned().collect()
     }
-
-    pub fn len(&self) -> usize {
-        self.lines.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.lines.is_empty()
-    }
 }
 
 pub struct JobRecord {
@@ -189,7 +181,6 @@ mod tests {
         buf.push("line 3");
         buf.push("line 4");
 
-        assert_eq!(buf.len(), 3);
         assert_eq!(buf.to_vec(), vec!["line 2", "line 3", "line 4"]);
     }
 }

@@ -50,13 +50,6 @@ pub struct UpdateBanner {
     pub actions: Vec<BannerAction>,
     pub dismissible: bool,
     pub is_error: bool,
-    /// Version this banner refers to (used for session dismissal).
-    pub version: String,
-}
-
-/// Version an update state refers to, if any.
-pub fn state_version(state: &AppUpdateState) -> Option<&str> {
-    state_info(state).map(|i| i.latest_version.as_str())
 }
 
 pub fn state_info(state: &AppUpdateState) -> Option<&AppUpdateInfo> {
@@ -87,13 +80,12 @@ pub fn update_banner(
     inline_error: Option<&str>,
 ) -> Option<UpdateBanner> {
     let info = state_info(state)?;
-    let version = info.latest_version.clone();
     // Busy states can't be dismissed, so they always show.
     let busy = matches!(
         state,
         AppUpdateState::Downloading { .. } | AppUpdateState::Installing { .. }
     );
-    if !busy && dismissed_version == Some(version.as_str()) {
+    if !busy && dismissed_version == Some(info.latest_version.as_str()) {
         return None;
     }
 
@@ -116,7 +108,6 @@ pub fn update_banner(
                 actions,
                 dismissible: true,
                 is_error: false,
-                version,
             }
         }
         AppUpdateState::Downloading {
@@ -159,7 +150,6 @@ pub fn update_banner(
                 actions: Vec::new(),
                 dismissible: false,
                 is_error: false,
-                version,
             }
         }
         AppUpdateState::ReadyToInstall { info } => UpdateBanner {
@@ -173,7 +163,6 @@ pub fn update_banner(
             actions: vec![BannerAction::RestartToUpdate],
             dismissible: true,
             is_error: inline_error.is_some(),
-            version,
         },
         AppUpdateState::Installing { .. } => UpdateBanner {
             message: "Installing update…".to_string(),
@@ -183,7 +172,6 @@ pub fn update_banner(
             actions: Vec::new(),
             dismissible: false,
             is_error: false,
-            version,
         },
         AppUpdateState::Failed {
             message,
@@ -202,7 +190,6 @@ pub fn update_banner(
                 actions,
                 dismissible: true,
                 is_error: true,
-                version,
             }
         }
         _ => return None,

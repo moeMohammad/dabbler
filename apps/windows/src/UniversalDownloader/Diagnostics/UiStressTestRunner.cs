@@ -166,7 +166,6 @@ internal sealed class UiStressTestRunner
 
     private void ApplyIdleClean(ThemePreference theme)
     {
-        _client.ConfigureIdleClean();
         _viewModel.Settings.SelectTheme(theme);
         _viewModel.Settings.SaveSettings();
         _viewModel.Url = string.Empty;
@@ -216,15 +215,7 @@ internal sealed class UiStressTestRunner
         _viewModel.UseFirefoxCookies = false;
         _viewModel.IsAdvancedCookiesExpanded = true;
         _viewModel.AdvancedCookieSource = cookieSource;
-        if (cookieSource == AdvancedCookieSource.OtherBrowser)
-        {
-            var chrome = _viewModel.SupportedBrowsers.FirstOrDefault(b => b.Kind == BrowserKind.Chrome);
-            if (chrome is not null)
-            {
-                _viewModel.SelectedBrowser = chrome;
-            }
-        }
-        else if (cookieSource == AdvancedCookieSource.CookieFile)
+        if (cookieSource == AdvancedCookieSource.CookieFile)
         {
             _viewModel.CookieFilePath = @"C:\Users\Administrator\Documents\Auth\NetscapeExports\instagram_and_youtube_cookies_2026.txt";
         }
@@ -308,23 +299,13 @@ internal sealed class UiStressTestRunner
         var showTask = dialog.ShowAsync();
         await SettleAsync(250);
 
-        var violations = _page.XamlRoot is not null
-            ? UiLayoutAuditor.AuditOpenDialog(_root, _page.XamlRoot, expectToolsTab: openToolsTab)
-            : [new LayoutViolation("NO_XAMLROOT", "Error", "SettingsDialog", "XamlRoot was null.")];
+        var violations = UiLayoutAuditor.AuditOpenDialog(_root, _page.XamlRoot, expectToolsTab: openToolsTab);
 
         var screenshotName = $"{name}.png";
         await CaptureWindowScreenshotAsync(Path.Combine(_screenshotsDir, screenshotName));
 
         dialog.Hide();
-        try
-        {
-            await showTask;
-        }
-        catch
-        {
-            // Hide() cancels the pending ContentDialog ShowAsync call.
-        }
-
+        await showTask;
         await SettleAsync(120);
 
         var scale = _root.XamlRoot?.RasterizationScale ?? 1.0;
@@ -345,11 +326,6 @@ internal sealed class UiStressTestRunner
     private void ResizeToDip(int widthDip, int heightDip)
     {
         var scale = _root.XamlRoot?.RasterizationScale ?? 1.0;
-        if (scale <= 0)
-        {
-            scale = 1.0;
-        }
-
         // Clamp target to current monitor work area so Windows never silently truncates a 1600x900 test on a smaller screen
         var displayArea = DisplayArea.GetFromWindowId(_appWindow.Id, DisplayAreaFallback.Nearest);
         var targetW = (int)Math.Round(widthDip * scale);

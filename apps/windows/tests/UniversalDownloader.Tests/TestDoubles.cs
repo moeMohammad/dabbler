@@ -37,27 +37,21 @@ internal sealed class FakeDownloaderClient : IDownloaderClient
     public List<JobSnapshot> Jobs { get; } = [];
     public List<HistoryEntryDto> History { get; } = [];
     public List<DownloadRequestDto> EnqueuedRequests { get; } = [];
-    public List<string> CancelledJobIds { get; } = [];
-    public List<string> RemovedJobIds { get; } = [];
-    public List<string> DeletedHistoryIds { get; } = [];
 
     public Exception? EnqueueException { get; set; }
     public Exception? UpdateSettingsException { get; set; }
-    public Exception? SetOutputDirException { get; set; }
     public Exception? UpdateYtDlpException { get; set; }
 
     public string AppVersion { get; set; } = "0.1.0";
     public AppUpdateState UpdateState { get; set; } = new AppUpdateState.Idle();
     public Exception? DownloadAppUpdateException { get; set; }
     public Exception? InstallAppUpdateException { get; set; }
-    public AppUpdateInstallResult InstallResult { get; set; } = new(RelaunchPath: null);
     public List<bool> AppUpdateChecks { get; } = [];
     public List<string> SkippedAppVersions { get; } = [];
     public int StartAutomaticAppUpdateChecksCalls { get; private set; }
     public int DownloadAppUpdateCalls { get; private set; }
     public int InstallAppUpdateCalls { get; private set; }
 
-    public int RefreshSidecarsCalls { get; private set; }
     public int TriggerYtDlpUpdateCalls { get; private set; }
     public int ClearFinishedJobsCalls { get; private set; }
     public int ClearHistoryCalls { get; private set; }
@@ -98,11 +92,6 @@ internal sealed class FakeDownloaderClient : IDownloaderClient
 
     public string SetOutputDir(string outputDir)
     {
-        if (SetOutputDirException is not null)
-        {
-            throw SetOutputDirException;
-        }
-
         Settings = Settings with { OutputDir = outputDir };
         return outputDir;
     }
@@ -120,11 +109,7 @@ internal sealed class FakeDownloaderClient : IDownloaderClient
             Target: request.Target,
             Url: request.Url,
             Title: null,
-            FormatSummary: request.Target == DownloadTarget.Instagram
-                ? "Instagram Media"
-                : request.YouTubeMode == YouTubeMode.AudioMp3
-                    ? "MP3 192k"
-                    : $"MP4 {DisplayFormatters.FormatResolutionLabel(request.Resolution)}",
+            FormatSummary: "MP4 1080p",
             OutputDir: request.OutputDir ?? Settings.OutputDir,
             OutputFiles: [],
             State: JobState.Queued,
@@ -147,28 +132,12 @@ internal sealed class FakeDownloaderClient : IDownloaderClient
 
     public JobSnapshot? GetJob(string jobId) => Jobs.FirstOrDefault(j => j.Id == jobId);
 
-    public void CancelJob(string jobId) => CancelledJobIds.Add(jobId);
+    public void CancelJob(string jobId) { }
 
-    public JobSnapshot RetryJob(string jobId)
-    {
-        var existing = Jobs.FirstOrDefault(j => j.Id == jobId)
-            ?? throw new DownloaderException(DownloaderErrorKind.JobNotFound, "Job not found");
-        var retried = existing with
-        {
-            State = JobState.Queued,
-            StatusMessage = "Waiting in queue...",
-            Error = null,
-            ErrorHint = null,
-            Percent = null,
-        };
-        var idx = Jobs.FindIndex(j => j.Id == jobId);
-        Jobs[idx] = retried;
-        return retried;
-    }
+    public JobSnapshot RetryJob(string jobId) => Jobs.First(j => j.Id == jobId);
 
     public void RemoveJob(string jobId)
     {
-        RemovedJobIds.Add(jobId);
         Jobs.RemoveAll(j => j.Id == jobId);
     }
 
@@ -183,7 +152,6 @@ internal sealed class FakeDownloaderClient : IDownloaderClient
 
     public void DeleteHistoryEntry(string id)
     {
-        DeletedHistoryIds.Add(id);
         History.RemoveAll(h => h.Id == id);
     }
 
@@ -195,7 +163,7 @@ internal sealed class FakeDownloaderClient : IDownloaderClient
 
     public SidecarStatusDto GetSidecarStatus() => SidecarStatus;
 
-    public void RefreshSidecars() => RefreshSidecarsCalls++;
+    public void RefreshSidecars() { }
 
     public void TriggerYtDlpUpdate()
     {
@@ -231,7 +199,7 @@ internal sealed class FakeDownloaderClient : IDownloaderClient
             throw InstallAppUpdateException;
         }
 
-        return InstallResult;
+        return new(RelaunchPath: null);
     }
 
     public void SkipAppUpdateVersion(string version) => SkippedAppVersions.Add(version);
@@ -244,13 +212,12 @@ internal sealed class FakeDownloaderClient : IDownloaderClient
 internal sealed class FakeFilePickerService : IFilePickerService
 {
     public string? NextFolder { get; set; }
-    public string? NextCookieFile { get; set; }
 
     public Task<string?> PickFolderAsync(string? suggestedStartPath = null) =>
         Task.FromResult(NextFolder);
 
     public Task<string?> PickCookieFileAsync() =>
-        Task.FromResult(NextCookieFile);
+        Task.FromResult<string?>(null);
 }
 
 internal sealed class FakeExplorerService : IExplorerService
