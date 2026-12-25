@@ -415,7 +415,7 @@ printf '__UD_FILE__0002__two__Second.mp4\n'
     install_mock_windows_sidecars(
         &bin,
         r#"
-use std::{fs, process, thread, time::Duration};
+use std::{env, fs, process, thread, time::Duration};
 
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
