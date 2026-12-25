@@ -26,7 +26,7 @@ This document is the complete playbook for versioning and releasing Dabbler. An 
 - **Pre-release suffixes live only in the tag.** Files always carry plain `X.Y.Z` (Windows `AssemblyVersion` cannot hold a suffix). `v0.2.0-rc.1`, `v0.2.0-rc.2` and `v0.2.0` are all built from commits whose files say `0.2.0`. The bump script refuses suffixed input.
 - **Any tag containing `-` is published as a GitHub pre-release.** It never becomes "Latest", so the repo's sidebar and `releases/latest` keep pointing at the newest stable version.
 - **macOS build number** (`CURRENT_PROJECT_VERSION` → `CFBundleVersion`) is a monotonically increasing integer that the bump script increments on every bump. Never reset or decrement it.
-- **Dev/CI builds** that aren't from a tag are labelled `0.1.0-dev.<run>` (Linux/macOS) by the platform workflows. They're never published. A newer push to the same branch or PR cancels the older run, so an intermediate `main` commit can show as cancelled. Release builds are never cancelled this way.
+- **Dev/CI builds** that aren't from a tag are labelled `<current version>-dev.<run>` (Linux/macOS) or `<current version>` (Windows) by the platform workflows. They're never published. A newer push to the same branch or PR cancels the older run, so an intermediate `main` commit can show as cancelled. Release builds are never cancelled this way.
 
 ---
 
@@ -95,7 +95,7 @@ All of these are rewritten by `scripts/bump-version.py`. Never hand-edit one wit
 
 If you add a file that embeds the version, add it to `VERSION_FILES` in `scripts/bump-version.py` and to this table in the same commit.
 
-The platform workflows' `workflow_call` defaults (`"0.1.0"`) and dev fallbacks are placeholders that `release.yml` always overrides; they don't need bumping.
+`release.yml` passes the version to the platform workflows. Other runs read it from `scripts/bump-version.py current`, so no workflow needs bumping.
 
 ---
 

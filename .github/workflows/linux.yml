@@ -18,9 +18,8 @@ on:
   workflow_call:
     inputs:
       version:
-        required: false
+        required: true
         type: string
-        default: "0.1.0"
       ref:
         description: "Git ref to build (release.yml passes the tag; empty = triggering ref)"
         required: false
@@ -55,13 +54,8 @@ jobs:
         env:
           INPUT_VERSION: ${{ inputs.version }}
         run: |
-          if [[ -n "${INPUT_VERSION}" ]]; then
-            VER="${INPUT_VERSION}"
-          elif [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
-            VER="${GITHUB_REF_NAME#v}"
-          else
-            VER="0.1.0-dev.${GITHUB_RUN_NUMBER}"
-          fi
+          BASE_VERSION="$(python3 scripts/bump-version.py current)"
+          VER="${INPUT_VERSION:-${BASE_VERSION}-dev.${GITHUB_RUN_NUMBER}}"
           echo "version=${VER}" >> "$GITHUB_OUTPUT"
 
       - name: Install GTK4, Blueprint compiler & Xvfb
