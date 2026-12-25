@@ -11,7 +11,6 @@
 
     <!-- ContentDialog provides its own native ContentScrollViewer; right padding reserves clean scrollbar gutter -->
     <StackPanel MinWidth="360" MaxWidth="480" Spacing="16" Padding="0,2,16,4">
-        <!-- Section Switcher: General | Tools (Sidecars) -->
         <SelectorBar
             x:Name="SectionSelectorBar"
             SelectionChanged="OnSectionSelectionChanged">
@@ -27,11 +26,7 @@
             </SelectorBarItem>
         </SelectorBar>
 
-            <!-- =========================================================
-                 GENERAL TAB — Calm Minimal Preferences
-                 ========================================================= -->
             <StackPanel x:Name="GeneralPanel" Spacing="16">
-                <!-- Default Output Folder -->
                 <StackPanel Spacing="6">
                     <TextBlock
                         Text="Default output folder"
@@ -54,7 +49,6 @@
                     </Grid>
                 </StackPanel>
 
-                <!-- Clean Segmented Appearance Selector: System | Light | Dark -->
                 <StackPanel Spacing="6">
                     <TextBlock
                         Text="Appearance"
@@ -184,11 +178,7 @@
                     IsOn="{x:Bind ViewModel.AllowSystemBinaries, Mode=TwoWay}" />
             </StackPanel>
 
-            <!-- =========================================================
-                 TOOLS TAB — Managed Sidecars (Clean Hairline Rows)
-                 ========================================================= -->
             <StackPanel x:Name="ToolsPanel" Spacing="14" Visibility="Collapsed">
-                <!-- Health Summary & Update Actions -->
                 <StackPanel Spacing="10">
                     <Grid ColumnSpacing="10">
                         <Grid.ColumnDefinitions>
@@ -461,7 +451,6 @@
                 </StackPanel>
             </StackPanel>
 
-            <!-- Inline Save / Update Feedback -->
             <InfoBar
                 IsClosable="False"
                 IsOpen="{x:Bind ViewModel.HasFeedback, Mode=OneWay}"

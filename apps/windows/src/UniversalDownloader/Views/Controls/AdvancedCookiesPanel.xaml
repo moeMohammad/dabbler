@@ -5,14 +5,12 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:models="using:UniversalDownloader.Core.Models">
 
-    <!-- Indented Inline Disclosure (2px Hairline Accent, No Card Box) -->
     <Border
         Margin="4,4,0,2"
         Padding="14,2,0,2"
         BorderBrush="{ThemeResource HairlineBorderBrush}"
         BorderThickness="2,0,0,0">
         <StackPanel Spacing="10">
-            <!-- Flat Neutral Segmented Mode Selector: None | Other Browser | cookies.txt -->
             <Border
                 Padding="3"
                 CornerRadius="8"
@@ -54,7 +52,6 @@
                 </StackPanel>
             </Border>
 
-            <!-- Other Browser Selector + Calm 1-Line Windows Guidance -->
             <StackPanel
                 Spacing="6"
                 Visibility="{x:Bind ViewModel.IsAdvancedBrowser, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
@@ -80,7 +77,6 @@
                     TextWrapping="Wrap" />
             </StackPanel>
 
-            <!-- Netscape cookies.txt File Picker -->
             <Grid
                 ColumnSpacing="8"
                 Visibility="{x:Bind ViewModel.IsAdvancedCookieFile, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">

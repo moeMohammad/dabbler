@@ -71,8 +71,7 @@ public partial class App : Application
             }
         }
 
-        var envDir = Environment.GetEnvironmentVariable("DABBLER_UI_STRESS_DIR");
-        return string.IsNullOrWhiteSpace(envDir) ? null : envDir;
+        return null;
     }
 
     private void OnUnhandledException(object sender, Microsoft.UI.Xaml.UnhandledExceptionEventArgs e)

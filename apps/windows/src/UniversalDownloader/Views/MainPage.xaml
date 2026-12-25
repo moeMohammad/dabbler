@@ -30,9 +30,7 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- Single Unified Minimal Pinned TitleBar & Header Strip (44dip, Logo-Free) -->
         <Border
-            x:Name="HeaderStripBorder"
             Grid.Row="0"
             Background="{ThemeResource PrimarySurfaceBrush}"
             BorderBrush="{ThemeResource HairlineBorderBrush}"
@@ -98,7 +96,6 @@
                         </StackPanel>
                     </Button>
 
-                    <!-- Borderless Theme Switcher Icon -->
                     <Button
                         Width="32"
                         Height="32"
@@ -115,7 +112,6 @@
                             Foreground="{ThemeResource SecondaryTextBrush}" />
                     </Button>
 
-                    <!-- Borderless Settings Gear Icon -->
                     <Button
                         Width="32"
                         Height="32"
@@ -132,7 +128,6 @@
                             Foreground="{ThemeResource SecondaryTextBrush}" />
                     </Button>
 
-                    <!-- Borderless Downloads Sidebar Toggle (Ctrl+Shift+D) -->
                     <Button
                         MinWidth="32"
                         Height="32"
@@ -180,7 +175,7 @@
         </Border>
 
         <!-- Responsive Workspace: Centered Capture Pane + Collapsible Right Downloads Sidebar -->
-        <Grid x:Name="WorkspaceHost" Grid.Row="1">
+        <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition x:Name="InlineSidebarColumn" Width="0" />
@@ -202,7 +197,6 @@
                     <!-- App Self-Update Banner (docs/specs/APP_UPDATES.md §5): one slim row
                          (message · compact actions · ✕), thin progress bar only while downloading. -->
                     <Grid
-                        x:Name="AppUpdateBanner"
                         Margin="0,0,0,16"
                         MinHeight="36"
                         CornerRadius="8"

@@ -6,7 +6,6 @@
     xmlns:controls="using:UniversalDownloader.Views.Controls"
     xmlns:vm="using:UniversalDownloader.Core.ViewModels">
 
-    <!-- Flush Downloads Sidebar Surface (Zero Outer Card Frame) -->
     <Grid
         Background="{ThemeResource SidebarSurfaceBrush}"
         Padding="0,16,0,12">
@@ -16,7 +15,6 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- Sidebar Header: Downloads + Quiet Borderless Clear Menu -->
         <Grid Grid.Row="0" Margin="16,0,14,0" ColumnSpacing="8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
@@ -61,7 +59,6 @@
             </DropDownButton>
         </Grid>
 
-        <!-- Minimal Underline Filter Tabs: All · Active · History (Zero Boxed Track) -->
         <Border
             Grid.Row="1"
             Margin="16,10,16,4"
@@ -142,7 +139,6 @@
             </StackPanel>
         </Border>
 
-        <!-- Airy Hairline-Separated Rows (Zero Inner Cards, Zero Colored Icon Squares) -->
         <ListView
             x:Name="QueueListView"
             Grid.Row="2"
@@ -171,16 +167,13 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
 
-                            <!-- Minimal 14dip Monochrome Source Vector Glyph -->
                             <controls:SourceIcon
                                 Grid.Column="0"
                                 Target="{x:Bind Target, Mode=OneWay}"
-                                IconSize="14"
                                 VerticalAlignment="Top"
                                 Margin="0,3,0,0"
                                 Foreground="{ThemeResource TertiaryTextBrush}" />
 
-                            <!-- Title + Single Quiet Metadata Line + 2dip Active Hairline -->
                             <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
                                 <TextBlock
                                     Text="{x:Bind DisplayTitle, Mode=OneWay}"
@@ -229,7 +222,6 @@
                                         Foreground="{x:Bind State, Mode=OneWay, Converter={StaticResource JobStateToBrushConverter}}" />
                                 </Grid>
 
-                                <!-- Thin 2dip Flat Progress Hairline (Active Rows Only) -->
                                 <ProgressBar
                                     Margin="0,3,0,0"
                                     Minimum="0"
@@ -243,7 +235,6 @@
                                     Visibility="{x:Bind ShowRowProgress, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
                             </StackPanel>
 
-                            <!-- Quiet Borderless Trailing Icon Actions -->
                             <StackPanel
                                 Grid.Column="2"
                                 Orientation="Horizontal"
@@ -345,7 +336,6 @@
             </ListView.ItemTemplate>
         </ListView>
 
-        <!-- Quiet Centered Empty State -->
         <TextBlock
             Grid.Row="2"
             Text="{x:Bind ViewModel.EmptyQueueTitle, Mode=OneWay}"

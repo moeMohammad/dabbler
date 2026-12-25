@@ -73,7 +73,7 @@ apps/windows/
 │       │   └── SettingsDialog.xaml / .cs    # Calm ContentDialog (General + Tools) with segmented System/Light/Dark appearance, hairline sidecar rows & App Updates group
 │       ├── Converters/
 │       │   └── ValueConverters.cs           # ThemeBrushHelper + flat segment, underline, transfer-tone, sidecar-header & visibility converters
-│       ├── Assets/                          # App icon SVG & asset guidance
+│       ├── Assets/                          # app-icon.ico (the only asset shipped) & asset guidance
 │       └── bin-sidecars/                    # Copied into <OutputDir>\bin\ (gitignored; populated by fetch-sidecars.py)
 │           ├── yt-dlp.exe
 │           ├── ffmpeg.exe
@@ -159,7 +159,7 @@ public sealed class CoreEventBridge : DownloaderEventListener
 
 - **Window Geometry, Backdrop & Single Unified 44dip Logo-Free TitleBar/Header**: Launches cleanly at `720 × 600` DIPs (`MinWidth = 540`, `MinHeight = 560`, DPI-scaled to physical pixels via `GetDpiForWindow` and updated dynamically on `XamlRoot.Changed`) with the `Downloads` sidebar collapsed by default, using `MicaBackdrop` (`Kind = Base`) and `ExtendsContentIntoTitleBar = true`. `MainPage.xaml` hosts one unified pinned `44dip` header/titlebar strip (`1dip` bottom hairline): the leading/center drag region (`SetTitleBar(AppTitleBar)`) shows plain `"Dabbler"` title text only (keeping `app-icon.ico` strictly for taskbar/Start Menu/Explorer), trailing borderless Theme, Settings, and Downloads Sidebar toggle buttons (plus the conditional `Updating…` / `Tools Issue` indicator) sit cleanly to the left of a dynamic `CaptionButtonsColumn` synced to `AppWindow.TitleBar.RightInset` so header controls never collide with native `_ □ ×` caption buttons. Initial focus lands cleanly in the URL input (`HeroCard.FocusUrlInput()`) while built-in `TextBox` `DeleteButton` parts are suppressed on `UrlTextBox` and `OutputDirTextBox` to prevent duplicate `×` clear controls.
 - **Collapsible Right `Downloads` Sidebar (Deterministic Responsive `Grid` + Light-Dismiss Overlay)**:
-  - Wraps the centered main capture workspace (`MaxWidth="660"`, adaptive horizontal padding `20dip` when pane `< 540` DIPs and `28dip` otherwise, `PrimarySurfaceBrush`) and right `Downloads` pane (`SidebarSurfaceBrush`, `1dip` left hairline) in a deterministic responsive `WorkspaceHost` `Grid` driven by `WorkbenchRoot.SizeChanged` and `MainViewModel.IsDownloadsSidebarOpen` (avoiding WinUI 3 `SplitView` / `AdaptiveTrigger` layout-overlap bugs when resizing or toggling the pane), toggled via the top-right sidebar button or **`Ctrl + Shift + D`**.
+  - Wraps the centered main capture workspace (`MaxWidth="660"`, adaptive horizontal padding `20dip` when pane `< 540` DIPs and `28dip` otherwise, `PrimarySurfaceBrush`) and right `Downloads` pane (`SidebarSurfaceBrush`, `1dip` left hairline) in a deterministic responsive `Grid` driven by `WorkbenchRoot.SizeChanged` and `MainViewModel.IsDownloadsSidebarOpen` (avoiding WinUI 3 `SplitView` / `AdaptiveTrigger` layout-overlap bugs when resizing or toggling the pane), toggled via the top-right sidebar button or **`Ctrl + Shift + D`**.
   - **Wide (`>= 820` DIPs)**: Reserves a dedicated trailing grid column (`InlineSidebarColumn`: `316dip` for `820–919` DIPs and `330dip` for `>= 920` DIPs) so both the main capture pane and sidebar row status labels reflow cleanly with zero overlap, truncation, or scrollbar collision.
   - **Compact (`< 820` DIPs)**: Opens the sidebar as an elevated overlay drawer (`ThemeShadow`, clamped to available width with `>= 40dip` light-dismiss margin) over a translucent dimmed light-dismiss scrim (`OverlayBackdrop`) that closes on backdrop tap or `Esc` without cramping capture controls.
   - **Drag-and-Drop URL Capture**: Root workbench accepts dragged web links, URIs, and plain text (`AllowDrop="True"`), highlighting the URL input border cleanly in `QuietAccentBrush` while dragging and triggering target auto-detection.
@@ -223,7 +223,7 @@ Reviewed 2026-12-17 against `Microsoft.WindowsAppSDK` `1.7.260224002`. This is a
 Full behaviour is in [APP_UPDATES.md](../specs/APP_UPDATES.md). The Windows UI only presents state and forwards commands; checking, downloading, SHA-256 verification and launching the installer all happen in `downloader-core`.
 
 - **Startup**: `MainViewModel.Initialize()` reads `CurrentAppVersion()` and `GetAppUpdateState()`. `MainWindow.OnRootGridLoaded` calls `StartAutomaticAppUpdateChecks()` once. Stress-test runs skip this.
-- **Banner** (`MainPage.xaml`, `AppUpdateBanner`): follows the spec §5 table.
+- **Banner** (`MainPage.xaml`): follows the spec §5 table.
   - `Available`: **Update** (or **Download** for notify-only builds), Release notes and Skip.
   - `Downloading`: thin `ProgressBar` plus "Downloading X… n%" (MB in the tooltip and in Settings).
   - `ReadyToInstall`: **Restart to update**.

@@ -4,9 +4,8 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <!-- Minimal Inline Transfer Status (Zero Card Box, Zero Stepper, Zero Chips) -->
     <Grid>
-        <!-- Idle State: Calm 2-Line Ready Message (Zero Dashed Box, Zero Empty 0% Bar) -->
+        <!-- Idle state -->
         <StackPanel
             Spacing="3"
             Visibility="{x:Bind ViewModel.HasFocalJob, Mode=OneWay, Converter={StaticResource InverseBoolToVisibilityConverter}}">
@@ -27,7 +26,6 @@
             Spacing="10"
             Visibility="{x:Bind ViewModel.HasFocalJob, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
 
-            <!-- Header Line: Title + Quiet Contextual Action -->
             <Grid ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -89,7 +87,6 @@
                 </StackPanel>
             </Grid>
 
-            <!-- Refined Tabular Percentage (30pt SemiBold) + Phase Text -->
             <Grid ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -119,7 +116,6 @@
                     AutomationProperties.LiveSetting="Polite" />
             </Grid>
 
-            <!-- Flat 4dip Solid Progress Bar (Zero Gradient) -->
             <ProgressBar
                 Minimum="0"
                 Maximum="100"
@@ -130,7 +126,6 @@
                 IsIndeterminate="{x:Bind ViewModel.IsIndeterminateProgress, Mode=OneWay}"
                 Foreground="{x:Bind ViewModel.DisplayedProgressTone, Mode=OneWay, Converter={StaticResource TransferToneToBrushConverter}}" />
 
-            <!-- Single Clean Typographic Metadata Line (Zero Bordered Chips) -->
             <TextBlock
                 Text="{x:Bind ViewModel.TransferMetadataLine, Mode=OneWay}"
                 FontSize="12"
@@ -138,7 +133,6 @@
                 Foreground="{ThemeResource SecondaryTextBrush}"
                 TextTrimming="CharacterEllipsis" />
 
-            <!-- Clean Flat Subtle Error Notice (Shown Only When Failed) -->
             <Border
                 Margin="0,4,0,0"
                 Padding="12,10"

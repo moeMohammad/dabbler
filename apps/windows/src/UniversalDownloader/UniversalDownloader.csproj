@@ -26,7 +26,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
     <!-- GeneratePathProperty exposes $(PkgMicrosoft_WindowsAppSDK) so its license.txt/NOTICE.txt ship under licenses\. -->
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.7.260224002" GeneratePathProperty="true" />
     <!-- Direct reference ONLY to expose $(PkgMicrosoft_Web_WebView2) for its license/notice files. Keep this
@@ -114,7 +113,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="Assets\**\*">
+    <Content Include="Assets\app-icon.ico">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>

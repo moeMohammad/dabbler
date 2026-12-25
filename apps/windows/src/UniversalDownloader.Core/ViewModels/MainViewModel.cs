@@ -56,7 +56,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(ShowYouTubeOptions))]
     [NotifyPropertyChangedFor(nameof(ShowResolutionPicker))]
     [NotifyPropertyChangedFor(nameof(UrlInputLabel))]
-    [NotifyPropertyChangedFor(nameof(UrlInputPlaceholder))]
     [NotifyPropertyChangedFor(nameof(QuietUrlPlaceholder))]
     [NotifyPropertyChangedFor(nameof(PrimaryActionLabel))]
     private DownloadTarget _selectedTarget = DownloadTarget.YouTube;
@@ -108,7 +107,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private BrowserInfo? _selectedBrowser;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CookieFileDisplayText))]
     [NotifyPropertyChangedFor(nameof(HasAdvancedCookieOverride))]
     [NotifyPropertyChangedFor(nameof(AdvancedCookieBadgeText))]
     [NotifyPropertyChangedFor(nameof(AdvancedCookiesSummaryText))]
@@ -133,10 +131,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CompactSidecarLabel))]
     [NotifyPropertyChangedFor(nameof(IsToolStatusHeaderVisible))]
-    [NotifyPropertyChangedFor(nameof(HasSidecarIssue))]
-    [NotifyPropertyChangedFor(nameof(IsSidecarUpdating))]
     [NotifyPropertyChangedFor(nameof(IsSidecarCheckingOrUpdating))]
-    [NotifyPropertyChangedFor(nameof(IsSidecarReady))]
     private SidecarStatusDto _sidecarStatus;
 
     [ObservableProperty]
@@ -166,7 +161,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(CanCancelDisplayedJob))]
     [NotifyPropertyChangedFor(nameof(CanRevealDisplayedJob))]
     [NotifyPropertyChangedFor(nameof(CanRetryDisplayedJob))]
-    [NotifyPropertyChangedFor(nameof(IsDisplayedJobActive))]
     private JobSnapshot? _displayedJob;
 
     [ObservableProperty]
@@ -178,7 +172,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     // -------------------------------------------------------------------------
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(LogToggleLabel))]
     private bool _isLogExpanded;
 
     [ObservableProperty]
@@ -188,9 +181,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(LogHeaderTitle))]
     private int _logLineCount;
-
-    [ObservableProperty]
-    private bool _hasQueueOrHistoryItems;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowFilteredEmptyState))]
@@ -293,11 +283,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             ? "Paste a YouTube link"
             : "Paste an Instagram link";
 
-    public string UrlInputPlaceholder =>
-        SelectedTarget == DownloadTarget.YouTube
-            ? "https://youtube.com/watch?v=..."
-            : "https://instagram.com/reel/...";
-
     public string QuietUrlPlaceholder =>
         SelectedTarget == DownloadTarget.YouTube
             ? "Paste a YouTube link..."
@@ -344,9 +329,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             ? $"Advanced cookies · {AdvancedCookieBadgeText}"
             : "Advanced cookies";
 
-    public string CookieFileDisplayText =>
-        string.IsNullOrWhiteSpace(CookieFilePath) ? "No cookies.txt file selected" : CookieFilePath;
-
     public string PrimaryActionLabel
     {
         get
@@ -368,10 +350,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public string CompactSidecarLabel => DisplayFormatters.FormatCompactSidecarLabel(SidecarStatus.Health);
     public bool IsToolStatusHeaderVisible =>
         SidecarStatus.Health is SidecarHealth.Updating or SidecarHealth.Degraded or SidecarHealth.Missing;
-    public bool IsSidecarReady => SidecarStatus.Health == SidecarHealth.Ready;
-    public bool IsSidecarUpdating => SidecarStatus.Health == SidecarHealth.Updating;
     public bool IsSidecarCheckingOrUpdating => SidecarStatus.Health is SidecarHealth.Checking or SidecarHealth.Updating;
-    public bool HasSidecarIssue => SidecarStatus.Health is SidecarHealth.Degraded or SidecarHealth.Missing;
 
     public string ThemeLabel => DisplayFormatters.FormatThemeLabel(CurrentTheme);
     public string ThemeIconGlyph =>
@@ -393,9 +372,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public string StatusPhaseLabel => DisplayFormatters.FormatPhaseLabel(DisplayedJob);
     public string HeroPercentText => DisplayFormatters.FormatHeroPercent(DisplayedJob);
-
-    public bool IsDisplayedJobActive =>
-        DisplayedJob is { } job && DisplayFormatters.IsActiveState(job.State);
 
     public bool IsIndeterminateProgress =>
         DisplayedJob is { } job &&
@@ -462,7 +438,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             _ => "No downloads yet",
         };
 
-    public string LogToggleLabel => IsLogExpanded ? "Hide output" : "Show output";
     public bool HasLogs => !string.IsNullOrWhiteSpace(ActivityLogText);
     public string LogHeaderTitle => LogLineCount > 0 ? $"Activity Log ({LogLineCount})" : "Activity Log";
     public IReadOnlyList<TerminalLogLine> ActivityLogLines => _activityLogLines;
@@ -1335,7 +1310,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         ActiveItemCount = QueueAndHistoryItems.Count(i => i.IsActiveOrQueued);
         HistoryItemCount = QueueAndHistoryItems.Count(i => !i.IsActiveOrQueued);
 
-        HasQueueOrHistoryItems = QueueAndHistoryItems.Count > 0;
         CanClearFinishedJobs = QueueAndHistoryItems.Any(i => !i.IsHistoryEntry && i.CanRemove);
         CanClearHistory = _historyEntries.Count > 0;
         CanClearFinished = QueueAndHistoryItems.Any(i => i.CanRemove);
