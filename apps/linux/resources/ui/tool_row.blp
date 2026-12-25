@@ -1,0 +1,44 @@
+using Gtk 4.0;
+
+Gtk.ListBoxRow tool_row {
+  activatable: false;
+  selectable: false;
+  focusable: false;
+  styles ["prefs-row"]
+
+  child: Gtk.Box {
+    orientation: horizontal;
+    spacing: 10;
+
+    Gtk.Image tool_status_icon {
+      icon-name: "object-select-symbolic";
+      valign: center;
+    }
+
+    Gtk.Box {
+      orientation: vertical;
+      spacing: 2;
+      hexpand: true;
+      valign: center;
+
+      Gtk.Label tool_name_label {
+        xalign: 0;
+        styles ["prefs-row-title"]
+      }
+
+      Gtk.Label tool_path_label {
+        label: "Checking…";
+        xalign: 0;
+        ellipsize: middle;
+        selectable: true;
+        styles ["prefs-row-subtitle", "tool-path-text"]
+      }
+    }
+
+    Gtk.Label tool_version_label {
+      label: "…";
+      valign: center;
+      styles ["numeric", "pref-version-text"]
+    }
+  };
+}

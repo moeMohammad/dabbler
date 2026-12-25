@@ -27,8 +27,11 @@ pub fn wire_advanced_cookies(
     let choose_cookie_file_btn: Button = required(builder, "choose_cookie_file_btn");
     let clear_cookie_file_btn: Button = required(builder, "clear_cookie_file_btn");
 
-    label_drop_down(builder, &cookie_mode_row, "cookie_mode_title");
-    label_drop_down(builder, &other_browser_row, "other_browser_title");
+    label_drop_down(&cookie_mode_row, &required(builder, "cookie_mode_title"));
+    label_drop_down(
+        &other_browser_row,
+        &required(builder, "other_browser_title"),
+    );
     clear_cookie_file_btn.update_property(&[accessible::Property::Label("Clear cookie file")]);
 
     let initial_snapshot = store.snapshot();

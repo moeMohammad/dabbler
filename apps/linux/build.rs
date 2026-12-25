@@ -7,26 +7,12 @@ const BLUEPRINT_FILES: &[&str] = &[
     "resources/ui/window.blp",
     "resources/ui/preferences_dialog.blp",
     "resources/ui/queue_row.blp",
-];
-
-const EXTRA_RESOURCE_FILES: &[&str] = &[
-    "resources/resources.gresource.xml",
-    "resources/style.css",
-    "resources/icons/hicolor/scalable/apps/io.github.moemohammad.Dabbler.svg",
-    "resources/icons/hicolor/128x128/apps/io.github.moemohammad.Dabbler.png",
-    "resources/icons/hicolor/256x256/apps/io.github.moemohammad.Dabbler.png",
-    "resources/icons/hicolor/512x512/apps/io.github.moemohammad.Dabbler.png",
-    "resources/icons/hicolor/scalable/actions/ud-youtube-symbolic.svg",
-    "resources/icons/hicolor/scalable/actions/ud-instagram-symbolic.svg",
-    "resources/icons/hicolor/scalable/actions/ud-theme-light-symbolic.svg",
-    "resources/icons/hicolor/scalable/actions/ud-theme-dark-symbolic.svg",
-    "resources/icons/hicolor/scalable/actions/sidebar-show-right-symbolic.svg",
+    "resources/ui/tool_row.blp",
 ];
 
 fn main() {
-    for rel in BLUEPRINT_FILES.iter().chain(EXTRA_RESOURCE_FILES.iter()) {
-        println!("cargo:rerun-if-changed={rel}");
-    }
+    println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-changed=resources");
 
     // When compiled with `--no-default-features` (e.g. non-Linux host verifying pure-Rust state),
     // skip GTK4/Blueprint resource compilation cleanly.

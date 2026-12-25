@@ -3,6 +3,7 @@ pub mod advanced_cookies;
 pub mod clamp_bin;
 pub mod hero_card;
 pub mod preferences_dialog;
+mod prefs_row;
 pub mod progress_indicator;
 pub mod queue_section;
 pub mod status_card;
@@ -72,11 +73,10 @@ fn switch_css_class(widget: &impl IsA<Widget>, classes: &[&str], active: &str) {
     widget.add_css_class(active);
 }
 
-/// Name `dropdown` "<title> <selected value>" for screen readers. GTK names a dropdown after its
+/// Name `dropdown` "`title` <selected value>" for screen readers. GTK names a dropdown after its
 /// value alone, and `labelled-by` in Blueprint would replace that name, which before GTK 4.22 is the
 /// only place the value is exposed.
-fn label_drop_down(builder: &Builder, dropdown: &DropDown, title_id: &str) {
-    let title: gtk::Label = required(builder, title_id);
+fn label_drop_down(dropdown: &DropDown, title: &gtk::Label) {
     let value = selected_item_widget(dropdown.upcast_ref());
     let mut names: Vec<&Accessible> = vec![title.upcast_ref()];
     names.extend(
