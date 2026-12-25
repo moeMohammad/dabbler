@@ -272,6 +272,8 @@ fn verify_live_window_controller_interactions() {
     verify_playlist_progress_widgets(controller.window(), &store);
     verify_retry_from_transfer_area(controller.window(), &store);
 
+    verify_output_folder_draft(controller.window(), &store, &tmp_root);
+
     present_preferences_dialog(controller.window(), Rc::clone(&store), &appearance, true);
     let dialog = gtk::Window::list_toplevels()
         .into_iter()
@@ -293,6 +295,49 @@ fn verify_live_window_controller_interactions() {
     controller.window().close();
     store.shutdown();
     let _ = std::fs::remove_dir_all(&tmp_root);
+}
+
+/// Run the main loop until `done`, for at most two seconds.
+fn wait_until(what: &str, done: impl Fn() -> bool) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+    while !done() {
+        assert!(std::time::Instant::now() < deadline, "timed out: {what}");
+        glib::MainContext::default().iteration(false);
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+}
+
+/// Leaving the folder field saves the path, but switching to another window while typing does not.
+fn verify_output_folder_draft(
+    window: &gtk::ApplicationWindow,
+    store: &DownloaderStore,
+    tmp: &Path,
+) {
+    let root = window.upcast_ref::<gtk::Widget>();
+    let folder: gtk::Entry = find(root, "output_dir_entry").unwrap();
+    let url: gtk::Entry = find(root, "url_entry").unwrap();
+    let saved = store.snapshot().settings.output_dir;
+    let typed = tmp.join("half-typed");
+
+    window.present();
+    wait_until("main window active", || window.is_active());
+    folder.grab_focus();
+    folder.set_text(typed.to_str().unwrap());
+
+    let other = gtk::Window::new();
+    other.present();
+    wait_until("main window inactive", || !window.is_active());
+    assert!(!typed.exists(), "a half-typed folder was created");
+    assert_eq!(store.snapshot().settings.output_dir, saved);
+    assert_eq!(folder.text(), typed.to_str().unwrap());
+
+    other.destroy();
+    window.present();
+    wait_until("main window active again", || window.is_active());
+    url.grab_focus();
+    assert!(typed.is_dir());
+    assert_eq!(folder.text(), typed.to_str().unwrap());
+    store.commit_output_dir(saved);
 }
 
 /// A preference that could not be saved goes back to the saved value and says why, in Preferences.
