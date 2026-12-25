@@ -202,7 +202,6 @@ impl MainWindowController {
 
         let user_toggled_sidebar = Rc::new(Cell::new(false));
         let last_layout_width: Rc<Cell<Option<i32>>> = Rc::new(Cell::new(None));
-        let pending_layout_width: Rc<Cell<i32>> = Rc::new(Cell::new(0));
         let layout_idle_scheduled: Rc<Cell<bool>> = Rc::new(Cell::new(false));
 
         // Clicking the dimmed backdrop dismisses the narrow-window overlay sidebar.
@@ -234,41 +233,40 @@ impl MainWindowController {
             window.add_controller(key_ctrl);
         }
 
-        // Track logical window width changes via `GdkSurface::layout` to switch between inline
+        // Track window width changes via `GdkSurface::layout` to switch between inline
         // (`>= 820px`) and overlay (`< 820px`) sidebar modes and auto-open/auto-collapse across
-        // the breakpoint (deferred to idle so reparenting never occurs mid-layout).
+        // the breakpoint (deferred to idle so reparenting never occurs mid-layout). The surface
+        // is wider than the window by the CSD shadows, so the breakpoint uses the window's width.
         {
             let host = Rc::clone(&sidebar_host);
             let store = Rc::clone(&store);
             let user_toggled = Rc::clone(&user_toggled_sidebar);
             let last_width = Rc::clone(&last_layout_width);
-            let pending_width = Rc::clone(&pending_layout_width);
             let scheduled = Rc::clone(&layout_idle_scheduled);
             window.connect_realize(move |win| {
                 if let Some(surface) = win.surface() {
+                    let win = win.downgrade();
                     let host = Rc::clone(&host);
                     let store = Rc::clone(&store);
                     let user_toggled = Rc::clone(&user_toggled);
                     let last_width = Rc::clone(&last_width);
-                    let pending_width = Rc::clone(&pending_width);
                     let scheduled = Rc::clone(&scheduled);
-                    surface.connect_layout(move |_, width, _| {
-                        if width <= 0 {
-                            return;
-                        }
-                        pending_width.set(width);
+                    surface.connect_layout(move |_, _, _| {
                         if scheduled.replace(true) {
                             return;
                         }
+                        let win = win.clone();
                         let host = Rc::clone(&host);
                         let store = Rc::clone(&store);
                         let user_toggled = Rc::clone(&user_toggled);
                         let last_width = Rc::clone(&last_width);
-                        let pending_width = Rc::clone(&pending_width);
                         let scheduled = Rc::clone(&scheduled);
                         glib::idle_add_local_once(move || {
                             scheduled.set(false);
-                            let w = pending_width.get();
+                            let Some(w) = win.upgrade().map(|win| win.width()).filter(|w| *w > 0)
+                            else {
+                                return;
+                            };
                             let prev = last_width.replace(Some(w));
                             host.set_overlay_mode(should_use_overlay_sidebar(w));
                             if let Some(auto_open) =

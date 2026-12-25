@@ -215,6 +215,8 @@ fn verify_live_window_controller_interactions() {
     app.register(gio::Cancellable::NONE)
         .expect("failed to register test gtk::Application");
 
+    verify_sidebar_breakpoint_ignores_shadows(&app);
+
     let appearance = AppearanceMonitor::new();
     let (listener, events) = ChannelEventListener::pair();
     let service = DownloaderService::new(None, Some(listener))
@@ -311,6 +313,28 @@ fn wait_until(what: &str, done: impl Fn() -> bool) {
         glib::MainContext::default().iteration(false);
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
+}
+
+/// GNOME draws the window's shadow or border itself, so its surface is wider than the window. Only
+/// the window's own width decides whether the Downloads sidebar opens by itself.
+fn verify_sidebar_breakpoint_ignores_shadows(app: &Application) {
+    // SAFETY: single-threaded GTK test binary with no concurrent env readers.
+    unsafe { std::env::set_var("DABBLER_DE", "gnome") };
+    let appearance = AppearanceMonitor::new();
+    unsafe { std::env::remove_var("DABBLER_DE") };
+    let service = DownloaderService::new(None, None).unwrap();
+    let store = DownloaderStore::new(service);
+    let controller = MainWindowController::new(app, Rc::clone(&store), appearance);
+    let window = controller.window();
+    window.set_default_size(820, 600);
+    window.present();
+    wait_until("window laid out", || window.width() > 0);
+    while glib::MainContext::default().iteration(false) {}
+
+    assert!(window.width() < 820 && window.surface().unwrap().width() >= 820);
+    assert!(!store.snapshot().downloads_sidebar_open);
+    window.destroy();
+    store.shutdown();
 }
 
 /// Leaving the folder field saves the path, but switching to another window while typing does not.
