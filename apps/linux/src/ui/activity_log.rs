@@ -10,6 +10,7 @@ use gtk::{gdk, Builder, Button, Expander, Label, TextBuffer, TextTag, TextView};
 use crate::platform::desktop::AppearanceMonitor;
 use crate::state::model::{classify_terminal_line, format_activity_log_title};
 use crate::state::store::DownloaderStore;
+use crate::ui::required;
 
 pub struct ActivityLogController {
     expander: Expander,
@@ -22,18 +23,10 @@ impl ActivityLogController {
         store: Rc<DownloaderStore>,
         appearance: &Rc<AppearanceMonitor>,
     ) -> Rc<Self> {
-        let expander: Expander = builder
-            .object("activity_log_expander")
-            .expect("window.ui missing `activity_log_expander`");
-        let title_label: Label = builder
-            .object("activity_log_title_label")
-            .expect("window.ui missing `activity_log_title_label`");
-        let copy_log_btn: Button = builder
-            .object("copy_log_btn")
-            .expect("window.ui missing `copy_log_btn`");
-        let log_text_view: TextView = builder
-            .object("log_text_view")
-            .expect("window.ui missing `log_text_view`");
+        let expander: Expander = required(builder, "activity_log_expander");
+        let title_label: Label = required(builder, "activity_log_title_label");
+        let copy_log_btn: Button = required(builder, "copy_log_btn");
+        let log_text_view: TextView = required(builder, "log_text_view");
 
         // Install restrained error & warning `TextTag`s adapting to Light/Dark appearance.
         // Copied clipboard text remains pure plain text.

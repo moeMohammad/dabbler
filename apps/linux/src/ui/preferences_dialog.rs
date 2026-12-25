@@ -22,7 +22,7 @@ use crate::state::model::{
     youtube_mode_to_index, UiModel, RESOURCE_PREFIX,
 };
 use crate::state::store::DownloaderStore;
-use crate::ui::label_drop_down;
+use crate::ui::{label_drop_down, required};
 
 struct PrefWidgets {
     dialog: Window,
@@ -168,118 +168,46 @@ pub fn present_preferences_dialog(
     start_on_tools: bool,
 ) {
     let builder = Builder::from_resource(&format!("{RESOURCE_PREFIX}/ui/preferences_dialog.ui"));
-    let prefs_root_box: gtk::Box = builder
-        .object("prefs_root_box")
-        .expect("preferences_dialog.ui missing `prefs_root_box`");
-    let prefs_header_bar: HeaderBar = builder
-        .object("prefs_header_bar")
-        .expect("preferences_dialog.ui missing `prefs_header_bar`");
-    let prefs_stack: Stack = builder
-        .object("prefs_stack")
-        .expect("preferences_dialog.ui missing `prefs_stack`");
-    let pref_tab_general: ToggleButton = builder
-        .object("pref_tab_general")
-        .expect("preferences_dialog.ui missing `pref_tab_general`");
-    let pref_tab_tools: ToggleButton = builder
-        .object("pref_tab_tools")
-        .expect("preferences_dialog.ui missing `pref_tab_tools`");
-    let browse_folder_btn: Button = builder
-        .object("pref_browse_folder_btn")
-        .expect("preferences_dialog.ui missing `pref_browse_folder_btn`");
-    let refresh_tools_btn: Button = builder
-        .object("pref_refresh_tools_btn")
-        .expect("preferences_dialog.ui missing `pref_refresh_tools_btn`");
+    let prefs_root_box: gtk::Box = required(&builder, "prefs_root_box");
+    let prefs_header_bar: HeaderBar = required(&builder, "prefs_header_bar");
+    let prefs_stack: Stack = required(&builder, "prefs_stack");
+    let pref_tab_general: ToggleButton = required(&builder, "pref_tab_general");
+    let pref_tab_tools: ToggleButton = required(&builder, "pref_tab_tools");
+    let browse_folder_btn: Button = required(&builder, "pref_browse_folder_btn");
+    let refresh_tools_btn: Button = required(&builder, "pref_refresh_tools_btn");
 
     refresh_tools_btn.update_property(&[accessible::Property::Label("Re-check installed tools")]);
 
     let widgets = PrefWidgets {
-        dialog: builder
-            .object("preferences_dialog")
-            .expect("preferences_dialog.ui missing `preferences_dialog`"),
-        error_notice: builder
-            .object("pref_error_notice")
-            .expect("preferences_dialog.ui missing `pref_error_notice`"),
-        error_label: builder
-            .object("pref_error_label")
-            .expect("preferences_dialog.ui missing `pref_error_label`"),
-        output_dir_subtitle: builder
-            .object("pref_output_dir_subtitle")
-            .expect("preferences_dialog.ui missing `pref_output_dir_subtitle`"),
-        theme_row: builder
-            .object("pref_theme_row")
-            .expect("preferences_dialog.ui missing `pref_theme_row`"),
-        yt_mode_row: builder
-            .object("pref_yt_mode_row")
-            .expect("preferences_dialog.ui missing `pref_yt_mode_row`"),
-        yt_resolution_row: builder
-            .object("pref_yt_resolution_row")
-            .expect("preferences_dialog.ui missing `pref_yt_resolution_row`"),
-        firefox_cookies_row: builder
-            .object("pref_firefox_cookies_row")
-            .expect("preferences_dialog.ui missing `pref_firefox_cookies_row`"),
-        auto_detect_row: builder
-            .object("pref_auto_detect_row")
-            .expect("preferences_dialog.ui missing `pref_auto_detect_row`"),
-        max_concurrent_row: builder
-            .object("pref_max_concurrent_row")
-            .expect("preferences_dialog.ui missing `pref_max_concurrent_row`"),
-        allow_system_bins_row: builder
-            .object("pref_allow_system_bins_row")
-            .expect("preferences_dialog.ui missing `pref_allow_system_bins_row`"),
-        tools_summary_subtitle: builder
-            .object("pref_tools_summary_subtitle")
-            .expect("preferences_dialog.ui missing `pref_tools_summary_subtitle`"),
-        health_label: builder
-            .object("pref_health_label")
-            .expect("preferences_dialog.ui missing `pref_health_label`"),
-        update_ytdlp_btn: builder
-            .object("pref_update_ytdlp_btn")
-            .expect("preferences_dialog.ui missing `pref_update_ytdlp_btn`"),
-        update_spinner: builder
-            .object("pref_update_spinner")
-            .expect("preferences_dialog.ui missing `pref_update_spinner`"),
-        auto_check_updates_row: builder
-            .object("pref_auto_check_updates_row")
-            .expect("preferences_dialog.ui missing `pref_auto_check_updates_row`"),
-        app_version_label: builder
-            .object("pref_app_version_label")
-            .expect("preferences_dialog.ui missing `pref_app_version_label`"),
-        app_update_status: builder
-            .object("pref_app_update_status")
-            .expect("preferences_dialog.ui missing `pref_app_update_status`"),
-        check_app_update_btn: builder
-            .object("pref_check_app_update_btn")
-            .expect("preferences_dialog.ui missing `pref_check_app_update_btn`"),
-        auto_check_app_updates_row: builder
-            .object("pref_auto_check_app_updates_row")
-            .expect("preferences_dialog.ui missing `pref_auto_check_app_updates_row`"),
-        ytdlp_path_label: builder
-            .object("pref_ytdlp_path_label")
-            .expect("preferences_dialog.ui missing `pref_ytdlp_path_label`"),
-        ytdlp_status_icon: builder
-            .object("pref_ytdlp_status_icon")
-            .expect("preferences_dialog.ui missing `pref_ytdlp_status_icon`"),
-        ytdlp_version_label: builder
-            .object("pref_ytdlp_version_label")
-            .expect("preferences_dialog.ui missing `pref_ytdlp_version_label`"),
-        ffmpeg_path_label: builder
-            .object("pref_ffmpeg_path_label")
-            .expect("preferences_dialog.ui missing `pref_ffmpeg_path_label`"),
-        ffmpeg_status_icon: builder
-            .object("pref_ffmpeg_status_icon")
-            .expect("preferences_dialog.ui missing `pref_ffmpeg_status_icon`"),
-        ffmpeg_version_label: builder
-            .object("pref_ffmpeg_version_label")
-            .expect("preferences_dialog.ui missing `pref_ffmpeg_version_label`"),
-        deno_path_label: builder
-            .object("pref_deno_path_label")
-            .expect("preferences_dialog.ui missing `pref_deno_path_label`"),
-        deno_status_icon: builder
-            .object("pref_deno_status_icon")
-            .expect("preferences_dialog.ui missing `pref_deno_status_icon`"),
-        deno_version_label: builder
-            .object("pref_deno_version_label")
-            .expect("preferences_dialog.ui missing `pref_deno_version_label`"),
+        dialog: required(&builder, "preferences_dialog"),
+        error_notice: required(&builder, "pref_error_notice"),
+        error_label: required(&builder, "pref_error_label"),
+        output_dir_subtitle: required(&builder, "pref_output_dir_subtitle"),
+        theme_row: required(&builder, "pref_theme_row"),
+        yt_mode_row: required(&builder, "pref_yt_mode_row"),
+        yt_resolution_row: required(&builder, "pref_yt_resolution_row"),
+        firefox_cookies_row: required(&builder, "pref_firefox_cookies_row"),
+        auto_detect_row: required(&builder, "pref_auto_detect_row"),
+        max_concurrent_row: required(&builder, "pref_max_concurrent_row"),
+        allow_system_bins_row: required(&builder, "pref_allow_system_bins_row"),
+        tools_summary_subtitle: required(&builder, "pref_tools_summary_subtitle"),
+        health_label: required(&builder, "pref_health_label"),
+        update_ytdlp_btn: required(&builder, "pref_update_ytdlp_btn"),
+        update_spinner: required(&builder, "pref_update_spinner"),
+        auto_check_updates_row: required(&builder, "pref_auto_check_updates_row"),
+        app_version_label: required(&builder, "pref_app_version_label"),
+        app_update_status: required(&builder, "pref_app_update_status"),
+        check_app_update_btn: required(&builder, "pref_check_app_update_btn"),
+        auto_check_app_updates_row: required(&builder, "pref_auto_check_app_updates_row"),
+        ytdlp_path_label: required(&builder, "pref_ytdlp_path_label"),
+        ytdlp_status_icon: required(&builder, "pref_ytdlp_status_icon"),
+        ytdlp_version_label: required(&builder, "pref_ytdlp_version_label"),
+        ffmpeg_path_label: required(&builder, "pref_ffmpeg_path_label"),
+        ffmpeg_status_icon: required(&builder, "pref_ffmpeg_status_icon"),
+        ffmpeg_version_label: required(&builder, "pref_ffmpeg_version_label"),
+        deno_path_label: required(&builder, "pref_deno_path_label"),
+        deno_status_icon: required(&builder, "pref_deno_status_icon"),
+        deno_version_label: required(&builder, "pref_deno_version_label"),
     };
 
     label_drop_down(&builder, &widgets.theme_row, "pref_theme_title");

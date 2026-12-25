@@ -10,15 +10,21 @@ pub mod update_banner;
 pub mod window;
 
 use gtk::prelude::*;
-use gtk::{accessible, Accessible, Builder, DropDown, Stack, Widget};
+use gtk::{accessible, glib, Accessible, Builder, DropDown, Stack, Widget};
+
+/// The template object `id`.
+#[track_caller]
+fn required<T: IsA<glib::Object>>(builder: &Builder, id: &str) -> T {
+    builder
+        .object(id)
+        .unwrap_or_else(|| panic!("template missing `{id}`"))
+}
 
 /// Name `dropdown` "<title> <selected value>" for screen readers. GTK names a dropdown after its
 /// value alone, and `labelled-by` in Blueprint would replace that name, which before GTK 4.22 is the
 /// only place the value is exposed.
 fn label_drop_down(builder: &Builder, dropdown: &DropDown, title_id: &str) {
-    let title: gtk::Label = builder
-        .object(title_id)
-        .unwrap_or_else(|| panic!("template missing `{title_id}`"));
+    let title: gtk::Label = required(builder, title_id);
     let value = selected_item_widget(dropdown.upcast_ref());
     let mut names: Vec<&Accessible> = vec![title.upcast_ref()];
     names.extend(

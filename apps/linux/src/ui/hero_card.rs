@@ -15,6 +15,7 @@ use gtk::{
 
 use crate::platform::file_dialogs::pick_output_folder;
 use crate::state::store::DownloaderStore;
+use crate::ui::required;
 
 pub struct HeroCardController {
     window: gtk::ApplicationWindow,
@@ -28,60 +29,24 @@ impl HeroCardController {
         window: &gtk::ApplicationWindow,
         store: Rc<DownloaderStore>,
     ) -> Rc<Self> {
-        let tab_youtube: ToggleButton = builder
-            .object("tab_youtube")
-            .expect("window.ui missing `tab_youtube`");
-        let tab_instagram: ToggleButton = builder
-            .object("tab_instagram")
-            .expect("window.ui missing `tab_instagram`");
-        let url_entry: Entry = builder
-            .object("url_entry")
-            .expect("window.ui missing `url_entry`");
-        let clear_url_btn: Button = builder
-            .object("clear_url_btn")
-            .expect("window.ui missing `clear_url_btn`");
-        let paste_button: Button = builder
-            .object("paste_button")
-            .expect("window.ui missing `paste_button`");
-        let youtube_options_row: gtk::Box = builder
-            .object("youtube_options_row")
-            .expect("window.ui missing `youtube_options_row`");
-        let resolution_revealer: Revealer = builder
-            .object("resolution_revealer")
-            .expect("window.ui missing `resolution_revealer`");
-        let mode_video_btn: ToggleButton = builder
-            .object("mode_video_btn")
-            .expect("window.ui missing `mode_video_btn`");
-        let mode_audio_btn: ToggleButton = builder
-            .object("mode_audio_btn")
-            .expect("window.ui missing `mode_audio_btn`");
-        let res_1080_btn: ToggleButton = builder
-            .object("res_1080_btn")
-            .expect("window.ui missing `res_1080_btn`");
-        let res_720_btn: ToggleButton = builder
-            .object("res_720_btn")
-            .expect("window.ui missing `res_720_btn`");
-        let res_480_btn: ToggleButton = builder
-            .object("res_480_btn")
-            .expect("window.ui missing `res_480_btn`");
-        let firefox_cookies_check: CheckButton = builder
-            .object("firefox_cookies_check")
-            .expect("window.ui missing `firefox_cookies_check`");
-        let form_error_revealer: Revealer = builder
-            .object("form_error_revealer")
-            .expect("window.ui missing `form_error_revealer`");
-        let form_error_label: Label = builder
-            .object("form_error_label")
-            .expect("window.ui missing `form_error_label`");
-        let output_dir_entry: Entry = builder
-            .object("output_dir_entry")
-            .expect("window.ui missing `output_dir_entry`");
-        let browse_folder_btn: Button = builder
-            .object("browse_folder_btn")
-            .expect("window.ui missing `browse_folder_btn`");
-        let download_btn: Button = builder
-            .object("download_btn")
-            .expect("window.ui missing `download_btn`");
+        let tab_youtube: ToggleButton = required(builder, "tab_youtube");
+        let tab_instagram: ToggleButton = required(builder, "tab_instagram");
+        let url_entry: Entry = required(builder, "url_entry");
+        let clear_url_btn: Button = required(builder, "clear_url_btn");
+        let paste_button: Button = required(builder, "paste_button");
+        let youtube_options_row: gtk::Box = required(builder, "youtube_options_row");
+        let resolution_revealer: Revealer = required(builder, "resolution_revealer");
+        let mode_video_btn: ToggleButton = required(builder, "mode_video_btn");
+        let mode_audio_btn: ToggleButton = required(builder, "mode_audio_btn");
+        let res_1080_btn: ToggleButton = required(builder, "res_1080_btn");
+        let res_720_btn: ToggleButton = required(builder, "res_720_btn");
+        let res_480_btn: ToggleButton = required(builder, "res_480_btn");
+        let firefox_cookies_check: CheckButton = required(builder, "firefox_cookies_check");
+        let form_error_revealer: Revealer = required(builder, "form_error_revealer");
+        let form_error_label: Label = required(builder, "form_error_label");
+        let output_dir_entry: Entry = required(builder, "output_dir_entry");
+        let browse_folder_btn: Button = required(builder, "browse_folder_btn");
+        let download_btn: Button = required(builder, "download_btn");
 
         // Accessible labels for controls without visible text headings.
         clear_url_btn.update_property(&[accessible::Property::Label("Clear URL")]);

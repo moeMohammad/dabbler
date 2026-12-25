@@ -31,6 +31,7 @@ use crate::ui::clamp_bin::ClampBin;
 use crate::ui::hero_card::HeroCardController;
 use crate::ui::preferences_dialog::present_preferences_dialog;
 use crate::ui::queue_section::wire_queue_section;
+use crate::ui::required;
 use crate::ui::status_card::wire_status_card;
 use crate::ui::update_banner::build_update_banner;
 
@@ -153,71 +154,29 @@ impl MainWindowController {
     ) -> Rc<Self> {
         let builder = Builder::from_resource(&format!("{RESOURCE_PREFIX}/ui/window.ui"));
 
-        let window: ApplicationWindow = builder
-            .object("main_window")
-            .expect("window.ui missing `main_window`");
+        let window: ApplicationWindow = required(&builder, "main_window");
         window.set_application(Some(app));
 
-        let window_root_box: gtk::Box = builder
-            .object("window_root_box")
-            .expect("window.ui missing `window_root_box`");
-        let header_bar: HeaderBar = builder
-            .object("header_bar")
-            .expect("window.ui missing `header_bar`");
-        let brand_title_label: Label = builder
-            .object("brand_title_label")
-            .expect("window.ui missing `brand_title_label`");
-        let left_pane_scroll: ScrolledWindow = builder
-            .object("left_pane_scroll")
-            .expect("window.ui missing `left_pane_scroll`");
-        let left_stage: gtk::Box = builder
-            .object("left_stage")
-            .expect("window.ui missing `left_stage`");
-        let inline_sidebar_revealer: Revealer = builder
-            .object("inline_sidebar_revealer")
-            .expect("window.ui missing `inline_sidebar_revealer`");
-        let overlay_drawer_layer: gtk::Box = builder
-            .object("overlay_drawer_layer")
-            .expect("window.ui missing `overlay_drawer_layer`");
-        let overlay_backdrop: gtk::Box = builder
-            .object("overlay_backdrop")
-            .expect("window.ui missing `overlay_backdrop`");
-        let overlay_sidebar_revealer: Revealer = builder
-            .object("overlay_sidebar_revealer")
-            .expect("window.ui missing `overlay_sidebar_revealer`");
-        let queue_rail: gtk::Box = builder
-            .object("queue_rail")
-            .expect("window.ui missing `queue_rail`");
-        let toast_revealer: Revealer = builder
-            .object("toast_revealer")
-            .expect("window.ui missing `toast_revealer`");
-        let toast_label: Label = builder
-            .object("toast_label")
-            .expect("window.ui missing `toast_label`");
-        let sidebar_toggle_button: ToggleButton = builder
-            .object("sidebar_toggle_button")
-            .expect("window.ui missing `sidebar_toggle_button`");
-        let sidebar_active_count_label: Label = builder
-            .object("sidebar_active_count_label")
-            .expect("window.ui missing `sidebar_active_count_label`");
-        let tool_status_button: Button = builder
-            .object("tool_status_button")
-            .expect("window.ui missing `tool_status_button`");
-        let tool_status_dot: gtk::Box = builder
-            .object("tool_status_dot")
-            .expect("window.ui missing `tool_status_dot`");
-        let tool_status_spinner: Spinner = builder
-            .object("tool_status_spinner")
-            .expect("window.ui missing `tool_status_spinner`");
-        let tool_status_label: Label = builder
-            .object("tool_status_label")
-            .expect("window.ui missing `tool_status_label`");
-        let theme_button: Button = builder
-            .object("theme_button")
-            .expect("window.ui missing `theme_button`");
-        let preferences_button: Button = builder
-            .object("preferences_button")
-            .expect("window.ui missing `preferences_button`");
+        let window_root_box: gtk::Box = required(&builder, "window_root_box");
+        let header_bar: HeaderBar = required(&builder, "header_bar");
+        let brand_title_label: Label = required(&builder, "brand_title_label");
+        let left_pane_scroll: ScrolledWindow = required(&builder, "left_pane_scroll");
+        let left_stage: gtk::Box = required(&builder, "left_stage");
+        let inline_sidebar_revealer: Revealer = required(&builder, "inline_sidebar_revealer");
+        let overlay_drawer_layer: gtk::Box = required(&builder, "overlay_drawer_layer");
+        let overlay_backdrop: gtk::Box = required(&builder, "overlay_backdrop");
+        let overlay_sidebar_revealer: Revealer = required(&builder, "overlay_sidebar_revealer");
+        let queue_rail: gtk::Box = required(&builder, "queue_rail");
+        let toast_revealer: Revealer = required(&builder, "toast_revealer");
+        let toast_label: Label = required(&builder, "toast_label");
+        let sidebar_toggle_button: ToggleButton = required(&builder, "sidebar_toggle_button");
+        let sidebar_active_count_label: Label = required(&builder, "sidebar_active_count_label");
+        let tool_status_button: Button = required(&builder, "tool_status_button");
+        let tool_status_dot: gtk::Box = required(&builder, "tool_status_dot");
+        let tool_status_spinner: Spinner = required(&builder, "tool_status_spinner");
+        let tool_status_label: Label = required(&builder, "tool_status_label");
+        let theme_button: Button = required(&builder, "theme_button");
+        let preferences_button: Button = required(&builder, "preferences_button");
 
         // 1. Center the main capture/status/log stage to at most 660px using pure-GTK4 ClampBin.
         left_pane_scroll.set_child(gtk::Widget::NONE);
