@@ -93,7 +93,7 @@ A thin progress bar appears under the message only while downloading. Details th
 | `Downloading` | "Downloading {latest}… {n}%" ("{x} MB of {y} MB"), plus a thin bar | none |
 | `ReadyToInstall` | "Dabbler {latest} is ready" | **Restart to update** (`install_app_update`) · ✕ |
 | `Installing` | "Installing update…" plus a spinner | none (controls disabled) |
-| `Failed { info: Some }` | "Update failed: {message}" (full message) | **Retry** (`download_app_update`) · Download (open `release_url`) · ✕ |
+| `Failed { info: Some }` | The core's message in full. It already says what failed, so the UIs add no prefix | **Retry** (`download_app_update`) · Download (open `release_url`) · ✕ |
 
 Hidden for `Idle`, `Checking`, `UpToDate`, `Failed { info: None }`, and after ✕ for the same version in this session. If **Restart to update** returns `UpdateBlocked` (active downloads), the refusal message is shown inline in the banner.
 

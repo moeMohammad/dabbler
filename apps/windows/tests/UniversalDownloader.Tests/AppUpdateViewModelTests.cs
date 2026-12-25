@@ -271,15 +271,15 @@ public sealed class AppUpdateViewModelTests : IDisposable
     {
         using var vm = CreateInitializedViewModel();
 
-        _client.Emit(new DownloaderEvent.AppUpdateStateChanged(new AppUpdateState.Failed("Checksum mismatch", Info())));
+        _client.Emit(new DownloaderEvent.AppUpdateStateChanged(new AppUpdateState.Failed("Update download failed: checksum mismatch", Info())));
 
         Assert.True(vm.AppUpdate.IsBannerVisible);
         Assert.True(vm.AppUpdate.IsBannerError);
-        Assert.Equal("Update failed: Checksum mismatch", vm.AppUpdate.BannerMessage);
+        Assert.Equal("Update download failed: checksum mismatch", vm.AppUpdate.BannerMessage);
         Assert.Equal("Retry", vm.AppUpdate.PrimaryBannerActionLabel);
         Assert.True(vm.AppUpdate.ShowDownloadManuallyAction);
         Assert.True(vm.AppUpdate.ShowBannerActions);
-        Assert.Equal("Checksum mismatch", vm.AppUpdate.SettingsStatusText);
+        Assert.Equal("Update download failed: checksum mismatch", vm.AppUpdate.SettingsStatusText);
 
         await vm.AppUpdate.PrimaryBannerActionCommand.ExecuteAsync(null);
 

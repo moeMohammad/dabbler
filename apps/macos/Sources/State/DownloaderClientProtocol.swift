@@ -352,7 +352,7 @@ extension AppUpdateState {
         case .installing:
             return "Installing update…"
         case let .failed(message, info):
-            return info == nil ? nil : "Update failed: \(message)"
+            return info == nil ? nil : message
         case .idle, .checking, .upToDate:
             return nil
         }
