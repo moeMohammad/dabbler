@@ -55,6 +55,12 @@ and the release workflow publishes that section as the GitHub release notes.
 - A read-only `cookies.txt` is refused before the download starts. Before, the download was saved but marked as failed.
 - Linux: with several Firefox installations, cookies come from the most recently used profile.
 - The app no longer crashes at launch when an environment variable isn’t valid UTF-8.
+- **Check for Updates** always reports its result, even when an automatic check is already running.
+- If the downloaded app update disappears before it is installed, the banner now offers to download it again.
+- Refreshing the media tools while yt-dlp updates no longer makes the update look finished or removes the new version.
+- If the system blocks the bundled yt-dlp, **Refresh** now reports it as missing instead of ready, so it can be repaired by updating.
+- A slow yt-dlp start check no longer leaves a stray process and about 70 MB of temporary files behind.
+- A damaged certificate file in `SSL_CERT_FILE` or similar variables no longer blocks app and yt-dlp updates.
 - Linux: **Retry** and **Use Firefox Cookies & Retry** in the main window no longer crash the app.
 - **Check for yt-dlp updates automatically** now works. The setting was on by default but did nothing; Dabbler now updates yt-dlp in the background at most once a day, never during a download.
 - Updating yt-dlp on a slow connection no longer fails after two minutes.

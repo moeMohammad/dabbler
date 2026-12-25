@@ -1,4 +1,5 @@
-use std::ffi::OsString;
+use std::ffi::OsStr;
+use std::io;
 use std::path::Path;
 use std::process::{ExitStatus, Stdio};
 #[cfg(unix)]
@@ -23,10 +24,17 @@ pub struct ManagedProcess {
 }
 
 impl ManagedProcess {
-    pub fn spawn(program: &Path, args: &[OsString], working_dir: &Path) -> Result<Self, CoreError> {
+    /// Start `program` in `working_dir`, or in the current folder if `None`.
+    pub fn spawn(
+        program: &Path,
+        args: impl IntoIterator<Item = impl AsRef<OsStr>>,
+        working_dir: Option<&Path>,
+    ) -> io::Result<Self> {
         let mut cmd = Command::new(program);
+        if let Some(dir) = working_dir {
+            cmd.current_dir(dir);
+        }
         cmd.args(args)
-            .current_dir(working_dir)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -47,9 +55,7 @@ impl ManagedProcess {
             cmd.creation_flags(CREATE_NO_WINDOW);
         }
 
-        let child = cmd.spawn().map_err(|err| {
-            CoreError::InternalIo(format!("Failed to spawn {}: {err}", program.display()))
-        })?;
+        let child = cmd.spawn()?;
 
         #[cfg(unix)]
         let pgid = child.id().map(|pid| pid as libc::pid_t);

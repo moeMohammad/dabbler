@@ -31,27 +31,32 @@ fn build_http_client(builder: reqwest::ClientBuilder) -> Result<Client, CoreErro
 }
 
 /// Shared `reqwest` builder: Dabbler User-Agent plus any custom PEM CA bundle from
-/// `SSL_CERT_FILE` / `REQUESTS_CA_BUNDLE` / `CURL_CA_BUNDLE`. Callers add their own timeouts.
+/// `SSL_CERT_FILE` / `REQUESTS_CA_BUNDLE` / `CURL_CA_BUNDLE`, for HTTPS proxies in company networks.
+/// These add to the OS and bundled Mozilla roots. Callers add their own timeouts.
 pub(crate) fn http_client_builder() -> reqwest::ClientBuilder {
-    let mut builder = Client::builder().user_agent(USER_AGENT);
+    let builder = Client::builder().user_agent(USER_AGENT);
+    ["SSL_CERT_FILE", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE"]
+        .iter()
+        .filter_map(std::env::var_os)
+        .find_map(|path| usable_ca_bundle(Path::new(&path)))
+        .into_iter()
+        .flatten()
+        .fold(builder, reqwest::ClientBuilder::add_root_certificate)
+}
 
-    // Explicitly load custom PEM CA bundles if configured via standard env vars
-    // (covers corporate/developer HTTPS proxies on macOS, Windows, and Linux in addition to
-    // OS native roots + bundled Mozilla webpki roots enabled via Cargo features).
-    for env_key in ["SSL_CERT_FILE", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE"] {
-        if let Some(path) = std::env::var_os(env_key) {
-            if let Ok(pem_bytes) = fs::read(&path) {
-                if let Ok(certs) = reqwest::Certificate::from_pem_bundle(&pem_bytes) {
-                    for cert in certs {
-                        builder = builder.add_root_certificate(cert);
-                    }
-                    break;
-                }
-            }
-        }
-    }
-
-    builder
+/// Certificates are only checked when a client is built, and a single bad one makes that fail.
+fn usable_ca_bundle(path: &Path) -> Option<Vec<reqwest::Certificate>> {
+    let certs = reqwest::Certificate::from_pem_bundle(&fs::read(path).ok()?).ok()?;
+    certs
+        .iter()
+        .cloned()
+        .fold(
+            Client::builder(),
+            reqwest::ClientBuilder::add_root_certificate,
+        )
+        .build()
+        .ok()?;
+    (!certs.is_empty()).then_some(certs)
 }
 
 pub(crate) fn format_error_chain(err: &dyn std::error::Error) -> String {
@@ -379,6 +384,18 @@ mod tests {
     fn write_mock_yt_dlp(path: &Path, version: &str) {
         fs::write(path, format!("#!/bin/sh\necho \"{version}\"\n")).unwrap();
         set_executable_permissions(path).unwrap();
+    }
+
+    #[test]
+    fn a_malformed_ca_bundle_is_ignored() {
+        let temp = TempDir::new().unwrap();
+        let path = temp.path().join("ca.pem");
+        fs::write(
+            &path,
+            "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n",
+        )
+        .unwrap();
+        assert!(usable_ca_bundle(&path).is_none());
     }
 
     #[cfg(unix)]

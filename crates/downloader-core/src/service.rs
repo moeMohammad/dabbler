@@ -394,7 +394,7 @@ impl DownloaderService {
         self.rt_handle.spawn(async move {
             let current_version = sidecars.cached_status().yt_dlp.version;
             let result = run_yt_dlp_update(&sidecars, &queue, current_version.as_deref()).await;
-            let status = refresh_after_yt_dlp_update(&sidecars, &result).await;
+            let status = sidecars.probe_after_update(update_summary(&result)).await;
             flag.store(false, Ordering::Release);
             let _ = tx.send(DownloaderEvent::SidecarStatusChanged { status });
         });
@@ -450,7 +450,7 @@ impl DownloaderService {
                 // A failure stays silent: the installed yt-dlp still works, and the button in
                 // Settings reports errors.
                 if matches!(result, Ok(UpdateOutcome::Updated { .. })) {
-                    let status = refresh_after_yt_dlp_update(&sidecars, &result).await;
+                    let status = sidecars.probe_after_update(update_summary(&result)).await;
                     let _ = tx.send(DownloaderEvent::SidecarStatusChanged { status });
                 }
             }
@@ -623,12 +623,8 @@ async fn run_yt_dlp_update(
     result
 }
 
-async fn refresh_after_yt_dlp_update(
-    sidecars: &SidecarManager,
-    result: &Result<UpdateOutcome, CoreError>,
-) -> SidecarStatus {
-    let mut status = sidecars.probe_all().await;
-    status.summary_message = match result {
+fn update_summary(result: &Result<UpdateOutcome, CoreError>) -> String {
+    match result {
         Ok(UpdateOutcome::AlreadyUpToDate { version }) => {
             format!("yt-dlp is already up to date ({version})")
         }
@@ -636,9 +632,7 @@ async fn refresh_after_yt_dlp_update(
             format!("Updated yt-dlp to {new_version}")
         }
         Err(err) => format!("yt-dlp update failed: {err}"),
-    };
-    sidecars.set_cached_status(status.clone());
-    status
+    }
 }
 
 #[cfg(test)]

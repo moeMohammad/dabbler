@@ -157,13 +157,14 @@ impl DownloadEngine {
             tools.deno.as_deref(),
         );
 
-        let mut process = match ManagedProcess::spawn(&tools.yt_dlp, &args, staging_guard.path()) {
-            Ok(p) => p,
-            Err(err) => {
-                self.sidecars.invalidate_cached_probe(&tools.yt_dlp);
-                return failed(callbacks, err.to_string(), None, primary_title);
-            }
-        };
+        let mut process =
+            match ManagedProcess::spawn(&tools.yt_dlp, &args, Some(staging_guard.path())) {
+                Ok(p) => p,
+                Err(err) => {
+                    self.sidecars.invalidate_cached_probe(&tools.yt_dlp);
+                    return failed(callbacks, err.to_string(), None, primary_title);
+                }
+            };
 
         let (line_tx, mut line_rx) = mpsc::unbounded_channel::<StreamLine>();
 
