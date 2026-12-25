@@ -65,7 +65,7 @@ This table tracks how every feature and hard-won fix from the legacy Python/Fast
   - Implement atomic, SHA-256-verified `yt-dlp` self-update with rollback and active-job guard. *2026-12-25*: `auto_check_yt_dlp_updates` now works. The setting was saved and shown but nothing read it; core now updates `yt-dlp` at most daily.
 - [x] **Download Engine** (`engine/`):
   - `args.rs`: Exact `yt-dlp` argv builder for YouTube MP4 (1080/720/480), YouTube MP3 (192K), Instagram, cookies, `deno`, and `ffmpeg`.
-  - `progress.rs`: ANSI stripping + `__UD_PROG__`, `__UD_POST__`, `__UD_FILE__` sentinel parser + 10 Hz progress throttling.
+  - `progress.rs`: ANSI stripping + `__UD_PROG__`, `__UD_FILE__` sentinel parser + 10 Hz progress throttling.
   - `staging.rs`: Same-FS staging directory, `after_move` atomic commit with exact collision-free `_unique_stem` (OS case-sensitivity aware, glob-safe), RAII cleanup, and 24h startup orphan sweep.
   - `process.rs`: Clean process-tree termination (Unix `setpgid` + `SIGTERM`/`SIGKILL`; Windows Job Object + `CREATE_NO_WINDOW`).
   - `hints.rs`: Actionable error enrichment for locked Chrome DB, Windows DPAPI, macOS Safari FDA, Instagram login, YouTube bot/EJS checks, missing FFmpeg.

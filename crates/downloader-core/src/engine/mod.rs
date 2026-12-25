@@ -247,18 +247,6 @@ impl DownloadEngine {
                                         }
                                     }
                                 }
-                                ParsedStdoutLine::PostProcess { .. } => {
-                                    if current_phase != JobState::Processing {
-                                        let msg = format_processing_message(
-                                            ctx.request.target,
-                                            ctx.request.youtube_mode,
-                                        );
-                                        current_phase = JobState::Processing;
-                                        throttler.reset();
-                                        callbacks.on_state_change(JobState::Processing, msg.to_string());
-                                        callbacks.on_log(msg.to_string());
-                                    }
-                                }
                                 ParsedStdoutLine::FileReady(raw_path) => {
                                     let staged_path = if raw_path.is_relative() {
                                         staging_guard.path().join(raw_path)

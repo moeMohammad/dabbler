@@ -161,7 +161,6 @@ printf '__UD_PROG__downloading\t25.0%%\t10.0MiB\tNA\t2.5MiB/s\t00:03\t1\t4\n'
 sleep 0.12
 printf '__UD_PROG__downloading\t75.0%%\t10.0MiB\tNA\t3.0MiB/s\t00:01\t2\t4\n'
 printf '__UD_PROG__finished\t100%%\t10.0MiB\tNA\t3.0MiB/s\t00:00\t2\t4\n'
-printf '__UD_POST__started\tMerger\n'
 
 for f in "0001__same.mp4" "0002__same.mp4" "0003__same.mp4" "0004__same [v2].mp4"; do
     printf 'payload-%s' "$f" > "$PWD/$f"
@@ -191,7 +190,6 @@ fn run(args: Vec<String>) {{
     thread::sleep(Duration::from_millis(120));
     println!("__UD_PROG__downloading\t75.0%\t10.0MiB\tNA\t3.0MiB/s\t00:01\t2\t4");
     println!("__UD_PROG__finished\t100%\t10.0MiB\tNA\t3.0MiB/s\t00:00\t2\t4");
-    println!("__UD_POST__started\tMerger");
     let cwd = env::current_dir().unwrap();
     for f in ["0001__same.mp4", "0002__same.mp4", "0003__same.mp4", "0004__same [v2].mp4"] {{
         let p = cwd.join(f);

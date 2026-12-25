@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use regex::Regex;
 
-use crate::engine::args::{FILE_SENTINEL, ITEM_SENTINEL, POST_SENTINEL, PROG_SENTINEL};
+use crate::engine::args::{FILE_SENTINEL, ITEM_SENTINEL, PROG_SENTINEL};
 use crate::models::{DownloadTarget, YouTubeMode};
 
 pub const MIN_PROGRESS_EMIT_INTERVAL: Duration = Duration::from_millis(100);
@@ -80,10 +80,6 @@ pub enum ParsedStdoutLine {
         title: Option<String>,
     },
     Progress(ProgressUpdate),
-    PostProcess {
-        status: String,
-        postprocessor: Option<String>,
-    },
     FileReady(PathBuf),
     Log(String),
     Empty,
@@ -169,19 +165,6 @@ pub fn parse_stdout_line(raw_line: &str) -> ParsedStdoutLine {
             playlist_index,
             playlist_count,
         });
-    }
-
-    if let Some(rest) = trimmed.strip_prefix(POST_SENTINEL) {
-        let mut parts = rest.split('\t');
-        let status = parts
-            .next()
-            .map(|s| s.trim().to_ascii_lowercase())
-            .unwrap_or_default();
-        let postprocessor = parts.next().and_then(clean_field);
-        return ParsedStdoutLine::PostProcess {
-            status,
-            postprocessor,
-        };
     }
 
     if let Some(rest) = trimmed.strip_prefix(FILE_SENTINEL) {
@@ -284,7 +267,7 @@ mod tests {
     }
 
     #[test]
-    fn parses_progress_postprocess_and_file_sentinels() {
+    fn parses_progress_and_file_sentinels() {
         let prog =
             parse_stdout_line("__UD_PROG__downloading\t 50.5%\t10.2MiB\tNA\t2.4MiB/s\t00:04\t2\t5");
         assert_eq!(
@@ -309,15 +292,6 @@ mod tests {
         } else {
             panic!("expected progress");
         }
-
-        let post = parse_stdout_line("__UD_POST__started\tFFmpegExtractAudio");
-        assert_eq!(
-            post,
-            ParsedStdoutLine::PostProcess {
-                status: "started".into(),
-                postprocessor: Some("FFmpegExtractAudio".into()),
-            }
-        );
 
         let file = parse_stdout_line("__UD_FILE__/tmp/stage/0001__Title.mp4");
         assert_eq!(
