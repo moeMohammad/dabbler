@@ -154,24 +154,17 @@ pub fn sweep_orphaned_staging_dirs(staging_roots: &[PathBuf], max_age: Duration)
     }
 }
 
-/// Strip the internal `%(autonumber)04d__%(id)s__` prefix from a staged filename.
+/// Strip the internal `%(autonumber)04d__` prefix from a staged filename.
 pub fn strip_staged_prefix(file_name: &str) -> &str {
-    let Some(first_sep) = file_name.find("__") else {
-        return file_name;
-    };
-    let prefix_num = &file_name[..first_sep];
-    if prefix_num.len() < 4 || !prefix_num.bytes().all(|b| b.is_ascii_digit()) {
-        return file_name;
-    }
-    let after_first = &file_name[first_sep + 2..];
-    let Some(second_sep) = after_first.find("__") else {
-        return file_name;
-    };
-    let remainder = &after_first[second_sep + 2..];
-    if remainder.is_empty() {
-        file_name
-    } else {
-        remainder
+    match file_name.split_once("__") {
+        Some((number, rest))
+            if number.len() >= 4
+                && number.bytes().all(|b| b.is_ascii_digit())
+                && !rest.is_empty() =>
+        {
+            rest
+        }
+        _ => file_name,
     }
 }
 
@@ -386,11 +379,12 @@ mod tests {
 
     #[test]
     fn strips_staged_prefix_correctly() {
-        assert_eq!(strip_staged_prefix("0001__abc123__same.mp4"), "same.mp4");
+        assert_eq!(strip_staged_prefix("0001__same.mp4"), "same.mp4");
         assert_eq!(
-            strip_staged_prefix("0012__vid_id__same [v2].mp4"),
-            "same [v2].mp4"
+            strip_staged_prefix("0012__Python __init__ explained.mp4"),
+            "Python __init__ explained.mp4"
         );
+        assert_eq!(strip_staged_prefix("12345____main__.mp4"), "__main__.mp4");
         assert_eq!(strip_staged_prefix("plain_name.mp4"), "plain_name.mp4");
     }
 
@@ -407,7 +401,7 @@ mod tests {
 
         let mut committed = Vec::new();
         for (idx, id) in [("0001", "a"), ("0002", "b"), ("0003", "c")] {
-            let staged = guard.path().join(format!("{idx}__{id}__same.mp4"));
+            let staged = guard.path().join(format!("{idx}__same.mp4"));
             fs::write(&staged, format!("video-{id}")).unwrap();
             let result = commit_staged_file(&staged, &output_dir, &mut taken, &lock).unwrap();
             committed.push(result);
@@ -455,14 +449,14 @@ mod tests {
         let mut taken = HashSet::new();
 
         let cases: &[(&str, &str)] = &[
-            ("0001__a__same.mp4", "same1.mp4"),
-            ("0002__b__same [v2].mp4", "same [v2]1.mp4"),
-            ("0003__c__clip {1,2}.mp4", "clip {1,2}1.mp4"),
-            ("0004__d__unique.mp4", "unique.mp4"),
+            ("0001__same.mp4", "same1.mp4"),
+            ("0002__same [v2].mp4", "same [v2]1.mp4"),
+            ("0003__clip {1,2}.mp4", "clip {1,2}1.mp4"),
+            ("0004__unique.mp4", "unique.mp4"),
             #[cfg(unix)]
-            ("0005__e__track *1*.mp3", "track *1*1.mp3"),
+            ("0005__track *1*.mp3", "track *1*1.mp3"),
             #[cfg(unix)]
-            ("0006__f__what?.mp4", "what?1.mp4"),
+            ("0006__what?.mp4", "what?1.mp4"),
         ];
 
         for &(staged_name, expected_name) in cases {
@@ -495,7 +489,7 @@ mod tests {
             let output_dir = temp.path().join("out");
             fs::create_dir_all(&output_dir).unwrap();
             fs::write(output_dir.join(format!("{existing}.mp4")), "old").unwrap();
-            let staged = temp.path().join(format!("0001__a__{new}.mp4"));
+            let staged = temp.path().join(format!("0001__{new}.mp4"));
             fs::write(&staged, "new").unwrap();
 
             let lock = Mutex::new(());

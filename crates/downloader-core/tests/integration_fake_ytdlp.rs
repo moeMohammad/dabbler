@@ -153,7 +153,7 @@ printf '__UD_PROG__downloading\t75.0%%\t10.0MiB\tNA\t3.0MiB/s\t00:01\t2\t4\n'
 printf '__UD_PROG__finished\t100%%\t10.0MiB\tNA\t3.0MiB/s\t00:00\t2\t4\n'
 printf '__UD_POST__started\tMerger\n'
 
-for f in "0001__a__same.mp4" "0002__b__same.mp4" "0003__c__same.mp4" "0004__d__same [v2].mp4"; do
+for f in "0001__same.mp4" "0002__same.mp4" "0003__same.mp4" "0004__same [v2].mp4"; do
     printf 'payload-%s' "$f" > "$PWD/$f"
     printf '__UD_FILE__%s/%s\n' "$PWD" "$f"
 done
@@ -188,7 +188,7 @@ fn main() {{
     println!("__UD_PROG__finished\t100%\t10.0MiB\tNA\t3.0MiB/s\t00:00\t2\t4");
     println!("__UD_POST__started\tMerger");
     let cwd = env::current_dir().unwrap();
-    for f in ["0001__a__same.mp4", "0002__b__same.mp4", "0003__c__same.mp4", "0004__d__same [v2].mp4"] {{
+    for f in ["0001__same.mp4", "0002__same.mp4", "0003__same.mp4", "0004__same [v2].mp4"] {{
         let p = cwd.join(f);
         fs::write(&p, format!("payload-{{f}}")).unwrap();
         println!("__UD_FILE__{{}}", p.display());
@@ -331,8 +331,8 @@ for arg in "$@"; do
         exit 1
     fi
 done
-echo payload > 0001__id__Public.mp4
-printf '__UD_FILE__0001__id__Public.mp4\n'
+echo payload > 0001__Public.mp4
+printf '__UD_FILE__0001__Public.mp4\n'
 "#,
     );
     let service = DownloaderService::new_with_paths(paths, Some(bin), None).unwrap();
@@ -402,13 +402,13 @@ printf '__UD_PROG__finished\t100%%\n'
 sleep 0.12
 printf '__UD_PROG__downloading\t20%%\t1MiB\tNA\t1MiB/s\t00:01\t1\t2\n'
 printf '__UD_PROG__finished\t100%%\n'
-echo payload > 0001__one__First.mp4
-printf '__UD_FILE__0001__one__First.mp4\n'
+echo payload > 0001__First.mp4
+printf '__UD_FILE__0001__First.mp4\n'
 printf '__UD_ITEM__2\t2\t[]\t"Second\\tclip\\n\\u2605"\n'
 printf '__UD_PROG__downloading\t40%%\tNA\tNA\tNA\tNA\t2\t2\n'
 printf '__UD_PROG__finished\t100%%\n'
-echo payload > 0002__two__Second.mp4
-printf '__UD_FILE__0002__two__Second.mp4\n'
+echo payload > 0002__Second.mp4
+printf '__UD_FILE__0002__Second.mp4\n'
 "#,
     );
     #[cfg(windows)]
@@ -437,13 +437,13 @@ fn main() {
     thread::sleep(Duration::from_millis(120));
     println!("__UD_PROG__downloading\t20%\t1MiB\tNA\t1MiB/s\t00:01\t1\t2");
     println!("__UD_PROG__finished\t100%");
-    fs::write("0001__one__First.mp4", "payload").unwrap();
-    println!("__UD_FILE__0001__one__First.mp4");
+    fs::write("0001__First.mp4", "payload").unwrap();
+    println!("__UD_FILE__0001__First.mp4");
     println!("__UD_ITEM__2\t2\t[]\t\"Second\\tclip\\n\\u2605\"");
     println!("__UD_PROG__downloading\t40%\tNA\tNA\tNA\tNA\t2\t2");
     println!("__UD_PROG__finished\t100%");
-    fs::write("0002__two__Second \u{2605}.mp4", "payload").unwrap();
-    println!("__UD_FILE__0002__two__Second \u{2605}.mp4");
+    fs::write("0002__Second \u{2605}.mp4", "payload").unwrap();
+    println!("__UD_FILE__0002__Second \u{2605}.mp4");
 }
 "#,
     );
@@ -654,8 +654,8 @@ if [ -f "{marker}" ]; then
     printf '\033[0;31mERROR:\033[0m Could not copy Chrome cookie database.\n' >&2
     exit 1
 fi
-printf 'ok' > "$PWD/0001__ig1__creator_ig1.mp4"
-printf '__UD_FILE__%s/0001__ig1__creator_ig1.mp4\n' "$PWD"
+printf 'ok' > "$PWD/0001__creator_ig1.mp4"
+printf '__UD_FILE__%s/0001__creator_ig1.mp4\n' "$PWD"
 exit 0
 "#,
             marker = fail_marker.display()
@@ -682,7 +682,7 @@ fn main() {{
         std::process::exit(1);
     }}
     let cwd = env::current_dir().unwrap();
-    let p = cwd.join("0001__ig1__creator_ig1.mp4");
+    let p = cwd.join("0001__creator_ig1.mp4");
     fs::write(&p, b"ok").unwrap();
     println!("__UD_FILE__{{}}", p.display());
 }}
