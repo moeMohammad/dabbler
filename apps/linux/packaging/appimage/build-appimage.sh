@@ -43,7 +43,7 @@ install -Dm755 \
 
 echo "[2/4] Bundling SHA-256 verified sidecar binaries into AppDir/usr/bin..."
 SIDECAR_DIR="${LINUX_DIR}/bin"
-if [[ ! -x "${SIDECAR_DIR}/yt-dlp" || ! -x "${SIDECAR_DIR}/ffmpeg" || ! -x "${SIDECAR_DIR}/deno" ]]; then
+if [[ ! -x "${SIDECAR_DIR}/yt-dlp" || ! -x "${SIDECAR_DIR}/ffmpeg" || ! -x "${SIDECAR_DIR}/ffprobe" || ! -x "${SIDECAR_DIR}/deno" ]]; then
   python3 "${REPO_ROOT}/scripts/fetch-sidecars.py" \
     --platform linux \
     --arch "${FETCH_ARCH}" \
