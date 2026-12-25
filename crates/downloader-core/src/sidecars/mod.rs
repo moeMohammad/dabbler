@@ -3,8 +3,7 @@ pub mod updater;
 
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
-use std::fs::{self, File};
-use std::io::Write;
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
 use std::sync::RwLock;
@@ -12,8 +11,8 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use tokio::process::Command;
-use uuid::Uuid;
 
+use crate::config::write_atomic;
 use crate::error::CoreError;
 use crate::models::{SidecarHealth, SidecarStatus, ToolVersionInfo};
 use crate::sidecars::manifest::{compare_yt_dlp_versions, SidecarTool};
@@ -178,14 +177,9 @@ impl SidecarManager {
 
     /// Remove a cached probe entry (e.g. if spawning the binary later fails unexpectedly).
     pub fn invalidate_cached_probe(&self, path: &Path) {
-        let key = cache_key(path);
-        let removed = self
-            .probe_cache
-            .write()
-            .ok()
-            .and_then(|mut guard| guard.remove(&key))
-            .is_some();
-        if removed {
+        let cache_dirty = AtomicBool::new(false);
+        self.cache_remove(path, &cache_dirty);
+        if cache_dirty.into_inner() {
             self.persist_probe_cache();
         }
     }
@@ -349,50 +343,24 @@ impl SidecarManager {
             None
         };
 
-        match (user_ver, bundled_ver, bundled_path) {
-            (Some(u_ver), Some(b_ver), _) => {
-                // Defer stale user-override cleanup to async `probe_all()`.
-                if compare_yt_dlp_versions(&b_ver, &u_ver) == Ordering::Greater {
-                    return None;
-                }
-                Some(ToolVersionInfo {
-                    name: "yt-dlp".to_string(),
-                    available: true,
-                    version: Some(u_ver),
-                    resolved_path: Some(user_path.to_string_lossy().into_owned()),
-                    is_user_updated: true,
-                })
+        let bundled = bundled_ver.zip(bundled_path);
+        if let Some(user_ver) = user_ver {
+            // Defer stale user-override cleanup to async `probe_all()`.
+            if is_newer_than(&bundled, &user_ver) {
+                return None;
             }
-            (Some(u_ver), None, _) => Some(ToolVersionInfo {
-                name: "yt-dlp".to_string(),
-                available: true,
-                version: Some(u_ver),
-                resolved_path: Some(user_path.to_string_lossy().into_owned()),
-                is_user_updated: true,
-            }),
-            (None, Some(b_ver), Some(b_path)) => Some(ToolVersionInfo {
-                name: "yt-dlp".to_string(),
-                available: true,
-                version: Some(b_ver),
-                resolved_path: Some(b_path.to_string_lossy().into_owned()),
-                is_user_updated: false,
-            }),
-            _ => {
-                if self.allow_system_binaries() {
-                    if let Some(sys_path) = find_on_path(exe) {
-                        let ver = self.cache_lookup(&sys_path)?;
-                        return Some(ToolVersionInfo {
-                            name: "yt-dlp".to_string(),
-                            available: true,
-                            version: Some(ver),
-                            resolved_path: Some(sys_path.to_string_lossy().into_owned()),
-                            is_user_updated: false,
-                        });
-                    }
-                }
-                Some(ToolVersionInfo::missing("yt-dlp"))
+            return Some(ToolVersionInfo::found("yt-dlp", user_ver, &user_path, true));
+        }
+        if let Some((version, path)) = bundled {
+            return Some(ToolVersionInfo::found("yt-dlp", version, &path, false));
+        }
+        if self.allow_system_binaries() {
+            if let Some(path) = find_on_path(exe) {
+                let version = self.cache_lookup(&path)?;
+                return Some(ToolVersionInfo::found("yt-dlp", version, &path, false));
             }
         }
+        Some(ToolVersionInfo::missing("yt-dlp"))
     }
 
     fn try_fast_simple_tool(
@@ -413,13 +381,12 @@ impl SidecarManager {
             }
         })?;
 
-        Some(ToolVersionInfo {
-            name: tool.display_name().to_string(),
-            available: true,
-            version: Some(version),
-            resolved_path: Some(resolved.path.to_string_lossy().into_owned()),
-            is_user_updated: resolved.is_user_updated,
-        })
+        Some(ToolVersionInfo::found(
+            tool.display_name(),
+            version,
+            &resolved.path,
+            resolved.is_user_updated,
+        ))
     }
 
     async fn probe_yt_dlp(
@@ -476,51 +443,18 @@ impl SidecarManager {
             self.cache_remove(&user_path, cache_dirty);
         }
 
-        let user_probe = user_outcome.into_version();
-        let bundled_probe = bundled_outcome.into_version();
-
         // Per SIDECAR_BINARIES.md §2.1: if app-bundled yt-dlp is strictly newer than the
         // user-cached override, bundled wins and clears the stale override.
-        match (&user_probe, &bundled_probe, &bundled_path) {
-            (Some(user_ver), Some(bundled_ver), Some(b_path)) => {
-                if compare_yt_dlp_versions(bundled_ver, user_ver) == Ordering::Greater {
-                    let _ = fs::remove_file(&user_path);
-                    self.cache_remove(&user_path, cache_dirty);
-                    return ToolVersionInfo {
-                        name: "yt-dlp".to_string(),
-                        available: true,
-                        version: Some(bundled_ver.clone()),
-                        resolved_path: Some(b_path.to_string_lossy().into_owned()),
-                        is_user_updated: false,
-                    };
-                }
-                return ToolVersionInfo {
-                    name: "yt-dlp".to_string(),
-                    available: true,
-                    version: Some(user_ver.clone()),
-                    resolved_path: Some(user_path.to_string_lossy().into_owned()),
-                    is_user_updated: true,
-                };
+        let bundled = bundled_outcome.into_version().zip(bundled_path);
+        if let Some(user_ver) = user_outcome.into_version() {
+            if !is_newer_than(&bundled, &user_ver) {
+                return ToolVersionInfo::found("yt-dlp", user_ver, &user_path, true);
             }
-            (Some(user_ver), None, _) => {
-                return ToolVersionInfo {
-                    name: "yt-dlp".to_string(),
-                    available: true,
-                    version: Some(user_ver.clone()),
-                    resolved_path: Some(user_path.to_string_lossy().into_owned()),
-                    is_user_updated: true,
-                };
-            }
-            (None, Some(bundled_ver), Some(b_path)) => {
-                return ToolVersionInfo {
-                    name: "yt-dlp".to_string(),
-                    available: true,
-                    version: Some(bundled_ver.clone()),
-                    resolved_path: Some(b_path.to_string_lossy().into_owned()),
-                    is_user_updated: false,
-                };
-            }
-            _ => {}
+            let _ = fs::remove_file(&user_path);
+            self.cache_remove(&user_path, cache_dirty);
+        }
+        if let Some((version, path)) = bundled {
+            return ToolVersionInfo::found("yt-dlp", version, &path, false);
         }
 
         if self.allow_system_binaries() {
@@ -537,13 +471,7 @@ impl SidecarManager {
                     .await
                     .into_version()
                 {
-                    return ToolVersionInfo {
-                        name: "yt-dlp".to_string(),
-                        available: true,
-                        version: Some(ver),
-                        resolved_path: Some(sys_path.to_string_lossy().into_owned()),
-                        is_user_updated: false,
-                    };
+                    return ToolVersionInfo::found("yt-dlp", ver, &sys_path, false);
                 }
             }
         }
@@ -579,13 +507,12 @@ impl SidecarManager {
             .await
             .into_version()
         {
-            Some(version) => ToolVersionInfo {
-                name: tool.display_name().to_string(),
-                available: true,
-                version: Some(version),
-                resolved_path: Some(resolved.path.to_string_lossy().into_owned()),
-                is_user_updated: resolved.is_user_updated,
-            },
+            Some(version) => ToolVersionInfo::found(
+                tool.display_name(),
+                version,
+                &resolved.path,
+                resolved.is_user_updated,
+            ),
             None => ToolVersionInfo::missing(tool.display_name()),
         }
     }
@@ -682,6 +609,12 @@ impl SidecarManager {
         };
         save_probe_cache(cache_path, &entries);
     }
+}
+
+fn is_newer_than(bundled: &Option<(String, PathBuf)>, user_version: &str) -> bool {
+    bundled.as_ref().is_some_and(|(version, _)| {
+        compare_yt_dlp_versions(version, user_version) == Ordering::Greater
+    })
 }
 
 fn build_sidecar_status(
@@ -799,13 +732,6 @@ fn load_probe_cache(path: &Path) -> BTreeMap<String, CachedProbeEntry> {
 }
 
 fn save_probe_cache(path: &Path, entries: &BTreeMap<String, CachedProbeEntry>) {
-    let Some(parent) = path.parent() else {
-        return;
-    };
-    if fs::create_dir_all(parent).is_err() {
-        return;
-    }
-
     let payload = ProbeCacheFile {
         schema_version: PROBE_CACHE_SCHEMA_VERSION,
         entries: entries.clone(),
@@ -815,25 +741,7 @@ fn save_probe_cache(path: &Path, entries: &BTreeMap<String, CachedProbeEntry>) {
     };
     json.push('\n');
 
-    let tmp_path = parent.join(format!(
-        "{}.tmp.{}.{}",
-        path.file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or("sidecar-probe-cache.json"),
-        std::process::id(),
-        Uuid::new_v4()
-    ));
-
-    let write_ok = File::create(&tmp_path)
-        .and_then(|mut file| file.write_all(json.as_bytes()))
-        .is_ok();
-    if !write_ok {
-        let _ = fs::remove_file(&tmp_path);
-        return;
-    }
-    if fs::rename(&tmp_path, path).is_err() {
-        let _ = fs::remove_file(&tmp_path);
-    }
+    let _ = write_atomic(path, &json);
 }
 
 /// Run `<binary> <args...>` with the `YT_DLP_PROBE_TIMEOUT` (30s) and return the first non-empty stdout line.
@@ -940,14 +848,8 @@ mod tests {
 
     #[cfg(unix)]
     fn write_fake_bin(dir: &Path, name: &str, version_line: &str) -> PathBuf {
-        use std::os::unix::fs::PermissionsExt;
-        fs::create_dir_all(dir).unwrap();
-        let path = dir.join(name);
-        fs::write(&path, format!("#!/bin/sh\necho \"{version_line}\"\n")).unwrap();
-        let mut perms = fs::metadata(&path).unwrap().permissions();
-        perms.set_mode(0o755);
-        fs::set_permissions(&path, perms).unwrap();
-        path
+        let script = format!("#!/bin/sh\necho \"{version_line}\"\n");
+        write_dummy_exec(dir, name, script.as_bytes())
     }
 
     fn write_dummy_exec(dir: &Path, name: &str, bytes: &[u8]) -> PathBuf {
@@ -1079,27 +981,17 @@ mod tests {
     #[cfg(unix)]
     #[tokio::test]
     async fn probe_cache_avoids_respawning_unchanged_binaries() {
-        use std::os::unix::fs::PermissionsExt;
-
         let temp = TempDir::new().unwrap();
         let user_bin = temp.path().join("user_bin");
         let bundled = temp.path().join("bundled");
         let cache_path = temp.path().join("cache").join("sidecar-probe-cache.json");
         let counter_file = temp.path().join("ytdlp_invocations.log");
 
-        fs::create_dir_all(&bundled).unwrap();
-        let ytdlp_path = bundled.join("yt-dlp");
-        fs::write(
-            &ytdlp_path,
-            format!(
-                "#!/bin/sh\necho x >> \"{}\"\necho \"2026.12.06\"\n",
-                counter_file.display()
-            ),
-        )
-        .unwrap();
-        let mut perms = fs::metadata(&ytdlp_path).unwrap().permissions();
-        perms.set_mode(0o755);
-        fs::set_permissions(&ytdlp_path, perms).unwrap();
+        let script = format!(
+            "#!/bin/sh\necho x >> \"{}\"\necho \"2026.12.06\"\n",
+            counter_file.display()
+        );
+        let ytdlp_path = write_dummy_exec(&bundled, "yt-dlp", script.as_bytes());
 
         write_fake_bin(&bundled, "ffmpeg", "ffmpeg version 7.1");
         write_fake_bin(&bundled, "deno", "deno 2.9.9");
@@ -1249,19 +1141,12 @@ mod tests {
     #[cfg(unix)]
     #[tokio::test]
     async fn corrupt_user_override_falls_back_to_bundled_and_resolves_for_download() {
-        use std::os::unix::fs::PermissionsExt;
-
         let temp = TempDir::new().unwrap();
         let user_bin = temp.path().join("user_bin");
         let bundled = temp.path().join("bundled");
 
         // Create a broken executable user override that exits non-zero on `--version`.
-        fs::create_dir_all(&user_bin).unwrap();
-        let broken_user = user_bin.join("yt-dlp");
-        fs::write(&broken_user, "#!/bin/sh\nexit 1\n").unwrap();
-        let mut perms = fs::metadata(&broken_user).unwrap().permissions();
-        perms.set_mode(0o755);
-        fs::set_permissions(&broken_user, perms).unwrap();
+        let broken_user = write_dummy_exec(&user_bin, "yt-dlp", b"#!/bin/sh\nexit 1\n");
 
         let bundled_ytdlp = write_fake_bin(&bundled, "yt-dlp", "2026.12.10");
         write_fake_bin(&bundled, "ffmpeg", "ffmpeg version 7.1");
@@ -1284,14 +1169,9 @@ mod tests {
     #[cfg(unix)]
     #[tokio::test]
     async fn timed_out_probe_returns_timed_out_distinct_from_failed() {
-        use std::os::unix::fs::PermissionsExt;
-
         let temp = TempDir::new().unwrap();
-        let slow_bin = temp.path().join("slow-yt-dlp");
-        fs::write(&slow_bin, "#!/bin/sh\nsleep 2\necho \"2026.12.10\"\n").unwrap();
-        let mut perms = fs::metadata(&slow_bin).unwrap().permissions();
-        perms.set_mode(0o755);
-        fs::set_permissions(&slow_bin, perms).unwrap();
+        let script = b"#!/bin/sh\nsleep 2\necho \"2026.12.10\"\n";
+        let slow_bin = write_dummy_exec(temp.path(), "slow-yt-dlp", script);
 
         let outcome =
             probe_binary_version_outcome(&slow_bin, &["--version"], Duration::from_millis(100))

@@ -4,6 +4,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::config::ensure_dir_writable;
 use crate::error::CoreError;
 use crate::models::AppUpdateInstallResult;
 
@@ -44,7 +45,7 @@ pub(crate) fn detect_from(
             return None;
         }
         let parent = bundle.parent()?;
-        if !dir_is_writable(parent) {
+        if ensure_dir_writable(parent).is_err() {
             return None;
         }
         return Some(InstallTarget::MacAppBundle {
@@ -68,7 +69,7 @@ pub(crate) fn detect_from(
             return None;
         }
         let parent = appimage.parent()?;
-        if !dir_is_writable(parent) {
+        if ensure_dir_writable(parent).is_err() {
             return None;
         }
         return Some(InstallTarget::LinuxAppImage {
@@ -76,17 +77,6 @@ pub(crate) fn detect_from(
         });
     }
     None
-}
-
-fn dir_is_writable(dir: &Path) -> bool {
-    let probe = dir.join(format!(".dabbler-write-probe-{}", uuid::Uuid::new_v4()));
-    match fs::File::create(&probe) {
-        Ok(_) => {
-            let _ = fs::remove_file(&probe);
-            true
-        }
-        Err(_) => false,
-    }
 }
 
 pub(crate) fn install_update(
@@ -172,23 +162,13 @@ fn install_mac_bundle(dmg: &Path, bundle: &Path, work_dir: &Path) -> Result<(), 
     struct Detach(PathBuf);
     impl Drop for Detach {
         fn drop(&mut self) {
-            let detached = std::process::Command::new("/usr/bin/hdiutil")
-                .args([
-                    OsStr::new("detach"),
-                    self.0.as_os_str(),
-                    OsStr::new("-quiet"),
-                ])
-                .status()
-                .is_ok_and(|s| s.success());
-            if !detached {
-                let _ = std::process::Command::new("/usr/bin/hdiutil")
-                    .args([
-                        OsStr::new("detach"),
-                        self.0.as_os_str(),
-                        OsStr::new("-force"),
-                    ])
-                    .status();
-            }
+            let detach = |flag: &str| {
+                run_tool(
+                    "/usr/bin/hdiutil",
+                    &[OsStr::new("detach"), self.0.as_os_str(), OsStr::new(flag)],
+                )
+            };
+            let _ = detach("-quiet").or_else(|_| detach("-force"));
             let _ = fs::remove_dir(&self.0);
         }
     }

@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
@@ -251,46 +251,24 @@ pub struct JobSnapshot {
     pub created_at_ms: i64,
 }
 
-fn default_schema_version() -> u32 {
-    SETTINGS_SCHEMA_VERSION
-}
-
-fn default_max_concurrent_downloads() -> u8 {
-    1
-}
-
-fn default_true() -> bool {
-    true
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct AppSettings {
-    #[serde(default = "default_schema_version")]
     pub schema_version: u32,
-    #[serde(default)]
     pub output_dir: String,
-    #[serde(default)]
     pub theme: ThemePreference,
-    #[serde(default)]
     pub default_youtube_mode: YouTubeMode,
-    #[serde(default)]
     pub default_youtube_resolution: VideoResolution,
-    #[serde(default)]
     pub default_use_firefox_cookies: bool,
-    #[serde(default = "default_max_concurrent_downloads")]
     pub max_concurrent_downloads: u8,
-    #[serde(default = "default_true")]
     pub auto_check_yt_dlp_updates: bool,
-    #[serde(default = "default_true")]
     pub auto_detect_url_target: bool,
-    #[serde(default)]
     pub allow_system_binaries: bool,
     /// Check GitHub Releases for a newer Dabbler build on launch and periodically.
-    #[serde(default = "default_true")]
     pub auto_check_app_updates: bool,
     /// Version the user chose to skip; automatic checks stay quiet about it.
     /// Core-managed (set via `skip_app_update_version`), not exposed through the FFI DTO.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub skipped_app_version: Option<String>,
 }
 
@@ -352,6 +330,16 @@ impl ToolVersionInfo {
             version: None,
             resolved_path: None,
             is_user_updated: false,
+        }
+    }
+
+    pub(crate) fn found(name: &str, version: String, path: &Path, is_user_updated: bool) -> Self {
+        Self {
+            name: name.to_string(),
+            available: true,
+            version: Some(version),
+            resolved_path: Some(path.to_string_lossy().into_owned()),
+            is_user_updated,
         }
     }
 }

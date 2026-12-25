@@ -149,64 +149,37 @@ fn try_read_settings_file(path: &Path, fallback_output_dir: &str) -> Option<AppS
     Some(parsed.normalized(fallback_output_dir))
 }
 
-/// Atomically persist `settings.json` via temp file + `sync_all()` + rename.
+/// Persist `settings.json` atomically.
 pub fn save_settings(settings: &AppSettings, settings_path: &Path) -> Result<PathBuf, CoreError> {
-    let parent = settings_path.parent().ok_or_else(|| {
-        CoreError::Storage(format!(
-            "Invalid settings path without parent directory: {}",
-            settings_path.display()
-        ))
-    })?;
-    fs::create_dir_all(parent).map_err(|err| {
-        CoreError::Storage(format!(
-            "Could not create config directory {}: {err}",
-            parent.display()
-        ))
-    })?;
-
     let mut json = serde_json::to_string_pretty(settings)
         .map_err(|err| CoreError::Storage(format!("Could not serialize settings: {err}")))?;
     json.push('\n');
-
-    let tmp_name = format!(
-        "{SETTINGS_FILE_NAME}.tmp.{}.{}",
-        std::process::id(),
-        Uuid::new_v4()
-    );
-    let tmp_path = parent.join(tmp_name);
-
-    {
-        let mut file = File::create(&tmp_path).map_err(|err| {
-            CoreError::Storage(format!(
-                "Could not create temporary settings file {}: {err}",
-                tmp_path.display()
-            ))
-        })?;
-        file.write_all(json.as_bytes()).map_err(|err| {
-            let _ = fs::remove_file(&tmp_path);
-            CoreError::Storage(format!(
-                "Could not write temporary settings file {}: {err}",
-                tmp_path.display()
-            ))
-        })?;
-        file.sync_all().map_err(|err| {
-            let _ = fs::remove_file(&tmp_path);
-            CoreError::Storage(format!(
-                "Could not flush temporary settings file {}: {err}",
-                tmp_path.display()
-            ))
-        })?;
-    }
-
-    fs::rename(&tmp_path, settings_path).map_err(|err| {
-        let _ = fs::remove_file(&tmp_path);
+    write_atomic(settings_path, &json).map_err(|err| {
         CoreError::Storage(format!(
-            "Could not atomically save settings to {}: {err}",
+            "Could not save settings to {}: {err}",
             settings_path.display()
         ))
     })?;
-
     Ok(settings_path.to_path_buf())
+}
+
+/// Create or replace `path` through a flushed temp file and a rename, creating its folder if needed.
+pub(crate) fn write_atomic(path: &Path, contents: &str) -> std::io::Result<()> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let mut tmp_path = path.as_os_str().to_owned();
+    tmp_path.push(format!(".tmp.{}.{}", std::process::id(), Uuid::new_v4()));
+    let result = File::create(&tmp_path)
+        .and_then(|mut file| {
+            file.write_all(contents.as_bytes())?;
+            file.sync_all()
+        })
+        .and_then(|()| fs::rename(&tmp_path, path));
+    if result.is_err() {
+        let _ = fs::remove_file(&tmp_path);
+    }
+    result
 }
 
 /// Resolve the target output directory, creating it if needed and verifying writability.

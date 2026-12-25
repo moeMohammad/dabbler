@@ -109,23 +109,12 @@ impl DownloadEngine {
             Err(err) => {
                 let msg = err.to_string();
                 let hint = derive_error_hint(&msg, ctx.request.target, ctx.cookie_source.as_ref());
-                callbacks.on_log(format!("Download failed: {msg}"));
-                return DownloadOutcome::Failed {
-                    error: msg,
-                    hint,
-                    primary_title,
-                };
+                return failed(callbacks, msg, hint, primary_title);
             }
         };
 
         if let Err(err) = ensure_dir_writable(&ctx.output_dir) {
-            let msg = err.to_string();
-            callbacks.on_log(format!("Download failed: {msg}"));
-            return DownloadOutcome::Failed {
-                error: msg,
-                hint: None,
-                primary_title,
-            };
+            return failed(callbacks, err.to_string(), None, primary_title);
         }
 
         // Startup logs matching legacy parity (never log raw cookie values!).
@@ -152,13 +141,7 @@ impl DownloadEngine {
             match StagingGuard::create(&ctx.output_dir, &self.fallback_staging_root, &ctx.job_id) {
                 Ok(guard) => guard,
                 Err(err) => {
-                    let msg = err.to_string();
-                    callbacks.on_log(format!("Download failed: {msg}"));
-                    return DownloadOutcome::Failed {
-                        error: msg,
-                        hint: None,
-                        primary_title,
-                    };
+                    return failed(callbacks, err.to_string(), None, primary_title);
                 }
             };
 
@@ -178,13 +161,7 @@ impl DownloadEngine {
             Ok(p) => p,
             Err(err) => {
                 self.sidecars.invalidate_cached_probe(&tools.yt_dlp);
-                let msg = err.to_string();
-                callbacks.on_log(format!("Download failed: {msg}"));
-                return DownloadOutcome::Failed {
-                    error: msg,
-                    hint: None,
-                    primary_title,
-                };
+                return failed(callbacks, err.to_string(), None, primary_title);
             }
         };
 
@@ -361,24 +338,12 @@ impl DownloadEngine {
         let exit_status = match process.wait().await {
             Ok(s) => s,
             Err(err) => {
-                let msg = err.to_string();
-                callbacks.on_log(format!("Download failed: {msg}"));
-                return DownloadOutcome::Failed {
-                    error: msg,
-                    hint: None,
-                    primary_title,
-                };
+                return failed(callbacks, err.to_string(), None, primary_title);
             }
         };
 
         if let Some(err) = commit_error {
-            let msg = err.to_string();
-            callbacks.on_log(format!("Download failed: {msg}"));
-            return DownloadOutcome::Failed {
-                error: msg,
-                hint: None,
-                primary_title,
-            };
+            return failed(callbacks, err.to_string(), None, primary_title);
         }
 
         if !exit_status.success() {
@@ -392,23 +357,13 @@ impl DownloadEngine {
             } else {
                 derive_error_hint(&error, ctx.request.target, ctx.cookie_source.as_ref())
             };
-            callbacks.on_log(format!("Download failed: {error}"));
-            return DownloadOutcome::Failed {
-                error,
-                hint,
-                primary_title,
-            };
+            return failed(callbacks, error, hint, primary_title);
         }
 
         // Set by the first saved file. yt-dlp also exits 0 for an empty playlist or search page.
         if primary_title.is_none() {
             let error = "No downloadable media was found at this link.".to_string();
-            callbacks.on_log(format!("Download failed: {error}"));
-            return DownloadOutcome::Failed {
-                error,
-                hint: None,
-                primary_title,
-            };
+            return failed(callbacks, error, None, primary_title);
         }
 
         callbacks.on_log("Download completed successfully.".to_string());
@@ -416,15 +371,23 @@ impl DownloadEngine {
     }
 }
 
+fn failed(
+    callbacks: &dyn EngineCallbacks,
+    error: String,
+    hint: Option<String>,
+    primary_title: Option<String>,
+) -> DownloadOutcome {
+    callbacks.on_log(format!("Download failed: {error}"));
+    DownloadOutcome::Failed {
+        error,
+        hint,
+        primary_title,
+    }
+}
+
 async fn wait_for_cancel(cancel_rx: &mut watch::Receiver<bool>) {
-    if *cancel_rx.borrow() {
-        return;
+    if cancel_rx.wait_for(|cancelled| *cancelled).await.is_err() {
+        // Sender dropped without cancelling — park indefinitely so other select branches finish.
+        std::future::pending::<()>().await;
     }
-    while cancel_rx.changed().await.is_ok() {
-        if *cancel_rx.borrow() {
-            return;
-        }
-    }
-    // Sender dropped without cancelling — park indefinitely so other select branches finish.
-    std::future::pending::<()>().await;
 }

@@ -22,6 +22,12 @@ struct QueueInner {
     shutting_down: bool,
 }
 
+impl QueueInner {
+    fn snapshots(&self) -> Vec<JobSnapshot> {
+        self.jobs.iter().map(JobRecord::snapshot).collect()
+    }
+}
+
 /// Thread-safe FIFO job queue supporting configurable concurrency (`1..=3`, default `1`),
 /// instant cancellation, retries, and lock-free push event delivery.
 pub struct QueueManager {
@@ -67,11 +73,7 @@ impl QueueManager {
         let all_snapshots = {
             let mut inner = self.inner.lock().expect("queue lock poisoned");
             inner.jobs.push(record);
-            inner
-                .jobs
-                .iter()
-                .map(JobRecord::snapshot)
-                .collect::<Vec<_>>()
+            inner.snapshots()
         };
 
         self.emit(DownloaderEvent::JobUpdated {
@@ -87,7 +89,7 @@ impl QueueManager {
 
     pub fn list_jobs(&self) -> Vec<JobSnapshot> {
         let inner = self.inner.lock().expect("queue lock poisoned");
-        inner.jobs.iter().map(JobRecord::snapshot).collect()
+        inner.snapshots()
     }
 
     pub fn get_job(&self, job_id: &str) -> Option<JobSnapshot> {
@@ -133,7 +135,7 @@ impl QueueManager {
                     job.logs.push("Download cancelled before starting.");
                     let snap = job.snapshot();
                     let entry = job.to_history_entry();
-                    let all = inner.jobs.iter().map(JobRecord::snapshot).collect();
+                    let all = inner.snapshots();
                     immediate_cancel = Some((snap, all, entry));
                 }
                 JobState::Preparing | JobState::Downloading | JobState::Processing => {
@@ -181,15 +183,11 @@ impl QueueManager {
                 )));
             }
 
-            let mut job = inner.jobs.remove(idx);
-            job.reset_for_retry(output_dir, cookie_source);
+            let old = inner.jobs.remove(idx);
+            let job = JobRecord::new(old.id, old.request, output_dir, cookie_source);
             let snap = job.snapshot();
             inner.jobs.push(job);
-            let all = inner
-                .jobs
-                .iter()
-                .map(JobRecord::snapshot)
-                .collect::<Vec<_>>();
+            let all = inner.snapshots();
             (snap, all)
         };
 
@@ -227,11 +225,7 @@ impl QueueManager {
                 ));
             }
             inner.jobs.remove(idx);
-            inner
-                .jobs
-                .iter()
-                .map(JobRecord::snapshot)
-                .collect::<Vec<_>>()
+            inner.snapshots()
         };
 
         self.emit(DownloaderEvent::QueueChanged {
@@ -251,11 +245,7 @@ impl QueueManager {
             if inner.jobs.len() == before {
                 return;
             }
-            inner
-                .jobs
-                .iter()
-                .map(JobRecord::snapshot)
-                .collect::<Vec<_>>()
+            inner.snapshots()
         };
 
         self.emit(DownloaderEvent::QueueChanged {
@@ -351,7 +341,7 @@ impl QueueManager {
             }
 
             if !to_spawn.is_empty() {
-                queue_snapshot = Some(inner.jobs.iter().map(JobRecord::snapshot).collect());
+                queue_snapshot = Some(inner.snapshots());
             }
         }
 
@@ -435,11 +425,7 @@ impl QueueManager {
                 None
             };
 
-            let all = inner
-                .jobs
-                .iter()
-                .map(JobRecord::snapshot)
-                .collect::<Vec<_>>();
+            let all = inner.snapshots();
             if is_now_idle {
                 self.idle_notify.notify_waiters();
             }
@@ -555,26 +541,13 @@ impl EngineCallbacks for QueueEngineCallbacks {
 
     fn on_file_committed(&self, final_path: PathBuf, title_hint: String) {
         let final_str = final_path.to_string_lossy().into_owned();
-        let snap = {
-            let mut inner = self.queue.inner.lock().expect("queue lock poisoned");
-            inner
-                .jobs
-                .iter_mut()
-                .find(|j| j.id == self.job_id)
-                .map(|j| {
-                    if j.title.is_none() {
-                        j.title = Some(title_hint);
-                    }
-                    j.output_files.push(final_str.clone());
-                    j.snapshot()
-                })
-        };
         self.queue.emit(DownloaderEvent::FileCommitted {
             job_id: self.job_id.clone(),
-            final_path: final_str,
+            final_path: final_str.clone(),
         });
-        if let Some(job) = snap {
-            self.queue.emit(DownloaderEvent::JobUpdated { job });
-        }
+        self.update_job(|j| {
+            j.title.get_or_insert(title_hint);
+            j.output_files.push(final_str);
+        });
     }
 }
