@@ -88,7 +88,6 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(HasAdvancedCookieOverride))]
     [NotifyPropertyChangedFor(nameof(AdvancedCookieBadgeText))]
     [NotifyPropertyChangedFor(nameof(AdvancedCookiesSummaryText))]
-    [NotifyPropertyChangedFor(nameof(ShowSwitchToFirefoxAction))]
     private bool _useFirefoxCookies;
 
     [ObservableProperty]
@@ -402,9 +401,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public string ErrorCalloutHint =>
         DisplayedJob?.ErrorHint ?? string.Empty;
 
+    // Independent of the form's Firefox checkbox: plain Retry repeats the job's original cookie-less
+    // request, so this has to stay available after the user ticks the box as the hint says.
     public bool ShowSwitchToFirefoxAction =>
         ShowErrorCallout &&
-        !UseFirefoxCookies &&
         DisplayedJob?.ErrorHint is { } hint &&
         hint.Contains("Firefox", StringComparison.OrdinalIgnoreCase);
 
@@ -639,8 +639,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             AdvancedCookieSource.OtherBrowser when SelectedBrowser is not null =>
                 new CookieConfig.Browser(SelectedBrowser.Kind),
-            AdvancedCookieSource.CookieFile when !string.IsNullOrWhiteSpace(CookieFilePath) =>
-                new CookieConfig.CookieFile(CookieFilePath.Trim()),
+            // An empty path goes through too, so core rejects it instead of downloading without cookies.
+            AdvancedCookieSource.CookieFile => new CookieConfig.CookieFile(CookieFilePath.Trim()),
             _ => new CookieConfig.None(),
         };
     }
@@ -828,12 +828,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         UseFirefoxCookies = true;
         if (DisplayedJob is { } failedJob)
         {
+            var (mode, resolution) = InferYouTubeFormat(failedJob.FormatSummary);
             var request = new DownloadRequestDto(
                 Target: failedJob.Target,
                 Url: failedJob.Url,
                 OutputDir: string.IsNullOrWhiteSpace(failedJob.OutputDir) ? null : failedJob.OutputDir,
-                YouTubeMode: YouTubeMode,
-                Resolution: Resolution,
+                YouTubeMode: mode,
+                Resolution: resolution,
                 Cookies: new CookieConfig.FirefoxDefault());
             try
             {
@@ -847,6 +848,17 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             }
         }
     }
+
+    // JobSnapshot carries the requested format only as "MP4 720p" or "MP3 192k".
+    private (YouTubeMode Mode, VideoResolution Resolution) InferYouTubeFormat(string formatSummary) =>
+        formatSummary switch
+        {
+            _ when formatSummary.Contains("MP3", StringComparison.OrdinalIgnoreCase) => (YouTubeMode.AudioMp3, Resolution),
+            _ when formatSummary.Contains("1080", StringComparison.Ordinal) => (YouTubeMode.Video, VideoResolution.P1080),
+            _ when formatSummary.Contains("720", StringComparison.Ordinal) => (YouTubeMode.Video, VideoResolution.P720),
+            _ when formatSummary.Contains("480", StringComparison.Ordinal) => (YouTubeMode.Video, VideoResolution.P480),
+            _ => (YouTubeMode, Resolution),
+        };
 
     public void CancelItem(QueueItemViewModel? item)
     {

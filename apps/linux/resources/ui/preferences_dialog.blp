@@ -70,6 +70,29 @@ Gtk.Window preferences_dialog {
       }
     }
 
+    Gtk.Box pref_error_notice {
+      orientation: horizontal;
+      spacing: 8;
+      margin-top: 16;
+      margin-start: 24;
+      margin-end: 24;
+      visible: false;
+      styles ["quiet-error-notice"]
+
+      Gtk.Image {
+        icon-name: "dialog-error-symbolic";
+        valign: start;
+      }
+
+      Gtk.Label pref_error_label {
+        xalign: 0;
+        wrap: true;
+        selectable: true;
+        hexpand: true;
+        styles ["caption"]
+      }
+    }
+
     Gtk.Stack prefs_stack {
       vexpand: true;
       hexpand: true;
@@ -109,6 +132,7 @@ Gtk.Window preferences_dialog {
                 Gtk.ListBoxRow {
                   activatable: false;
                   selectable: false;
+                  focusable: false;
                   styles ["prefs-row"]
 
                   child: Gtk.Box {
@@ -147,6 +171,7 @@ Gtk.Window preferences_dialog {
                 Gtk.ListBoxRow {
                   activatable: false;
                   selectable: false;
+                  focusable: false;
                   styles ["prefs-row"]
 
                   child: Gtk.Box {
@@ -159,7 +184,7 @@ Gtk.Window preferences_dialog {
                       hexpand: true;
                       valign: center;
 
-                      Gtk.Label {
+                      Gtk.Label pref_theme_title {
                         label: "Appearance";
                         xalign: 0;
                         styles ["prefs-row-title"]
@@ -204,13 +229,14 @@ Gtk.Window preferences_dialog {
                 Gtk.ListBoxRow {
                   activatable: false;
                   selectable: false;
+                  focusable: false;
                   styles ["prefs-row"]
 
                   child: Gtk.Box {
                     orientation: horizontal;
                     spacing: 12;
 
-                    Gtk.Label {
+                    Gtk.Label pref_yt_mode_title {
                       label: "Default YouTube Format";
                       xalign: 0;
                       hexpand: true;
@@ -233,13 +259,14 @@ Gtk.Window preferences_dialog {
                 Gtk.ListBoxRow {
                   activatable: false;
                   selectable: false;
+                  focusable: false;
                   styles ["prefs-row"]
 
                   child: Gtk.Box {
                     orientation: horizontal;
                     spacing: 12;
 
-                    Gtk.Label {
+                    Gtk.Label pref_yt_resolution_title {
                       label: "Default YouTube Resolution";
                       xalign: 0;
                       hexpand: true;
@@ -263,6 +290,7 @@ Gtk.Window preferences_dialog {
                 Gtk.ListBoxRow {
                   activatable: false;
                   selectable: false;
+                  focusable: false;
                   styles ["prefs-row"]
 
                   child: Gtk.Box {
@@ -275,7 +303,7 @@ Gtk.Window preferences_dialog {
                       hexpand: true;
                       valign: center;
 
-                      Gtk.Label {
+                      Gtk.Label pref_firefox_cookies_title {
                         label: "Use Firefox Cookies by Default";
                         xalign: 0;
                         styles ["prefs-row-title"]
@@ -290,6 +318,10 @@ Gtk.Window preferences_dialog {
 
                     Gtk.Switch pref_firefox_cookies_row {
                       valign: center;
+
+                      accessibility {
+                        labelled-by: pref_firefox_cookies_title;
+                      }
                     }
                   };
                 }
@@ -297,6 +329,7 @@ Gtk.Window preferences_dialog {
                 Gtk.ListBoxRow {
                   activatable: false;
                   selectable: false;
+                  focusable: false;
                   styles ["prefs-row"]
 
                   child: Gtk.Box {
@@ -309,7 +342,7 @@ Gtk.Window preferences_dialog {
                       hexpand: true;
                       valign: center;
 
-                      Gtk.Label {
+                      Gtk.Label pref_auto_detect_title {
                         label: "Auto-Switch Tab on Pasted URL";
                         xalign: 0;
                         styles ["prefs-row-title"]
@@ -324,6 +357,10 @@ Gtk.Window preferences_dialog {
 
                     Gtk.Switch pref_auto_detect_row {
                       valign: center;
+
+                      accessibility {
+                        labelled-by: pref_auto_detect_title;
+                      }
                     }
                   };
                 }
@@ -347,6 +384,7 @@ Gtk.Window preferences_dialog {
                 Gtk.ListBoxRow {
                   activatable: false;
                   selectable: false;
+                  focusable: false;
                   styles ["prefs-row"]
 
                   child: Gtk.Box {
@@ -359,7 +397,7 @@ Gtk.Window preferences_dialog {
                       hexpand: true;
                       valign: center;
 
-                      Gtk.Label {
+                      Gtk.Label pref_max_concurrent_title {
                         label: "Max Concurrent Downloads";
                         xalign: 0;
                         styles ["prefs-row-title"]
@@ -375,6 +413,11 @@ Gtk.Window preferences_dialog {
 
                     Gtk.SpinButton pref_max_concurrent_row {
                       valign: center;
+
+                      accessibility {
+                        labelled-by: pref_max_concurrent_title;
+                      }
+
                       digits: 0;
                       numeric: true;
                       adjustment: Gtk.Adjustment {
@@ -391,6 +434,7 @@ Gtk.Window preferences_dialog {
                 Gtk.ListBoxRow {
                   activatable: false;
                   selectable: false;
+                  focusable: false;
                   styles ["prefs-row"]
 
                   child: Gtk.Box {
@@ -403,7 +447,7 @@ Gtk.Window preferences_dialog {
                       hexpand: true;
                       valign: center;
 
-                      Gtk.Label {
+                      Gtk.Label pref_allow_system_bins_title {
                         label: "Allow System PATH Binaries";
                         xalign: 0;
                         styles ["prefs-row-title"]
@@ -419,6 +463,10 @@ Gtk.Window preferences_dialog {
 
                     Gtk.Switch pref_allow_system_bins_row {
                       valign: center;
+
+                      accessibility {
+                        labelled-by: pref_allow_system_bins_title;
+                      }
                     }
                   };
                 }
@@ -462,6 +510,7 @@ Gtk.Window preferences_dialog {
                 Gtk.ListBoxRow {
                   activatable: false;
                   selectable: false;
+                  focusable: false;
                   styles ["prefs-row"]
 
                   child: Gtk.Box {
@@ -500,6 +549,7 @@ Gtk.Window preferences_dialog {
                 Gtk.ListBoxRow {
                   activatable: false;
                   selectable: false;
+                  focusable: false;
                   styles ["prefs-row"]
 
                   child: Gtk.Box {
@@ -512,7 +562,7 @@ Gtk.Window preferences_dialog {
                       hexpand: true;
                       valign: center;
 
-                      Gtk.Label {
+                      Gtk.Label pref_auto_check_app_updates_title {
                         label: "Check for Dabbler Updates Automatically";
                         xalign: 0;
                         styles ["prefs-row-title"]
@@ -527,6 +577,10 @@ Gtk.Window preferences_dialog {
 
                     Gtk.Switch pref_auto_check_app_updates_row {
                       valign: center;
+
+                      accessibility {
+                        labelled-by: pref_auto_check_app_updates_title;
+                      }
                     }
                   };
                 }
@@ -550,6 +604,7 @@ Gtk.Window preferences_dialog {
                 Gtk.ListBoxRow {
                   activatable: false;
                   selectable: false;
+                  focusable: false;
                   styles ["prefs-row"]
 
                   child: Gtk.Box {
@@ -605,6 +660,7 @@ Gtk.Window preferences_dialog {
                 Gtk.ListBoxRow {
                   activatable: false;
                   selectable: false;
+                  focusable: false;
                   styles ["prefs-row"]
 
                   child: Gtk.Box {
@@ -617,7 +673,7 @@ Gtk.Window preferences_dialog {
                       hexpand: true;
                       valign: center;
 
-                      Gtk.Label {
+                      Gtk.Label pref_auto_check_updates_title {
                         label: "Check for yt-dlp Updates Automatically";
                         xalign: 0;
                         styles ["prefs-row-title"]
@@ -632,6 +688,10 @@ Gtk.Window preferences_dialog {
 
                     Gtk.Switch pref_auto_check_updates_row {
                       valign: center;
+
+                      accessibility {
+                        labelled-by: pref_auto_check_updates_title;
+                      }
                     }
                   };
                 }
@@ -667,6 +727,7 @@ Gtk.Window preferences_dialog {
                 Gtk.ListBoxRow {
                   activatable: false;
                   selectable: false;
+                  focusable: false;
                   styles ["prefs-row"]
 
                   child: Gtk.Box {
@@ -710,6 +771,7 @@ Gtk.Window preferences_dialog {
                 Gtk.ListBoxRow {
                   activatable: false;
                   selectable: false;
+                  focusable: false;
                   styles ["prefs-row"]
 
                   child: Gtk.Box {
@@ -753,6 +815,7 @@ Gtk.Window preferences_dialog {
                 Gtk.ListBoxRow {
                   activatable: false;
                   selectable: false;
+                  focusable: false;
                   styles ["prefs-row"]
 
                   child: Gtk.Box {

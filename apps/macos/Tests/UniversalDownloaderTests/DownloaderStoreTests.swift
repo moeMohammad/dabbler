@@ -56,7 +56,11 @@ final class MockDownloaderClient: DownloaderCore.DownloaderClientProtocol, @unch
         )
     }
 
-    func cancelJob(jobId: String) throws {}
+    var cancelledJobIds: [String] = []
+
+    func cancelJob(jobId: String) throws {
+        cancelledJobIds.append(jobId)
+    }
 
     func checkForAppUpdate(userInitiated: Bool) {
         checkForAppUpdateCalls.append(userInitiated)
@@ -674,7 +678,7 @@ final class DownloaderStoreTests: XCTestCase {
         XCTAssertEqual(store.advancedCookieMode, .none)
         XCTAssertEqual(store.effectiveCookieConfig, .firefoxDefault)
         XCTAssertEqual(store.selectedTarget, .instagram)
-        XCTAssertFalse(store.canOfferFirefoxCookieRecovery(for: failedJob))
+        XCTAssertTrue(store.canOfferFirefoxCookieRecovery(for: failedJob))
 
         XCTAssertEqual(client.enqueueRequests.count, 1)
         let retriedRequest = client.enqueueRequests[0]
@@ -807,5 +811,34 @@ final class DownloaderStoreTests: XCTestCase {
         store.handle(.queueChanged(jobs: [done]))
         XCTAssertEqual(store.activeAndQueuedCount, 0)
         XCTAssertFalse(store.showClosedSidebarActiveBadge)
+    }
+
+    func testClickedDownloadStaysInStatusCardWhileAnotherRuns() {
+        let spy = SpyPlatformBridge()
+        let client = MockDownloaderClient()
+        let store = DownloaderStore(client: client, platform: spy)
+        let failed = JobSnapshot.stub(id: "failed", state: .failed, error: "Video unavailable", logs: ["why"])
+        let running = JobSnapshot.stub(id: "running", state: .downloading, percent: 20)
+        store.handle(.queueChanged(jobs: [failed, running]))
+        XCTAssertEqual(store.statusCardJob?.id, "running")
+
+        store.focusSessionJob("failed")
+        XCTAssertEqual(store.statusCardJob?.id, "failed")
+        XCTAssertEqual(store.activityLogs, ["why"])
+
+        // Progress of the running job neither takes the card back nor loses the Dock and Cancel.
+        store.handle(.jobUpdated(job: JobSnapshot.stub(id: "running", state: .downloading, percent: 30)))
+        XCTAssertEqual(store.statusCardJob?.id, "failed")
+        XCTAssertEqual(spy.lastDockUpdate?.percent, 30)
+        store.cancelActiveJob()
+        XCTAssertEqual(client.cancelledJobIds, ["running"])
+
+        store.focusSessionJob("running")
+        XCTAssertEqual(store.statusCardJob?.id, "running")
+
+        store.focusSessionJob("failed")
+        store.urlInput = "https://youtube.com/watch?v=dQw4w9WgXcQ"
+        store.submitDownload()
+        XCTAssertNotEqual(store.statusCardJob?.id, "failed")
     }
 }

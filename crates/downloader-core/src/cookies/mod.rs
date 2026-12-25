@@ -165,7 +165,7 @@ mod tests {
     fn finds_chromium_network_cookies_subdir() {
         let temp = TempDir::new().unwrap();
         let home = temp.path().join("home");
-        let snap_root = home.join("snap/chromium/current/.config/chromium");
+        let snap_root = home.join("snap/chromium/common/chromium");
         touch(&snap_root.join("Default/Network/Cookies"));
 
         let resolved = resolve_browser_profile(
@@ -182,7 +182,7 @@ mod tests {
     fn prefers_newest_profile_when_multiple_exist() {
         let temp = TempDir::new().unwrap();
         let home = temp.path().join("home");
-        let snap_root = home.join("snap/chromium/current/.config/chromium");
+        let snap_root = home.join("snap/chromium/common/chromium");
         let older = snap_root.join("Default/Cookies");
         let newer = snap_root.join("Profile 1/Cookies");
 

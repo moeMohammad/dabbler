@@ -197,6 +197,19 @@ public sealed class MainViewModelTests : IDisposable
     }
 
     [Fact]
+    public void StartDownload_CookieFileModeWithoutAFile_DoesNotFallBackToNoCookies()
+    {
+        using var vm = CreateInitializedViewModel();
+        vm.Url = "https://www.instagram.com/p/private123/";
+        vm.AdvancedCookieSource = AdvancedCookieSource.CookieFile;
+
+        vm.StartDownload();
+
+        var request = Assert.Single(_client.EnqueuedRequests);
+        Assert.Equal(new CookieConfig.CookieFile(string.Empty), request.Cookies);
+    }
+
+    [Fact]
     public void JobEvents_UpdateProgressTaskbarLogsAndNotifications()
     {
         using var vm = CreateInitializedViewModel();
@@ -446,6 +459,8 @@ public sealed class MainViewModelTests : IDisposable
         Assert.Equal("Could not copy Chrome cookie database", vm.ErrorCalloutTitle);
         Assert.Contains("Firefox", vm.ErrorCalloutHint);
         Assert.True(vm.ShowSwitchToFirefoxAction);
+        vm.UseFirefoxCookies = true;
+        Assert.True(vm.ShowSwitchToFirefoxAction);
         Assert.Equal(TaskbarProgressState.Error, _taskbar.LastState);
         Assert.Single(_notifications.Failed);
 
@@ -454,6 +469,35 @@ public sealed class MainViewModelTests : IDisposable
         Assert.True(vm.UseFirefoxCookies);
         Assert.Single(_client.EnqueuedRequests);
         Assert.IsType<CookieConfig.FirefoxDefault>(_client.EnqueuedRequests[0].Cookies);
+    }
+
+    [Theory]
+    [InlineData("MP3 192k", YouTubeMode.AudioMp3, null)]
+    [InlineData("MP4 1080p", YouTubeMode.Video, VideoResolution.P1080)]
+    [InlineData("MP4 720p", YouTubeMode.Video, VideoResolution.P720)]
+    [InlineData("MP4 480p", YouTubeMode.Video, VideoResolution.P480)]
+    public void SwitchToFirefoxCookiesAndRetry_KeepsTheFailedJobsFormat(
+        string formatSummary,
+        YouTubeMode expectedMode,
+        VideoResolution? expectedResolution)
+    {
+        using var vm = CreateInitializedViewModel();
+        _client.Emit(new DownloaderEvent.JobUpdated(
+            CreateSnapshot("j-fail", JobState.Failed) with { FormatSummary = formatSummary }));
+
+        // The form moved on to a different format after the job was queued.
+        vm.YouTubeMode = expectedMode == YouTubeMode.Video ? YouTubeMode.AudioMp3 : YouTubeMode.Video;
+        vm.Resolution = expectedResolution == VideoResolution.P480 ? VideoResolution.P1080 : VideoResolution.P480;
+
+        vm.SwitchToFirefoxCookiesAndRetry();
+
+        var request = Assert.Single(_client.EnqueuedRequests);
+        Assert.Equal("https://www.youtube.com/watch?v=test123", request.Url);
+        Assert.Equal(expectedMode, request.YouTubeMode);
+        if (expectedResolution is not null)
+        {
+            Assert.Equal(expectedResolution, request.Resolution);
+        }
     }
 
     [Fact]

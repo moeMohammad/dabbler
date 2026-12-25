@@ -177,6 +177,17 @@ public sealed partial class MainWindow : Window, IThemeService
         UpdateTitleBarCaptionColors();
     }
 
+    internal void BringToForeground()
+    {
+        if (_appWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter)
+        {
+            presenter.Restore();
+        }
+
+        Activate();
+        _ = SetForegroundWindow(_hwnd);
+    }
+
     public void ShutdownCore()
     {
         if (_coreShutdownDone)
@@ -269,6 +280,10 @@ public sealed partial class MainWindow : Window, IThemeService
 
     [DllImport("user32.dll", ExactSpelling = true)]
     private static extern uint GetDpiForWindow(IntPtr hwnd);
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetForegroundWindow(IntPtr hwnd);
 
     private void UpdateTitleBarCaptionColors()
     {

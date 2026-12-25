@@ -11,6 +11,7 @@ use gtk::{accessible, ApplicationWindow, Builder, Button, DropDown, Label, Strin
 use crate::platform::file_dialogs::pick_cookie_file;
 use crate::state::model::AdvancedCookieMode;
 use crate::state::store::DownloaderStore;
+use crate::ui::label_drop_down;
 
 pub fn wire_advanced_cookies(
     builder: &Builder,
@@ -42,6 +43,8 @@ pub fn wire_advanced_cookies(
         .object("clear_cookie_file_btn")
         .expect("window.ui missing `clear_cookie_file_btn`");
 
+    label_drop_down(builder, &cookie_mode_row, "cookie_mode_title");
+    label_drop_down(builder, &other_browser_row, "other_browser_title");
     clear_cookie_file_btn.update_property(&[accessible::Property::Label("Clear cookie file")]);
 
     let initial_snapshot = store.snapshot();

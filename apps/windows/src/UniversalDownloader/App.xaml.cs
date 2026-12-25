@@ -1,3 +1,4 @@
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppNotifications;
 
@@ -32,6 +33,11 @@ public partial class App : Application
         {
             try
             {
+                // Subscribe before Register(): without a handler, Windows starts a second Dabbler.exe
+                // for every toast click. The event arrives on a background thread.
+                var dispatcherQueue = DispatcherQueue.GetForCurrentThread();
+                AppNotificationManager.Default.NotificationInvoked += (_, _) =>
+                    dispatcherQueue.TryEnqueue(() => _mainWindow?.BringToForeground());
                 AppNotificationManager.Default.Register();
             }
             catch

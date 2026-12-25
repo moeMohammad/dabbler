@@ -73,7 +73,7 @@
                     Background="Transparent"
                     BorderThickness="0"
                     CornerRadius="0"
-                    AutomationProperties.Name="Show all downloads">
+                    AutomationProperties.Name="{x:Bind ViewModel.IsFilterAllSelected, Mode=OneWay, Converter={StaticResource SelectedNameConverter}, ConverterParameter='Show all downloads'}">
                     <StackPanel Spacing="6">
                         <TextBlock
                             Text="{x:Bind ViewModel.FilterAllLabel, Mode=OneWay}"
@@ -97,7 +97,7 @@
                     Background="Transparent"
                     BorderThickness="0"
                     CornerRadius="0"
-                    AutomationProperties.Name="Show active downloads">
+                    AutomationProperties.Name="{x:Bind ViewModel.IsFilterActiveSelected, Mode=OneWay, Converter={StaticResource SelectedNameConverter}, ConverterParameter='Show active downloads'}">
                     <StackPanel Spacing="6">
                         <TextBlock
                             Text="{x:Bind ViewModel.FilterActiveLabel, Mode=OneWay}"
@@ -121,7 +121,7 @@
                     Background="Transparent"
                     BorderThickness="0"
                     CornerRadius="0"
-                    AutomationProperties.Name="Show download history">
+                    AutomationProperties.Name="{x:Bind ViewModel.IsFilterHistorySelected, Mode=OneWay, Converter={StaticResource SelectedNameConverter}, ConverterParameter='Show download history'}">
                     <StackPanel Spacing="6">
                         <TextBlock
                             Text="{x:Bind ViewModel.FilterHistoryLabel, Mode=OneWay}"

@@ -108,14 +108,21 @@ fn detects_appimage_target_only_with_env() {
     let temp = TempDir::new().unwrap();
     let image = temp.path().join("Dabbler.AppImage");
     fs::write(&image, b"x").unwrap();
-    let exe = temp.path().join("usr/bin/dabbler");
-    assert_eq!(install::detect_from(&exe, None), None);
+    let mount = temp.path().join("mount");
+    fs::create_dir_all(&mount).unwrap();
+    let appdir = Some(mount.as_path());
+    let exe = fs::canonicalize(&mount).unwrap().join("usr/bin/dabbler");
+    assert_eq!(install::detect_from(&exe, None, appdir), None);
+    assert_eq!(install::detect_from(&exe, Some(&image), None), None);
     assert_eq!(
-        install::detect_from(&exe, Some(&image)),
+        install::detect_from(&exe, Some(&image), appdir),
         Some(InstallTarget::LinuxAppImage {
             appimage: image.clone()
         })
     );
+    // Inherited from another app's AppImage.
+    let outside = temp.path().join("cargo/bin/dabbler");
+    assert_eq!(install::detect_from(&outside, Some(&image), appdir), None);
 }
 
 /// Minimal HTTP/1.1 server serving fixed bodies by path.

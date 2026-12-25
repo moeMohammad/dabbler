@@ -60,7 +60,7 @@ Carrying forward the cross-platform design refined in the legacy Python prototyp
   - `edge`: `$XDG_CONFIG_HOME/microsoft-edge`, Flatpak `com.microsoft.Edge`
   - `opera`: `$XDG_CONFIG_HOME/opera`, Snap `opera`, Flatpak `com.opera.Opera`
   - `vivaldi`: `$XDG_CONFIG_HOME/vivaldi`, Snap `vivaldi`, Flatpak `com.vivaldi.Vivaldi`
-  - Snap root format: `~/snap/<snap_name>/current/.config/<linux_path>`
+  - Snap root format: `~/snap/<snap_name>/current/.config/<linux_path>`, except Chromium, whose snap uses `~/snap/chromium/common/chromium`
   - Flatpak root format: `~/.var/app/<flatpak_id>/config/<linux_path>`
 
 ### 3.2 macOS (`~/Library/Application Support`)

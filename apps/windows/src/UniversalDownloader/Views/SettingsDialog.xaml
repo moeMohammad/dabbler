@@ -75,7 +75,7 @@
                                 BorderThickness="0"
                                 Background="{x:Bind ViewModel.IsSystemThemeSelected, Mode=OneWay, Converter={StaticResource BoolToSegmentBackgroundConverter}}"
                                 Foreground="{x:Bind ViewModel.IsSystemThemeSelected, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}"
-                                AutomationProperties.Name="System appearance">
+                                AutomationProperties.Name="{x:Bind ViewModel.IsSystemThemeSelected, Mode=OneWay, Converter={StaticResource SelectedNameConverter}, ConverterParameter='System appearance'}">
                                 <TextBlock Text="System" FontSize="12.5" FontWeight="Medium" HorizontalAlignment="Center" />
                             </Button>
 
@@ -88,7 +88,7 @@
                                 BorderThickness="0"
                                 Background="{x:Bind ViewModel.IsLightThemeSelected, Mode=OneWay, Converter={StaticResource BoolToSegmentBackgroundConverter}}"
                                 Foreground="{x:Bind ViewModel.IsLightThemeSelected, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}"
-                                AutomationProperties.Name="Light appearance">
+                                AutomationProperties.Name="{x:Bind ViewModel.IsLightThemeSelected, Mode=OneWay, Converter={StaticResource SelectedNameConverter}, ConverterParameter='Light appearance'}">
                                 <TextBlock Text="Light" FontSize="12.5" FontWeight="Medium" HorizontalAlignment="Center" />
                             </Button>
 
@@ -101,7 +101,7 @@
                                 BorderThickness="0"
                                 Background="{x:Bind ViewModel.IsDarkThemeSelected, Mode=OneWay, Converter={StaticResource BoolToSegmentBackgroundConverter}}"
                                 Foreground="{x:Bind ViewModel.IsDarkThemeSelected, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}"
-                                AutomationProperties.Name="Dark appearance">
+                                AutomationProperties.Name="{x:Bind ViewModel.IsDarkThemeSelected, Mode=OneWay, Converter={StaticResource SelectedNameConverter}, ConverterParameter='Dark appearance'}">
                                 <TextBlock Text="Dark" FontSize="12.5" FontWeight="Medium" HorizontalAlignment="Center" />
                             </Button>
                         </Grid>

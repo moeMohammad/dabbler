@@ -1,8 +1,8 @@
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, ErrorCode};
 
 use crate::error::CoreError;
 use crate::models::{DownloadTarget, HistoryEntry, JobState};
@@ -26,29 +26,32 @@ impl HistoryStore {
                 ))
             })?;
         }
-        let conn = Connection::open(path).map_err(|err| {
+        match Self::open_at(path) {
+            Err(err) if is_corrupt(&err) => {
+                // History is not worth refusing to start over. Keep the damaged file for recovery.
+                set_aside(path)?;
+                Self::open_at(path)
+            }
+            result => result,
+        }
+        .map_err(|err| {
             CoreError::Storage(format!(
                 "Could not open history database {}: {err}",
                 path.display()
             ))
-        })?;
-        Self::init(conn)
+        })
     }
 
-    fn init(conn: Connection) -> Result<Self, CoreError> {
+    fn open_at(path: &Path) -> rusqlite::Result<Self> {
+        let conn = Connection::open(path)?;
         conn.execute_batch(
             "
             PRAGMA journal_mode = WAL;
             PRAGMA synchronous = NORMAL;
             ",
-        )
-        .map_err(|err| CoreError::Storage(format!("Could not configure SQLite pragmas: {err}")))?;
+        )?;
 
-        let current_version: i64 = conn
-            .query_row("PRAGMA user_version;", [], |row| row.get(0))
-            .map_err(|err| {
-                CoreError::Storage(format!("Could not read history DB user_version: {err}"))
-            })?;
+        let current_version: i64 = conn.query_row("PRAGMA user_version;", [], |row| row.get(0))?;
 
         if current_version < HISTORY_SCHEMA_VERSION {
             conn.execute_batch(
@@ -73,10 +76,7 @@ impl HistoryStore {
                 PRAGMA user_version = 1;
                 COMMIT;
                 ",
-            )
-            .map_err(|err| {
-                CoreError::Storage(format!("Could not migrate history database: {err}"))
-            })?;
+            )?;
         }
 
         Ok(Self {
@@ -233,6 +233,34 @@ impl HistoryStore {
     }
 }
 
+fn is_corrupt(err: &rusqlite::Error) -> bool {
+    matches!(
+        err.sqlite_error_code(),
+        Some(ErrorCode::NotADatabase | ErrorCode::DatabaseCorrupt)
+    )
+}
+
+/// Rename a damaged `history.db` to `history.db.corrupt`, with its WAL files.
+fn set_aside(path: &Path) -> Result<(), CoreError> {
+    let with_suffix = |suffix: &str| {
+        let mut name = path.as_os_str().to_owned();
+        name.push(suffix);
+        PathBuf::from(name)
+    };
+    for suffix in ["-wal", "-shm"] {
+        let _ = fs::rename(
+            with_suffix(suffix),
+            with_suffix(&format!(".corrupt{suffix}")),
+        );
+    }
+    fs::rename(path, with_suffix(".corrupt")).map_err(|err| {
+        CoreError::Storage(format!(
+            "Could not set aside damaged history database {}: {err}",
+            path.display()
+        ))
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -292,5 +320,43 @@ mod tests {
         assert_eq!(listed.len(), MAX_HISTORY_ENTRIES);
         assert_eq!(listed[0].id, "job-0524");
         assert_eq!(listed[MAX_HISTORY_ENTRIES - 1].id, "job-0025");
+    }
+    #[test]
+    fn damaged_database_is_set_aside_and_replaced() {
+        let temp = TempDir::new().unwrap();
+        let db_path = temp.path().join("history.db");
+        fs::write(&db_path, [0x5a; 4096]).unwrap();
+
+        let store = HistoryStore::open(&db_path).unwrap();
+        store.insert(&sample_entry("job-1", 1000)).unwrap();
+
+        assert_eq!(store.list(10).unwrap().len(), 1);
+        assert_eq!(
+            fs::read(temp.path().join("history.db.corrupt")).unwrap(),
+            [0x5a; 4096]
+        );
+    }
+
+    #[test]
+    fn truncated_database_is_replaced() {
+        let temp = TempDir::new().unwrap();
+        let db_path = temp.path().join("history.db");
+        drop(HistoryStore::open(&db_path).unwrap());
+        let bytes = fs::read(&db_path).unwrap();
+        fs::write(&db_path, &bytes[..bytes.len() / 2]).unwrap();
+
+        let store = HistoryStore::open(&db_path).unwrap();
+        store.insert(&sample_entry("job-1", 1000)).unwrap();
+        assert_eq!(store.list(10).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn other_open_errors_leave_the_database_alone() {
+        let temp = TempDir::new().unwrap();
+        let db_path = temp.path().join("history.db");
+        fs::create_dir(&db_path).unwrap();
+
+        assert!(HistoryStore::open(&db_path).is_err());
+        assert!(db_path.is_dir());
     }
 }

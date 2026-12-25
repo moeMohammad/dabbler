@@ -296,12 +296,13 @@ extension AppUpdateState {
         }
     }
 
-    /// States in which the core ignores a new check, so the UI disables "Check for Updates".
+    /// States in which "Check for Updates" is disabled. A downloaded update isn't one of them: the
+    /// core reports it again, which brings back a banner the user closed.
     var blocksNewCheck: Bool {
         switch self {
-        case .checking, .downloading, .readyToInstall, .installing:
+        case .checking, .downloading, .installing:
             return true
-        case .idle, .upToDate, .available, .failed:
+        case .idle, .upToDate, .available, .readyToInstall, .failed:
             return false
         }
     }

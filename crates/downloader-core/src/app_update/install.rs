@@ -14,7 +14,7 @@ pub enum InstallTarget {
     MacAppBundle { bundle: PathBuf },
     /// Windows install made by the Inno Setup installer (has `unins000.exe` beside the exe).
     WindowsInstaller,
-    /// Linux AppImage at `$APPIMAGE` in a writable folder.
+    /// Linux AppImage at `$APPIMAGE` in a writable folder, with this process running from it.
     LinuxAppImage { appimage: PathBuf },
 }
 
@@ -23,13 +23,19 @@ pub enum InstallTarget {
 pub fn detect_install_target() -> Option<InstallTarget> {
     let exe = std::env::current_exe().ok()?;
     let exe = fs::canonicalize(&exe).unwrap_or(exe);
+    let env_path = |key| std::env::var_os(key).map(PathBuf::from);
     detect_from(
         &exe,
-        std::env::var_os("APPIMAGE").map(PathBuf::from).as_deref(),
+        env_path("APPIMAGE").as_deref(),
+        env_path("APPDIR").as_deref(),
     )
 }
 
-pub(crate) fn detect_from(exe: &Path, appimage_env: Option<&Path>) -> Option<InstallTarget> {
+pub(crate) fn detect_from(
+    exe: &Path,
+    appimage_env: Option<&Path>,
+    appdir_env: Option<&Path>,
+) -> Option<InstallTarget> {
     if cfg!(target_os = "macos") {
         let bundle = exe
             .ancestors()
@@ -52,6 +58,11 @@ pub(crate) fn detect_from(exe: &Path, appimage_env: Option<&Path>) -> Option<Ins
         return None;
     }
     if cfg!(target_os = "linux") {
+        // A Dabbler started from another AppImage inherits that app's variables. Without this check
+        // an update would overwrite the other app.
+        if !exe.starts_with(fs::canonicalize(appdir_env?).ok()?) {
+            return None;
+        }
         let appimage = appimage_env?;
         if !appimage.is_file() {
             return None;

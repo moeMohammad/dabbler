@@ -112,8 +112,7 @@
                     TextTrimming="CharacterEllipsis"
                     MaxLines="1"
                     VerticalAlignment="Bottom"
-                    Margin="0,0,0,5"
-                    AutomationProperties.LiveSetting="Polite" />
+                    Margin="0,0,0,5" />
             </Grid>
 
             <ProgressBar
@@ -138,8 +137,7 @@
                 Padding="12,10"
                 CornerRadius="8"
                 Background="{ThemeResource DangerBackgroundBrush}"
-                Visibility="{x:Bind ViewModel.ShowErrorCallout, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
-                AutomationProperties.LiveSetting="Assertive">
+                Visibility="{x:Bind ViewModel.ShowErrorCallout, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
                 <StackPanel Spacing="6">
                     <TextBlock
                         Text="{x:Bind ViewModel.ErrorCalloutTitle, Mode=OneWay}"

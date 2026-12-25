@@ -19,7 +19,7 @@
   - **Tiling WMs (`de-tiling` — Hyprland, Sway, i3, niri, river)**: Clean borderless/SSD chrome with zero CSD window buttons, compact `34px` toolbar showing `"Dabbler"`, and crisp `4px` radii.
   - **Other (`de-other`)**: Safe SSD default respecting the active GTK4 theme.
 - **Minimum Runtime**: GTK `>= 4.14` (Ubuntu 24.04+ / Fedora 40+ / Arch).
-- **Strict Ubuntu 24.04 / CI Compatibility**: Templates and stylesheets strictly avoid GTK 4.16+ CSS features (`color-mix()`, CSS `--custom-properties`, `@media (prefers-color-scheme: ...)`). On GTK 4.20+, `AppearanceMonitor` sets `gtk-interface-color-scheme`, looked up at runtime (`gtk-application-prefer-dark-theme` on older GTK), to eliminate deprecation warnings while remaining 100% compatible with Ubuntu 24.04.
+- **Strict Ubuntu 24.04 / CI Compatibility**: Templates and stylesheets strictly avoid GTK 4.16+ CSS features (`color-mix()`, CSS `--custom-properties`, `@media (prefers-color-scheme: ...)`). On GTK 4.20+, `AppearanceMonitor` sets `gtk-interface-color-scheme`, looked up at runtime (`gtk-application-prefer-dark-theme` on older GTK), always to the effective `dark` or `light` because GTK draws its stock theme light for `default` even on a dark system, to eliminate deprecation warnings while remaining 100% compatible with Ubuntu 24.04.
 
 ---
 
@@ -128,11 +128,11 @@ On startup, `main.rs` / `app.rs` determines `bundled_bin_dir` automatically via 
 - **Capture Area (`hero_card.rs`, `advanced_cookies.rs`)**:
   - Neutral flat linked `Gtk.ToggleButton` source tabs (`YouTube | Instagram`) using crisp `16×16` monochrome symbolic SVGs (`ud-youtube-symbolic` and `ud-instagram-symbolic`), calm `44px` `url_entry` with borderless inline Clear (`×`) and `Paste` (`Ctrl+Shift+V`) + Enter-to-submit, compact inline linked `Video | Audio MP3` and `1080p | 720p | 480p` (`Gtk.Revealer`).
   - Native `Gtk.CheckButton` (`Firefox cookies`) + quiet inline `Gtk.Expander` (`advanced_cookies_expander`) with native `Gtk.DropDown` selectors and muted text suffix (`· Brave` / `· cookies.txt`), preserving strict visual mutual exclusivity.
-  - Flat subtle inline error notice (`Gtk.Revealer`) with assertive Orca announcements, quiet folder path + borderless `Change…` (`Gtk.FileDialog::select_folder` via XDG FileChooser Portal), and a single matte Primary CTA (`Download` / `Download MP3` / `Add to Queue`).
+  - Flat subtle inline error notice (`Gtk.Revealer`) with assertive Orca announcements, quiet folder path + borderless `Change…` (`Gtk.FileDialog::select_folder` via XDG FileChooser Portal), and a single matte Primary CTA (`Download` / `Download MP3` / `Add to Queue`). A typed folder path is saved (and the folder created) on Enter or when the field loses focus inside the window. Switching to another window keeps it as a draft.
 - **Minimal Transfer Status (`status_card.rs`)**:
-  - Separated by a single `1px` hairline (`Gtk.Stack` transitioning between calm Idle line and Active/Terminal view with `28pt` tabular `%`, flat `4px` `status_progress_bar`, single metadata line, and flat error notice with `Retry` + 1-click `Use Firefox Cookies & Retry`).
+  - Separated by a single `1px` hairline (`Gtk.Stack` transitioning between calm Idle line and Active/Terminal view with `28pt` tabular `%`, flat `4px` `status_progress_bar`, single metadata line, and flat error notice with `Retry` + 1-click `Use Firefox Cookies & Retry`). The Firefox button follows the failed job's hint, not the form's `Firefox cookies` checkbox: `Retry` repeats the job's original cookie choice, so ticking the box must not remove the button that works.
 - **Right Downloads Sidebar (`queue_section.rs`, `queue_row.blp`)**:
-  - `"Downloads"` header + quiet borderless `Clear Done` / `Clear`, minimal `2px`-underlined `All · Active · History` `Gtk.ToggleButton` tabs, calm empty state, and airy hairline-separated rows.
+  - `"Downloads"` header + quiet borderless `Clear Done` (All: finished session jobs) / `Clear` (History: finished session jobs and saved history), minimal `2px`-underlined `All · Active · History` `Gtk.ToggleButton` tabs, calm empty state, and airy hairline-separated rows.
   - Rows are keyed by job id and updated in place. Progress arrives up to 10 times a second, so rebuilding a row would drop a click in progress, hover and keyboard focus.
 - **Playlist Progress (`state/model.rs`, `progress_indicator.rs`)**:
   - `display_percent` turns the core's per-entry `percent`, `playlist_index` and `playlist_count` into one overall value for the readout, `status_progress_bar` and the row's `row_micro_progress`, following [transfer status](../specs/UI_UX_SPEC.md#33-minimal-transfer-status-section-middle-of-left-main-pane). All yt-dlp parsing stays in the core.
@@ -141,10 +141,10 @@ On startup, `main.rs` / `app.rs` determines `bundled_bin_dir` automatically via 
 - **Quiet Activity Log (`activity_log.rs`)**:
   - Bottom `Gtk.Expander` (`activity_log_expander`) with an overlay borderless `Copy` button (avoiding accidental toggle propagation), expanding into a flat calm monospace `Gtk.TextView` with restrained `Gtk.TextTag` error/warning tinting.
 - **Preferences Window (`preferences_dialog.rs`, `preferences_dialog.blp`)**:
-  - Native `Gtk.Window` (`modal`, `transient_for` main window, `Escape` to close, GNOME CSD headerbar vs SSD OS titlebar + borderless `General | Tools` underline tabs) across **General** and **Tools** pages using native `Gtk.DropDown`, `Gtk.Switch`, `Gtk.SpinButton`, and selectable monospace tool paths.
+  - Native `Gtk.Window` (`modal`, `transient_for` main window, `Escape` to close, GNOME CSD headerbar vs SSD OS titlebar + borderless `General | Tools` underline tabs) across **General** and **Tools** pages using native `Gtk.DropDown`, `Gtk.Switch`, `Gtk.SpinButton`, and selectable monospace tool paths. When a change cannot be saved, the control returns to the saved value and `pref_error_notice` above the pages says why, because the main window's toast is hidden behind this modal window.
 - **Reveal in Files & Accessibility**:
   - Calls D-Bus `org.freedesktop.FileManager1.ShowItems` (or `ShowFolders` fallback) via `gio::DBusProxy`, falling back to `gtk::FileLauncher` (`open_containing_folder` / `launch`).
-  - All icon-only controls and inputs expose explicit accessible names via `AccessibleExtManual::update_property`, and inline errors / download completions / failures emit `AccessibleExt::announce` announcements for Orca.
+  - All icon-only controls and inputs expose explicit accessible names via `AccessibleExtManual::update_property`. Switches and spin buttons use Blueprint's `labelled-by` with their visible title. Dropdowns go through `ui::label_drop_down`, which keeps the selected value in the name because GTK before 4.22 exposes it nowhere else. Preferences rows are not focusable, so Tab goes straight to the controls. Inline errors / download completions / failures / unsaved preferences emit `AccessibleExt::announce` announcements for Orca.
 
 ### Icon Theme Compatibility (GNOME Adwaita, KDE Breeze, others)
 - `app.rs` registers `IconTheme::add_resource_path("/io/github/moemohammad/Dabbler/icons/hicolor")`. GTK treats resource paths as **hicolor roots**, so the path must directly contain the size directories (`scalable/actions/…`); pointing at `…/icons` silently loses every bundled icon.

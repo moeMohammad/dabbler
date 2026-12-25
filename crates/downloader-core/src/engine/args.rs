@@ -17,8 +17,10 @@ pub const POSTPROCESS_PROGRESS_TEMPLATE: &str =
 pub const AFTER_MOVE_PRINT_TEMPLATE: &str = "after_move:__UD_FILE__%(filepath)s";
 const BEFORE_DOWNLOAD_TEMPLATE: &str = "before_dl:__UD_ITEM__%(playlist_index)s\t%(n_entries,playlist_count)s\t%(requested_formats.:.format_id)j\t%(title)j";
 
-pub const YOUTUBE_OUTTMPL: &str = "%(autonumber)04d__%(id)s__%(title)s.%(ext)s";
-pub const INSTAGRAM_OUTTMPL: &str = "%(autonumber)04d__%(id)s__%(uploader)s_%(id)s.%(ext)s";
+// Byte limits leave room for the prefix and suffixes such as `.f137.mp4.part-Frag12.part` within
+// the 255 bytes Linux allows for a file name.
+pub const YOUTUBE_OUTTMPL: &str = "%(autonumber)04d__%(title).200B.%(ext)s";
+pub const INSTAGRAM_OUTTMPL: &str = "%(autonumber)04d__%(uploader).150B_%(id)s.%(ext)s";
 
 /// Detect the `DownloadTarget` for a pasted URL, if it matches YouTube or Instagram.
 pub fn detect_target(raw_url: &str) -> Option<DownloadTarget> {

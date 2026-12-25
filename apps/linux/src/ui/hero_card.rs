@@ -210,8 +210,14 @@ impl HeroCardController {
         {
             let store = Rc::clone(&store);
             let entry_ref = output_dir_entry.clone();
+            let window = window.clone();
             let focus_ctrl = EventControllerFocus::new();
             focus_ctrl.connect_leave(move |_| {
+                // Switching to another window is not the end of typing. Committing creates the
+                // folder, so keep a half-typed path as a draft.
+                if !window.is_active() {
+                    return;
+                }
                 let text = entry_ref.text().to_string();
                 let current_saved = store.snapshot().settings.output_dir;
                 if text.trim() != current_saved.trim() && !text.trim().is_empty() {

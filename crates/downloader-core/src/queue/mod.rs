@@ -214,6 +214,7 @@ impl QueueManager {
             .ok_or_else(|| CoreError::JobNotFound(format!("Job '{job_id}' not found.")))
     }
 
+    /// Remove a finished job together with its history entry, so its row disappears at once.
     pub fn remove_job(&self, job_id: &str) -> Result<(), CoreError> {
         let all_snapshots = {
             let mut inner = self.inner.lock().expect("queue lock poisoned");
@@ -236,6 +237,9 @@ impl QueueManager {
         self.emit(DownloaderEvent::QueueChanged {
             jobs: all_snapshots,
         });
+        if self.history.delete(job_id)? {
+            self.emit(DownloaderEvent::HistoryChanged);
+        }
         Ok(())
     }
 
@@ -260,8 +264,10 @@ impl QueueManager {
     }
 
     /// Cancel all queued and active downloads and prevent new jobs from starting.
+    /// Queued jobs go to history, so their links survive the quit.
     pub fn cancel_all_for_shutdown(&self) {
         let mut cancel_senders = Vec::new();
+        let mut unstarted = Vec::new();
         {
             let mut inner = self.inner.lock().expect("queue lock poisoned");
             inner.shutting_down = true;
@@ -270,6 +276,7 @@ impl QueueManager {
                     JobState::Queued => {
                         job.state = JobState::Cancelled;
                         job.status_message = "Cancelled".to_string();
+                        unstarted.push(job.to_history_entry());
                     }
                     JobState::Preparing | JobState::Downloading | JobState::Processing => {
                         if let Some(tx) = &job.cancel_tx {
@@ -283,6 +290,9 @@ impl QueueManager {
 
         for tx in cancel_senders {
             let _ = tx.send(true);
+        }
+        for entry in unstarted {
+            let _ = self.history.insert(&entry);
         }
     }
 

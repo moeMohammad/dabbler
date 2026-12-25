@@ -151,6 +151,7 @@ public sealed class CoreEventBridge : DownloaderEventListener
 - **Folder & File Pickers**: In unpackaged WinUI 3 apps, `FolderPicker` and `FileOpenPicker` MUST be initialized with the window HWND via `WinRT.Interop.InitializeWithWindow.Initialize(picker, hwnd)`.
 - **Reveal in Explorer**: Uses `Process.Start("explorer.exe", $"/select,\"{filePath}\"")` (or `SHOpenFolderAndSelectItems` P/Invoke for zero quoting edge cases with commas/quotes in titles!). Prefer `SHOpenFolderAndSelectItems` so filenames with quotes or commas never break argument parsing.
 - **Taskbar Progress**: Uses COM `ITaskbarList3` (`SetProgressState`, `SetProgressValue`) tied to `MainWindow`'s HWND — uses the same value as the main bar (`DisplayFormatters.ResolveDisplayPercent`). It shows a determinate bar whenever that value is known, including while a playlist item is merged or converted, an indeterminate sweep otherwise, and the red state on `Failed`. It clears on completion or cancellation.
+- **Toast Clicks**: `App.OnLaunched` subscribes to `AppNotificationManager.Default.NotificationInvoked` **before** calling `Register()`, and the handler restores and activates the main window on its `DispatcherQueue`. Without a handler at registration time, Windows App SDK starts a new `Dabbler.exe` for each click.
 - **Console Window Suppression**: `downloader-core` spawns `yt-dlp.exe`, `ffmpeg.exe`, and `deno.exe` with Win32 flag `CREATE_NO_WINDOW` (`0x08000000`) via `CommandExt::creation_flags` so no flashing black command prompt windows ever appear!
 
 ---
@@ -173,6 +174,8 @@ public sealed class CoreEventBridge : DownloaderEventListener
   - **Quiet Activity Log (`ActivityLogExpander`)**: `▸ Activity Log (N)` hairline row + borderless `Copy` expanding into a flat `LogSurfaceBrush` `RichTextBlock` (`Cascadia Mono`) with incremental O(1) rendering and restrained error/warning highlighting only (plain-text clipboard copy).
   - **Settings (`SettingsDialog`)**: Calm flat `General` (segmented `System | Light | Dark` appearance, defaults, concurrency) and `Tools` (health summary, matte `Check for yt-dlp Updates` CTA, hairline-separated `yt-dlp`, `FFmpeg / FFprobe`, and `Deno` rows with selectable monospace paths, then an **App Updates** group: `Version X`, `Check for Updates`, a status line, and the `Check for Dabbler updates automatically` toggle saved through the normal Save path).
   - **App Update Banner**: a slim single-row `Grid` (accent-tinted, not an `InfoBar`, which forces actions onto a second row) at the top of `MainContentStack`, above the hero card. See §6.2.
+  - **Segment state for screen readers**: segments and filter tabs are plain `Button`s with no UI Automation selection pattern, so `SelectedNameConverter` appends `", selected"` to the accessible name of the current choice.
+  - **Announcements**: `HeroDownloadCard` speaks `FormError` and `AutoSwitchHint` through `AutomationPeer.RaiseNotificationEvent`, because `LiveSetting` does nothing unless the app also raises `LiveRegionChanged`. Completed and failed downloads are spoken through their toasts.
   - **Typography**: Segoe UI Variable with `Typography.NumeralAlignment="Tabular"` on numeric metrics; Cascadia Mono for logs and paths; Segoe MDL2 / Fluent Icons glyphs compatible with Windows 10 1809+ and Windows 11.
 
 ---
@@ -183,6 +186,7 @@ public sealed class CoreEventBridge : DownloaderEventListener
 - **Long Paths**: Enable `<longPathAware>true</longPathAware>` in `app.manifest` so long YouTube titles inside deep user folders don't hit the legacy 260-character `MAX_PATH` limit.
 - **Distribution Channels**:
   1. **Inno Setup Installer (`Dabbler-<version>-x64.exe`)** — per-user install in `%LOCALAPPDATA%\Programs\Dabbler` (no UAC admin prompt needed!), Start Menu shortcut, clean uninstaller. `UniversalDownloader.iss` defaults to `lzma2/ultra64`; `windows.yml` passes `/DMyCompression=lzma2/fast` for branch and PR builds, which are never published.
+     - There is no "all users" choice. Installers up to 0.2.0 offered one, but still put the app in the elevated account's private `%LOCALAPPDATA%`. Setup now always runs in non-administrative mode, so it no longer reads the `HKLM` entry of such an install (`UsePreviousPrivileges` is ignored without the dialog, and `UsePreviousAppDir` only looks in `HKCU`). In the default folder an update, including the silent self-update, still upgrades in place without UAC and appends to the same uninstall log. An all-users install in a custom folder stays as it is and the update creates a separate per-user copy, so uninstall the old one from Windows Settings.
   2. **Portable ZIP (`Dabbler-<version>-x64.zip`)** — extract and run.
   3. **Winget manifest** (`winget install ...`) referencing the GitHub Release installer SHA-256.
 - **Code Signing**: not used. Releases ship **unsigned** by decision (2026-12-17), so SmartScreen shows *"Windows protected your PC"* on first run (**More info → Run anyway**, documented in `README.md`).

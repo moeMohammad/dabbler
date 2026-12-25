@@ -153,7 +153,7 @@ printf '__UD_PROG__downloading\t75.0%%\t10.0MiB\tNA\t3.0MiB/s\t00:01\t2\t4\n'
 printf '__UD_PROG__finished\t100%%\t10.0MiB\tNA\t3.0MiB/s\t00:00\t2\t4\n'
 printf '__UD_POST__started\tMerger\n'
 
-for f in "0001__a__same.mp4" "0002__b__same.mp4" "0003__c__same.mp4" "0004__d__same [v2].mp4"; do
+for f in "0001__same.mp4" "0002__same.mp4" "0003__same.mp4" "0004__same [v2].mp4"; do
     printf 'payload-%s' "$f" > "$PWD/$f"
     printf '__UD_FILE__%s/%s\n' "$PWD" "$f"
 done
@@ -188,7 +188,7 @@ fn main() {{
     println!("__UD_PROG__finished\t100%\t10.0MiB\tNA\t3.0MiB/s\t00:00\t2\t4");
     println!("__UD_POST__started\tMerger");
     let cwd = env::current_dir().unwrap();
-    for f in ["0001__a__same.mp4", "0002__b__same.mp4", "0003__c__same.mp4", "0004__d__same [v2].mp4"] {{
+    for f in ["0001__same.mp4", "0002__same.mp4", "0003__same.mp4", "0004__same [v2].mp4"] {{
         let p = cwd.join(f);
         fs::write(&p, format!("payload-{{f}}")).unwrap();
         println!("__UD_FILE__{{}}", p.display());
@@ -331,8 +331,8 @@ for arg in "$@"; do
         exit 1
     fi
 done
-echo payload > 0001__id__Public.mp4
-printf '__UD_FILE__0001__id__Public.mp4\n'
+echo payload > 0001__Public.mp4
+printf '__UD_FILE__0001__Public.mp4\n'
 "#,
     );
     let service = DownloaderService::new_with_paths(paths, Some(bin), None).unwrap();
@@ -402,13 +402,13 @@ printf '__UD_PROG__finished\t100%%\n'
 sleep 0.12
 printf '__UD_PROG__downloading\t20%%\t1MiB\tNA\t1MiB/s\t00:01\t1\t2\n'
 printf '__UD_PROG__finished\t100%%\n'
-echo payload > 0001__one__First.mp4
-printf '__UD_FILE__0001__one__First.mp4\n'
+echo payload > 0001__First.mp4
+printf '__UD_FILE__0001__First.mp4\n'
 printf '__UD_ITEM__2\t2\t[]\t"Second\\tclip\\n\\u2605"\n'
 printf '__UD_PROG__downloading\t40%%\tNA\tNA\tNA\tNA\t2\t2\n'
 printf '__UD_PROG__finished\t100%%\n'
-echo payload > 0002__two__Second.mp4
-printf '__UD_FILE__0002__two__Second.mp4\n'
+echo payload > 0002__Second.mp4
+printf '__UD_FILE__0002__Second.mp4\n'
 "#,
     );
     #[cfg(windows)]
@@ -437,13 +437,13 @@ fn main() {
     thread::sleep(Duration::from_millis(120));
     println!("__UD_PROG__downloading\t20%\t1MiB\tNA\t1MiB/s\t00:01\t1\t2");
     println!("__UD_PROG__finished\t100%");
-    fs::write("0001__one__First.mp4", "payload").unwrap();
-    println!("__UD_FILE__0001__one__First.mp4");
+    fs::write("0001__First.mp4", "payload").unwrap();
+    println!("__UD_FILE__0001__First.mp4");
     println!("__UD_ITEM__2\t2\t[]\t\"Second\\tclip\\n\\u2605\"");
     println!("__UD_PROG__downloading\t40%\tNA\tNA\tNA\tNA\t2\t2");
     println!("__UD_PROG__finished\t100%");
-    fs::write("0002__two__Second \u{2605}.mp4", "payload").unwrap();
-    println!("__UD_FILE__0002__two__Second \u{2605}.mp4");
+    fs::write("0002__Second \u{2605}.mp4", "payload").unwrap();
+    println!("__UD_FILE__0002__Second \u{2605}.mp4");
 }
 "#,
     );
@@ -623,11 +623,17 @@ fn main() {
         );
     }
 
-    // Removing terminal job and clearing finished jobs.
+    // Removing a terminal job also removes its history entry; clearing finished jobs keeps them.
+    let history_ids = || -> Vec<String> {
+        let history = service.list_history(10).unwrap();
+        history.into_iter().map(|entry| entry.id).collect()
+    };
+    assert!(history_ids().contains(&job2.id));
     service.remove_job(&job2.id).unwrap();
     assert!(service.get_job(&job2.id).is_none());
     service.clear_finished_jobs();
     assert!(service.list_jobs().is_empty());
+    assert_eq!(history_ids(), vec![job1.id]);
 
     service.shutdown();
 }
@@ -654,8 +660,8 @@ if [ -f "{marker}" ]; then
     printf '\033[0;31mERROR:\033[0m Could not copy Chrome cookie database.\n' >&2
     exit 1
 fi
-printf 'ok' > "$PWD/0001__ig1__creator_ig1.mp4"
-printf '__UD_FILE__%s/0001__ig1__creator_ig1.mp4\n' "$PWD"
+printf 'ok' > "$PWD/0001__creator_ig1.mp4"
+printf '__UD_FILE__%s/0001__creator_ig1.mp4\n' "$PWD"
 exit 0
 "#,
             marker = fail_marker.display()
@@ -682,7 +688,7 @@ fn main() {{
         std::process::exit(1);
     }}
     let cwd = env::current_dir().unwrap();
-    let p = cwd.join("0001__ig1__creator_ig1.mp4");
+    let p = cwd.join("0001__creator_ig1.mp4");
     fs::write(&p, b"ok").unwrap();
     println!("__UD_FILE__{{}}", p.display());
 }}
@@ -772,6 +778,39 @@ fn main() {{
 }
 
 #[test]
+fn run_that_saves_nothing_is_reported_as_failed() {
+    let temp = TempDir::new().unwrap();
+    let bin = temp.path().join("bin");
+    #[cfg(unix)]
+    install_mock_sidecars(&bin, "#!/bin/sh\necho 2026.12.10\n");
+    #[cfg(windows)]
+    install_mock_windows_sidecars(&bin, r#"fn main() { println!("2026.12.10"); }"#);
+
+    let service =
+        DownloaderService::new_with_paths(AppPaths::from_test_root(temp.path()), Some(bin), None)
+            .unwrap();
+    wait_for_sidecars_ready(&service);
+    let job = service
+        .enqueue_download(DownloadRequest {
+            target: DownloadTarget::YouTube,
+            url: "https://www.youtube.com/playlist?list=empty".into(),
+            output_dir: None,
+            youtube_mode: YouTubeMode::Video,
+            resolution: VideoResolution::P1080,
+            cookies: CookieConfig::None,
+        })
+        .unwrap();
+
+    let done = wait_for_job_terminal(&service, &job.id);
+    assert_eq!(done.state, JobState::Failed);
+    assert_eq!(
+        done.error.as_deref(),
+        Some("No downloadable media was found at this link.")
+    );
+    service.shutdown();
+}
+
+#[test]
 fn shutdown_cancels_active_download_and_cleans_staging_within_budget() {
     let temp = TempDir::new().unwrap();
     let paths = AppPaths::from_test_root(temp.path());
@@ -812,19 +851,19 @@ fn main() {
         install_mock_windows_sidecars(&bin_dir, rs_src);
     }
 
-    let service = DownloaderService::new_with_paths(paths, Some(bin_dir), None).unwrap();
+    let service = DownloaderService::new_with_paths(paths.clone(), Some(bin_dir), None).unwrap();
     wait_for_sidecars_ready(&service);
 
-    let job = service
-        .enqueue_download(DownloadRequest {
-            target: DownloadTarget::YouTube,
-            url: "https://youtube.com/watch?v=shutdown_test".to_string(),
-            output_dir: Some(output_dir.to_string_lossy().into_owned()),
-            youtube_mode: YouTubeMode::AudioMp3,
-            resolution: VideoResolution::P1080,
-            cookies: CookieConfig::None,
-        })
-        .unwrap();
+    let request = DownloadRequest {
+        target: DownloadTarget::YouTube,
+        url: "https://youtube.com/watch?v=shutdown_test".to_string(),
+        output_dir: Some(output_dir.to_string_lossy().into_owned()),
+        youtube_mode: YouTubeMode::AudioMp3,
+        resolution: VideoResolution::P1080,
+        cookies: CookieConfig::None,
+    };
+    let job = service.enqueue_download(request.clone()).unwrap();
+    let queued = service.enqueue_download(request).unwrap();
 
     assert!(wait_until(Duration::from_secs(15), || {
         service
@@ -841,6 +880,18 @@ fn main() {
         start.elapsed()
     );
     assert!(!output_dir.join(".downloader-tmp").exists());
+
+    // Both the running and the queued download are in history after a relaunch.
+    drop(service);
+    let relaunched = DownloaderService::new_with_paths(paths, None, None).unwrap();
+    let history = relaunched.list_history(10).unwrap();
+    assert_eq!(history.len(), 2);
+    for id in [&job.id, &queued.id] {
+        assert!(history
+            .iter()
+            .any(|entry| entry.id == *id && entry.state == JobState::Cancelled));
+    }
+    relaunched.shutdown();
 }
 
 #[test]

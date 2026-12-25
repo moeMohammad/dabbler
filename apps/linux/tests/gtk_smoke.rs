@@ -8,11 +8,12 @@
 #![cfg(feature = "gui")]
 
 use std::cell::RefCell;
+use std::path::Path;
 use std::rc::Rc;
 
 use downloader_core::{
-    DownloadTarget, DownloaderEvent, DownloaderService, JobSnapshot, JobState, VideoResolution,
-    YouTubeMode,
+    DownloadTarget, DownloaderEvent, DownloaderService, JobSnapshot, JobState, ThemePreference,
+    VideoResolution, YouTubeMode,
 };
 use gtk::prelude::*;
 use gtk::{gio, glib, Application, Builder, CssProvider};
@@ -24,7 +25,7 @@ use universal_downloader_linux::state::bridge::ChannelEventListener;
 use universal_downloader_linux::state::desktop::{
     format_accent_override_css, DesktopEnvironment, RgbColor,
 };
-use universal_downloader_linux::state::model::{AdvancedCookieMode, RESOURCE_PREFIX};
+use universal_downloader_linux::state::model::{AdvancedCookieMode, QueueFilter, RESOURCE_PREFIX};
 use universal_downloader_linux::state::store::DownloaderStore;
 use universal_downloader_linux::ui::clamp_bin::ClampBin;
 use universal_downloader_linux::ui::preferences_dialog::present_preferences_dialog;
@@ -215,7 +216,7 @@ fn verify_live_window_controller_interactions() {
         .expect("failed to register test gtk::Application");
 
     let appearance = AppearanceMonitor::new();
-    let (listener, _rx) = ChannelEventListener::pair();
+    let (listener, events) = ChannelEventListener::pair();
     let service = DownloaderService::new(None, Some(listener))
         .expect("failed to initialize DownloaderService");
     let store = DownloaderStore::new(service);
@@ -266,9 +267,17 @@ fn verify_live_window_controller_interactions() {
     assert_ne!(appearance.state().is_dark, before_dark);
     store.toggle_theme(!before_dark);
     assert_eq!(appearance.state().is_dark, before_dark);
+    verify_following_dark_system(&store, &appearance);
 
     verify_playlist_progress_widgets(controller.window(), &store);
     verify_retry_from_transfer_area(controller.window(), &store);
+
+    verify_output_folder_draft(controller.window(), &store, &tmp_root);
+    verify_clear_on_history_tab(controller.window(), &store, || {
+        while let Ok(event) = events.try_recv() {
+            store.handle_event(event);
+        }
+    });
 
     present_preferences_dialog(controller.window(), Rc::clone(&store), &appearance, true);
     let dialog = gtk::Window::list_toplevels()
@@ -280,6 +289,8 @@ fn verify_live_window_controller_interactions() {
         dialog.titlebar().is_some(),
         appearance.desktop_env().use_csd()
     );
+    verify_preferences_accessibility(dialog.upcast_ref());
+    verify_failed_preference_save(&dialog, &store, &cfg_dir);
 
     // Drain any pending main-context callbacks briefly, then shut down cleanly.
     let ctx = glib::MainContext::default();
@@ -290,6 +301,165 @@ fn verify_live_window_controller_interactions() {
     controller.window().close();
     store.shutdown();
     let _ = std::fs::remove_dir_all(&tmp_root);
+}
+
+/// Run the main loop until `done`, for at most two seconds.
+fn wait_until(what: &str, done: impl Fn() -> bool) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+    while !done() {
+        assert!(std::time::Instant::now() < deadline, "timed out: {what}");
+        glib::MainContext::default().iteration(false);
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+}
+
+/// Leaving the folder field saves the path, but switching to another window while typing does not.
+fn verify_output_folder_draft(
+    window: &gtk::ApplicationWindow,
+    store: &DownloaderStore,
+    tmp: &Path,
+) {
+    let root = window.upcast_ref::<gtk::Widget>();
+    let folder: gtk::Entry = find(root, "output_dir_entry").unwrap();
+    let url: gtk::Entry = find(root, "url_entry").unwrap();
+    let saved = store.snapshot().settings.output_dir;
+    let typed = tmp.join("half-typed");
+
+    window.present();
+    wait_until("main window active", || window.is_active());
+    folder.grab_focus();
+    folder.set_text(typed.to_str().unwrap());
+
+    let other = gtk::Window::new();
+    other.present();
+    wait_until("main window inactive", || !window.is_active());
+    assert!(!typed.exists(), "a half-typed folder was created");
+    assert_eq!(store.snapshot().settings.output_dir, saved);
+    assert_eq!(folder.text(), typed.to_str().unwrap());
+
+    other.destroy();
+    window.present();
+    wait_until("main window active again", || window.is_active());
+    url.grab_focus();
+    assert!(typed.is_dir());
+    assert_eq!(folder.text(), typed.to_str().unwrap());
+    store.commit_output_dir(saved);
+}
+
+/// Clear on the History tab removes everything the tab lists, not only the saved entries.
+fn verify_clear_on_history_tab(
+    window: &gtk::ApplicationWindow,
+    store: &DownloaderStore,
+    pump_events: impl Fn(),
+) {
+    let root = window.upcast_ref::<gtk::Widget>();
+    let clear: gtk::Button = find(root, "clear_history_btn").unwrap();
+    let list: gtk::ListBox = find(root, "queue_list_box").unwrap();
+
+    // Without yt-dlp the job fails at once, offline.
+    let mut settings = store.snapshot().settings;
+    settings.allow_system_binaries = false;
+    store.update_settings(settings);
+    store.set_url("https://www.youtube.com/watch?v=dQw4w9WgXcQ".to_string());
+    store.submit_download();
+    assert_eq!(store.snapshot().form_error, None);
+    wait_until("job failed and saved to history", || {
+        pump_events();
+        let model = store.snapshot();
+        model.has_finished_live_jobs() && model.has_history_entries()
+    });
+
+    store.set_queue_filter(QueueFilter::History);
+    assert!(clear.get_visible() && list.row_at_index(0).is_some());
+    clear.emit_clicked();
+    wait_until("history tab empty", || {
+        pump_events();
+        list.row_at_index(0).is_none()
+    });
+    assert!(!clear.get_visible());
+    store.set_queue_filter(QueueFilter::All);
+}
+
+/// Every switch and spin button is named after its visible title, and Tab does not stop on the rows
+/// around them. Dropdowns cannot be checked here: GTK labels them itself, with only their value.
+fn verify_preferences_accessibility(root: &gtk::Widget) {
+    let mut controls = 0;
+    let mut pending = vec![root.clone()];
+    while let Some(widget) = pending.pop() {
+        if widget.is::<gtk::Switch>() || widget.is::<gtk::SpinButton>() {
+            controls += 1;
+            assert!(
+                gtk::test_accessible_has_relation(&widget, gtk::AccessibleRelation::LabelledBy),
+                "{:?} has no accessible name",
+                widget.buildable_id()
+            );
+        }
+        assert!(!widget.has_css_class("prefs-row") || !widget.is_focusable());
+        let mut child = widget.first_child();
+        while let Some(next) = child {
+            child = next.next_sibling();
+            pending.push(next);
+        }
+    }
+    assert_eq!(controls, 6);
+}
+
+/// A preference that could not be saved goes back to the saved value and says why, in Preferences.
+fn verify_failed_preference_save(dialog: &gtk::Window, store: &DownloaderStore, cfg_dir: &Path) {
+    let root = dialog.upcast_ref::<gtk::Widget>();
+    let switch: gtk::Switch = find(root, "pref_firefox_cookies_row").unwrap();
+    let format: gtk::DropDown = find(root, "pref_yt_mode_row").unwrap();
+    let concurrent: gtk::SpinButton = find(root, "pref_max_concurrent_row").unwrap();
+    let notice: gtk::Box = find(root, "pref_error_notice").unwrap();
+    assert!(!notice.get_visible());
+
+    // A file where the settings folder belongs fails every save, also when running as root.
+    let settings_dir = cfg_dir.join("dabbler");
+    let moved = cfg_dir.join("moved");
+    std::fs::rename(&settings_dir, &moved).unwrap();
+    std::fs::write(&settings_dir, "").unwrap();
+
+    let saved = store.snapshot().settings;
+    switch.set_active(!switch.is_active());
+    assert_eq!(switch.is_active(), saved.default_use_firefox_cookies);
+    assert_eq!(switch.state(), saved.default_use_firefox_cookies);
+    assert!(notice.get_visible());
+    format.set_selected(1 - format.selected());
+    assert_eq!(format.selected(), 0);
+    concurrent.set_value(3.0);
+    assert_eq!((concurrent.value(), concurrent.text().as_str()), (1.0, "1"));
+    assert_eq!(store.snapshot().settings, saved);
+
+    std::fs::remove_file(&settings_dir).unwrap();
+    std::fs::rename(&moved, &settings_dir).unwrap();
+    switch.set_active(!switch.is_active());
+    assert_ne!(
+        store.snapshot().settings.default_use_firefox_cookies,
+        saved.default_use_firefox_cookies
+    );
+    assert!(!notice.get_visible());
+}
+
+/// GTK's own theme has to go dark with the app when it follows a dark system.
+fn verify_following_dark_system(store: &DownloaderStore, appearance: &AppearanceMonitor) {
+    let settings = gtk::Settings::default().unwrap();
+    let theme_before = settings.gtk_theme_name();
+    store.set_theme(ThemePreference::System);
+    settings.set_gtk_theme_name(Some("Adwaita-dark"));
+    assert!(appearance.state().is_dark && appearance.state().follows_system);
+
+    // GTK 4.20+ has `gtk-interface-color-scheme`; older versions only the prefer-dark flag.
+    if settings
+        .find_property("gtk-interface-color-scheme")
+        .is_some()
+    {
+        let scheme = settings.property_value("gtk-interface-color-scheme");
+        let (_, scheme) = glib::EnumValue::from_value(&scheme).unwrap();
+        assert_eq!(scheme.nick(), "dark");
+    } else {
+        assert!(settings.is_gtk_application_prefer_dark_theme());
+    }
+    settings.set_gtk_theme_name(theme_before.as_deref());
 }
 
 /// First descendant of `root` with the given Blueprint id.

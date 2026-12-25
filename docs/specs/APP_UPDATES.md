@@ -18,7 +18,7 @@ Dabbler checks GitHub Releases for a newer stable version. When one exists it te
 | Platform | Asset downloaded | Install strategy |
 | :--- | :--- | :--- |
 | macOS arm64 | `Dabbler-X.Y.Z-arm64.dmg` | Mount the DMG with `hdiutil` (`-nobrowse -readonly`). `ditto` `Dabbler.app` to a hidden folder beside the running bundle. Rename the old bundle aside, rename the new one into place, delete the old one, detach the DMG. |
-| Windows x64 (and arm64 via emulation) | `Dabbler-X.Y.Z-x64.exe` | Spawn the Inno Setup installer detached with `/SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /update=1`. It upgrades in place (same `AppId` and folder) and then relaunches Dabbler (the `IsSelfUpdate` `[Run]` entry in `UniversalDownloader.iss`). |
+| Windows x64 (and arm64 via emulation) | `Dabbler-X.Y.Z-x64.exe` | Spawn the Inno Setup installer detached with `/SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /update=1`. It upgrades in place (same `AppId` and folder; Setup always runs per user, so an older all-users install in a custom folder is not upgraded and gets a separate per-user copy) and then relaunches Dabbler (the `IsSelfUpdate` `[Run]` entry in `UniversalDownloader.iss`). |
 | Linux x86_64 | `Dabbler-X.Y.Z-x86_64.AppImage` | Copy it beside `$APPIMAGE`, `chmod 755`, then `rename` it over `$APPIMAGE`. The running AppImage keeps its old inode mounted. |
 
 - **Integrity**: the release's `SHA256SUMS` asset is fetched, and the downloaded file must match its entry and the advertised byte length. A mismatch deletes the file and reports `Failed`. HTTPS from GitHub plus the checksum gives the same trust as a manual download from the Releases page. The binaries are not code-signed (see [WINDOWS.md](../platforms/WINDOWS.md), [MACOS.md](../platforms/MACOS.md)).
@@ -33,7 +33,7 @@ Dabbler checks GitHub Releases for a newer stable version. When one exists it te
 | :--- | :--- | :--- |
 | macOS | The executable lives in a `*.app` whose parent folder is writable and is not an App Translocation path | The app is run from the DMG, Downloads (translocated) or a read-only folder |
 | Windows | `unins000.exe` sits beside `Dabbler.exe` (an Inno Setup install) | Portable ZIP |
-| Linux | `$APPIMAGE` is set, is a file, and its folder is writable | Source, `cargo install` or other package-managed builds |
+| Linux | `$APPIMAGE` is set, is a file, and its folder is writable, and the executable is inside `$APPDIR` (both variables can be inherited from another app's AppImage) | Source, `cargo install` or other package-managed builds |
 
 Notify-only builds still get the banner, but the primary button opens `release_url` in the browser instead of downloading.
 

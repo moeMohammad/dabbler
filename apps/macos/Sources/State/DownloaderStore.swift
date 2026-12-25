@@ -153,6 +153,8 @@ final class DownloaderStore {
     private let platform: PlatformBridge
 
     private var featuredJobId: String?
+    /// The Downloads row the user clicked. It stays in the status card while other jobs run.
+    private var selectedJobId: String?
     private var toastDismissTask: Task<Void, Never>?
     /// Set by the app menu's "Check for Updates…" so an `UpToDate` / `Failed` result gets an alert.
     private var isAwaitingMenuUpdateCheckResult = false
@@ -305,6 +307,10 @@ final class DownloaderStore {
     }
 
     var statusCardJob: JobSnapshot? {
+        jobs.first { $0.id == selectedJobId } ?? currentJob
+    }
+
+    private var currentJob: JobSnapshot? {
         if let active = activeJob {
             return active
         }
@@ -472,8 +478,10 @@ final class DownloaderStore {
         return "Saving to \(job.outputDir)"
     }
 
+    /// Judged by the failed job, not the form: plain Retry reuses the job's own cookie choice, so
+    /// ticking the Firefox checkbox must not take this button away.
     func canOfferFirefoxCookieRecovery(for job: JobSnapshot) -> Bool {
-        job.state == .failed && job.isFirefoxCookieRecoverySuggested && !useFirefoxCookies
+        job.state == .failed && job.isFirefoxCookieRecoverySuggested
     }
 
     var hasFinishedJobs: Bool {
@@ -652,7 +660,7 @@ final class DownloaderStore {
         do {
             let snapshot = try client.enqueueDownload(request: request)
             upsertJob(snapshot)
-            featuredJobId = snapshot.id
+            showInStatusCard(snapshot.id)
             urlInput = ""
             syncDockProgress()
         } catch let error as FfiError {
@@ -704,7 +712,7 @@ final class DownloaderStore {
         do {
             let snapshot = try client.retryJob(jobId: jobId)
             upsertJob(snapshot)
-            featuredJobId = snapshot.id
+            showInStatusCard(snapshot.id)
             syncDockProgress()
         } catch let error as FfiError {
             inlineError = error.userMessage
@@ -759,7 +767,7 @@ final class DownloaderStore {
         do {
             let snapshot = try client.enqueueDownload(request: request)
             upsertJob(snapshot)
-            featuredJobId = snapshot.id
+            showInStatusCard(snapshot.id)
             if cookies == .firefoxDefault { showToast("Retrying with Firefox cookies") }
             if cookies == .none { showToast("Retrying without cookies") }
             syncDockProgress()
@@ -774,8 +782,13 @@ final class DownloaderStore {
     }
 
     func focusSessionJob(_ jobId: String) {
-        guard jobs.contains(where: { $0.id == jobId }) else { return }
+        // Clicking the current job goes back to following the queue.
+        selectedJobId = jobId == currentJob?.id ? nil : jobId
+    }
+
+    private func showInStatusCard(_ jobId: String) {
         featuredJobId = jobId
+        selectedJobId = nil
     }
 
     func removeJob(_ jobId: String) {

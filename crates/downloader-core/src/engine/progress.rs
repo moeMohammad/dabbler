@@ -319,10 +319,10 @@ mod tests {
             }
         );
 
-        let file = parse_stdout_line("__UD_FILE__/tmp/stage/0001__abc__Title.mp4");
+        let file = parse_stdout_line("__UD_FILE__/tmp/stage/0001__Title.mp4");
         assert_eq!(
             file,
-            ParsedStdoutLine::FileReady(PathBuf::from("/tmp/stage/0001__abc__Title.mp4"))
+            ParsedStdoutLine::FileReady(PathBuf::from("/tmp/stage/0001__Title.mp4"))
         );
     }
 

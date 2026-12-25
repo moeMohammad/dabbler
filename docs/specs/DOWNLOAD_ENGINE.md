@@ -85,7 +85,7 @@ The format ID list and title use JSON escaping so embedded tabs or newlines cann
 -f bestvideo+bestaudio/best
 -S res:<RES>
 --merge-output-format mp4
--o %(autonumber)04d__%(id)s__%(title)s.%(ext)s
+-o %(autonumber)04d__%(title).200B.%(ext)s
 ```
 
 `-S res:<RES>` picks the largest format at or below `<RES>`, or the smallest above it when there is none. `res` is the smaller dimension, so vertical videos such as Shorts get the chosen resolution (1080p is `1080x1920`). Don't filter on `height`: that picks `608x1080`.
@@ -98,14 +98,14 @@ The format ID list and title use JSON escaping so embedded tabs or newlines cann
 -x
 --audio-format mp3
 --audio-quality 192K
--o %(autonumber)04d__%(id)s__%(title)s.%(ext)s
+-o %(autonumber)04d__%(title).200B.%(ext)s
 ```
 
 ### 3.4 Instagram (`DownloadTarget::Instagram`)
 ```text
--o %(autonumber)04d__%(id)s__%(uploader)s_%(id)s.%(ext)s
+-o %(autonumber)04d__%(uploader).150B_%(id)s.%(ext)s
 ```
-*(The internal `%(autonumber)04d__%(id)s__` prefix guarantees uniqueness across multi-slide carousels and playlists inside the staging directory before final commit.)*
+*(The internal `%(autonumber)04d__` prefix guarantees uniqueness across multi-slide carousels and playlists inside the staging directory before final commit.)*
 
 ### 3.5 Cookie Flags (When `cookie_source` Is Present)
 - `CookieSource::Browser { browser, profile: None }` -> `--cookies-from-browser <browser>`
@@ -139,6 +139,7 @@ The format ID list and title use JSON escaping so embedded tabs or newlines cann
 3. **stderr Routing**:
    - Warnings (`WARNING: ...`) are logged as `yt-dlp warning: <msg>`.
    - Errors (`ERROR: ...`) are logged as `yt-dlp error: <msg>` and captured as the primary failure reason if the process exits non-zero.
+4. **Empty runs**: exit status 0 without a single committed file (an empty playlist, a channel tab without videos) is `Failed` with `No downloadable media was found at this link.`, not `Completed`.
 
 ---
 
@@ -154,11 +155,11 @@ When orchestrating the standalone `yt-dlp` binary from Rust, we achieve **identi
    - Before spawning `yt-dlp`, create `<output_dir>/.downloader-tmp/<job_uuid>/`.
    - If creating a hidden subfolder inside `output_dir` fails (e.g., restricted root mount), fall back to `<app_cache_dir>/staging/<job_uuid>/` (atomic move falls back to copy+sync+unlink on `EXDEV`).
 2. **Staged Filenames**:
-   - Inside `<staging_dir>`, `yt-dlp` writes files using prefix `%(autonumber)04d__%(id)s__<desired_name>.%(ext)s`.
+   - Inside `<staging_dir>`, `yt-dlp` writes files using prefix `%(autonumber)04d__<desired_name>.%(ext)s`.
    - Because `autonumber` increments per item (`0001`, `0002`, ...), `yt-dlp` **never** sees a filename collision inside the staging directory, even for a 50-video playlist where every title is `"same"`.
-   - Because `yt-dlp` itself generated `<desired_name>`, all OS-illegal characters (`:`, `*`, `?`, `"`, `<`, `>`, `|`, `/`, `\`, reserved Windows names `CON`/`NUL`, path length limits) are already sanitized accurately for the host OS.
+   - Because `yt-dlp` itself generated `<desired_name>`, all OS-illegal characters (`:`, `*`, `?`, `"`, `<`, `>`, `|`, `/`, `\`, reserved Windows names `CON`/`NUL`) are already sanitized accurately for the host OS. It does not limit the length, so the templates do: 200 bytes of title (150 of uploader), because Linux filesystems reject names over 255 bytes.
 3. **Atomic Commit on `__UD_FILE__<staged_path>`**:
-   - Strip the leading `<4-digit-autonumber>__<id>__` prefix from the staged filename to obtain `(desired_stem, ext)`.
+   - Strip the leading `<4-digit-autonumber>__` prefix from the staged filename to obtain `(desired_stem, ext)`. The prefix holds only digits: video IDs and titles can contain `__` themselves, so neither may come before the separator.
    - Acquire the `OutputDirCommitLock` (per-directory mutex shared across active workers).
    - Compute `unique_stem = resolve_unique_stem(output_dir, desired_stem, ext, &mut taken_stems)`:
      - Start with `candidate = desired_stem`, `suffix = 0`.
@@ -187,8 +188,8 @@ When orchestrating the standalone `yt-dlp` binary from Rust, we achieve **identi
   - `enqueue_download(request) -> Result<JobSnapshot, CoreError>`
   - `cancel_job(job_id) -> Result<(), CoreError>` (cancels immediately if `Queued`; terminates process tree if `Preparing`/`Downloading`/`Processing`)
   - `retry_job(job_id) -> Result<JobSnapshot, CoreError>` (clones request for a `Failed` or `Cancelled` job and re-queues it)
-  - `remove_job(job_id) -> Result<(), CoreError>` (removes terminal job from active queue list; history remains unless cleared)
-  - `clear_finished_jobs()`
+  - `remove_job(job_id) -> Result<(), CoreError>` (removes a terminal job and its history entry, so its row disappears in one step)
+  - `clear_finished_jobs()` (clears terminal jobs from the session; their history entries stay)
 
 ### 6.2 Clean Process-Tree Termination
 Cancelling a job or shutting down the app MUST kill both `yt-dlp` and any child `ffmpeg` or `deno` subprocesses:
@@ -208,7 +209,7 @@ Before surfacing a `Failed` job to the UI, `hints.rs` inspects the cleaned `yt-d
 | `failed to decrypt with dpapi` | Windows + browser cookies | `"Windows could not decrypt <browser> cookies (modern Chromium uses App-Bound Encryption). Enable Firefox cookies instead, or import a Netscape cookies.txt file in Advanced Cookies."` |
 | `operation not permitted` / `cookies.binarycookies` | macOS + Safari cookies | `"macOS blocked access to Safari cookies. Grant Full Disk Access to Dabbler in System Settings > Privacy & Security, or use Firefox cookies instead."` |
 | `login required` / `rate-limit reached` / `instagram sent an empty media response` | Instagram without cookies | `"Instagram requires an authenticated session for this link. Enable 'Firefox cookies' (while logged into Instagram in Firefox) and retry."` |
-| `sign in to confirm you're not a bot` / `age-restricted` | YouTube without cookies | `"YouTube requested authentication for this video. Enable 'Firefox cookies' and retry."` |
+| `sign in to confirm you're not a bot` / `confirm your age` / `age-restricted` | YouTube without cookies | `"YouTube requested authentication for this video. Enable 'Firefox cookies' and retry."` |
 | `n challenge solving failed` / `js runtime` | YouTube | `"YouTube challenge solver failed. Open Settings > Tools to verify Deno and update yt-dlp."` |
 | `ffmpeg` together with `not found`, `not installed`, `postprocessing`, `merge` or `ffprobe` | Any video/MP3 | `"FFmpeg is missing or unreadable. Open Settings > Tools to repair bundled media tools."` |
 

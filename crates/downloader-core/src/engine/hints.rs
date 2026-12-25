@@ -78,6 +78,7 @@ pub fn derive_error_hint(
         && cookie_source.is_none()
         && (lower.contains("sign in to confirm you're not a bot")
             || lower.contains("sign in to confirm you\u{2019}re not a bot")
+            || lower.contains("confirm your age")
             || lower.contains("age-restricted"))
     {
         return Some(
@@ -194,6 +195,14 @@ mod tests {
         )
         .unwrap();
         assert!(yt_bot.contains("YouTube requested authentication"));
+
+        let yt_age = derive_error_hint(
+            "ERROR: [youtube] abc: Sign in to confirm your age. This video may be inappropriate for some users. Use --cookies-from-browser or --cookies for the authentication.",
+            DownloadTarget::YouTube,
+            None,
+        )
+        .unwrap();
+        assert!(yt_age.contains("Enable 'Firefox cookies'"));
 
         let yt_ejs = derive_error_hint(
             "WARNING: n challenge solving failed (missing js runtime)",

@@ -92,7 +92,7 @@ pub fn wire_queue_section(
     {
         let store = Rc::clone(&store);
         clear_history_btn.connect_clicked(move |_| {
-            store.clear_history_only();
+            store.clear_done();
         });
     }
 
@@ -115,7 +115,7 @@ pub fn wire_queue_section(
         let show_clear_done =
             model.queue_filter == QueueFilter::All && model.has_finished_live_jobs();
         let show_clear_history = match model.queue_filter {
-            QueueFilter::History => model.has_history_entries(),
+            QueueFilter::History => model.has_clearable_items(),
             QueueFilter::All => !show_clear_done && model.has_history_entries(),
             QueueFilter::Active => false,
         };
