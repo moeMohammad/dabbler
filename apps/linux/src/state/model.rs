@@ -569,7 +569,7 @@ pub fn format_browser_option(info: BrowserInfo) -> String {
 }
 
 /// One-click header theme toggle: always flips the *visible* appearance. `effective_is_dark` is
-/// what the window shows right now (`adw::StyleManager::is_dark()`), so a `System` preference
+/// what the window shows right now (`AppearanceState::is_dark`), so a `System` preference
 /// resolves to the opposite of the current OS appearance instead of needing an extra click.
 /// "Follow system" remains available in Preferences > Appearance.
 pub fn toggle_theme_preference(effective_is_dark: bool) -> ThemePreference {
@@ -719,11 +719,13 @@ pub fn format_sidecar_health_text(health: SidecarHealth) -> (&'static str, &'sta
     }
 }
 
-/// Classify an activity log line for tinting.
+/// Classify an activity log line for tinting, by how `downloader-core` starts its error and warning
+/// lines. Titles and paths later in a line do not count.
 pub fn classify_terminal_line(line: &str) -> TerminalLineKind {
-    if line.contains("ERROR") {
+    const ERROR_PREFIXES: [&str; 3] = ["yt-dlp error:", "Download failed:", "File commit failed:"];
+    if ERROR_PREFIXES.iter().any(|prefix| line.starts_with(prefix)) {
         TerminalLineKind::Error
-    } else if line.contains("WARNING") {
+    } else if line.starts_with("yt-dlp warning:") {
         TerminalLineKind::Warning
     } else {
         TerminalLineKind::Default
@@ -1583,7 +1585,7 @@ mod tests {
     }
 
     #[test]
-    fn tool_chip_and_uri_formatting() {
+    fn tool_chip_formatting() {
         let ready = SidecarStatus {
             health: SidecarHealth::Ready,
             yt_dlp: ToolVersionInfo {
@@ -1712,17 +1714,20 @@ mod tests {
 
     #[test]
     fn restrained_log_classifier_and_disclosure_title() {
+        for line in [
+            "yt-dlp error: [instagram] Login required",
+            "Download failed: Login required",
+            "File commit failed: No space left on device",
+        ] {
+            assert_eq!(classify_terminal_line(line), TerminalLineKind::Error);
+        }
         assert_eq!(
-            classify_terminal_line("ERROR: [instagram] Login required"),
-            TerminalLineKind::Error
-        );
-        assert_eq!(
-            classify_terminal_line("WARNING: [youtube] Falling back to web client"),
+            classify_terminal_line("yt-dlp warning: [youtube] Falling back to web client"),
             TerminalLineKind::Warning
         );
         // Normal download / merger lines remain calm default monochrome text.
         assert_eq!(
-            classify_terminal_line("[download]  64.2% of 42.8MiB at 3.4MiB/s ETA 00:12"),
+            classify_terminal_line("Saved: /home/me/Videos/WARNING - ERROR 404.mp4"),
             TerminalLineKind::Default
         );
         assert_eq!(
