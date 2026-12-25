@@ -9,6 +9,7 @@ final class MockDownloaderClient: DownloaderCore.DownloaderClientProtocol, @unch
     var jobs: [JobSnapshot] = []
     var history: [HistoryEntryDto] = []
 
+    var setOutputDirError: FfiError?
     var enqueueRequests: [DownloadRequestDto] = []
     var enqueueResult: Result<JobSnapshot, FfiError>?
     var retriedJobIds: [String] = []
@@ -168,6 +169,9 @@ final class MockDownloaderClient: DownloaderCore.DownloaderClientProtocol, @unch
     }
 
     func setOutputDir(outputDir: String) throws -> String {
+        if let setOutputDirError {
+            throw setOutputDirError
+        }
         settings.outputDir = outputDir
         return outputDir
     }
@@ -839,5 +843,20 @@ final class DownloaderStoreTests: XCTestCase {
         store.urlInput = "https://youtube.com/watch?v=dQw4w9WgXcQ"
         store.submitDownload()
         XCTAssertNotEqual(store.statusCardJob?.id, "failed")
+    }
+
+    func testOutputFolderErrorShowsInMainWindowAndSettings() {
+        let client = MockDownloaderClient()
+        client.setOutputDirError = .OutputDirectoryUnavailable(message: "Folder is not writable.")
+        let store = DownloaderStore(client: client, platform: SpyPlatformBridge())
+
+        store.commitOutputDir("/nope")
+        XCTAssertEqual(store.inlineError, "Folder is not writable.")
+        XCTAssertEqual(store.settingsError, "Folder is not writable.")
+
+        client.setOutputDirError = nil
+        store.commitOutputDir("/Users/test/Videos")
+        XCTAssertNil(store.inlineError)
+        XCTAssertNil(store.settingsError)
     }
 }

@@ -586,8 +586,10 @@ final class DownloaderStore {
             outputDirInput = resolved
             settings.outputDir = resolved
         } catch {
+            // Both the main window and Settings have a folder field, so show it in both.
             let message = error.displayMessage
             inlineError = message
+            settingsError = message
             platform.announceAccessibility(message)
         }
     }
