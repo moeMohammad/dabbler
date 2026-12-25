@@ -8,7 +8,6 @@ using UniversalDownloader.Core.Models;
 using UniversalDownloader.Core.ViewModels;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.System;
-using Windows.UI;
 
 namespace UniversalDownloader.Views;
 
@@ -65,7 +64,6 @@ public sealed partial class MainPage : Page
     public void NotifyThemeChanged()
     {
         Bindings.Update();
-        UpdateOverlayBackdropBrush();
         HeroCard?.RefreshThemeBrushes();
         StatusCard?.RefreshThemeBrushes();
         QueueRail?.RefreshThemeBrushes();
@@ -79,7 +77,6 @@ public sealed partial class MainPage : Page
             _overlayShadow.Receivers.Add(OverlayBackdrop);
         }
 
-        UpdateOverlayBackdropBrush();
         UpdateSidebarLayout();
         HeroCard.FocusUrlInput();
     }
@@ -122,13 +119,6 @@ public sealed partial class MainPage : Page
             ViewModel.IsDownloadsSidebarOpen = false;
             e.Handled = true;
         }
-    }
-
-    private void UpdateOverlayBackdropBrush()
-    {
-        var isLight = string.Equals(App.CurrentThemeDictionaryKey, "Light", StringComparison.Ordinal);
-        OverlayBackdrop.Background = new SolidColorBrush(
-            isLight ? Color.FromArgb(0x2E, 0x00, 0x00, 0x00) : Color.FromArgb(0x5C, 0x00, 0x00, 0x00));
     }
 
     private void UpdateSidebarLayout()

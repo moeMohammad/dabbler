@@ -114,49 +114,29 @@ public sealed partial class ActivityLogExpander : UserControl
                         lines.Count >= _renderedLineCount &&
                         lines.Count < RingBufferCap;
 
-        if (canAppend)
+        if (!canAppend)
         {
-            for (var i = _renderedLineCount; i < lines.Count; i++)
-            {
-                if (i > 0)
-                {
-                    _activeParagraph!.Inlines.Add(new LineBreak());
-                }
-
-                var entry = lines[i];
-                _activeParagraph!.Inlines.Add(new Run
-                {
-                    Text = entry.Text,
-                    Foreground = ResolveLineBrush(entry.Kind),
-                });
-            }
-
-            _renderedLineCount = lines.Count;
-            return;
+            _activeParagraph = new Paragraph();
+            LogRichTextBlock.Blocks.Clear();
+            LogRichTextBlock.Blocks.Add(_activeParagraph);
+            _renderedJobId = currentJobId;
+            _renderedLineCount = 0;
         }
 
-        LogRichTextBlock.Blocks.Clear();
-        var paragraph = new Paragraph();
-
-        for (var i = 0; i < lines.Count; i++)
+        for (; _renderedLineCount < lines.Count; _renderedLineCount++)
         {
-            var entry = lines[i];
-            paragraph.Inlines.Add(new Run
+            if (_renderedLineCount > 0)
+            {
+                _activeParagraph!.Inlines.Add(new LineBreak());
+            }
+
+            var entry = lines[_renderedLineCount];
+            _activeParagraph!.Inlines.Add(new Run
             {
                 Text = entry.Text,
                 Foreground = ResolveLineBrush(entry.Kind),
             });
-
-            if (i < lines.Count - 1)
-            {
-                paragraph.Inlines.Add(new LineBreak());
-            }
         }
-
-        LogRichTextBlock.Blocks.Add(paragraph);
-        _activeParagraph = paragraph;
-        _renderedJobId = currentJobId;
-        _renderedLineCount = lines.Count;
     }
 
     private static Brush ResolveLineBrush(TerminalLineKind kind)

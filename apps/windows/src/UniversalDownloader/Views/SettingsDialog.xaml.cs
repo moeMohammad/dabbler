@@ -1,4 +1,3 @@
-using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using UniversalDownloader.Converters;
@@ -25,7 +24,7 @@ public sealed partial class SettingsDialog : ContentDialog
             var activeItem = ViewModel.SelectedTabIndex == 1 ? ToolsSectionItem : GeneralSectionItem;
             activeItem.Focus(FocusState.Programmatic);
         };
-        ApplyMatteCtaHoverBrushes();
+        ThemeBrushHelper.ApplyPrimaryCtaStateBrushes(UpdateYtDlpButton);
     }
 
     private void SyncSelectedSection()
@@ -43,18 +42,6 @@ public sealed partial class SettingsDialog : ContentDialog
         {
             _isInitializingSelection = false;
         }
-    }
-
-    private void ApplyMatteCtaHoverBrushes()
-    {
-        var baseBrush = ThemeBrushHelper.ResolveBrush("PrimaryCtaBackgroundBrush", Colors.Black);
-        var hoverBrush = ThemeBrushHelper.ResolveBrush("PrimaryCtaHoverBrush", Colors.DimGray);
-        var fgBrush = ThemeBrushHelper.ResolveBrush("PrimaryCtaForegroundBrush", Colors.White);
-
-        UpdateYtDlpButton.Resources["ButtonBackgroundPointerOver"] = hoverBrush;
-        UpdateYtDlpButton.Resources["ButtonBackgroundPressed"] = baseBrush;
-        UpdateYtDlpButton.Resources["ButtonForegroundPointerOver"] = fgBrush;
-        UpdateYtDlpButton.Resources["ButtonForegroundPressed"] = fgBrush;
     }
 
     private void OnSectionSelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)

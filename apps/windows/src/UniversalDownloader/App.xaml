@@ -46,6 +46,8 @@
 
                     <SolidColorBrush x:Key="LogSurfaceBrush" Color="#F6F7F9" />
                     <SolidColorBrush x:Key="LogForegroundBrush" Color="#27272A" />
+
+                    <SolidColorBrush x:Key="OverlayScrimBrush" Color="#2E000000" />
                 </ResourceDictionary>
 
                 <!-- =========================================================
@@ -83,6 +85,8 @@
 
                     <SolidColorBrush x:Key="LogSurfaceBrush" Color="#0E0F12" />
                     <SolidColorBrush x:Key="LogForegroundBrush" Color="#D4D4D8" />
+
+                    <SolidColorBrush x:Key="OverlayScrimBrush" Color="#5C000000" />
                 </ResourceDictionary>
 
                 <!-- =========================================================
@@ -119,6 +123,8 @@
 
                     <SolidColorBrush x:Key="LogSurfaceBrush" Color="{ThemeResource SystemColorWindowColor}" />
                     <SolidColorBrush x:Key="LogForegroundBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+
+                    <SolidColorBrush x:Key="OverlayScrimBrush" Color="#5C000000" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
 
@@ -134,14 +140,14 @@
             <converters:SidecarHealthToBrushConverter x:Key="SidecarHealthToBrushConverter" />
             <converters:SidecarHealthToHeaderBgConverter x:Key="SidecarHealthToHeaderBgConverter" />
             <converters:SidecarHealthToHeaderTextBrushConverter x:Key="SidecarHealthToHeaderTextBrushConverter" />
-            <converters:BoolToSegmentBackgroundConverter x:Key="BoolToSegmentBackgroundConverter" />
-            <converters:BoolToSegmentForegroundConverter x:Key="BoolToSegmentForegroundConverter" />
+            <converters:BoolToBrushConverter x:Key="BoolToSegmentBackgroundConverter" TrueKey="ControlActiveBrush" />
+            <converters:BoolToBrushConverter x:Key="BoolToSegmentForegroundConverter" TrueKey="PrimaryTextBrush" FalseKey="SecondaryTextBrush" />
             <converters:SelectedNameConverter x:Key="SelectedNameConverter" />
-            <converters:BoolToSidebarButtonBgConverter x:Key="BoolToSidebarButtonBgConverter" />
-            <converters:BoolToUnderlineBrushConverter x:Key="BoolToUnderlineBrushConverter" />
+            <converters:BoolToBrushConverter x:Key="BoolToSidebarButtonBgConverter" TrueKey="ControlTrackBrush" />
+            <converters:BoolToBrushConverter x:Key="BoolToUnderlineBrushConverter" TrueKey="PrimaryTextBrush" />
             <converters:BoolToInfoBarSeverityConverter x:Key="BoolToInfoBarSeverityConverter" />
             <converters:BoolToToolAvailabilityGlyphConverter x:Key="BoolToToolAvailabilityGlyphConverter" />
-            <converters:BoolToToolAvailabilityBrushConverter x:Key="BoolToToolAvailabilityBrushConverter" />
+            <converters:BoolToBrushConverter x:Key="BoolToToolAvailabilityBrushConverter" TrueKey="SuccessTextBrush" FalseKey="WarningTextBrush" />
             <converters:BoolToChevronGlyphConverter x:Key="BoolToChevronGlyphConverter" />
         </ResourceDictionary>
     </Application.Resources>
