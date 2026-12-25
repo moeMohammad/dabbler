@@ -11,6 +11,7 @@ use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
 
+use downloader_core::models::MAX_LOG_LINES_PER_JOB;
 use downloader_core::{
     DownloadTarget, DownloaderEvent, DownloaderService, JobSnapshot, JobState, ThemePreference,
     VideoResolution, YouTubeMode,
@@ -281,6 +282,8 @@ fn verify_live_window_controller_interactions() {
             store.handle_event(event);
         }
     });
+
+    verify_activity_log_updates(controller.window(), &store);
 
     present_preferences_dialog(controller.window(), Rc::clone(&store), &appearance, true);
     let dialog = gtk::Window::list_toplevels()
@@ -578,6 +581,76 @@ fn verify_reduced_motion(window: &gtk::ApplicationWindow, store: &DownloaderStor
             assert_eq!(revealer.transition_duration(), duration);
         }
     }
+}
+
+/// New lines leave the selection and reading position in the Activity Log alone, and the view only
+/// follows them from its bottom.
+fn verify_activity_log_updates(window: &gtk::ApplicationWindow, store: &DownloaderStore) {
+    // The expander holds the log only while it is open.
+    store.set_activity_log_expanded(true);
+    let root = window.upcast_ref::<gtk::Widget>();
+    let view: gtk::TextView = find(root, "log_text_view").unwrap();
+    let scroll: gtk::ScrolledWindow = find(root, "log_scroll").unwrap();
+    let (buffer, adj) = (view.buffer(), scroll.vadjustment());
+    let at_bottom = || adj.value() + adj.page_size() >= adj.upper() - 1.0;
+    let append = |line: String| {
+        let height = adj.upper();
+        store.handle_event(DownloaderEvent::JobLogAppended {
+            job_id: "smoke-log".to_string(),
+            line,
+        });
+        wait_until("log line laid out", || adj.upper() != height);
+    };
+
+    let mut job = playlist_job("smoke-log", 400);
+    job.logs = (0..MAX_LOG_LINES_PER_JOB - 6)
+        .map(|n| format!("ligne n° {n}"))
+        .collect();
+    store.handle_event(DownloaderEvent::QueueChanged { jobs: vec![job] });
+    wait_until("log laid out at its newest line", || {
+        adj.upper() > 4.0 * adj.page_size() && at_bottom()
+    });
+    for n in 0..3 {
+        append(format!("followed {n}"));
+        wait_until("log followed", at_bottom);
+    }
+
+    let selected = |buffer: &gtk::TextBuffer| {
+        let (start, end) = buffer.selection_bounds()?;
+        Some(buffer.text(&start, &end, false).to_string())
+    };
+    let line = |n| buffer.iter_at_line(n).unwrap();
+    buffer.select_range(&line(500), &line(501));
+    adj.set_value((adj.upper() / 2.0).floor());
+    let value = adj.value();
+    for n in 0..3 {
+        append(format!("read {n}"));
+    }
+    assert_eq!(selected(&buffer).as_deref(), Some("ligne n° 500\n"));
+    assert_eq!(adj.value(), value);
+
+    // At the core's cap the oldest line goes with each new one.
+    store.handle_event(DownloaderEvent::JobLogAppended {
+        job_id: "smoke-log".to_string(),
+        line: "past the cap".to_string(),
+    });
+    let text = buffer.text(&buffer.start_iter(), &buffer.end_iter(), false);
+    assert!(text.starts_with("ligne n° 1\n") && text.ends_with("read 2\npast the cap"));
+    assert_eq!(selected(&buffer).as_deref(), Some("ligne n° 500\n"));
+
+    // Back at the bottom the view follows again, also while the oldest lines go.
+    adj.set_value(adj.upper());
+    for n in 0..3 {
+        append(format!("wrapped {n} ").repeat(80));
+        wait_until("log followed at the cap", at_bottom);
+    }
+
+    store.handle_event(DownloaderEvent::QueueChanged { jobs: Vec::new() });
+    assert_eq!(
+        buffer.text(&buffer.start_iter(), &buffer.end_iter(), false),
+        "No activity output yet."
+    );
+    store.set_activity_log_expanded(false);
 }
 
 /// Playlist snapshots reach the transfer area and the Downloads row without replacing widgets.

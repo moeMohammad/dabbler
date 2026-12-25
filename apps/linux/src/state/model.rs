@@ -743,6 +743,14 @@ pub fn classify_terminal_line(line: &str) -> TerminalLineKind {
     }
 }
 
+/// How many of the first `shown` log lines are gone in `lines`, which holds the other shown lines
+/// followed by new ones. All of them when the two have nothing in common, as for another job.
+pub fn trimmed_log_lines(shown: &[String], lines: &[String]) -> usize {
+    (0..shown.len())
+        .find(|&trimmed| lines.starts_with(&shown[trimmed..]))
+        .unwrap_or(shown.len())
+}
+
 /// Quiet disclosure row title for the Activity Log (`"Activity Log"` or `"Activity Log (12)"`).
 pub fn format_activity_log_title(count: usize) -> String {
     if count == 0 {
@@ -1736,6 +1744,24 @@ mod tests {
             finished_job_announcement(&job),
             "Download failed: Video a. Login required"
         );
+    }
+
+    #[test]
+    fn log_updates_keep_the_lines_still_shown() {
+        let lines = |text: &str| {
+            text.split_whitespace()
+                .map(String::from)
+                .collect::<Vec<_>>()
+        };
+        for (shown, new, trimmed) in [
+            ("", "a b", 0),
+            ("a b", "a b c", 0),
+            ("a b c", "b c d", 1),
+            ("a b", "x y", 2),
+            ("a b", "", 2),
+        ] {
+            assert_eq!(trimmed_log_lines(&lines(shown), &lines(new)), trimmed);
+        }
     }
 
     #[test]
