@@ -41,8 +41,8 @@
 ```
 
 ### 2.2 Field Rules & Defaults
-- `schema_version`: Integer (`1`). Unknown future fields are preserved or ignored safely without crashing.
-- `output_dir`: Non-empty path string. Supports `~` expansion (`shellexpand` / home prefix expansion). Resolved via `resolve_output_dir(override, &settings)`:
+- `schema_version`: Integer (`1`). Unknown fields are ignored. A known field with a value of the wrong type or an unknown name falls back to its own default, and the others keep their values. Whenever part of the file can't be read, it is first copied to `settings.json.corrupt`, because the next save replaces it.
+- `output_dir`: Non-empty path string. Supports `~` expansion. Spaces around a typed path are dropped, unless a folder with exactly that name exists. Resolved via `resolve_output_dir(override, &settings)`:
   - If missing, blank, or corrupt JSON -> falls back gracefully to OS default Downloads directory (never crashes on startup).
   - Does **not** eagerly create nonexistent directories on read; creates the directory (`create_dir_all`) when the user picks a different directory or starts a download, returning `CoreError::OutputDirectoryUnavailable` if unwritable. Saving other settings doesn't check the directory, so they stay editable while its drive is unplugged.
 - `theme`: `"system"` | `"light"` | `"dark"` (default `"system"`).
@@ -57,7 +57,7 @@
 - `skipped_app_version`: Optional plain `X.Y.Z` string, omitted when unset. It is written only by `skip_app_update_version` (the banner's "Skip" button). Automatic checks stay silent about this version, but manual checks still show it. It is not part of the FFI `AppSettingsDto`, and `update_settings` preserves it.
 
 ### 2.3 Atomic Writes
-`save_settings()` writes pretty-printed JSON (`indent = 2`, trailing newline) to `settings.json.tmp.<pid>`, calls `sync_all()`, and atomically renames over `settings.json` so a crash or power failure can never leave a truncated/half-written settings file.
+`save_settings()` writes pretty-printed JSON (`indent = 2`, trailing newline) to `settings.json.tmp.<pid>.<uuid>`, calls `sync_all()`, and atomically renames over `settings.json` so a crash or power failure can never leave a truncated/half-written settings file. The new values take effect only after the save succeeds. A download still starts if its new folder can't be saved as the default, and its Activity Log says so.
 
 ---
 
@@ -100,5 +100,5 @@ CREATE INDEX IF NOT EXISTS idx_history_finished_at
 ## 4. Test Requirements
 
 - `default_output_dir` prefers existing `Downloads` directory and falls back cleanly to `home`.
-- `settings.json` round-trip persistence, atomic write recovery, corrupt-JSON fallback, and defaults for fields missing from an older `settings.json`.
+- `settings.json` round-trip persistence, atomic write recovery, corrupt-JSON fallback, one bad value among good ones, a failed save, and defaults for fields missing from an older `settings.json`.
 - `history.db` migration from empty DB, CRUD (insert, list newest-first with limit, delete item, clear all), automatic 500-row cap pruning, and replacing a damaged database.

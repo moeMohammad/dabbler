@@ -296,8 +296,6 @@ impl AppSettings {
         self.schema_version = SETTINGS_SCHEMA_VERSION;
         if self.output_dir.trim().is_empty() {
             self.output_dir = fallback_output_dir.to_string();
-        } else {
-            self.output_dir = self.output_dir.trim().to_string();
         }
         self.max_concurrent_downloads = self
             .max_concurrent_downloads

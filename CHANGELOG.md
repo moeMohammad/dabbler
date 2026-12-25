@@ -49,6 +49,12 @@ and the release workflow publishes that section as the GitHub release notes.
 - The download speed no longer briefly reads “Unknown B/s” at the start of a transfer.
 - A finished download no longer stays listed as active when several downloads end at almost the same moment, and its notification is no longer skipped.
 - If a finished download can’t be added to the history, its Activity Log says so.
+- Changing a setting that can’t be saved no longer changes it anyway until the next start.
+- One value in `settings.json` that Dabbler doesn’t recognize no longer resets every other setting, and a file it can’t fully read is kept as `settings.json.corrupt`.
+- Folders whose name ends in a space can be chosen as the download folder.
+- A read-only `cookies.txt` is refused before the download starts. Before, the download was saved but marked as failed.
+- Linux: with several Firefox installations, cookies come from the most recently used profile.
+- The app no longer crashes at launch when an environment variable isn’t valid UTF-8.
 - Linux: **Retry** and **Use Firefox Cookies & Retry** in the main window no longer crash the app.
 - **Check for yt-dlp updates automatically** now works. The setting was on by default but did nothing; Dabbler now updates yt-dlp in the background at most once a day, never during a download.
 - Updating yt-dlp on a slow connection no longer fails after two minutes.

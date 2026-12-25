@@ -185,6 +185,7 @@ When orchestrating the standalone `yt-dlp` binary from Rust, we achieve **identi
   - `enqueue_download(request) -> Result<JobSnapshot, CoreError>`
   - `cancel_job(job_id) -> Result<(), CoreError>` (cancels immediately if `Queued`; terminates process tree if `Preparing`/`Downloading`/`Processing`)
   - `retry_job(job_id) -> Result<JobSnapshot, CoreError>` (clones request for a `Failed` or `Cancelled` job and re-queues it)
+  - `retry_job_with_cookies(job_id, cookies) -> Result<JobSnapshot, CoreError>` (queues the job's link again as a new job with other cookies, in the job's format and folder; the default folder in the settings doesn't change)
   - `remove_job(job_id) -> Result<(), CoreError>` (removes a terminal job and its history entry, so its row disappears in one step)
   - `clear_finished_jobs()` (clears terminal jobs from the session; their history entries stay)
 

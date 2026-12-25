@@ -734,6 +734,24 @@ fn run(_args: Vec<String>) {{
     assert_eq!(completed.output_files.len(), 1);
     assert!(output_dir.join("creator_ig1.mp4").is_file());
 
+    // Retrying with other cookies keeps the job's folder and format, and the default folder.
+    let default_dir = temp.path().join("other-default");
+    service
+        .set_output_dir(default_dir.to_string_lossy().into_owned())
+        .unwrap();
+    let without_cookies = service
+        .retry_job_with_cookies(&job.id, CookieConfig::None)
+        .unwrap();
+    assert_ne!(without_cookies.id, job.id);
+    assert_eq!(without_cookies.output_dir, completed.output_dir);
+    assert_eq!(without_cookies.format_summary, completed.format_summary);
+    assert_eq!(
+        PathBuf::from(service.get_settings().output_dir),
+        default_dir
+    );
+    wait_for_job_terminal(&service, &without_cookies.id);
+    service.remove_job(&without_cookies.id).unwrap();
+
     // History reflects updated completed entry with used_cookies = true.
     let history = service.list_history(10).unwrap();
     assert_eq!(history.len(), 1);
