@@ -76,6 +76,7 @@ apps/macos/
     └── UniversalDownloaderTests/
         ├── DownloaderStoreTests.swift       # Mocked client state transitions, tab auto-switch, QueueFilter, Firefox cookie recovery, log classification
         ├── AppUpdateStoreTests.swift        # App self-update banner visibility, session dismiss, skip, install/relaunch, menu-check alerts
+        ├── StudioPaletteContrastTests.swift # WCAG AA contrast of small text on every surface
         └── AdvancedCookiesStateTests.swift  # Mutual-exclusivity UI bindings
 ```
 

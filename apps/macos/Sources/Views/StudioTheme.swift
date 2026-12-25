@@ -92,8 +92,8 @@ struct StudioPalette: Sendable {
             return textSecondary
         }
         return isDark
-            ? Color(red: 0.420, green: 0.447, blue: 0.502) // #6B7280
-            : Color(red: 0.541, green: 0.565, blue: 0.620) // #8A909E
+            ? Color(red: 0.522, green: 0.549, blue: 0.600) // #858C99
+            : Color(red: 0.400, green: 0.424, blue: 0.478) // #666C7A
     }
 
     // MARK: - Matte Primary CTA & Single Calm Accent
@@ -139,7 +139,7 @@ struct StudioPalette: Sendable {
     var danger: Color {
         isDark
             ? Color(red: 0.973, green: 0.443, blue: 0.443) // #F87171
-            : Color(red: 0.863, green: 0.149, blue: 0.149) // #DC2626
+            : Color(red: 0.725, green: 0.110, blue: 0.110) // #B91C1C
     }
 
     var dangerBg: Color {
