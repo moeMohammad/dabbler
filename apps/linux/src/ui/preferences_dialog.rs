@@ -328,8 +328,11 @@ fn sync_preferences_dialog(model: &UiModel, w: &PrefWidgets) {
     let is_updating = status.health == SidecarHealth::Updating;
     w.update_spinner.set_visible(is_updating);
     w.update_spinner.set_spinning(is_updating);
+    let downloading = model.has_active_download();
     w.update_ytdlp_btn
-        .set_sensitive(!is_updating && !model.has_active_download());
+        .set_sensitive(!is_updating && !downloading);
+    w.update_ytdlp_btn
+        .set_tooltip_text(downloading.then_some("Not available while a download is running"));
     w.update_ytdlp_btn.set_label(if is_updating {
         "Updating…"
     } else {

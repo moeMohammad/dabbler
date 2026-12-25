@@ -543,6 +543,12 @@ button.matte-cta-sm {
   font-size: 0.88em;
 }
 
+/* These two set their own colours, which GTK does not dim for a disabled button. */
+button.matte-cta-sm:disabled,
+button.quiet-text-btn:disabled {
+  opacity: 0.45;
+}
+
 /* Self-update banner (docs/specs/APP_UPDATES.md §5): accent-tinted, flat, no outline */
 .update-banner {
   padding: 4px 4px 4px 12px;
