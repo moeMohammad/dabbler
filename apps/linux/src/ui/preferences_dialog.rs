@@ -5,7 +5,7 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use downloader_core::{SidecarHealth, ToolVersionInfo};
+use downloader_core::{SidecarHealth, ToolVersionInfo, CURRENT_APP_VERSION};
 use gtk::prelude::*;
 use gtk::{
     accessible, gdk, glib, ApplicationWindow, Builder, Button, DropDown, EventControllerKey,
@@ -150,12 +150,12 @@ impl PrefWeakWidgets {
     }
 }
 
-/// Present the Preferences window over `window`, optionally focusing `"general"` or `"tools"`.
+/// Present the Preferences window over `window`, on the General tab unless `start_on_tools`.
 pub fn present_preferences_dialog(
     window: &ApplicationWindow,
     store: Rc<DownloaderStore>,
     appearance: &Rc<AppearanceMonitor>,
-    initial_page: Option<&str>,
+    start_on_tools: bool,
 ) {
     let builder = Builder::from_resource(&format!("{RESOURCE_PREFIX}/ui/preferences_dialog.ui"));
     let prefs_root_box: gtk::Box = builder
@@ -281,7 +281,6 @@ pub fn present_preferences_dialog(
         prefs_header_bar.add_css_class("ssd-toolbar");
     }
 
-    // Close Preferences on Escape.
     {
         let dialog_weak = widgets.dialog.downgrade();
         let key_ctrl = EventControllerKey::new();
@@ -315,20 +314,18 @@ pub fn present_preferences_dialog(
 
     let syncing = Rc::new(Cell::new(false));
 
-    // Browse default output folder.
     {
         let dialog_ref = widgets.dialog.clone();
         let store = Rc::clone(&store);
         browse_folder_btn.connect_clicked(move |_| {
             let current = store.snapshot().settings.output_dir;
             let store = Rc::clone(&store);
-            pick_output_folder(&dialog_ref, Some(&current), move |path| {
+            pick_output_folder(&dialog_ref, &current, move |path| {
                 store.commit_output_dir(path.to_string_lossy().into_owned());
             });
         });
     }
 
-    // Appearance.
     {
         let store = Rc::clone(&store);
         let syncing = Rc::clone(&syncing);
@@ -411,7 +408,6 @@ pub fn present_preferences_dialog(
         });
     }
 
-    // Check for yt-dlp Updates button.
     {
         let store = Rc::clone(&store);
         widgets.update_ytdlp_btn.connect_clicked(move |_| {
@@ -419,7 +415,6 @@ pub fn present_preferences_dialog(
         });
     }
 
-    // Refresh sidecar status button.
     {
         let store = Rc::clone(&store);
         refresh_tools_btn.connect_clicked(move |_| {
@@ -494,7 +489,6 @@ pub fn present_preferences_dialog(
         });
     }
 
-    // Wire General / Tools tab buttons cleanly to `prefs_stack`.
     {
         let stack = prefs_stack.clone();
         pref_tab_general.connect_toggled(move |btn| {
@@ -512,13 +506,8 @@ pub fn present_preferences_dialog(
         });
     }
 
-    if let Some(page_name) = initial_page {
-        prefs_stack.set_visible_child_name(page_name);
-        if page_name == "tools" {
-            pref_tab_tools.set_active(true);
-        } else {
-            pref_tab_general.set_active(true);
-        }
+    if start_on_tools {
+        pref_tab_tools.set_active(true);
     }
 
     widgets.dialog.present();
@@ -532,20 +521,13 @@ fn sync_preferences_dialog(model: &UiModel, w: &PrefWidgets) {
     w.output_dir_subtitle
         .set_tooltip_text(Some(&model.settings.output_dir));
 
-    let theme_idx = theme_to_index(model.settings.theme);
-    if w.theme_row.selected() != theme_idx {
-        w.theme_row.set_selected(theme_idx);
-    }
-
-    let mode_idx = youtube_mode_to_index(model.settings.default_youtube_mode);
-    if w.yt_mode_row.selected() != mode_idx {
-        w.yt_mode_row.set_selected(mode_idx);
-    }
-
-    let res_idx = resolution_to_index(model.settings.default_youtube_resolution);
-    if w.yt_resolution_row.selected() != res_idx {
-        w.yt_resolution_row.set_selected(res_idx);
-    }
+    w.theme_row
+        .set_selected(theme_to_index(model.settings.theme));
+    w.yt_mode_row
+        .set_selected(youtube_mode_to_index(model.settings.default_youtube_mode));
+    w.yt_resolution_row.set_selected(resolution_to_index(
+        model.settings.default_youtube_resolution,
+    ));
 
     if w.firefox_cookies_row.is_active() != model.settings.default_use_firefox_cookies {
         w.firefox_cookies_row
@@ -585,9 +567,8 @@ fn sync_preferences_dialog(model: &UiModel, w: &PrefWidgets) {
         "Check for yt-dlp Updates"
     });
 
-    // App Updates group.
     w.app_version_label
-        .set_label(&format!("Dabbler {}", model.current_app_version));
+        .set_label(&format!("Dabbler {}", CURRENT_APP_VERSION));
     let update_status = update_status_line(&model.app_update);
     w.app_update_status.set_visible(!update_status.is_empty());
     w.app_update_status.set_label(&update_status);

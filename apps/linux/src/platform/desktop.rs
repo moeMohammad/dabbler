@@ -34,7 +34,6 @@ pub struct AppearanceState {
     pub follows_system: bool,
     pub high_contrast: bool,
     pub reduced_motion: bool,
-    pub accent_color: Option<RgbColor>,
 }
 
 pub struct AppearanceMonitor {
@@ -55,18 +54,10 @@ pub struct AppearanceMonitor {
 impl AppearanceMonitor {
     pub fn new() -> Rc<Self> {
         let desktop_env = DesktopEnvironment::detect_from_env();
-        tracing::info!(
-            "Detected Linux desktop environment: {} (csd={}, native_surfaces={})",
-            desktop_env.display_name(),
-            desktop_env.use_csd(),
-            desktop_env.use_native_theme_surfaces(),
-        );
-
         let (initial_gtk_prefer_dark, gtk_theme_name, gtk_animations_enabled) = Settings::default()
             .map(|s| {
-                let prefer_dark = read_gtk_initial_prefer_dark(&s);
                 (
-                    prefer_dark,
+                    s.is_gtk_application_prefer_dark_theme(),
                     s.gtk_theme_name().map(|g| g.to_string()),
                     s.is_gtk_enable_animations(),
                 )
@@ -150,7 +141,6 @@ impl AppearanceMonitor {
             follows_system: follows_system_appearance(pref, sys_dark),
             high_contrast: self.high_contrast.get(),
             reduced_motion: self.portal_reduced_motion.get() || !self.gtk_animations_enabled.get(),
-            accent_color: self.accent_color.get(),
         }
     }
 
@@ -364,15 +354,7 @@ impl AppearanceMonitor {
 /// Apply all DE-profile and appearance CSS classes to a top-level `Gtk.Window` (main window
 /// or Preferences window).
 pub fn apply_appearance_classes<W: IsA<gtk::Widget>>(widget: &W, state: AppearanceState) {
-    // Runs for every store update. Never remove a class that is about to be re-added: that makes GTK
-    // restyle every widget in the window.
-    let de_class = state.desktop_env.css_class();
-    for cls in DesktopEnvironment::ALL_CSS_CLASSES {
-        if *cls != de_class {
-            widget.remove_css_class(cls);
-        }
-    }
-    widget.add_css_class(de_class);
+    widget.add_css_class(state.desktop_env.css_class());
 
     if state.is_dark {
         widget.remove_css_class("theme-light");
@@ -399,25 +381,6 @@ pub fn apply_appearance_classes<W: IsA<gtk::Widget>>(widget: &W, state: Appearan
     } else {
         widget.remove_css_class("reduced-motion");
     }
-}
-
-fn read_gtk_initial_prefer_dark(settings: &Settings) -> bool {
-    if let Some(pspec) = settings.find_property("gtk-interface-color-scheme") {
-        if let Some(enum_class) = glib::EnumClass::with_type(pspec.value_type()) {
-            let val = settings.property_value("gtk-interface-color-scheme");
-            if let Ok(raw) = val.get::<i32>() {
-                if let Some(ev) = enum_class.value(raw) {
-                    if ev.nick() == "dark" {
-                        return true;
-                    }
-                    if ev.nick() == "light" {
-                        return false;
-                    }
-                }
-            }
-        }
-    }
-    settings.is_gtk_application_prefer_dark_theme()
 }
 
 fn unwrap_variant(value: &glib::Variant) -> glib::Variant {

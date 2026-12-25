@@ -1,6 +1,6 @@
 //! Pure-GTK4 centered max-width container replacing `Adw.Clamp`.
 //!
-//! Constrains its single child to at most `maximum_size` logical pixels wide (default `660px`)
+//! Constrains its single child to at most `maximum_size` logical pixels wide
 //! and centers it horizontally when the parent viewport is wider.
 
 use std::cell::{Cell, RefCell};
@@ -12,18 +12,10 @@ use gtk::subclass::prelude::*;
 mod imp {
     use super::*;
 
+    #[derive(Default)]
     pub struct ClampBin {
         pub(super) max_width: Cell<i32>,
         pub(super) child: RefCell<Option<gtk::Widget>>,
-    }
-
-    impl Default for ClampBin {
-        fn default() -> Self {
-            Self {
-                max_width: Cell::new(660),
-                child: RefCell::new(None),
-            }
-        }
     }
 
     #[glib::object_subclass]
@@ -55,7 +47,7 @@ mod imp {
                 return (0, 0, -1, -1);
             }
 
-            let max_w = self.max_width.get().max(1);
+            let max_w = self.max_width.get();
             match orientation {
                 gtk::Orientation::Horizontal => {
                     let (min, nat, min_b, nat_b) = child.measure(orientation, for_size);
@@ -82,7 +74,7 @@ mod imp {
                 return;
             }
 
-            let max_w = self.max_width.get().max(1);
+            let max_w = self.max_width.get();
             let (min_w, _, _, _) = child.measure(gtk::Orientation::Horizontal, height);
             let child_w = width.min(max_w).max(min_w).min(width).max(0);
             let x = ((width - child_w) / 2).max(0);

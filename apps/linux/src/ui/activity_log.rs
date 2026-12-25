@@ -38,23 +38,31 @@ impl ActivityLogController {
         // Install restrained error & warning `TextTag`s adapting to Light/Dark appearance.
         // Copied clipboard text remains pure plain text.
         let buffer = log_text_view.buffer();
-        install_log_tags(&buffer);
+        let error_tag = TextTag::new(Some("log-error"));
+        let warning_tag = TextTag::new(Some("log-warning"));
+        buffer.tag_table().add(&error_tag);
+        buffer.tag_table().add(&warning_tag);
         {
             let buffer_weak = buffer.downgrade();
             appearance.subscribe_while(move |state| {
-                let Some(buf) = buffer_weak.upgrade() else {
+                if buffer_weak.upgrade().is_none() {
                     return false;
+                }
+                let (error, warning) = if state.is_dark {
+                    ("#F87171", "#FBBF24")
+                } else {
+                    ("#DC2626", "#B45309")
                 };
-                sync_log_tag_colors(&buf, state.is_dark);
+                error_tag.set_foreground(Some(error));
+                warning_tag.set_foreground(Some(warning));
                 true
             });
         }
 
         let syncing = Rc::new(Cell::new(false));
-        let last_rendered: Rc<RefCell<Vec<String>>> = Rc::new(RefCell::new(Vec::new()));
-        let has_rendered_once = Rc::new(Cell::new(false));
+        let last_rendered: RefCell<Vec<String>> = RefCell::new(Vec::new());
+        let has_rendered_once = Cell::new(false);
 
-        // Track user expanding/collapsing the disclosure row.
         {
             let store = Rc::clone(&store);
             let syncing = Rc::clone(&syncing);
@@ -74,21 +82,11 @@ impl ActivityLogController {
             });
         }
 
-        // Sync log lines, quiet title count & expansion state.
         {
-            let syncing = Rc::clone(&syncing);
             let expander = expander.clone();
-            let title_label = title_label.clone();
-            let copy_log_btn = copy_log_btn.clone();
-            let log_text_view = log_text_view.clone();
-            let last_rendered = Rc::clone(&last_rendered);
-            let has_rendered_once = Rc::clone(&has_rendered_once);
-
             store.subscribe(move |model| {
                 syncing.set(true);
-                if expander.is_expanded() != model.activity_log_expanded {
-                    expander.set_expanded(model.activity_log_expanded);
-                }
+                expander.set_expanded(model.activity_log_expanded);
 
                 let lines = model.active_log_lines();
                 title_label.set_label(&format_activity_log_title(lines.len()));
@@ -112,31 +110,6 @@ impl ActivityLogController {
     pub fn toggle_expanded(&self) {
         let next = !self.expander.is_expanded();
         self.store.set_activity_log_expanded(next);
-    }
-}
-
-fn install_log_tags(buffer: &TextBuffer) {
-    let tag_table = buffer.tag_table();
-    for (name, hex) in [("log-error", "#DC2626"), ("log-warning", "#B45309")] {
-        if tag_table.lookup(name).is_none() {
-            let tag = TextTag::builder().name(name).foreground(hex).build();
-            let _ = tag_table.add(&tag);
-        }
-    }
-}
-
-fn sync_log_tag_colors(buffer: &TextBuffer, is_dark: bool) {
-    let tag_table = buffer.tag_table();
-    let (err_color, warn_color) = if is_dark {
-        ("#F87171", "#FBBF24")
-    } else {
-        ("#DC2626", "#B45309")
-    };
-    if let Some(tag) = tag_table.lookup("log-error") {
-        tag.set_property("foreground", err_color);
-    }
-    if let Some(tag) = tag_table.lookup("log-warning") {
-        tag.set_property("foreground", warn_color);
     }
 }
 
@@ -170,10 +143,6 @@ fn copy_log_to_clipboard(store: &DownloaderStore, text_view: &TextView) {
     }
     let buffer = text_view.buffer();
     let text = buffer.text(&buffer.start_iter(), &buffer.end_iter(), false);
-    if text.is_empty() {
-        store.emit_toast("Activity log is empty");
-        return;
-    }
     if let Some(display) = gdk::Display::default() {
         display.clipboard().set_text(text.as_str());
         store.emit_toast("Log copied to clipboard");

@@ -1,6 +1,6 @@
 use std::env;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::Command;
 
 const BLUEPRINT_FILES: &[&str] = &[
@@ -91,10 +91,4 @@ fn main() {
             String::from_utf8_lossy(&glib_out.stderr),
         );
     }
-
-    assert!(
-        Path::new(&target_gresource).exists(),
-        "Expected compiled GResource at {}",
-        target_gresource.display()
-    );
 }

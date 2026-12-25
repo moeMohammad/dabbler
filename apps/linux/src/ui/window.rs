@@ -26,22 +26,16 @@ use crate::state::model::{
 };
 use crate::state::store::DownloaderStore;
 use crate::ui::activity_log::ActivityLogController;
-use crate::ui::advanced_cookies::AdvancedCookiesController;
+use crate::ui::advanced_cookies::wire_advanced_cookies;
 use crate::ui::clamp_bin::ClampBin;
 use crate::ui::hero_card::HeroCardController;
 use crate::ui::preferences_dialog::present_preferences_dialog;
-use crate::ui::queue_section::QueueSectionController;
-use crate::ui::status_card::StatusCardController;
-use crate::ui::update_banner::UpdateBannerController;
+use crate::ui::queue_section::wire_queue_section;
+use crate::ui::status_card::wire_status_card;
+use crate::ui::update_banner::build_update_banner;
 
 pub struct MainWindowController {
     window: ApplicationWindow,
-    _hero: Rc<HeroCardController>,
-    _advanced_cookies: Rc<AdvancedCookiesController>,
-    _status: Rc<StatusCardController>,
-    _queue: Rc<QueueSectionController>,
-    _activity_log: Rc<ActivityLogController>,
-    _update_banner: Rc<UpdateBannerController>,
 }
 
 /// Manages the responsive pure-GTK4 Downloads sidebar: inline side-by-side at widths `>= 820px`,
@@ -338,9 +332,6 @@ impl MainWindowController {
                         glib::idle_add_local_once(move || {
                             scheduled.set(false);
                             let w = pending_width.get();
-                            if w <= 0 {
-                                return;
-                            }
                             let prev = last_width.replace(Some(w));
                             host.set_overlay_mode(should_use_overlay_sidebar(w));
                             if let Some(auto_open) =
@@ -374,8 +365,6 @@ impl MainWindowController {
 
         // 5. Pure-GTK4 transient toast pill (`toast_revealer` + 3s auto-hide timer).
         {
-            let toast_revealer = toast_revealer.clone();
-            let toast_label = toast_label.clone();
             let generation = Rc::new(Cell::new(0u64));
             store.set_toast_handler(move |message| {
                 let next_gen = generation.get().wrapping_add(1);
@@ -404,7 +393,6 @@ impl MainWindowController {
 
         let syncing_sidebar = Rc::new(Cell::new(false));
 
-        // Sidebar toggle button -> store.
         {
             let store = Rc::clone(&store);
             let syncing_sidebar = Rc::clone(&syncing_sidebar);
@@ -417,13 +405,12 @@ impl MainWindowController {
             });
         }
 
-        // Header bar interactions.
         {
             let window = window.clone();
             let store = Rc::clone(&store);
             let appearance = Rc::clone(&appearance);
             tool_status_button.connect_clicked(move |_| {
-                present_preferences_dialog(&window, Rc::clone(&store), &appearance, Some("tools"));
+                present_preferences_dialog(&window, Rc::clone(&store), &appearance, true);
             });
         }
 
@@ -437,19 +424,12 @@ impl MainWindowController {
 
         // Wire sub-panel controllers from the shared Blueprint builder.
         let hero = HeroCardController::new(&builder, &window, Rc::clone(&store));
-        let advanced_cookies = AdvancedCookiesController::new(&builder, &window, Rc::clone(&store));
-        let status =
-            StatusCardController::new(&builder, &window, Rc::clone(&store), Rc::clone(&appearance));
-        let queue = QueueSectionController::new(
-            &builder,
-            &window,
-            Rc::clone(&store),
-            Rc::clone(&appearance),
-        );
+        wire_advanced_cookies(&builder, &window, Rc::clone(&store));
+        wire_status_card(&builder, &window, Rc::clone(&store), Rc::clone(&appearance));
+        wire_queue_section(&builder, &window, Rc::clone(&store), Rc::clone(&appearance));
         let activity_log = ActivityLogController::new(&builder, Rc::clone(&store), &appearance);
         // Self-update banner above the capture area (docs/specs/APP_UPDATES.md §5).
-        let update_banner = UpdateBannerController::new(&window, Rc::clone(&store));
-        left_stage.prepend(update_banner.widget());
+        left_stage.prepend(&build_update_banner(&window, Rc::clone(&store)));
 
         // Drag-and-drop URL capture anywhere on the main window.
         install_url_drop_target(&window, Rc::clone(&store), Rc::clone(&hero));
@@ -457,31 +437,21 @@ impl MainWindowController {
         // Subscribe header bar, collapsible sidebar & theme preference to store updates.
         {
             let appearance = Rc::clone(&appearance);
-            let host = Rc::clone(&sidebar_host);
             let window_ref = window.clone();
-            let sidebar_toggle_button = sidebar_toggle_button.clone();
-            let sidebar_active_count_label = sidebar_active_count_label.clone();
-            let tool_status_button = tool_status_button.clone();
-            let tool_status_dot = tool_status_dot.clone();
-            let tool_status_spinner = tool_status_spinner.clone();
-            let tool_status_label = tool_status_label.clone();
-            let theme_button = theme_button.clone();
-            let syncing_sidebar = Rc::clone(&syncing_sidebar);
 
             store.subscribe(move |model| {
                 syncing_sidebar.set(true);
-                sync_header_and_theme(
+                sync_header(
                     model,
                     &window_ref,
                     &appearance,
-                    &host,
+                    &sidebar_host,
                     &sidebar_toggle_button,
                     &sidebar_active_count_label,
                     &tool_status_button,
                     &tool_status_dot,
                     &tool_status_spinner,
                     &tool_status_label,
-                    &theme_button,
                 );
                 syncing_sidebar.set(false);
             });
@@ -498,15 +468,7 @@ impl MainWindowController {
             Rc::clone(&user_toggled_sidebar),
         );
 
-        Rc::new(Self {
-            window,
-            _hero: hero,
-            _advanced_cookies: advanced_cookies,
-            _status: status,
-            _queue: queue,
-            _activity_log: activity_log,
-            _update_banner: update_banner,
-        })
+        Rc::new(Self { window })
     }
 
     pub fn present(&self) {
@@ -566,7 +528,7 @@ fn install_url_drop_target(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn sync_header_and_theme(
+fn sync_header(
     model: &UiModel,
     window: &ApplicationWindow,
     appearance: &Rc<AppearanceMonitor>,
@@ -577,31 +539,24 @@ fn sync_header_and_theme(
     tool_status_dot: &gtk::Box,
     tool_status_spinner: &Spinner,
     tool_status_label: &Label,
-    theme_button: &Button,
 ) {
-    // 1. Sync user's saved theme preference (`System` / `Light` / `Dark`) with AppearanceMonitor.
     appearance.set_theme_preference(model.settings.theme);
-    let state = appearance.state();
-    apply_appearance_classes(window, state);
-    sync_theme_button(theme_button, state.is_dark);
 
-    // 2. Toggleable Downloads sidebar + quiet closed-sidebar active count.
+    // Toggleable Downloads sidebar + quiet closed-sidebar active count.
     let current_width = window.width();
     if current_width > 0 {
         sidebar_host.set_overlay_mode(should_use_overlay_sidebar(current_width));
     }
     sidebar_host.set_open(model.downloads_sidebar_open);
-    if sidebar_toggle_button.is_active() != model.downloads_sidebar_open {
-        sidebar_toggle_button.set_active(model.downloads_sidebar_open);
-    }
+    sidebar_toggle_button.set_active(model.downloads_sidebar_open);
     let show_active_count = model.show_closed_sidebar_active_badge();
     sidebar_active_count_label.set_visible(show_active_count);
     if show_active_count {
         sidebar_active_count_label.set_label(&model.active_and_queued_count().to_string());
     }
 
-    // 3. Quiet Tool Readiness indicator — hidden at rest (`Ready` / `Checking`), shown only
-    //    for `Updating` or `Degraded`/`Missing` (`Tools Issue`).
+    // Quiet Tool Readiness indicator — hidden at rest (`Ready` / `Checking`), shown only
+    // for `Updating` or `Degraded`/`Missing` (`Tools Issue`).
     let show_tool_status = model.show_tool_status_in_header();
     tool_status_button.set_visible(show_tool_status);
 
@@ -636,7 +591,6 @@ fn register_window_actions(
     activity_log: Rc<ActivityLogController>,
     user_toggled_sidebar: Rc<Cell<bool>>,
 ) {
-    // Ctrl+L: Focus URL input.
     {
         let hero = Rc::clone(&hero);
         let action = gio::SimpleAction::new("focus-url", None);
@@ -646,7 +600,6 @@ fn register_window_actions(
         window.add_action(&action);
     }
 
-    // Ctrl+Shift+V: Paste clipboard text into URL input & focus.
     {
         let hero = Rc::clone(&hero);
         let action = gio::SimpleAction::new("paste-url", None);
@@ -656,7 +609,6 @@ fn register_window_actions(
         window.add_action(&action);
     }
 
-    // Ctrl+1: Switch to YouTube tab.
     {
         let store = Rc::clone(&store);
         let action = gio::SimpleAction::new("tab-youtube", None);
@@ -666,7 +618,6 @@ fn register_window_actions(
         window.add_action(&action);
     }
 
-    // Ctrl+2: Switch to Instagram tab.
     {
         let store = Rc::clone(&store);
         let action = gio::SimpleAction::new("tab-instagram", None);
@@ -676,7 +627,6 @@ fn register_window_actions(
         window.add_action(&action);
     }
 
-    // Ctrl+O: Choose output folder.
     {
         let hero = Rc::clone(&hero);
         let action = gio::SimpleAction::new("choose-folder", None);
@@ -686,7 +636,6 @@ fn register_window_actions(
         window.add_action(&action);
     }
 
-    // Ctrl+Shift+D: Toggle Downloads sidebar.
     {
         let store = Rc::clone(&store);
         let user_toggled = Rc::clone(&user_toggled_sidebar);
@@ -698,7 +647,6 @@ fn register_window_actions(
         window.add_action(&action);
     }
 
-    // Ctrl+Shift+L: Toggle Activity Log.
     {
         let activity_log = Rc::clone(&activity_log);
         let action = gio::SimpleAction::new("toggle-log", None);
@@ -708,24 +656,17 @@ fn register_window_actions(
         window.add_action(&action);
     }
 
-    // Ctrl+,: Open Preferences window.
     {
         let window_ref = window.clone();
         let store = Rc::clone(&store);
         let appearance = Rc::clone(&appearance);
         let action = gio::SimpleAction::new("preferences", None);
         action.connect_activate(move |_, _| {
-            present_preferences_dialog(
-                &window_ref,
-                Rc::clone(&store),
-                &appearance,
-                Some("general"),
-            );
+            present_preferences_dialog(&window_ref, Rc::clone(&store), &appearance, false);
         });
         window.add_action(&action);
     }
 
-    // Ctrl+.: Cancel active download.
     {
         let store = Rc::clone(&store);
         let action = gio::SimpleAction::new("cancel-active", None);

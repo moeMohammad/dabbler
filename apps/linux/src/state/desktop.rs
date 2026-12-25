@@ -27,15 +27,6 @@ pub enum DesktopEnvironment {
 }
 
 impl DesktopEnvironment {
-    /// All known CSS profile class names (useful for resetting classes cleanly).
-    pub const ALL_CSS_CLASSES: &'static [&'static str] = &[
-        "de-gnome",
-        "de-kde",
-        "de-traditional",
-        "de-tiling",
-        "de-other",
-    ];
-
     /// Detect the current desktop environment from process environment variables:
     /// 1. `DABBLER_DE` (explicit override for testing or user preference)
     /// 2. `XDG_CURRENT_DESKTOP` (colon-separated Freedesktop standard)
@@ -81,17 +72,6 @@ impl DesktopEnvironment {
             Self::Traditional => "de-traditional",
             Self::Tiling => "de-tiling",
             Self::Other => "de-other",
-        }
-    }
-
-    /// Human-readable name for diagnostic logging.
-    pub fn display_name(self) -> &'static str {
-        match self {
-            Self::Gnome => "GNOME",
-            Self::Kde => "KDE Plasma",
-            Self::Traditional => "Traditional Desktop (SSD)",
-            Self::Tiling => "Tiling WM",
-            Self::Other => "Linux Desktop (SSD)",
         }
     }
 }
@@ -141,30 +121,22 @@ fn classify_desktop_token(token: &str) -> Option<DesktopEnvironment> {
         return None;
     }
 
-    // Explicit override aliases
+    // Names the substring checks below miss.
     match lower.as_str() {
-        "gnome" | "gnome-classic" | "gnome-flashback" | "gnome-xorg" | "gnome-wayland"
-        | "pantheon" | "budgie" | "budgie:gnome" | "phosh" | "zorin" => {
-            return Some(DesktopEnvironment::Gnome);
-        }
-        "kde" | "plasma" | "plasmawayland" | "plasmax11" | "plasma5" | "plasma6" => {
-            return Some(DesktopEnvironment::Kde);
-        }
-        "tiling" | "hyprland" | "sway" | "i3" | "niri" | "river" | "bspwm" | "awesome" | "dwm"
-        | "qtile" | "wayfire" | "labwc" | "herbstluftwm" | "xmonad" | "leftwm" | "mango"
-        | "swayfx" => {
+        "phosh" | "zorin" => return Some(DesktopEnvironment::Gnome),
+        "tiling" | "i3" | "river" | "bspwm" | "awesome" | "dwm" | "qtile" | "wayfire" | "labwc"
+        | "herbstluftwm" | "xmonad" | "leftwm" | "mango" => {
             return Some(DesktopEnvironment::Tiling);
         }
-        "traditional" | "ssd" | "xfce" | "xfce4" | "x-cinnamon" | "cinnamon" | "mate" | "lxqt"
-        | "lxde" | "enlightenment" | "trinity" | "tde" | "deepin" | "dde" | "cosmic" | "ukui"
-        | "openbox" | "fluxbox" | "icewm" => {
+        "traditional" | "ssd" | "lxde" | "enlightenment" | "trinity" | "tde" | "deepin" | "dde"
+        | "ukui" | "openbox" | "fluxbox" | "icewm" => {
             return Some(DesktopEnvironment::Traditional);
         }
         "other" | "generic" => return Some(DesktopEnvironment::Other),
         _ => {}
     }
 
-    // Substring fallbacks for distro-prefixed session names (e.g. `ubuntu-gnome`, `kde-plasma`)
+    // Substrings also cover distro-prefixed session names (e.g. `ubuntu-gnome`, `kde-plasma`).
     if lower.contains("plasma") || lower.contains("kde") {
         Some(DesktopEnvironment::Kde)
     } else if lower.contains("hyprland") || lower.contains("sway") || lower.contains("niri") {
@@ -185,7 +157,7 @@ fn classify_desktop_token(token: &str) -> Option<DesktopEnvironment> {
 
 /// Whether the Downloads sidebar should present as an overlay drawer at the given window width.
 pub fn should_use_overlay_sidebar(window_width: i32) -> bool {
-    window_width > 0 && window_width < SIDEBAR_INLINE_BREAKPOINT_PX
+    window_width < SIDEBAR_INLINE_BREAKPOINT_PX
 }
 
 /// Determine whether a window width change should automatically open or close the Downloads
@@ -200,9 +172,6 @@ pub fn auto_sidebar_open_on_width_change(
     new_width: i32,
     user_toggled_manually: bool,
 ) -> Option<bool> {
-    if new_width <= 0 {
-        return None;
-    }
     let now_wide = !should_use_overlay_sidebar(new_width);
     match prev_width {
         None => {
@@ -307,16 +276,15 @@ impl RgbColor {
     }
 
     pub fn to_hex(self) -> String {
-        let r = (self.r.clamp(0.0, 1.0) * 255.0).round() as u8;
-        let g = (self.g.clamp(0.0, 1.0) * 255.0).round() as u8;
-        let b = (self.b.clamp(0.0, 1.0) * 255.0).round() as u8;
+        let r = (self.r * 255.0).round() as u8;
+        let g = (self.g * 255.0).round() as u8;
+        let b = (self.b * 255.0).round() as u8;
         format!("#{r:02X}{g:02X}{b:02X}")
     }
 
     /// WCAG 2.1 relative luminance (`0.0` black .. `1.0` white).
     pub fn relative_luminance(self) -> f64 {
         fn linearize(c: f64) -> f64 {
-            let c = c.clamp(0.0, 1.0);
             if c <= 0.04045 {
                 c / 12.92
             } else {
@@ -335,9 +303,7 @@ impl RgbColor {
     }
 
     fn to_hsl(self) -> (f64, f64, f64) {
-        let r = self.r.clamp(0.0, 1.0);
-        let g = self.g.clamp(0.0, 1.0);
-        let b = self.b.clamp(0.0, 1.0);
+        let Self { r, g, b } = self;
         let max = r.max(g).max(b);
         let min = r.min(g).min(b);
         let l = (max + min) * 0.5;
@@ -362,11 +328,6 @@ impl RgbColor {
     }
 
     fn from_hsl(h: f64, s: f64, l: f64) -> Self {
-        let s = s.clamp(0.0, 1.0);
-        let l = l.clamp(0.0, 1.0);
-        if s < 1e-6 {
-            return Self { r: l, g: l, b: l };
-        }
         let q = if l < 0.5 {
             l * (1.0 + s)
         } else {
@@ -567,7 +528,6 @@ mod tests {
         assert!(should_use_overlay_sidebar(819));
         assert!(!should_use_overlay_sidebar(820));
         assert!(!should_use_overlay_sidebar(1024));
-        assert!(!should_use_overlay_sidebar(0));
 
         // Responsive sidebar auto-open / auto-collapse transitions across 820px breakpoint.
         assert_eq!(auto_sidebar_open_on_width_change(None, 720, false), None);

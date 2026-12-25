@@ -1,10 +1,9 @@
-//! Main-thread UI store bridging GTK4/Libadwaita widgets to `downloader_core::DownloaderService`.
+//! Main-thread UI store bridging GTK4 widgets to `downloader_core::DownloaderService`.
 //!
 //! All domain operations delegate directly to `DownloaderService`; this store holds only UI
 //! presentation state (`UiModel`) and notifies registered view callbacks on state transitions.
 
-use std::cell::{Cell, RefCell, RefMut};
-use std::collections::HashSet;
+use std::cell::{RefCell, RefMut};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -33,8 +32,6 @@ pub struct DownloaderStore {
     toast_handler: RefCell<Option<ToastHandler>>,
     notification_handler: RefCell<Option<NotificationHandler>>,
     quit_for_update_handler: RefCell<Option<QuitForUpdateHandler>>,
-    notified_terminal_jobs: RefCell<HashSet<String>>,
-    was_updating_sidecars: Cell<bool>,
 }
 
 impl DownloaderStore {
@@ -67,8 +64,6 @@ impl DownloaderStore {
             toast_handler: RefCell::new(None),
             notification_handler: RefCell::new(None),
             quit_for_update_handler: RefCell::new(None),
-            notified_terminal_jobs: RefCell::new(HashSet::new()),
-            was_updating_sidecars: Cell::new(false),
         })
     }
 
@@ -151,12 +146,7 @@ impl DownloaderStore {
 
         match event {
             DownloaderEvent::JobUpdated { job } => {
-                let should_notify = matches!(job.state, JobState::Completed | JobState::Failed)
-                    && self
-                        .notified_terminal_jobs
-                        .borrow_mut()
-                        .insert(job.id.clone());
-                if should_notify {
+                if matches!(job.state, JobState::Completed | JobState::Failed) {
                     maybe_notify_job = Some(job.clone());
                 }
                 self.model_mut().upsert_job(job);
@@ -171,13 +161,14 @@ impl DownloaderStore {
                 self.model_mut().replace_jobs(jobs);
             }
             DownloaderEvent::SidecarStatusChanged { status } => {
-                let prev_updating = self.was_updating_sidecars.get();
-                let now_updating = status.health == SidecarHealth::Updating;
-                self.was_updating_sidecars.set(now_updating);
-                if prev_updating && !now_updating && !status.summary_message.trim().is_empty() {
+                let mut model = self.model_mut();
+                if model.sidecar_status.health == SidecarHealth::Updating
+                    && status.health != SidecarHealth::Updating
+                    && !status.summary_message.trim().is_empty()
+                {
                     maybe_toast = Some(status.summary_message.clone());
                 }
-                self.model_mut().sidecar_status = status;
+                model.sidecar_status = status;
             }
             DownloaderEvent::SettingsChanged { settings } => {
                 self.model_mut().apply_settings(settings);
@@ -432,7 +423,6 @@ impl DownloaderStore {
     }
 
     pub fn retry_job(&self, job_id: &str) {
-        self.notified_terminal_jobs.borrow_mut().remove(job_id);
         match self.service.retry_job(job_id) {
             Ok(snapshot) => {
                 self.model_mut().upsert_job(snapshot);
@@ -553,7 +543,6 @@ impl DownloaderStore {
     }
 
     pub fn download_app_update(&self) {
-        self.model_mut().update_inline_error = None;
         if let Err(err) = self.service.download_app_update() {
             self.emit_toast(&err.to_string());
         }

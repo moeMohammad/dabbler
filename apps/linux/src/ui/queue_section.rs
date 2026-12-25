@@ -22,137 +22,120 @@ use crate::state::model::{QueueFilter, QueueRowItem, RESOURCE_PREFIX};
 use crate::state::store::DownloaderStore;
 use crate::ui::progress_indicator::ProgressIndicator;
 
-pub struct QueueSectionController;
+pub fn wire_queue_section(
+    builder: &Builder,
+    window: &gtk::ApplicationWindow,
+    store: Rc<DownloaderStore>,
+    appearance: Rc<AppearanceMonitor>,
+) {
+    let clear_done_btn: Button = builder
+        .object("clear_done_btn")
+        .expect("window.ui missing `clear_done_btn`");
+    let clear_history_btn: Button = builder
+        .object("clear_history_btn")
+        .expect("window.ui missing `clear_history_btn`");
+    let filter_all_btn: ToggleButton = builder
+        .object("filter_all_btn")
+        .expect("window.ui missing `filter_all_btn`");
+    let filter_active_btn: ToggleButton = builder
+        .object("filter_active_btn")
+        .expect("window.ui missing `filter_active_btn`");
+    let filter_history_btn: ToggleButton = builder
+        .object("filter_history_btn")
+        .expect("window.ui missing `filter_history_btn`");
+    let empty_label: Label = builder
+        .object("queue_empty_label")
+        .expect("window.ui missing `queue_empty_label`");
+    let list_scroll: ScrolledWindow = builder
+        .object("queue_list_scroll")
+        .expect("window.ui missing `queue_list_scroll`");
+    let list_box: ListBox = builder
+        .object("queue_list_box")
+        .expect("window.ui missing `queue_list_box`");
 
-impl QueueSectionController {
-    pub fn new(
-        builder: &Builder,
-        window: &gtk::ApplicationWindow,
-        store: Rc<DownloaderStore>,
-        appearance: Rc<AppearanceMonitor>,
-    ) -> Rc<Self> {
-        let clear_done_btn: Button = builder
-            .object("clear_done_btn")
-            .expect("window.ui missing `clear_done_btn`");
-        let clear_history_btn: Button = builder
-            .object("clear_history_btn")
-            .expect("window.ui missing `clear_history_btn`");
-        let filter_all_btn: ToggleButton = builder
-            .object("filter_all_btn")
-            .expect("window.ui missing `filter_all_btn`");
-        let filter_active_btn: ToggleButton = builder
-            .object("filter_active_btn")
-            .expect("window.ui missing `filter_active_btn`");
-        let filter_history_btn: ToggleButton = builder
-            .object("filter_history_btn")
-            .expect("window.ui missing `filter_history_btn`");
-        let empty_label: Label = builder
-            .object("queue_empty_label")
-            .expect("window.ui missing `queue_empty_label`");
-        let list_scroll: ScrolledWindow = builder
-            .object("queue_list_scroll")
-            .expect("window.ui missing `queue_list_scroll`");
-        let list_box: ListBox = builder
-            .object("queue_list_box")
-            .expect("window.ui missing `queue_list_box`");
+    let syncing = Rc::new(Cell::new(false));
 
-        let syncing = Rc::new(Cell::new(false));
-
-        // Minimal underline filter tabs (`All · Active · History`).
-        {
-            let store = Rc::clone(&store);
-            let syncing = Rc::clone(&syncing);
-            filter_all_btn.connect_toggled(move |btn| {
-                if !syncing.get() && btn.is_active() {
-                    store.set_queue_filter(QueueFilter::All);
-                }
-            });
-        }
-        {
-            let store = Rc::clone(&store);
-            let syncing = Rc::clone(&syncing);
-            filter_active_btn.connect_toggled(move |btn| {
-                if !syncing.get() && btn.is_active() {
-                    store.set_queue_filter(QueueFilter::Active);
-                }
-            });
-        }
-        {
-            let store = Rc::clone(&store);
-            let syncing = Rc::clone(&syncing);
-            filter_history_btn.connect_toggled(move |btn| {
-                if !syncing.get() && btn.is_active() {
-                    store.set_queue_filter(QueueFilter::History);
-                }
-            });
-        }
-
-        // Cleanup actions.
-        {
-            let store = Rc::clone(&store);
-            clear_done_btn.connect_clicked(move |_| {
-                store.clear_finished_jobs_only();
-            });
-        }
-        {
-            let store = Rc::clone(&store);
-            clear_history_btn.connect_clicked(move |_| {
-                store.clear_history_only();
-            });
-        }
-
-        let rendered: RefCell<Vec<QueueRow>> = RefCell::new(Vec::new());
-        let window_ref = window.clone();
-        let store_ref = Rc::clone(&store);
-
-        store.subscribe(move |model| {
-            syncing.set(true);
-
-            let counts = model.queue_filter_counts();
-            filter_all_btn.set_label(&format!("All {}", counts.all));
-            filter_active_btn.set_label(&format!("Active {}", counts.active));
-            filter_history_btn.set_label(&format!("History {}", counts.history));
-
-            let want_all = model.queue_filter == QueueFilter::All;
-            let want_active = model.queue_filter == QueueFilter::Active;
-            let want_history = model.queue_filter == QueueFilter::History;
-            if filter_all_btn.is_active() != want_all {
-                filter_all_btn.set_active(want_all);
+    {
+        let store = Rc::clone(&store);
+        let syncing = Rc::clone(&syncing);
+        filter_all_btn.connect_toggled(move |btn| {
+            if !syncing.get() && btn.is_active() {
+                store.set_queue_filter(QueueFilter::All);
             }
-            if filter_active_btn.is_active() != want_active {
-                filter_active_btn.set_active(want_active);
-            }
-            if filter_history_btn.is_active() != want_history {
-                filter_history_btn.set_active(want_history);
-            }
-
-            let show_clear_done =
-                model.queue_filter == QueueFilter::All && model.has_finished_live_jobs();
-            let show_clear_history = match model.queue_filter {
-                QueueFilter::History => model.has_history_entries(),
-                QueueFilter::All => !show_clear_done && model.has_history_entries(),
-                QueueFilter::Active => false,
-            };
-            clear_done_btn.set_visible(show_clear_done);
-            clear_history_btn.set_visible(show_clear_history);
-
-            let rows = model.filtered_queue_and_recent_rows();
-            empty_label.set_label(model.queue_empty_label());
-            empty_label.set_visible(rows.is_empty());
-            list_scroll.set_visible(!rows.is_empty());
-
-            syncing.set(false);
-
-            sync_rows(
-                &list_box,
-                &mut rendered.borrow_mut(),
-                rows,
-                |item: QueueRowItem| QueueRow::new(item, &window_ref, &store_ref, &appearance),
-            );
         });
-
-        Rc::new(Self)
     }
+    {
+        let store = Rc::clone(&store);
+        let syncing = Rc::clone(&syncing);
+        filter_active_btn.connect_toggled(move |btn| {
+            if !syncing.get() && btn.is_active() {
+                store.set_queue_filter(QueueFilter::Active);
+            }
+        });
+    }
+    {
+        let store = Rc::clone(&store);
+        let syncing = Rc::clone(&syncing);
+        filter_history_btn.connect_toggled(move |btn| {
+            if !syncing.get() && btn.is_active() {
+                store.set_queue_filter(QueueFilter::History);
+            }
+        });
+    }
+
+    {
+        let store = Rc::clone(&store);
+        clear_done_btn.connect_clicked(move |_| {
+            store.clear_finished_jobs_only();
+        });
+    }
+    {
+        let store = Rc::clone(&store);
+        clear_history_btn.connect_clicked(move |_| {
+            store.clear_history_only();
+        });
+    }
+
+    let rendered: RefCell<Vec<QueueRow>> = RefCell::new(Vec::new());
+    let window_ref = window.clone();
+    let store_ref = Rc::clone(&store);
+
+    store.subscribe(move |model| {
+        syncing.set(true);
+
+        let counts = model.queue_filter_counts();
+        filter_all_btn.set_label(&format!("All {}", counts.all));
+        filter_active_btn.set_label(&format!("Active {}", counts.active));
+        filter_history_btn.set_label(&format!("History {}", counts.history));
+
+        filter_all_btn.set_active(model.queue_filter == QueueFilter::All);
+        filter_active_btn.set_active(model.queue_filter == QueueFilter::Active);
+        filter_history_btn.set_active(model.queue_filter == QueueFilter::History);
+
+        let show_clear_done =
+            model.queue_filter == QueueFilter::All && model.has_finished_live_jobs();
+        let show_clear_history = match model.queue_filter {
+            QueueFilter::History => model.has_history_entries(),
+            QueueFilter::All => !show_clear_done && model.has_history_entries(),
+            QueueFilter::Active => false,
+        };
+        clear_done_btn.set_visible(show_clear_done);
+        clear_history_btn.set_visible(show_clear_history);
+
+        let rows = model.filtered_queue_and_recent_rows();
+        empty_label.set_label(model.queue_empty_label());
+        empty_label.set_visible(rows.is_empty());
+        list_scroll.set_visible(!rows.is_empty());
+
+        syncing.set(false);
+
+        sync_rows(
+            &list_box,
+            &mut rendered.borrow_mut(),
+            rows,
+            |item: QueueRowItem| QueueRow::new(item, &window_ref, &store_ref, &appearance),
+        );
+    });
 }
 
 /// Make `list_box` show `items` in order, reusing the widgets of rows that are already there.
@@ -293,7 +276,7 @@ impl QueueRow {
             self.reveal_btn.connect_clicked(move |_| {
                 let item = item.borrow().clone();
                 reveal_in_file_manager(
-                    Some(window.clone().upcast()),
+                    window.clone().upcast(),
                     item.primary_file.as_deref().map(Path::new),
                     Path::new(&item.output_dir),
                 );
@@ -379,7 +362,6 @@ impl QueueRow {
 
         self.cancel_btn.set_visible(item.can_cancel);
         self.reveal_btn.set_visible(item.can_reveal);
-        self.copy_url_btn.set_visible(item.can_copy_url);
         self.retry_btn.set_visible(item.can_retry);
         self.remove_btn.set_visible(item.can_remove);
     }

@@ -26,22 +26,17 @@ impl UniversalDownloaderApp {
         let app = Application::builder().application_id(APP_ID).build();
 
         let store_holder: Rc<RefCell<Option<Rc<DownloaderStore>>>> = Rc::new(RefCell::new(None));
-        let appearance_holder: Rc<RefCell<Option<Rc<AppearanceMonitor>>>> =
-            Rc::new(RefCell::new(None));
         let window_holder: Rc<RefCell<Option<Rc<MainWindowController>>>> =
             Rc::new(RefCell::new(None));
         let relaunch_path: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
 
-        // Load CSS, symbolic icon paths, and global keyboard accelerators on startup.
         app.connect_startup(|app| {
             load_styles_and_icons();
             install_accelerators(app);
         });
 
-        // Build or re-present the main window on activate.
         {
             let store_holder = Rc::clone(&store_holder);
-            let appearance_holder = Rc::clone(&appearance_holder);
             let window_holder = Rc::clone(&window_holder);
             let relaunch_path = Rc::clone(&relaunch_path);
             app.connect_activate(move |app| {
@@ -50,45 +45,26 @@ impl UniversalDownloaderApp {
                     return;
                 }
 
-                let appearance = {
-                    let mut guard = appearance_holder.borrow_mut();
-                    if let Some(existing) = guard.as_ref() {
-                        Rc::clone(existing)
-                    } else {
-                        let mon = AppearanceMonitor::new();
-                        *guard = Some(Rc::clone(&mon));
-                        mon
-                    }
-                };
+                let (listener, rx) = ChannelEventListener::pair();
+                let service = DownloaderService::new(detect_bundled_bin_dir(), Some(listener))
+                    .expect("Failed to initialize DownloaderService");
+                let store = DownloaderStore::new(service);
+                {
+                    let store = Rc::clone(&store);
+                    spawn_event_loop(rx, move |event| store.handle_event(event));
+                }
+                {
+                    let app = app.clone();
+                    let relaunch_path = Rc::clone(&relaunch_path);
+                    store.set_quit_for_update_handler(move |path| {
+                        *relaunch_path.borrow_mut() = path;
+                        app.quit();
+                    });
+                }
+                *store_holder.borrow_mut() = Some(Rc::clone(&store));
 
-                let store = {
-                    let mut guard = store_holder.borrow_mut();
-                    if let Some(existing) = guard.as_ref() {
-                        Rc::clone(existing)
-                    } else {
-                        let (listener, rx) = ChannelEventListener::pair();
-                        let bundled_bin_dir = detect_bundled_bin_dir();
-                        let service = DownloaderService::new(bundled_bin_dir, Some(listener))
-                            .expect("Failed to initialize DownloaderService");
-                        let store = DownloaderStore::new(service);
-                        let store_for_loop = Rc::clone(&store);
-                        spawn_event_loop(rx, move |event| {
-                            store_for_loop.handle_event(event);
-                        });
-                        {
-                            let app = app.clone();
-                            let relaunch_path = Rc::clone(&relaunch_path);
-                            store.set_quit_for_update_handler(move |path| {
-                                *relaunch_path.borrow_mut() = path;
-                                app.quit();
-                            });
-                        }
-                        *guard = Some(Rc::clone(&store));
-                        store
-                    }
-                };
-
-                let controller = MainWindowController::new(app, Rc::clone(&store), appearance);
+                let controller =
+                    MainWindowController::new(app, Rc::clone(&store), AppearanceMonitor::new());
                 controller.present();
                 *window_holder.borrow_mut() = Some(controller);
                 // Launch + periodic Dabbler update checks (docs/specs/APP_UPDATES.md).

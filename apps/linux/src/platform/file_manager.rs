@@ -12,11 +12,7 @@ use crate::state::model::{path_to_file_uri, resolve_reveal_target, RevealTarget}
 /// Highlight `primary_file` in the user's native Linux file manager when it still exists on disk,
 /// or fall back cleanly to opening `output_dir` if the file was moved/deleted (per
 /// `docs/specs/SETTINGS_AND_STORAGE.md` §3.2).
-pub fn reveal_in_file_manager(
-    parent: Option<gtk::Window>,
-    primary_file: Option<&Path>,
-    output_dir: &Path,
-) {
+pub fn reveal_in_file_manager(parent: gtk::Window, primary_file: Option<&Path>, output_dir: &Path) {
     let Some(target) = resolve_reveal_target(primary_file, output_dir, |p| p.exists()) else {
         return;
     };
@@ -31,7 +27,7 @@ pub fn reveal_in_file_manager(
         if try_dbus_file_manager(method, &uri).await.is_ok() {
             return;
         }
-        fallback_file_launcher(parent.as_ref(), &target);
+        fallback_file_launcher(&parent, &target);
     });
 }
 
@@ -56,12 +52,12 @@ async fn try_dbus_file_manager(method: &str, uri: &str) -> Result<(), glib::Erro
     Ok(())
 }
 
-fn fallback_file_launcher(parent: Option<&gtk::Window>, target: &RevealTarget) {
+fn fallback_file_launcher(parent: &gtk::Window, target: &RevealTarget) {
     match target {
         RevealTarget::File(path) => {
             let file = gio::File::for_path(path);
             let launcher = FileLauncher::new(Some(&file));
-            launcher.open_containing_folder(parent, gio::Cancellable::NONE, |res| {
+            launcher.open_containing_folder(Some(parent), gio::Cancellable::NONE, |res| {
                 if let Err(err) = res {
                     eprintln!("FileLauncher::open_containing_folder failed: {err}");
                 }
@@ -70,7 +66,7 @@ fn fallback_file_launcher(parent: Option<&gtk::Window>, target: &RevealTarget) {
         RevealTarget::Folder(dir) => {
             let file = gio::File::for_path(dir);
             let launcher = FileLauncher::new(Some(&file));
-            launcher.launch(parent, gio::Cancellable::NONE, |res| {
+            launcher.launch(Some(parent), gio::Cancellable::NONE, |res| {
                 if let Err(err) = res {
                     eprintln!("FileLauncher::launch failed: {err}");
                 }

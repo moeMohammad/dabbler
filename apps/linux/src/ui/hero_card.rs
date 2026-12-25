@@ -14,7 +14,6 @@ use gtk::{
 };
 
 use crate::platform::file_dialogs::pick_output_folder;
-use crate::state::model::UiModel;
 use crate::state::store::DownloaderStore;
 
 pub struct HeroCardController {
@@ -90,9 +89,8 @@ impl HeroCardController {
         output_dir_entry.update_property(&[accessible::Property::Label("Output folder")]);
 
         let syncing = Rc::new(Cell::new(false));
-        let last_announced_error: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
+        let last_announced_error: RefCell<Option<String>> = RefCell::new(None);
 
-        // Source tab switcher.
         {
             let store = Rc::clone(&store);
             let syncing = Rc::clone(&syncing);
@@ -129,16 +127,13 @@ impl HeroCardController {
             });
         }
         {
-            let store = Rc::clone(&store);
             let entry = url_entry.clone();
             clear_url_btn.connect_clicked(move |_| {
                 entry.set_text("");
-                store.set_url(String::new());
                 entry.grab_focus();
             });
         }
 
-        // YouTube Format segments.
         {
             let store = Rc::clone(&store);
             let syncing = Rc::clone(&syncing);
@@ -158,7 +153,6 @@ impl HeroCardController {
             });
         }
 
-        // YouTube Resolution segments (1080p | 720p | 480p).
         {
             let store = Rc::clone(&store);
             let syncing = Rc::clone(&syncing);
@@ -187,7 +181,6 @@ impl HeroCardController {
             });
         }
 
-        // Native Firefox cookies checkbox.
         {
             let store = Rc::clone(&store);
             let syncing = Rc::clone(&syncing);
@@ -228,7 +221,6 @@ impl HeroCardController {
             output_dir_entry.add_controller(focus_ctrl);
         }
 
-        // Matte Primary Download / Add to Queue CTA.
         {
             let store = Rc::clone(&store);
             download_btn.connect_clicked(move |_| {
@@ -242,7 +234,6 @@ impl HeroCardController {
             url_entry: url_entry.clone(),
         });
 
-        // Inline borderless Paste button.
         {
             let controller = Rc::clone(&controller);
             paste_button.connect_clicked(move |_| {
@@ -250,7 +241,6 @@ impl HeroCardController {
             });
         }
 
-        // Change output folder button.
         {
             let controller = Rc::clone(&controller);
             browse_folder_btn.connect_clicked(move |_| {
@@ -258,52 +248,62 @@ impl HeroCardController {
             });
         }
 
-        // Sync widgets on store updates.
-        {
-            let syncing = Rc::clone(&syncing);
-            let last_announced_error = Rc::clone(&last_announced_error);
-            let tab_youtube = tab_youtube.clone();
-            let tab_instagram = tab_instagram.clone();
-            let url_entry = url_entry.clone();
-            let clear_url_btn = clear_url_btn.clone();
-            let youtube_options_row = youtube_options_row.clone();
-            let resolution_revealer = resolution_revealer.clone();
-            let mode_video_btn = mode_video_btn.clone();
-            let mode_audio_btn = mode_audio_btn.clone();
-            let res_1080_btn = res_1080_btn.clone();
-            let res_720_btn = res_720_btn.clone();
-            let res_480_btn = res_480_btn.clone();
-            let firefox_cookies_check = firefox_cookies_check.clone();
-            let form_error_revealer = form_error_revealer.clone();
-            let form_error_label = form_error_label.clone();
-            let output_dir_entry = output_dir_entry.clone();
-            let download_btn = download_btn.clone();
+        store.subscribe(move |model| {
+            syncing.set(true);
 
-            store.subscribe(move |model| {
-                syncing.set(true);
-                sync_hero_widgets(
-                    model,
-                    &tab_youtube,
-                    &tab_instagram,
-                    &url_entry,
-                    &clear_url_btn,
-                    &youtube_options_row,
-                    &resolution_revealer,
-                    &mode_video_btn,
-                    &mode_audio_btn,
-                    &res_1080_btn,
-                    &res_720_btn,
-                    &res_480_btn,
-                    &firefox_cookies_check,
-                    &form_error_revealer,
-                    &form_error_label,
-                    &output_dir_entry,
-                    &download_btn,
-                    &last_announced_error,
-                );
-                syncing.set(false);
-            });
-        }
+            let want_yt = model.target == DownloadTarget::YouTube;
+            tab_youtube.set_active(want_yt);
+            tab_instagram.set_active(!want_yt);
+
+            url_entry.set_placeholder_text(Some(model.url_placeholder()));
+            url_entry.update_property(&[accessible::Property::Label(model.url_heading_label())]);
+            if url_entry.text().as_str() != model.url_input {
+                url_entry.set_text(&model.url_input);
+            }
+            clear_url_btn.set_visible(!model.url_input.is_empty());
+
+            let animations_enabled = Settings::default()
+                .map(|s| s.is_gtk_enable_animations())
+                .unwrap_or(true);
+            let anim_ms = if animations_enabled { 150 } else { 0 };
+
+            youtube_options_row.set_visible(model.show_youtube_format());
+            resolution_revealer.set_transition_duration(anim_ms);
+            resolution_revealer.set_reveal_child(model.show_youtube_resolution());
+
+            let want_video = model.youtube_mode == YouTubeMode::Video;
+            mode_video_btn.set_active(want_video);
+            mode_audio_btn.set_active(!want_video);
+
+            res_1080_btn.set_active(model.resolution == VideoResolution::P1080);
+            res_720_btn.set_active(model.resolution == VideoResolution::P720);
+            res_480_btn.set_active(model.resolution == VideoResolution::P480);
+
+            firefox_cookies_check.set_active(model.firefox_cookies);
+
+            form_error_revealer.set_transition_duration(anim_ms);
+            if let Some(err) = model.form_error.as_deref() {
+                form_error_label.set_label(err);
+                form_error_revealer.set_reveal_child(true);
+                let mut prev = last_announced_error.borrow_mut();
+                if prev.as_deref() != Some(err) {
+                    *prev = Some(err.to_string());
+                    form_error_label.announce(err, AccessibleAnnouncementPriority::High);
+                }
+            } else {
+                form_error_revealer.set_reveal_child(false);
+                *last_announced_error.borrow_mut() = None;
+            }
+
+            if !output_dir_entry.has_focus() && output_dir_entry.text().as_str() != model.output_dir
+            {
+                output_dir_entry.set_text(&model.output_dir);
+            }
+
+            download_btn.set_label(model.primary_cta_label());
+
+            syncing.set(false);
+        });
 
         controller
     }
@@ -336,99 +336,8 @@ impl HeroCardController {
     pub fn open_folder_picker(&self) {
         let initial = self.store.snapshot().output_dir;
         let store = Rc::clone(&self.store);
-        pick_output_folder(&self.window, Some(&initial), move |path| {
+        pick_output_folder(&self.window, &initial, move |path| {
             store.commit_output_dir(path.to_string_lossy().into_owned());
         });
     }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn sync_hero_widgets(
-    model: &UiModel,
-    tab_youtube: &ToggleButton,
-    tab_instagram: &ToggleButton,
-    url_entry: &Entry,
-    clear_url_btn: &Button,
-    youtube_options_row: &gtk::Box,
-    resolution_revealer: &Revealer,
-    mode_video_btn: &ToggleButton,
-    mode_audio_btn: &ToggleButton,
-    res_1080_btn: &ToggleButton,
-    res_720_btn: &ToggleButton,
-    res_480_btn: &ToggleButton,
-    firefox_cookies_check: &CheckButton,
-    form_error_revealer: &Revealer,
-    form_error_label: &Label,
-    output_dir_entry: &Entry,
-    download_btn: &Button,
-    last_announced_error: &Rc<RefCell<Option<String>>>,
-) {
-    let want_yt = model.target == DownloadTarget::YouTube;
-    if tab_youtube.is_active() != want_yt {
-        tab_youtube.set_active(want_yt);
-    }
-    if tab_instagram.is_active() == want_yt {
-        tab_instagram.set_active(!want_yt);
-    }
-
-    url_entry.set_placeholder_text(Some(model.url_placeholder()));
-    url_entry.update_property(&[accessible::Property::Label(model.url_heading_label())]);
-    if url_entry.text().as_str() != model.url_input {
-        url_entry.set_text(&model.url_input);
-    }
-    clear_url_btn.set_visible(!model.url_input.is_empty());
-
-    let animations_enabled = Settings::default()
-        .map(|s| s.is_gtk_enable_animations())
-        .unwrap_or(true);
-    let anim_ms = if animations_enabled { 150 } else { 0 };
-
-    youtube_options_row.set_visible(model.show_youtube_format());
-    resolution_revealer.set_transition_duration(anim_ms);
-    resolution_revealer.set_reveal_child(model.show_youtube_resolution());
-
-    let want_video = model.youtube_mode == YouTubeMode::Video;
-    if mode_video_btn.is_active() != want_video {
-        mode_video_btn.set_active(want_video);
-    }
-    if mode_audio_btn.is_active() == want_video {
-        mode_audio_btn.set_active(!want_video);
-    }
-
-    let want_1080 = model.resolution == VideoResolution::P1080;
-    let want_720 = model.resolution == VideoResolution::P720;
-    let want_480 = model.resolution == VideoResolution::P480;
-    if res_1080_btn.is_active() != want_1080 {
-        res_1080_btn.set_active(want_1080);
-    }
-    if res_720_btn.is_active() != want_720 {
-        res_720_btn.set_active(want_720);
-    }
-    if res_480_btn.is_active() != want_480 {
-        res_480_btn.set_active(want_480);
-    }
-
-    if firefox_cookies_check.is_active() != model.firefox_cookies {
-        firefox_cookies_check.set_active(model.firefox_cookies);
-    }
-
-    form_error_revealer.set_transition_duration(anim_ms);
-    if let Some(err) = model.form_error.as_deref() {
-        form_error_label.set_label(err);
-        form_error_revealer.set_reveal_child(true);
-        let mut prev = last_announced_error.borrow_mut();
-        if prev.as_deref() != Some(err) {
-            *prev = Some(err.to_string());
-            form_error_label.announce(err, AccessibleAnnouncementPriority::High);
-        }
-    } else {
-        form_error_revealer.set_reveal_child(false);
-        *last_announced_error.borrow_mut() = None;
-    }
-
-    if !output_dir_entry.has_focus() && output_dir_entry.text().as_str() != model.output_dir {
-        output_dir_entry.set_text(&model.output_dir);
-    }
-
-    download_btn.set_label(model.primary_cta_label());
 }

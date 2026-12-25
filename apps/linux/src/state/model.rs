@@ -62,8 +62,7 @@ pub struct QueueFilterCounts {
     pub history: usize,
 }
 
-/// Restrained syntax tint category for ANSI-stripped activity log lines
-/// (errors and warnings only — no multi-color rainbow syntax highlighting).
+/// Tint category of an activity log line.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TerminalLineKind {
     Default,
@@ -90,7 +89,6 @@ pub struct ToolChipView {
     pub tooltip: String,
     pub css_class: &'static str,
     pub spinning: bool,
-    pub is_issue: bool,
 }
 
 /// Visual state of the Minimal Transfer Status section.
@@ -100,12 +98,10 @@ pub struct StatusCardView {
     pub job_title: String,
     pub job_state: Option<JobState>,
     pub phase_label: String,
-    pub pill_label: &'static str,
-    pub pill_css_class: &'static str,
     pub percent_text: String,
     pub percent_is_active: bool,
+    /// `None` pulses the bar: active without measurable progress.
     pub progress_fraction: Option<f64>,
-    pub progress_pulse: bool,
     pub progress_css_class: &'static str,
     pub meta_line: String,
     pub show_cancel: bool,
@@ -130,8 +126,6 @@ pub struct QueueRowItem {
     pub url: String,
     pub format_summary: String,
     pub state: JobState,
-    pub pill_label: &'static str,
-    pub pill_css_class: &'static str,
     pub status_text: String,
     pub status_css_class: &'static str,
     pub show_error_dot: bool,
@@ -143,7 +137,6 @@ pub struct QueueRowItem {
     pub created_at_ms: i64,
     pub can_cancel: bool,
     pub can_reveal: bool,
-    pub can_copy_url: bool,
     pub can_retry: bool,
     pub can_remove: bool,
 }
@@ -168,11 +161,9 @@ pub struct UiModel {
     pub history: Vec<HistoryEntry>,
     pub queue_filter: QueueFilter,
     pub downloads_sidebar_open: bool,
-    pub selected_log_job_id: Option<String>,
     pub activity_log_expanded: bool,
     /// Self-update state from `DownloaderEvent::AppUpdateStateChanged` (`docs/specs/APP_UPDATES.md`).
     pub app_update: AppUpdateState,
-    pub current_app_version: String,
     /// Version whose banner the user closed this session.
     pub update_dismissed_version: Option<String>,
     /// Install refusal (e.g. active downloads) shown inside the banner.
@@ -211,10 +202,8 @@ impl UiModel {
             history,
             queue_filter: QueueFilter::All,
             downloads_sidebar_open: false,
-            selected_log_job_id: None,
             activity_log_expanded: false,
             app_update: AppUpdateState::Idle,
-            current_app_version: downloader_core::CURRENT_APP_VERSION.to_string(),
             update_dismissed_version: None,
             update_inline_error: None,
         }
@@ -252,28 +241,18 @@ impl UiModel {
         None
     }
 
-    /// Quiet inline muted suffix appended to `Advanced cookies` when an alternate cookie source
-    /// is configured (no bordered badge).
+    /// Suffix shown after `Advanced cookies` while an alternate cookie source is active.
     pub fn advanced_cookies_suffix(&self) -> Option<String> {
-        if self.firefox_cookies {
-            return None;
-        }
         match self.advanced_cookie_mode {
             AdvancedCookieMode::None => None,
             AdvancedCookieMode::OtherBrowser => self
                 .selected_other_browser
                 .map(|b| format!("· {}", b.display_name())),
             AdvancedCookieMode::CookieFile => {
-                let trimmed = self.cookie_file_path.trim();
-                let name = if trimmed.is_empty() {
-                    "cookies.txt"
-                } else {
-                    Path::new(trimmed)
-                        .file_name()
-                        .and_then(|n| n.to_str())
-                        .filter(|s| !s.is_empty())
-                        .unwrap_or("cookies.txt")
-                };
+                let name = Path::new(&self.cookie_file_path)
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or("cookies.txt");
                 Some(format!("· {name}"))
             }
         }
@@ -367,12 +346,8 @@ impl UiModel {
         self.form_error = None;
     }
 
-    /// Select an alternate browser in Advanced Cookies.
     pub fn set_other_browser(&mut self, browser: BrowserKind) {
         self.selected_other_browser = Some(browser);
-        if self.advanced_cookie_mode == AdvancedCookieMode::OtherBrowser {
-            self.firefox_cookies = false;
-        }
         self.form_error = None;
     }
 
@@ -387,7 +362,6 @@ impl UiModel {
         self.form_error = None;
     }
 
-    /// Clear `cookies.txt` selection.
     pub fn clear_cookie_file(&mut self) {
         self.cookie_file_path.clear();
         if self.advanced_cookie_mode == AdvancedCookieMode::CookieFile {
@@ -437,7 +411,6 @@ impl UiModel {
         alternate_browsers(&self.browsers)
     }
 
-    /// Formatted browser labels for the Advanced Cookies dropdown.
     pub fn alternate_browser_labels(&self) -> Vec<String> {
         self.alternate_browsers()
             .into_iter()
@@ -482,9 +455,6 @@ impl UiModel {
 
     /// Upsert a single job snapshot into the in-memory list while preserving order.
     pub fn upsert_job(&mut self, snapshot: JobSnapshot) {
-        if snapshot.state.is_active() || self.selected_log_job_id.is_none() {
-            self.selected_log_job_id = Some(snapshot.id.clone());
-        }
         if let Some(existing) = self.jobs.iter_mut().find(|j| j.id == snapshot.id) {
             *existing = snapshot;
         } else {
@@ -495,15 +465,6 @@ impl UiModel {
     /// Replace full queue list from `DownloaderEvent::QueueChanged`.
     pub fn replace_jobs(&mut self, jobs: Vec<JobSnapshot>) {
         self.jobs = jobs;
-        if let Some(active) = self.jobs.iter().find(|j| j.state.is_active()) {
-            self.selected_log_job_id = Some(active.id.clone());
-        } else if self
-            .selected_log_job_id
-            .as_ref()
-            .is_some_and(|id| !self.jobs.iter().any(|j| &j.id == id))
-        {
-            self.selected_log_job_id = self.jobs.last().map(|j| j.id.clone());
-        }
     }
 
     /// Append a log line to a specific job's snapshot buffer, honoring core's cap.
@@ -531,20 +492,11 @@ impl UiModel {
         self.jobs.iter().max_by_key(|j| j.created_at_ms)
     }
 
-    /// Activity log lines for the currently focal/selected job.
+    /// Activity log lines of the focal job.
     pub fn active_log_lines(&self) -> &[String] {
-        if let Some(job) = self.focal_job() {
-            return &job.logs;
-        }
-        if let Some(id) = &self.selected_log_job_id {
-            if let Some(job) = self.jobs.iter().find(|j| &j.id == id) {
-                return &job.logs;
-            }
-        }
-        &[]
+        self.focal_job().map_or(&[], |job| &job.logs)
     }
 
-    /// Compute the header bar Tool Readiness indicator view.
     pub fn tool_chip_view(&self) -> ToolChipView {
         format_tool_chip(&self.sidecar_status)
     }
@@ -553,10 +505,12 @@ impl UiModel {
     /// Hidden at rest (`Ready` and initial `Checking`) so the healthy header stays quiet with
     /// only Theme and Preferences icons; visible only for `Updating`, `Degraded`, and `Missing`.
     pub fn show_tool_status_in_header(&self) -> bool {
-        should_show_tool_status_in_header(self.sidecar_status.health)
+        matches!(
+            self.sidecar_status.health,
+            SidecarHealth::Updating | SidecarHealth::Degraded | SidecarHealth::Missing
+        )
     }
 
-    /// Compute the Minimal Transfer Status section view.
     pub fn status_card_view(&self) -> StatusCardView {
         format_status_card_with_cookies(self.focal_job(), &self.output_dir, self.firefox_cookies)
     }
@@ -568,17 +522,14 @@ impl UiModel {
         build_queue_and_recent_rows(&self.jobs, &self.history)
     }
 
-    /// Update the active Downloads sidebar filter tab (`All` · `Active` · `History`).
     pub fn set_queue_filter(&mut self, filter: QueueFilter) {
         self.queue_filter = filter;
     }
 
-    /// Explicitly open or close the collapsible right `Downloads` sidebar.
     pub fn set_downloads_sidebar_open(&mut self, open: bool) {
         self.downloads_sidebar_open = open;
     }
 
-    /// Toggle the collapsible right `Downloads` sidebar open/closed.
     pub fn toggle_downloads_sidebar(&mut self) {
         self.downloads_sidebar_open = !self.downloads_sidebar_open;
     }
@@ -733,15 +684,6 @@ pub fn youtube_mode_from_index(index: u32) -> YouTubeMode {
     }
 }
 
-/// Whether the top header bar should surface the tool status control.
-/// Returns `true` ONLY when tools are actively updating or have an issue (`Degraded` / `Missing`).
-pub fn should_show_tool_status_in_header(health: SidecarHealth) -> bool {
-    matches!(
-        health,
-        SidecarHealth::Updating | SidecarHealth::Degraded | SidecarHealth::Missing
-    )
-}
-
 pub fn format_tool_chip(status: &SidecarStatus) -> ToolChipView {
     match status.health {
         SidecarHealth::Checking => ToolChipView {
@@ -750,7 +692,6 @@ pub fn format_tool_chip(status: &SidecarStatus) -> ToolChipView {
             tooltip: status.summary_message.clone(),
             css_class: "tool-status-checking",
             spinning: true,
-            is_issue: false,
         },
         SidecarHealth::Ready => ToolChipView {
             label: "Tools: Ready".to_string(),
@@ -758,7 +699,6 @@ pub fn format_tool_chip(status: &SidecarStatus) -> ToolChipView {
             tooltip: status.summary_message.clone(),
             css_class: "tool-status-ready",
             spinning: false,
-            is_issue: false,
         },
         SidecarHealth::Updating => ToolChipView {
             label: "Tools: Updating".to_string(),
@@ -766,7 +706,6 @@ pub fn format_tool_chip(status: &SidecarStatus) -> ToolChipView {
             tooltip: status.summary_message.clone(),
             css_class: "tool-status-updating",
             spinning: true,
-            is_issue: false,
         },
         SidecarHealth::Degraded | SidecarHealth::Missing => ToolChipView {
             label: "Tools Issue".to_string(),
@@ -777,28 +716,11 @@ pub fn format_tool_chip(status: &SidecarStatus) -> ToolChipView {
             ),
             css_class: "tool-status-issue",
             spinning: false,
-            is_issue: true,
         },
     }
 }
 
-pub fn format_tool_subtitle(info: &ToolVersionInfo) -> String {
-    if !info.available {
-        return "Not found".to_string();
-    }
-    let version = info.version.as_deref().unwrap_or("Available");
-    let source = if info.is_user_updated {
-        " (user-updated)"
-    } else {
-        ""
-    };
-    match info.resolved_path.as_deref() {
-        Some(path) => format!("{version}{source} — {path}"),
-        None => format!("{version}{source}"),
-    }
-}
-
-/// Plain tabular version text for Preferences > Tools sidecar rows (no bordered pill soup).
+/// CSS class and version text for a Preferences > Tools row.
 pub fn format_tool_version_text(info: &ToolVersionInfo) -> (&'static str, String) {
     if !info.available {
         return ("row-status-error", "Missing".to_string());
@@ -838,13 +760,11 @@ pub fn format_sidecar_health_text(health: SidecarHealth) -> (&'static str, &'sta
     }
 }
 
-/// Restrained syntax classification for ANSI-stripped activity log lines
-/// (errors and warnings only — no rainbow multi-color highlighting).
+/// Classify an activity log line for tinting.
 pub fn classify_terminal_line(line: &str) -> TerminalLineKind {
-    let trimmed = line.trim_start();
-    if trimmed.contains("ERROR") {
+    if line.contains("ERROR") {
         TerminalLineKind::Error
-    } else if trimmed.contains("WARNING") {
+    } else if line.contains("WARNING") {
         TerminalLineKind::Warning
     } else {
         TerminalLineKind::Default
@@ -911,18 +831,6 @@ fn progress_bar_css_class(state: JobState) -> &'static str {
         JobState::Completed => "progress-success",
         JobState::Failed => "progress-error",
         JobState::Queued | JobState::Cancelled => "progress-muted",
-    }
-}
-
-pub fn job_state_pill(state: JobState) -> (&'static str, &'static str) {
-    match state {
-        JobState::Queued => ("Queued", "pill-queued"),
-        JobState::Preparing | JobState::Downloading | JobState::Processing => {
-            ("Running", "pill-running")
-        }
-        JobState::Completed => ("Done", "pill-done"),
-        JobState::Failed => ("Error", "pill-error"),
-        JobState::Cancelled => ("Cancelled", "pill-cancelled"),
     }
 }
 
@@ -997,13 +905,6 @@ fn live_row_status_text(job: &JobSnapshot) -> String {
     }
 }
 
-pub fn format_status_card(
-    focal: Option<&JobSnapshot>,
-    fallback_output_dir: &str,
-) -> StatusCardView {
-    format_status_card_with_cookies(focal, fallback_output_dir, false)
-}
-
 pub fn format_status_card_with_cookies(
     focal: Option<&JobSnapshot>,
     fallback_output_dir: &str,
@@ -1020,12 +921,9 @@ pub fn format_status_card_with_cookies(
             job_title: "Ready when you are.".to_string(),
             job_state: None,
             phase_label: "Ready when you are.".to_string(),
-            pill_label: "Idle",
-            pill_css_class: "pill-idle",
             percent_text: "—".to_string(),
             percent_is_active: false,
             progress_fraction: Some(0.0),
-            progress_pulse: false,
             progress_css_class: "progress-muted",
             meta_line: format!("Saving to {save_dir}"),
             show_cancel: false,
@@ -1041,7 +939,6 @@ pub fn format_status_card_with_cookies(
         };
     };
 
-    let (pill_label, pill_css_class) = job_state_pill(job.state);
     let job_title = live_job_title(job);
 
     // Size and speed already appear on the metadata line.
@@ -1073,8 +970,7 @@ pub fn format_status_card_with_cookies(
         (_, None) => "…".to_string(),
     };
     let percent_is_active = job.state.is_active() || job.state == JobState::Completed;
-    let progress_pulse = job.state.is_active() && percent.is_none();
-    let progress_fraction = if progress_pulse {
+    let progress_fraction = if job.state.is_active() && percent.is_none() {
         None
     } else {
         Some(percent.unwrap_or(0.0) / 100.0)
@@ -1124,10 +1020,7 @@ pub fn format_status_card_with_cookies(
     } else {
         (None, None)
     };
-    let show_reveal = reveal_file.is_some()
-        || reveal_output_dir
-            .as_deref()
-            .is_some_and(|d| !d.trim().is_empty());
+    let show_reveal = job.state == JobState::Completed;
 
     let (error_summary, error_hint) = if job.state == JobState::Failed {
         (
@@ -1156,12 +1049,9 @@ pub fn format_status_card_with_cookies(
         job_title,
         job_state: Some(job.state),
         phase_label,
-        pill_label,
-        pill_css_class,
         percent_text,
         percent_is_active,
         progress_fraction,
-        progress_pulse,
         progress_css_class,
         meta_line,
         show_cancel,
@@ -1187,7 +1077,6 @@ pub fn build_queue_and_recent_rows(
 
     for job in jobs {
         seen_ids.insert(job.id.clone());
-        let (pill_label, pill_css_class) = job_state_pill(job.state);
         let primary_file = job.output_files.first().cloned();
         let (_, status_css_class) = row_status_text_and_class(job.state);
 
@@ -1199,8 +1088,6 @@ pub fn build_queue_and_recent_rows(
             url: job.url.clone(),
             format_summary: job.format_summary.clone(),
             state: job.state,
-            pill_label,
-            pill_css_class,
             status_text: live_row_status_text(job),
             status_css_class,
             show_error_dot: job.state == JobState::Failed,
@@ -1210,9 +1097,7 @@ pub fn build_queue_and_recent_rows(
             output_dir: job.output_dir.clone(),
             created_at_ms: job.created_at_ms,
             can_cancel: job.state == JobState::Queued || job.state.is_active(),
-            can_reveal: job.state == JobState::Completed
-                && (primary_file.is_some() || !job.output_dir.is_empty()),
-            can_copy_url: true,
+            can_reveal: job.state == JobState::Completed,
             can_retry: matches!(job.state, JobState::Failed | JobState::Cancelled),
             can_remove: job.state.is_terminal(),
         };
@@ -1228,7 +1113,6 @@ pub fn build_queue_and_recent_rows(
         if !seen_ids.insert(entry.id.clone()) {
             continue;
         }
-        let (pill_label, pill_css_class) = job_state_pill(entry.state);
         let primary_file = entry.output_files.first().cloned();
         let title = display_title(entry.title.as_deref(), primary_file.as_deref(), &entry.url);
         let (status_text, status_css_class) = row_status_text_and_class(entry.state);
@@ -1241,8 +1125,6 @@ pub fn build_queue_and_recent_rows(
             url: entry.url.clone(),
             format_summary: entry.format_summary.clone(),
             state: entry.state,
-            pill_label,
-            pill_css_class,
             status_text: status_text.to_string(),
             status_css_class,
             show_error_dot: entry.state == JobState::Failed,
@@ -1252,9 +1134,7 @@ pub fn build_queue_and_recent_rows(
             output_dir: entry.output_dir.clone(),
             created_at_ms: entry.finished_at_ms.max(entry.created_at_ms),
             can_cancel: false,
-            can_reveal: entry.state == JobState::Completed
-                && (primary_file.is_some() || !entry.output_dir.is_empty()),
-            can_copy_url: true,
+            can_reveal: entry.state == JobState::Completed,
             can_retry: matches!(entry.state, JobState::Failed | JobState::Cancelled),
             can_remove: true,
         });
@@ -1542,9 +1422,8 @@ mod tests {
         let mut model = make_model();
         let idle = model.status_card_view();
         assert!(idle.is_idle);
-        assert_eq!(idle.pill_label, "Idle");
         assert_eq!(idle.percent_text, "—");
-        assert!(!idle.progress_pulse);
+        assert_eq!(idle.progress_fraction, Some(0.0));
         assert_eq!(idle.meta_line, "Saving to /home/user/Downloads");
 
         // Preparing pulses the progress bar.
@@ -1553,9 +1432,8 @@ mod tests {
         model.upsert_job(prep);
         let prep_view = model.status_card_view();
         assert!(!prep_view.is_idle);
-        assert_eq!(prep_view.pill_label, "Running");
         assert_eq!(prep_view.percent_text, "…");
-        assert!(prep_view.progress_pulse);
+        assert_eq!(prep_view.progress_fraction, None);
         assert_eq!(prep_view.progress_css_class, "progress-active");
         assert!(prep_view.show_cancel);
 
@@ -1572,7 +1450,6 @@ mod tests {
         let dl_view = model.status_card_view();
         assert_eq!(dl_view.phase_label, "Item 2 of 8 · Downloading");
         assert_eq!(dl_view.percent_text, "20.5%");
-        assert!(!dl_view.progress_pulse);
         assert!((dl_view.progress_fraction.unwrap() - 0.20525).abs() < 1e-4);
         assert_eq!(dl_view.meta_line, "42.8 MiB · 3.4 MiB/s · ETA 00:12");
 
@@ -1582,7 +1459,6 @@ mod tests {
         fail.error_hint = Some("Enable Firefox cookies and retry.".to_string());
         model.upsert_job(fail);
         let fail_view = model.status_card_view();
-        assert_eq!(fail_view.pill_label, "Error");
         assert_eq!(fail_view.progress_css_class, "progress-error");
         assert_eq!(fail_view.error_summary.as_deref(), Some("Login required"));
         assert_eq!(
@@ -1598,7 +1474,6 @@ mod tests {
         let row = model.queue_and_recent_rows().remove(0);
         assert_eq!(card.job_title, row.title);
         assert_eq!(card.progress_fraction, row.progress_fraction);
-        assert_eq!(card.progress_pulse, row.progress_fraction.is_none());
         (
             card.percent_text,
             card.progress_fraction,
@@ -1718,7 +1593,7 @@ mod tests {
         let card = model.status_card_view();
         assert_eq!(card.percent_text, "55.0%");
         assert_eq!(card.phase_label, "Cancelled");
-        assert!(!card.progress_pulse && !card.percent_is_active);
+        assert!(!card.percent_is_active);
         assert_eq!(model.queue_and_recent_rows()[0].status_text, "Cancelled");
 
         model.upsert_job(sample_job("pl", JobState::Queued, 20));
@@ -1819,11 +1694,6 @@ mod tests {
         assert_eq!(chip.label, "Tools: Ready");
         assert_eq!(chip.short_label, "Ready");
         assert!(!chip.spinning);
-        assert!(!chip.is_issue);
-        assert_eq!(
-            format_tool_subtitle(&ready.yt_dlp),
-            "2026.12.06 (user-updated) — /app/bin/yt-dlp"
-        );
         assert_eq!(
             format_tool_version_text(&ready.yt_dlp).1,
             "2026.12.06 · Updated"
@@ -2030,7 +1900,6 @@ mod tests {
                 expected_visible,
                 "unexpected header visibility for {health:?}"
             );
-            assert_eq!(should_show_tool_status_in_header(health), expected_visible);
         }
 
         model.sidecar_status.health = SidecarHealth::Updating;

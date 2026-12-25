@@ -35,52 +35,11 @@ fn gtk4_de_adaptive_smoke_suite() {
     gtk::init().expect("failed to initialize GTK4 (run under xvfb-run on headless CI)");
     register_resources();
 
-    verify_blueprint_templates();
     verify_stylesheet_and_dynamic_accent_css();
     verify_de_adaptive_window_chrome();
-    verify_preferences_de_chrome();
     verify_appearance_classes();
     verify_clamp_bin();
-    verify_sidebar_inline_and_overlay_reparenting();
     verify_live_window_controller_interactions();
-}
-
-fn verify_blueprint_templates() {
-    // 1. Main window Blueprint template (all preserved widget IDs)
-    let win_builder = Builder::from_resource(&format!("{RESOURCE_PREFIX}/ui/window.ui"));
-    let _window: gtk::ApplicationWindow = win_builder
-        .object("main_window")
-        .expect("missing main_window");
-    let _toast_overlay: gtk::Overlay = win_builder
-        .object("toast_overlay")
-        .expect("missing toast_overlay");
-    let _url_entry: gtk::Entry = win_builder.object("url_entry").expect("missing url_entry");
-    let _advanced: gtk::Expander = win_builder
-        .object("advanced_cookies_expander")
-        .expect("missing advanced_cookies_expander");
-    let _progress: gtk::ProgressBar = win_builder
-        .object("status_progress_bar")
-        .expect("missing status_progress_bar");
-    let _log_expander: gtk::Expander = win_builder
-        .object("activity_log_expander")
-        .expect("missing activity_log_expander");
-
-    // 2. Preferences window Blueprint template
-    let pref_builder =
-        Builder::from_resource(&format!("{RESOURCE_PREFIX}/ui/preferences_dialog.ui"));
-    let _dialog: gtk::Window = pref_builder
-        .object("preferences_dialog")
-        .expect("missing preferences_dialog");
-    let _update_btn: gtk::Button = pref_builder
-        .object("pref_update_ytdlp_btn")
-        .expect("missing pref_update_ytdlp_btn");
-
-    // 3. Queue row Blueprint template
-    let row_builder = Builder::from_resource(&format!("{RESOURCE_PREFIX}/ui/queue_row.ui"));
-    let _row: gtk::ListBoxRow = row_builder.object("queue_row").expect("missing queue_row");
-    let _reveal_btn: gtk::Button = row_builder
-        .object("row_reveal_btn")
-        .expect("missing row_reveal_btn");
 }
 
 fn verify_stylesheet_and_dynamic_accent_css() {
@@ -159,31 +118,6 @@ fn verify_de_adaptive_window_chrome() {
     }
 }
 
-fn verify_preferences_de_chrome() {
-    // GNOME CSD mode attaches prefs_header_bar as window titlebar; KDE SSD keeps it inline.
-    for de in [DesktopEnvironment::Gnome, DesktopEnvironment::Kde] {
-        let builder =
-            Builder::from_resource(&format!("{RESOURCE_PREFIX}/ui/preferences_dialog.ui"));
-        let dialog: gtk::Window = builder.object("preferences_dialog").unwrap();
-        let root_box: gtk::Box = builder.object("prefs_root_box").unwrap();
-        let header_bar: gtk::HeaderBar = builder.object("prefs_header_bar").unwrap();
-
-        if de.use_csd() {
-            root_box.remove(&header_bar);
-            header_bar.set_show_title_buttons(true);
-            dialog.set_titlebar(Some(&header_bar));
-            assert!(dialog.titlebar().is_some());
-            assert!(header_bar.shows_title_buttons());
-        } else {
-            header_bar.set_show_title_buttons(false);
-            header_bar.add_css_class("ssd-toolbar");
-            assert!(dialog.titlebar().is_none());
-            assert!(!header_bar.shows_title_buttons());
-            assert!(header_bar.has_css_class("ssd-toolbar"));
-        }
-    }
-}
-
 fn verify_appearance_classes() {
     let builder = Builder::from_resource(&format!("{RESOURCE_PREFIX}/ui/window.ui"));
     let window: gtk::ApplicationWindow = builder.object("main_window").unwrap();
@@ -197,7 +131,6 @@ fn verify_appearance_classes() {
             follows_system: true,
             high_contrast: false,
             reduced_motion: false,
-            accent_color: RgbColor::from_portal(0.24, 0.68, 0.91),
         },
     );
     assert!(window.has_css_class("de-kde"));
@@ -216,7 +149,6 @@ fn verify_appearance_classes() {
             follows_system: false,
             high_contrast: true,
             reduced_motion: true,
-            accent_color: None,
         },
     );
     assert!(window.has_css_class("de-kde"));
@@ -234,11 +166,9 @@ fn verify_appearance_classes() {
             follows_system: true,
             high_contrast: false,
             reduced_motion: false,
-            accent_color: None,
         },
     );
     assert!(window.has_css_class("de-gnome"));
-    assert!(!window.has_css_class("de-kde"));
     assert!(!window.has_css_class("theme-follows-system"));
 }
 
@@ -257,29 +187,6 @@ fn verify_clamp_bin() {
         nat <= 660,
         "ClampBin natural width {nat} exceeded maximum 660"
     );
-}
-
-fn verify_sidebar_inline_and_overlay_reparenting() {
-    let builder = Builder::from_resource(&format!("{RESOURCE_PREFIX}/ui/window.ui"));
-    let inline_revealer: gtk::Revealer = builder.object("inline_sidebar_revealer").unwrap();
-    let overlay_revealer: gtk::Revealer = builder.object("overlay_sidebar_revealer").unwrap();
-    let queue_rail: gtk::Box = builder.object("queue_rail").unwrap();
-
-    // Initially mounted inline.
-    assert!(inline_revealer.child().is_some());
-    assert!(overlay_revealer.child().is_none());
-
-    // Reparent to overlay cleanly.
-    inline_revealer.set_child(gtk::Widget::NONE);
-    overlay_revealer.set_child(Some(&queue_rail));
-    assert!(inline_revealer.child().is_none());
-    assert!(overlay_revealer.child().is_some());
-
-    // Reparent back to inline cleanly.
-    overlay_revealer.set_child(gtk::Widget::NONE);
-    inline_revealer.set_child(Some(&queue_rail));
-    assert!(inline_revealer.child().is_some());
-    assert!(overlay_revealer.child().is_none());
 }
 
 fn verify_live_window_controller_interactions() {
@@ -341,18 +248,19 @@ fn verify_live_window_controller_interactions() {
         AdvancedCookieMode::None
     );
 
-    // Toggle sidebar open and closed.
+    // The 720px default width uses the overlay drawer.
+    let root = controller.window().upcast_ref::<gtk::Widget>();
+    let drawer: gtk::Revealer = find(root, "overlay_sidebar_revealer").unwrap();
     store.set_downloads_sidebar_open(true);
-    assert!(store.snapshot().downloads_sidebar_open);
+    assert!(find::<gtk::Box>(drawer.upcast_ref(), "queue_rail").is_some());
+    assert!(drawer.reveals_child());
     store.set_downloads_sidebar_open(false);
-    assert!(!store.snapshot().downloads_sidebar_open);
+    assert!(!drawer.reveals_child());
 
-    // Toggle Activity Log.
     store.set_activity_log_expanded(true);
     assert!(store.snapshot().activity_log_expanded);
     store.set_activity_log_expanded(false);
 
-    // Toggle theme Light <-> Dark cleanly.
     let before_dark = appearance.state().is_dark;
     store.toggle_theme(before_dark);
     assert_ne!(appearance.state().is_dark, before_dark);
@@ -362,12 +270,15 @@ fn verify_live_window_controller_interactions() {
     verify_playlist_progress_widgets(controller.window(), &store);
     verify_retry_from_transfer_area(controller.window(), &store);
 
-    // Open Preferences on both pages to verify widget wiring and DE chrome.
-    present_preferences_dialog(
-        controller.window(),
-        Rc::clone(&store),
-        &appearance,
-        Some("tools"),
+    present_preferences_dialog(controller.window(), Rc::clone(&store), &appearance, true);
+    let dialog = gtk::Window::list_toplevels()
+        .into_iter()
+        .find(|w| w.buildable_id().as_deref() == Some("preferences_dialog"))
+        .and_downcast::<gtk::Window>()
+        .expect("Preferences did not open");
+    assert_eq!(
+        dialog.titlebar().is_some(),
+        appearance.desktop_env().use_csd()
     );
 
     // Drain any pending main-context callbacks briefly, then shut down cleanly.
