@@ -219,6 +219,19 @@ public sealed class BoolToSegmentForegroundConverter : IValueConverter
         throw new NotSupportedException();
 }
 
+/// <summary>
+/// Accessible name for a segment button. Plain buttons have no selection pattern, so without this
+/// the current choice is conveyed by colour only.
+/// </summary>
+public sealed class SelectedNameConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, string language) =>
+        value is true ? $"{parameter}, selected" : $"{parameter}";
+
+    public object ConvertBack(object value, Type targetType, object parameter, string language) =>
+        throw new NotSupportedException();
+}
+
 public sealed class BoolToSidebarButtonBgConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, string language) =>

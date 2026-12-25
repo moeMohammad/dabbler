@@ -173,6 +173,7 @@ public sealed class CoreEventBridge : DownloaderEventListener
   - **Quiet Activity Log (`ActivityLogExpander`)**: `▸ Activity Log (N)` hairline row + borderless `Copy` expanding into a flat `LogSurfaceBrush` `RichTextBlock` (`Cascadia Mono`) with incremental O(1) rendering and restrained error/warning highlighting only (plain-text clipboard copy).
   - **Settings (`SettingsDialog`)**: Calm flat `General` (segmented `System | Light | Dark` appearance, defaults, concurrency) and `Tools` (health summary, matte `Check for yt-dlp Updates` CTA, hairline-separated `yt-dlp`, `FFmpeg / FFprobe`, and `Deno` rows with selectable monospace paths, then an **App Updates** group: `Version X`, `Check for Updates`, a status line, and the `Check for Dabbler updates automatically` toggle saved through the normal Save path).
   - **App Update Banner**: a slim single-row `Grid` (accent-tinted, not an `InfoBar`, which forces actions onto a second row) at the top of `MainContentStack`, above the hero card. See §6.2.
+  - **Segment state for screen readers**: segments and filter tabs are plain `Button`s with no UI Automation selection pattern, so `SelectedNameConverter` appends `", selected"` to the accessible name of the current choice.
   - **Typography**: Segoe UI Variable with `Typography.NumeralAlignment="Tabular"` on numeric metrics; Cascadia Mono for logs and paths; Segoe MDL2 / Fluent Icons glyphs compatible with Windows 10 1809+ and Windows 11.
 
 ---

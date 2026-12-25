@@ -136,6 +136,7 @@
             <converters:SidecarHealthToHeaderTextBrushConverter x:Key="SidecarHealthToHeaderTextBrushConverter" />
             <converters:BoolToSegmentBackgroundConverter x:Key="BoolToSegmentBackgroundConverter" />
             <converters:BoolToSegmentForegroundConverter x:Key="BoolToSegmentForegroundConverter" />
+            <converters:SelectedNameConverter x:Key="SelectedNameConverter" />
             <converters:BoolToSidebarButtonBgConverter x:Key="BoolToSidebarButtonBgConverter" />
             <converters:BoolToUnderlineBrushConverter x:Key="BoolToUnderlineBrushConverter" />
             <converters:BoolToInfoBarSeverityConverter x:Key="BoolToInfoBarSeverityConverter" />

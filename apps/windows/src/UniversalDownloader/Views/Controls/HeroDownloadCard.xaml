@@ -26,7 +26,7 @@
                         Background="{x:Bind ViewModel.IsYouTubeSelected, Mode=OneWay, Converter={StaticResource BoolToSegmentBackgroundConverter}}"
                         Foreground="{x:Bind ViewModel.IsYouTubeSelected, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}"
                         ToolTipService.ToolTip="YouTube (Ctrl+1)"
-                        AutomationProperties.Name="YouTube source">
+                        AutomationProperties.Name="{x:Bind ViewModel.IsYouTubeSelected, Mode=OneWay, Converter={StaticResource SelectedNameConverter}, ConverterParameter='YouTube source'}">
                         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                             <controls:SourceIcon
                                 Target="YouTube"
@@ -43,7 +43,7 @@
                         Background="{x:Bind ViewModel.IsInstagramSelected, Mode=OneWay, Converter={StaticResource BoolToSegmentBackgroundConverter}}"
                         Foreground="{x:Bind ViewModel.IsInstagramSelected, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}"
                         ToolTipService.ToolTip="Instagram (Ctrl+2)"
-                        AutomationProperties.Name="Instagram source">
+                        AutomationProperties.Name="{x:Bind ViewModel.IsInstagramSelected, Mode=OneWay, Converter={StaticResource SelectedNameConverter}, ConverterParameter='Instagram source'}">
                         <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                             <controls:SourceIcon
                                 Target="Instagram"
@@ -163,7 +163,7 @@
                         VerticalAlignment="Stretch"
                         Background="{x:Bind ViewModel.IsYouTubeVideoMode, Mode=OneWay, Converter={StaticResource BoolToSegmentBackgroundConverter}}"
                         Foreground="{x:Bind ViewModel.IsYouTubeVideoMode, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}"
-                        AutomationProperties.Name="Video MP4 format">
+                        AutomationProperties.Name="{x:Bind ViewModel.IsYouTubeVideoMode, Mode=OneWay, Converter={StaticResource SelectedNameConverter}, ConverterParameter='Video MP4 format'}">
                         <TextBlock Text="Video" FontSize="12" FontWeight="Medium" VerticalAlignment="Center" />
                     </Button>
 
@@ -175,7 +175,7 @@
                         VerticalAlignment="Stretch"
                         Background="{x:Bind ViewModel.IsYouTubeAudioMode, Mode=OneWay, Converter={StaticResource BoolToSegmentBackgroundConverter}}"
                         Foreground="{x:Bind ViewModel.IsYouTubeAudioMode, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}"
-                        AutomationProperties.Name="Audio MP3 format">
+                        AutomationProperties.Name="{x:Bind ViewModel.IsYouTubeAudioMode, Mode=OneWay, Converter={StaticResource SelectedNameConverter}, ConverterParameter='Audio MP3 format'}">
                         <TextBlock Text="Audio MP3" FontSize="12" FontWeight="Medium" VerticalAlignment="Center" />
                     </Button>
                 </StackPanel>
@@ -197,7 +197,7 @@
                         VerticalAlignment="Stretch"
                         Background="{x:Bind ViewModel.IsP1080Selected, Mode=OneWay, Converter={StaticResource BoolToSegmentBackgroundConverter}}"
                         Foreground="{x:Bind ViewModel.IsP1080Selected, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}"
-                        AutomationProperties.Name="1080p video resolution">
+                        AutomationProperties.Name="{x:Bind ViewModel.IsP1080Selected, Mode=OneWay, Converter={StaticResource SelectedNameConverter}, ConverterParameter='1080p video resolution'}">
                         <TextBlock
                             Text="1080p"
                             FontSize="12"
@@ -214,7 +214,7 @@
                         VerticalAlignment="Stretch"
                         Background="{x:Bind ViewModel.IsP720Selected, Mode=OneWay, Converter={StaticResource BoolToSegmentBackgroundConverter}}"
                         Foreground="{x:Bind ViewModel.IsP720Selected, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}"
-                        AutomationProperties.Name="720p video resolution">
+                        AutomationProperties.Name="{x:Bind ViewModel.IsP720Selected, Mode=OneWay, Converter={StaticResource SelectedNameConverter}, ConverterParameter='720p video resolution'}">
                         <TextBlock
                             Text="720p"
                             FontSize="12"
@@ -231,7 +231,7 @@
                         VerticalAlignment="Stretch"
                         Background="{x:Bind ViewModel.IsP480Selected, Mode=OneWay, Converter={StaticResource BoolToSegmentBackgroundConverter}}"
                         Foreground="{x:Bind ViewModel.IsP480Selected, Mode=OneWay, Converter={StaticResource BoolToSegmentForegroundConverter}}"
-                        AutomationProperties.Name="480p video resolution">
+                        AutomationProperties.Name="{x:Bind ViewModel.IsP480Selected, Mode=OneWay, Converter={StaticResource SelectedNameConverter}, ConverterParameter='480p video resolution'}">
                         <TextBlock
                             Text="480p"
                             FontSize="12"
