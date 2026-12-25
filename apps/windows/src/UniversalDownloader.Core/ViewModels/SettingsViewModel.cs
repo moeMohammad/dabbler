@@ -209,6 +209,11 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public void ApplySidecarStatus(SidecarStatusDto status)
     {
+        if (IsUpdatingYtDlp && status.Health != SidecarHealth.Updating && !IsFeedbackError)
+        {
+            ClearFeedback();
+        }
+
         SidecarStatus = status;
         UpdateYtDlpCommand.NotifyCanExecuteChanged();
     }
