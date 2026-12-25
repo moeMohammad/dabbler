@@ -134,7 +134,8 @@ pub struct QueueRowItem {
     pub show_micro_progress: bool,
     pub primary_file: Option<String>,
     pub output_dir: String,
-    pub created_at_ms: i64,
+    /// When a finished row finished, otherwise when the job was added.
+    pub sort_at_ms: i64,
     pub can_cancel: bool,
     pub can_reveal: bool,
     pub can_retry: bool,
@@ -1009,6 +1010,11 @@ pub fn build_queue_and_recent_rows(
         seen_ids.insert(job.id.clone());
         let primary_file = job.output_files.first().cloned();
         let (_, status_css_class) = row_status_text_and_class(job.state);
+        // Only the history entry knows when a live job finished.
+        let finished_at = history
+            .iter()
+            .find(|entry| job.state.is_terminal() && entry.id == job.id)
+            .map(|entry| entry.finished_at_ms);
 
         let item = QueueRowItem {
             id: job.id.clone(),
@@ -1025,7 +1031,7 @@ pub fn build_queue_and_recent_rows(
             show_micro_progress: job.state.is_active(),
             primary_file: primary_file.clone(),
             output_dir: job.output_dir.clone(),
-            created_at_ms: job.created_at_ms,
+            sort_at_ms: finished_at.unwrap_or(job.created_at_ms),
             can_cancel: job.state == JobState::Queued || job.state.is_active(),
             can_reveal: job.state == JobState::Completed,
             can_retry: matches!(job.state, JobState::Failed | JobState::Cancelled),
@@ -1062,7 +1068,7 @@ pub fn build_queue_and_recent_rows(
             show_micro_progress: false,
             primary_file: primary_file.clone(),
             output_dir: entry.output_dir.clone(),
-            created_at_ms: entry.finished_at_ms.max(entry.created_at_ms),
+            sort_at_ms: entry.finished_at_ms.max(entry.created_at_ms),
             can_cancel: false,
             can_reveal: entry.state == JobState::Completed,
             can_retry: matches!(entry.state, JobState::Failed | JobState::Cancelled),
@@ -1071,9 +1077,9 @@ pub fn build_queue_and_recent_rows(
     }
 
     // Active jobs first, then queued in FIFO order.
-    active_and_queued.sort_by_key(|row| (!row.state.is_active(), row.created_at_ms));
+    active_and_queued.sort_by_key(|row| (!row.state.is_active(), row.sort_at_ms));
     // Finished live jobs & recent history sorted newest first.
-    finished_rows.sort_by_key(|row| std::cmp::Reverse(row.created_at_ms));
+    finished_rows.sort_by_key(|row| std::cmp::Reverse(row.sort_at_ms));
 
     active_and_queued.extend(finished_rows);
     active_and_queued
@@ -1538,7 +1544,8 @@ mod tests {
                 error_message: None,
                 used_cookies: true,
                 created_at_ms: 100,
-                finished_at_ms: 150,
+                // Added first and finished before `done-live`, but after that one was added.
+                finished_at_ms: 230,
             },
         ];
 
