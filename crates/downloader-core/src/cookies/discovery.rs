@@ -223,33 +223,13 @@ pub fn resolve_browser_profile(
     home: &Path,
     env: &HashMap<String, String>,
 ) -> Result<Option<PathBuf>, CoreError> {
-    if browser == BrowserKind::Safari {
+    // yt-dlp finds these itself. On Linux it also looks in the Snap and Flatpak folders of Firefox
+    // and picks the most recently used profile.
+    if matches!(browser, BrowserKind::Safari | BrowserKind::Firefox) {
         return Ok(None);
     }
 
     let candidates = browser_data_candidates(browser, os, home, env);
-
-    if browser == BrowserKind::Firefox {
-        if os != TargetOs::Linux {
-            return Ok(None);
-        }
-        let has_native = candidates
-            .iter()
-            .filter(|c| matches!(c.installation, "xdg" | "legacy"))
-            .any(|c| c.path.is_dir());
-        if has_native {
-            return Ok(None);
-        }
-        for alt in candidates
-            .iter()
-            .filter(|c| !matches!(c.installation, "xdg" | "legacy"))
-        {
-            if let Ok(Some(profile_dir)) = firefox_profile_with_cookies(&alt.path) {
-                return Ok(Some(profile_dir));
-            }
-        }
-        return Ok(None);
-    }
 
     // Chromium family: native-first passthrough, otherwise check Snap/Flatpak.
     if let Some(native) = candidates.iter().find(|c| c.installation == "native") {

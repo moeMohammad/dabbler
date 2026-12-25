@@ -12,7 +12,10 @@ use crate::error::CoreError;
 use crate::models::{BrowserInfo, BrowserKind, CookieConfig, CookieSource};
 
 pub fn current_env_map() -> HashMap<String, String> {
-    std::env::vars().collect()
+    // `std::env::vars` panics on a value that isn't Unicode.
+    std::env::vars_os()
+        .filter_map(|(key, value)| Some((key.into_string().ok()?, value.into_string().ok()?)))
+        .collect()
 }
 
 /// Return OS-supported browsers along with installation detection hints.
@@ -65,13 +68,12 @@ pub fn resolve_cookie_config(
             }))
         }
         CookieConfig::CookieFile { path } => {
-            let trimmed = path.trim();
-            if trimmed.is_empty() {
+            if path.trim().is_empty() {
                 return Err(CoreError::InvalidOptions(
                     "Cookie file path cannot be empty.".to_string(),
                 ));
             }
-            let expanded = expand_tilde(trimmed, home);
+            let expanded = expand_tilde(path, home);
             let meta = std::fs::metadata(&expanded).map_err(|_| {
                 CoreError::InvalidOptions(format!(
                     "Cookie file does not exist or cannot be accessed: {}",
@@ -91,6 +93,16 @@ pub fn resolve_cookie_config(
                     expanded.display()
                 ))
             })?;
+            // yt-dlp saves the updated cookies to the file and fails after the download if it can't.
+            File::options()
+                .append(true)
+                .open(&expanded)
+                .map_err(|err| {
+                    CoreError::InvalidOptions(format!(
+                        "yt-dlp has to update the cookie file, but it is read-only ({}): {err}",
+                        expanded.display()
+                    ))
+                })?;
             Ok(Some(CookieSource::CookieFile { path: expanded }))
         }
     }
@@ -319,15 +331,32 @@ mod tests {
                 path: PathBuf::from(&valid_file)
             })
         );
+
+        let mut permissions = fs::metadata(&valid_file).unwrap().permissions();
+        permissions.set_readonly(true);
+        fs::set_permissions(&valid_file, permissions).unwrap();
+        // Root can write to read-only files.
+        if File::options().append(true).open(&valid_file).is_err() {
+            let err = resolve_cookie_config(
+                &CookieConfig::CookieFile {
+                    path: valid_file.to_string_lossy().into_owned(),
+                },
+                TargetOs::Linux,
+                temp.path(),
+                &HashMap::new(),
+            )
+            .unwrap_err();
+            assert!(err.to_string().contains("read-only"));
+        }
     }
 
     #[test]
-    fn firefox_passthrough_and_linux_snap_fallback() {
+    fn firefox_leaves_the_profile_to_yt_dlp() {
         let temp = TempDir::new().unwrap();
         let home = temp.path().join("home");
 
-        // Empty home -> passthrough None
-        let empty = resolve_cookie_config(
+        touch(&home.join("snap/firefox/common/.mozilla/firefox/abc.default/cookies.sqlite"));
+        let resolved = resolve_cookie_config(
             &CookieConfig::FirefoxDefault,
             TargetOs::Linux,
             &home,
@@ -335,42 +364,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            empty,
-            Some(CookieSource::Browser {
-                browser: BrowserKind::Firefox,
-                profile: None
-            })
-        );
-
-        // Snap-only Firefox profile -> returns resolved snap profile
-        let snap_profile = home.join("snap/firefox/common/.mozilla/firefox/abc.default");
-        touch(&snap_profile.join("cookies.sqlite"));
-        let snap = resolve_cookie_config(
-            &CookieConfig::FirefoxDefault,
-            TargetOs::Linux,
-            &home,
-            &HashMap::new(),
-        )
-        .unwrap();
-        assert_eq!(
-            snap,
-            Some(CookieSource::Browser {
-                browser: BrowserKind::Firefox,
-                profile: Some(snap_profile)
-            })
-        );
-
-        // Once native exists, native passthrough returns None
-        fs::create_dir_all(home.join(".mozilla/firefox")).unwrap();
-        let native = resolve_cookie_config(
-            &CookieConfig::FirefoxDefault,
-            TargetOs::Linux,
-            &home,
-            &HashMap::new(),
-        )
-        .unwrap();
-        assert_eq!(
-            native,
+            resolved,
             Some(CookieSource::Browser {
                 browser: BrowserKind::Firefox,
                 profile: None

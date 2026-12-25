@@ -22,6 +22,7 @@ Carrying forward the cross-platform design refined in the legacy Python prototyp
    - **Mutual Exclusivity Rule**: Enabling the quick `Firefox cookies` checkbox, selecting an alternate browser, and supplying a `cookies.txt` file are strictly mutually exclusive. The `CookieConfig` enum carries exactly one source, so a request cannot combine them.
 3. **Zero Cookie Exfiltration**:
    - `downloader-core` **never** reads, parses, copies, logs, or persists the contents of any browser cookie database or `cookies.txt` file. It only inspects filesystem metadata (existence & `mtime`) to resolve profile paths and passes the selected source reference to `yt-dlp`.
+   - `yt-dlp` saves updated cookies to the selected `cookies.txt` itself. A read-only file would fail the job after the download, so it is refused before the job is queued.
 
 ---
 
@@ -91,7 +92,7 @@ Carrying forward the cross-platform design refined in the legacy Python prototyp
   - macOS and Windows pass `profile = None` for native yt-dlp discovery.
   - On macOS only, the worker checks the standard Firefox Profiles directory for a regular `cookies.sqlite` before launching yt-dlp for a Firefox request. This metadata check runs on each attempt, including Retry. It never opens the database. A usable sibling profile takes precedence over an inaccessible one. The startup browser list remains a directory hint.
   - A missing database, blocked access and other lookup failures receive distinct guidance. The user can review access, choose another cookie source or explicitly retry a public link without cookies. Dabbler never changes authentication automatically.
-  - On Linux, if a native (`xdg` or `legacy`) Firefox directory exists, return `profile = None`; if **only** a Snap or Flatpak Firefox profile directory exists, pass the resolved profile container path to `yt-dlp` if needed (tested against current `yt-dlp` native Snap/Flatpak probing).
+  - Linux passes `profile = None` too. `yt-dlp` searches all five folders of §3.1 and picks the most recently used profile. The folder list in `discovery.rs` only decides whether Firefox is shown as detected.
 - **Safari (macOS only)**:
   - Always return `profile = None` (`--cookies-from-browser safari`).
 
