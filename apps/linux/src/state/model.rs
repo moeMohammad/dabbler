@@ -268,46 +268,6 @@ impl UiModel {
         self.form_error = None;
     }
 
-    /// 1-click error recovery: enables `Firefox cookies` (resetting Advanced Cookies to `None`
-    /// for visual mutual exclusivity) and builds a re-enqueue `DownloadRequest` using
-    /// `CookieConfig::FirefoxDefault` for the specified failed job.
-    pub fn switch_to_firefox_cookies_and_retry(&mut self, job_id: &str) -> Option<DownloadRequest> {
-        let job = self.jobs.iter().find(|j| j.id == job_id)?.clone();
-        self.set_firefox_cookies(true);
-        self.target = job.target;
-
-        let (youtube_mode, resolution) = infer_youtube_options_from_format_summary(
-            &job.format_summary,
-            self.youtube_mode,
-            self.resolution,
-        );
-        if job.target == DownloadTarget::YouTube {
-            self.youtube_mode = youtube_mode;
-            self.resolution = resolution;
-        }
-
-        let trimmed_out = job.output_dir.trim();
-        let output_dir = if trimmed_out.is_empty() {
-            let fallback = self.output_dir.trim();
-            if fallback.is_empty() {
-                None
-            } else {
-                Some(fallback.to_string())
-            }
-        } else {
-            Some(trimmed_out.to_string())
-        };
-
-        Some(DownloadRequest {
-            target: job.target,
-            url: job.url,
-            output_dir,
-            youtube_mode,
-            resolution,
-            cookies: CookieConfig::FirefoxDefault,
-        })
-    }
-
     pub fn set_youtube_mode(&mut self, mode: YouTubeMode) {
         self.youtube_mode = mode;
         self.form_error = None;
@@ -393,15 +353,10 @@ impl UiModel {
     /// Build a `DownloadRequest` from current form state. Validation is performed by
     /// `downloader-core` when enqueued.
     pub fn build_download_request(&self) -> DownloadRequest {
-        let trimmed_out = self.output_dir.trim();
         DownloadRequest {
             target: self.target,
             url: self.url_input.clone(),
-            output_dir: if trimmed_out.is_empty() {
-                None
-            } else {
-                Some(trimmed_out.to_string())
-            },
+            output_dir: Some(self.output_dir.clone()),
             youtube_mode: self.youtube_mode,
             resolution: self.resolution,
             cookies: self.effective_cookie_config(),
@@ -799,29 +754,6 @@ pub fn extract_dropped_url(raw: &str) -> Option<String> {
 /// that could not be read do not say "Firefox cookies" and are not offered the same thing again.
 pub fn should_offer_firefox_cookie_retry(error_hint: Option<&str>) -> bool {
     error_hint.is_some_and(|hint| hint.to_ascii_lowercase().contains("firefox cookies"))
-}
-
-/// Infer YouTube format & resolution from a job's `format_summary` (e.g. `"MP3 192k"`, `"MP4 720p"`)
-/// so 1-click retries preserve the failed job's requested format without extra core fields.
-pub fn infer_youtube_options_from_format_summary(
-    summary: &str,
-    fallback_mode: YouTubeMode,
-    fallback_resolution: VideoResolution,
-) -> (YouTubeMode, VideoResolution) {
-    let lower = summary.to_ascii_lowercase();
-    if lower.contains("mp3") || lower.contains("audio") {
-        return (YouTubeMode::AudioMp3, fallback_resolution);
-    }
-    if lower.contains("1080") {
-        return (YouTubeMode::Video, VideoResolution::P1080);
-    }
-    if lower.contains("720") {
-        return (YouTubeMode::Video, VideoResolution::P720);
-    }
-    if lower.contains("480") {
-        return (YouTubeMode::Video, VideoResolution::P480);
-    }
-    (fallback_mode, fallback_resolution)
 }
 
 fn progress_bar_css_class(state: JobState) -> &'static str {
@@ -1796,15 +1728,9 @@ mod tests {
     }
 
     #[test]
-    fn switch_to_firefox_cookies_and_retry_enables_firefox_and_builds_request() {
+    fn firefox_retry_stays_when_its_checkbox_is_ticked() {
         let mut model = make_model();
-        model.set_advanced_cookie_mode(AdvancedCookieMode::OtherBrowser);
-        assert!(!model.firefox_cookies);
-
         let mut failed = sample_job("f1", JobState::Failed, 99);
-        failed.target = DownloadTarget::YouTube;
-        failed.format_summary = "MP3 192k".to_string();
-        failed.error = Some("Sign in to confirm you're not a bot".to_string());
         failed.error_hint = Some("Enable Firefox cookies and retry.".to_string());
         model.upsert_job(failed);
 
@@ -1812,15 +1738,6 @@ mod tests {
         // Ticking the checkbox, as the hint says, must not take the working retry away.
         model.set_firefox_cookies(true);
         assert!(model.status_card_view().show_firefox_cookie_retry);
-
-        let req = model
-            .switch_to_firefox_cookies_and_retry("f1")
-            .expect("should build retry request");
-        assert!(model.firefox_cookies);
-        assert_eq!(model.advanced_cookie_mode, AdvancedCookieMode::None);
-        assert_eq!(req.cookies, CookieConfig::FirefoxDefault);
-        assert_eq!(req.youtube_mode, YouTubeMode::AudioMp3);
-        assert_eq!(req.url, "https://youtube.com/watch?v=f1");
     }
 
     #[test]

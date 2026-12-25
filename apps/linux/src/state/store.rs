@@ -8,9 +8,9 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use downloader_core::{
-    AppSettings, AppUpdateState, BrowserKind, CoreError, DownloadTarget, DownloaderEvent,
-    DownloaderService, JobSnapshot, JobState, SidecarHealth, ThemePreference, VideoResolution,
-    YouTubeMode,
+    AppSettings, AppUpdateState, BrowserKind, CookieConfig, CoreError, DownloadTarget,
+    DownloaderEvent, DownloaderService, JobSnapshot, JobState, SidecarHealth, ThemePreference,
+    VideoResolution, YouTubeMode,
 };
 
 use crate::state::app_update::state_info;
@@ -371,15 +371,13 @@ impl DownloaderStore {
     }
 
     /// 1-click error recovery: enables `Firefox cookies` (resetting Advanced Cookies to `None`)
-    /// and re-enqueues the failed job with `CookieConfig::FirefoxDefault`.
+    /// and retries the failed job with `CookieConfig::FirefoxDefault`.
     pub fn switch_to_firefox_cookies_and_retry(&self, job_id: &str) {
-        let maybe_request = self.model_mut().switch_to_firefox_cookies_and_retry(job_id);
-        let Some(request) = maybe_request else {
-            self.notify_all();
-            return;
-        };
-
-        match self.service.enqueue_download(request) {
+        self.mutate(|model| model.set_firefox_cookies(true));
+        match self
+            .service
+            .retry_job_with_cookies(job_id, CookieConfig::FirefoxDefault)
+        {
             Ok(snapshot) => {
                 self.mutate(|model| {
                     model.form_error = None;
