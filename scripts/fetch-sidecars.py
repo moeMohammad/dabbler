@@ -3,7 +3,7 @@
 
 Fetches official standalone releases of:
   - yt-dlp   (https://github.com/yt-dlp/yt-dlp/releases)
-  - ffmpeg + ffprobe (BtbN/FFmpeg-Builds for Windows/Linux; ffmpeg-static b6.1.1 for macOS)
+  - ffmpeg + ffprobe (FFmpeg-Builds for Windows/Linux; ffmpeg-static b6.1.1 for macOS)
   - deno     (https://github.com/denoland/deno/releases)
 
 All downloads are verified against SHA-256 checksums before being atomically placed into
@@ -40,6 +40,21 @@ MACOS_FFMPEG_PINNED_SHA256: dict[str, str] = {
     "ffprobe-darwin-arm64": "bb2db6f5d8cef919da12fbf592119a987202a8c060a886f3cab091f9cab90b64",
     "ffmpeg-darwin-x64": "ebdddc936f61e14049a2d4b549a412b8a40deeff6540e58a9f2a2da9e6b18894",
     "ffprobe-darwin-x64": "fa3add0ce901f7241abe0dfc0155d958fc834aca3f8ce61f87cc712ae669c1e0",
+}
+
+# FFmpeg for Windows and Linux: a month-end autobuild, which upstream keeps for two years.
+# How to move to a newer one: docs/specs/SIDECAR_BINARIES.md §3.1
+FFMPEG_AUTOBUILD_TAG = "autobuild-2026-11-30-12-45"
+FFMPEG_AUTOBUILD_VERSION = "N-129410-g7deb6639f9"
+FFMPEG_AUTOBUILD_SHA256: dict[str, str] = {
+    "linux64-gpl.tar.xz": "d6f0959892078e58b7e1c7f90c00a8385c69bbcbfbce7a26f53892523ab972d7",
+    "linux64-lgpl.tar.xz": "0b657db17dd40917b19e8cf79a5c8808f15f1d9c21150d731df4fd9bb6ecba8b",
+    "linuxarm64-gpl.tar.xz": "6845ae01fb79bd25224c27d63a201eff24888c7c59e7e533c6e4ce07da3fa8ea",
+    "linuxarm64-lgpl.tar.xz": "ec1a54062d3a9e0b7ac4ce8955292ad555a7b279b3c4ceb576784339630de9b3",
+    "win64-gpl.zip": "18fbb8bf7aea6afd9defd850778e71f5944131b7cab49f5e32931fe8826a3822",
+    "win64-lgpl.zip": "b63089a6e0f4f5d15f5e7f84b230277dedbe1d5db23f0ab0b21200589ce58237",
+    "winarm64-gpl.zip": "429ffae12bfe050efc9383a16545e079ce8eb96ed6c5af5f82e94029f6061ef1",
+    "winarm64-lgpl.zip": "7dd0f81049fa503032bf023df39bf994c803db22c0ac94d6818f6124d99ca557",
 }
 
 DEFAULT_OUT_DIRS: dict[str, Path] = {
@@ -262,23 +277,26 @@ def plan_downloads(
                     )
                 )
         else:
-            btbn_platform = {
+            plat_key, ext = {
                 ("windows", "x86_64"): ("win64", "zip"),
                 ("windows", "arm64"): ("winarm64", "zip"),
                 ("linux", "x86_64"): ("linux64", "tar.xz"),
                 ("linux", "arm64"): ("linuxarm64", "tar.xz"),
             }[(target_platform, arch)]
-            plat_key, ext = btbn_platform
-            asset = f"ffmpeg-master-latest-{plat_key}-{ffmpeg_license}.{ext}"
-            base = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest"
+            build = f"{plat_key}-{ffmpeg_license}.{ext}"
+            asset = f"ffmpeg-{FFMPEG_AUTOBUILD_VERSION}-{build}"
+            base = (
+                f"https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/"
+                f"{FFMPEG_AUTOBUILD_TAG}"
+            )
             plans.append(
                 PlannedDownload(
                     tool="ffmpeg",
-                    version=f"btbn-latest-{ffmpeg_license}",
+                    version=f"{FFMPEG_AUTOBUILD_VERSION}-{ffmpeg_license}",
                     asset_name=asset,
                     url=f"{base}/{asset}",
-                    checksum_url=f"{base}/checksums.sha256",
-                    pinned_sha256=None,
+                    checksum_url=None,
+                    pinned_sha256=FFMPEG_AUTOBUILD_SHA256[build],
                     output_binaries=(f"ffmpeg{exe}", f"ffprobe{exe}"),
                     archive_kind=ext,
                 )
@@ -502,7 +520,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--ffmpeg-license",
         choices=("lgpl", "gpl"),
         default="lgpl",
-        help="BtbN FFmpeg build license variant for Windows/Linux (default: lgpl).",
+        help="FFmpeg build license variant for Windows/Linux (default: lgpl).",
     )
     parser.add_argument(
         "--dry-run",
