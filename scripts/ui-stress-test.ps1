@@ -69,7 +69,7 @@ if (Test-Path $crashFile) {
 $reportMd = Join-Path $OutputDir "report.md"
 if (Test-Path $reportMd) {
     Write-Host ""
-    Get-Content $reportMd
+    Get-Content -Encoding UTF8 $reportMd
     Write-Host ""
     Write-Host "Screenshots saved to: $(Join-Path $OutputDir 'screenshots')" -ForegroundColor Cyan
 } else {
