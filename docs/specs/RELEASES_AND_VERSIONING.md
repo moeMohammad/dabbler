@@ -12,7 +12,7 @@ This document is the complete playbook for versioning and releasing Dabbler. An 
 ## 1. Current State
 
 - **Current Version**: `0.2.2`
-- **Latest stable release**: [v0.2.1](https://github.com/moeMohammad/dabbler/releases/tag/v0.2.1) (2026-12-25)
+- **Latest stable release**: [v0.2.2](https://github.com/moeMohammad/dabbler/releases/tag/v0.2.2) (2026-12-26)
 - **Source of truth**: `[workspace.package].version` in the root `Cargo.toml`. Print it with `python3 scripts/bump-version.py current`. The "Current Version" line above is rewritten by the bump script; update the "Latest stable release" line by hand after each stable release is published.
 - **Phase**: pre-1.0 (`0.y.z`). See §3.2 for what that changes.
 
