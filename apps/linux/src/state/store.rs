@@ -23,6 +23,7 @@ type ToastHandler = Box<dyn Fn(&str)>;
 type NotificationHandler = Box<dyn Fn(&JobSnapshot)>;
 /// Quits the app after a successful self-update install, relaunching the given path afterwards.
 type QuitForUpdateHandler = Box<dyn Fn(Option<String>)>;
+type DismissOverlayHandler = Box<dyn Fn()>;
 
 pub struct DownloaderStore {
     service: Arc<DownloaderService>,
@@ -32,6 +33,7 @@ pub struct DownloaderStore {
     toast_handler: RefCell<Option<ToastHandler>>,
     notification_handler: RefCell<Option<NotificationHandler>>,
     quit_for_update_handler: RefCell<Option<QuitForUpdateHandler>>,
+    dismiss_overlay_handler: RefCell<Option<DismissOverlayHandler>>,
 }
 
 impl DownloaderStore {
@@ -64,6 +66,7 @@ impl DownloaderStore {
             toast_handler: RefCell::new(None),
             notification_handler: RefCell::new(None),
             quit_for_update_handler: RefCell::new(None),
+            dismiss_overlay_handler: RefCell::new(None),
         })
     }
 
@@ -111,6 +114,13 @@ impl DownloaderStore {
         F: Fn(Option<String>) + 'static,
     {
         *self.quit_for_update_handler.borrow_mut() = Some(Box::new(handler));
+    }
+
+    pub fn set_dismiss_overlay_handler<F>(&self, handler: F)
+    where
+        F: Fn() + 'static,
+    {
+        *self.dismiss_overlay_handler.borrow_mut() = Some(Box::new(handler));
     }
 
     pub fn snapshot(&self) -> UiModel {
@@ -299,6 +309,9 @@ impl DownloaderStore {
     /// Load a historical URL back into the Command Stage for editing or re-downloading.
     pub fn load_url_from_history(&self, target: DownloadTarget, url: String) {
         self.mutate(|model| model.load_url_from_history(target, url));
+        if let Some(handler) = self.dismiss_overlay_handler.borrow().as_ref() {
+            handler();
+        }
         self.emit_toast("Loaded link into capture bar");
     }
 

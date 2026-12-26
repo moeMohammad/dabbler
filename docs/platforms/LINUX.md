@@ -79,7 +79,8 @@ apps/linux/
 │   ├── io.github.moemohammad.Dabbler.desktop.in
 │   └── io.github.moemohammad.Dabbler.metainfo.xml.in
 ├── tests/
-│   └── gtk_smoke.rs                         # Headless pure-GTK4 template, CSS, DE-chrome, ClampBin, main column centering, live controller & playlist progress smoke tests (run under xvfb-run)
+│   ├── gtk_smoke.rs                         # Headless pure-GTK4 template, CSS, DE-chrome, ClampBin, main column centering, live controller & playlist progress smoke tests (run under xvfb-run)
+│   └── ui_stress.rs                         # Live pure-GTK4 layout, hit-testing (`Widget::pick`), resize/breakpoint, overlay backdrop, worst-case wrapping, DE/theme, and Preferences stress tests
 └── packaging/
     └── appimage/
         └── build-appimage.sh                # AppImage bundle script
@@ -113,7 +114,7 @@ On startup, `main.rs` / `app.rs` determines `bundled_bin_dir` automatically via 
   - **Tiling WMs (`Hyprland`, `sway`, `i3`, `niri`, etc.)**: Leaves `window.titlebar()` unset (`show-title-buttons = false`) so the compositor draws clean tiling borders with zero redundant window buttons, while keeping `"Dabbler"` visible in the compact top strip.
   - **Manual Override**: Set `DABBLER_DE=gnome|kde|tiling|xfce|other` to force a specific DE profile for testing or personal preference.
 - **Responsive Pure-GTK4 `Downloads` Sidebar**:
-  - Uses `Gtk.Overlay` + `inline_sidebar_revealer` + `overlay_sidebar_revealer` + dimmed `overlay_backdrop` (`GestureClick` + `Escape` dismissal) driven by idle-deferred `GdkSurface::layout` notifications. The breakpoint uses the window's own width, because on GNOME the surface also includes the shadows:
+  - Uses `Gtk.Overlay` + `inline_sidebar_revealer` + `overlay_sidebar_revealer` + dimmed `overlay_backdrop` (`GestureClick` on primary press + `Escape` dismissal) driven by idle-deferred `GdkSurface::layout` notifications. `queue_rail`, `inline_sidebar_revealer`, and `overlay_sidebar_revealer` all set `hexpand: false` so inner expanding labels cannot steal half the window width (keeping the sidebar fixed at `320px`, the overlay backdrop flush across the full non-sidebar area with zero dead zones, and `left_pane_scroll` full-width when closed). Closing the overlay immediately clears `can-target` so the main form is clickable during slide-out, and capture-targeting actions (`Ctrl+L`, `Ctrl+Shift+V`, `Ctrl+1`/`2`, URL drop, or loading a history link) auto-dismiss the narrow overlay drawer. The breakpoint uses the window's own width, because on GNOME the surface also includes the shadows:
     - **`width >= 820px`**: `queue_rail` mounts inline beside `left_pane_scroll` (`320px` width) and automatically opens when the window starts wide or crosses above `820px` (while respecting manual `Ctrl+Shift+D` / button toggles within the same width bucket).
     - **`width < 820px`**: `queue_rail` reparents cleanly into the right overlay drawer and auto-collapses when crossing below `820px` so narrow windows stay uncluttered.
   - **Main Content Pane**: Centered via pure-GTK4 `ClampBin` (`maximum_size: 660`) inside `left_pane_scroll`, keeping Capture Area, Minimal Transfer Status, and Activity Log always visible even while the `Downloads` sidebar is closed.
@@ -141,8 +142,8 @@ On startup, `main.rs` / `app.rs` determines `bundled_bin_dir` automatically via 
   - Both bars share `ProgressIndicator`. It pulses only when nothing is measurable and rests at 25% when `AppearanceMonitor` reports Reduced Motion (portal or `gtk-enable-animations`), including when that changes mid-download.
   - Both fills set `margin: 0`. GTK's default theme uses `-1px` to overlap a trough border these bars do not have, which logged negative-width warnings at 0%.
 - **Quiet Activity Log (`activity_log.rs`)**:
-  - Bottom `Gtk.Expander` (`activity_log_expander`) with an overlay borderless `Copy` button (avoiding accidental toggle propagation), expanding into a flat calm monospace `Gtk.TextView` with restrained `Gtk.TextTag` error/warning tinting, chosen by how `downloader-core` starts its error and warning lines.
-  - New lines are appended and lines past the core's cap are dropped from the top, so a selection survives. The view follows new lines only while it is at the bottom.
+  - Bottom `Gtk.Expander` (`activity_log_expander`) with an overlay borderless `Copy` button (avoiding accidental toggle propagation and sized inside the title row clearance above `log_scroll`), expanding into a flat calm monospace `Gtk.TextView` with restrained `Gtk.TextTag` error/warning tinting, chosen by how `downloader-core` starts its error and warning lines.
+  - New lines are appended and lines past the core's cap are dropped from the top (skipping zero-length deletes so GTK 4.24 preserves selections). Auto-scroll defers `vadjustment.set_value` to idle so `GtkTextView` does not drop the offset while its own handler is blocked, and follows new lines only while at the bottom.
 - **Preferences Window (`preferences_dialog.rs`, `preferences_dialog.blp`)**:
   - Native `Gtk.Window` (`modal`, `transient_for` main window, `Escape` to close, GNOME CSD headerbar vs SSD OS titlebar + borderless `General | Tools` underline tabs) across **General** and **Tools** pages using native `Gtk.DropDown`, `Gtk.Switch`, `Gtk.SpinButton`, and selectable monospace tool paths. When a change cannot be saved, the control returns to the saved value and `pref_error_notice` above the pages says why, because the main window's toast is hidden behind this modal window.
 - **Reveal in Files & Accessibility**:

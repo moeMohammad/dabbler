@@ -179,6 +179,7 @@ Gtk.ApplicationWindow main_window {
 
                   Gtk.Entry url_entry {
                     hexpand: true;
+                    width-chars: 12;
                     placeholder-text: "Paste a YouTube link...";
                     styles ["url-entry"]
                   }
@@ -402,6 +403,7 @@ Gtk.ApplicationWindow main_window {
                     Gtk.Label form_error_label {
                       xalign: 0;
                       wrap: true;
+                      wrap-mode: word_char;
                       selectable: true;
                       hexpand: true;
                       styles ["caption"]
@@ -422,6 +424,7 @@ Gtk.ApplicationWindow main_window {
 
                   Gtk.Entry output_dir_entry {
                     hexpand: true;
+                    width-chars: 6;
                     valign: center;
                     placeholder-text: "~/Downloads";
                     tooltip-text: "Destination folder for saved downloads";
@@ -569,6 +572,7 @@ Gtk.ApplicationWindow main_window {
                         Gtk.Label status_error_summary_label {
                           xalign: 0;
                           wrap: true;
+                          wrap-mode: word_char;
                           selectable: true;
                           styles ["error-summary"]
                         }
@@ -576,6 +580,7 @@ Gtk.ApplicationWindow main_window {
                         Gtk.Label status_error_hint_label {
                           xalign: 0;
                           wrap: true;
+                          wrap-mode: word_char;
                           selectable: true;
                           visible: false;
                           styles ["caption"]
@@ -627,6 +632,8 @@ Gtk.ApplicationWindow main_window {
                     Gtk.Label activity_log_title_label {
                       label: "Activity Log";
                       xalign: 0;
+                      valign: center;
+                      height-request: 28;
                       styles ["quiet-expander-title"]
                     }
 
@@ -634,7 +641,7 @@ Gtk.ApplicationWindow main_window {
                       min-content-height: 140;
                       max-content-height: 240;
                       propagate-natural-height: true;
-                      margin-top: 8;
+                      margin-top: 10;
                       styles ["log-scroll"]
 
                       child: Gtk.TextView log_text_view {
@@ -654,7 +661,7 @@ Gtk.ApplicationWindow main_window {
                     valign: start;
                     sensitive: false;
                     tooltip-text: "Copy activity log to clipboard";
-                    styles ["flat", "quiet-text-btn"]
+                    styles ["flat", "quiet-text-btn", "log-copy-btn"]
                   }
                 }
               }
@@ -662,17 +669,20 @@ Gtk.ApplicationWindow main_window {
           }
 
           /* Downloads sidebar: inline at 820px and wider, reparented into the overlay
-             drawer below that. */
+             drawer below that. `hexpand: false` stops `queue_heading_label`'s `hexpand: true`
+             from propagating out and stealing half the window width in both inline and overlay modes. */
           Gtk.Revealer inline_sidebar_revealer {
             transition-type: slide_left;
             transition-duration: 150;
             reveal-child: false;
+            hexpand: false;
             vexpand: true;
 
             child: Gtk.Box queue_rail {
               orientation: vertical;
               spacing: 0;
               width-request: 320;
+              hexpand: false;
               vexpand: true;
               styles ["sidebar-pane"]
 
@@ -782,7 +792,7 @@ Gtk.ApplicationWindow main_window {
             transition-type: slide_left;
             transition-duration: 150;
             reveal-child: false;
-            halign: end;
+            hexpand: false;
             vexpand: true;
           }
         }

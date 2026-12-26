@@ -82,10 +82,16 @@ window.theme-dark .sidebar-pane {
 
 .sidebar-backdrop {
   background-color: rgba(0, 0, 0, 0.28);
+  opacity: 1;
+  transition: opacity 150ms ease-out;
 }
 
 window.theme-dark .sidebar-backdrop {
   background-color: rgba(0, 0, 0, 0.48);
+}
+
+.sidebar-backdrop.backdrop-hidden {
+  opacity: 0;
 }
 
 separator.section-hairline {
@@ -386,6 +392,7 @@ window.theme-dark checkbutton.quiet-check {
 }
 
 expander-widget > box > title {
+  min-height: 28px;
   padding: 4px 0;
   border-radius: 6px;
   color: @qw_text_secondary_light;
@@ -471,11 +478,21 @@ window.theme-dark button.quiet-text-btn:hover {
   color: @qw_text_primary_dark;
 }
 
+button.quiet-text-btn.log-copy-btn {
+  min-height: 24px;
+  padding: 2px 8px;
+}
+
 button.quiet-cancel-btn {
   color: @qw_danger_light;
 }
 
-window.theme-dark button.quiet-cancel-btn {
+window.theme-dark button.quiet-text-btn.log-copy-btn {
+  min-height: 24px;
+  padding: 2px 8px;
+}
+
+button.quiet-cancel-btn {
   color: @qw_danger_dark;
 }
 

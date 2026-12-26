@@ -36,6 +36,7 @@ mod imp {
             self.title.add_css_class("prefs-row-title");
             self.subtitle.set_xalign(0.0);
             self.subtitle.set_wrap(true);
+            self.subtitle.set_wrap_mode(gtk::pango::WrapMode::WordChar);
             self.subtitle.set_visible(false);
             self.subtitle.add_css_class("prefs-row-subtitle");
 
