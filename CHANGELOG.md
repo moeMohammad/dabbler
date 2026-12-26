@@ -10,6 +10,8 @@ and the release workflow publishes that section as the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-26
+
 ### Fixed
 - Windows: the main column is centered again. With a short save folder path it sat too far right, and **Paste**, **Download** and **Copy** were cut off at the window edge or behind the Downloads sidebar.
 - Windows: the minimize, maximize and close buttons line up with the other header icons.
@@ -136,7 +138,8 @@ First public release.
 - Bundled `yt-dlp`, `ffmpeg`/`ffprobe` and `deno`, so nothing else needs to be installed; `yt-dlp` updates itself with checksum verification.
 - Download queue with cancellation, progress, history, and a collapsible Downloads sidebar.
 
-[Unreleased]: https://github.com/moeMohammad/dabbler/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/moeMohammad/dabbler/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/moeMohammad/dabbler/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/moeMohammad/dabbler/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/moeMohammad/dabbler/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/moeMohammad/dabbler/releases/tag/v0.1.0
