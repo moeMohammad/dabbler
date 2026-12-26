@@ -101,9 +101,13 @@ jobs:
           CACHE_HIT: ${{ steps.apt-cache.outputs.cache-hit }}
         run: |
           DEBS="${HOME}/apt-debs"
-          # With cached packages apt needs no network, so a slow Ubuntu mirror can't hold up the job.
+          # Install cached packages without the network, so a slow Ubuntu mirror can't hold up the job.
+          # The image ships package lists, so without empty sources apt prefers the mirror's copies.
           if [[ "${CACHE_HIT}" == "true" ]] &&
-            sudo apt-get install -y --no-install-recommends "${DEBS}"/*.deb; then
+            sudo apt-get install -y --no-install-recommends \
+              -o Dir::Etc::SourceList=/dev/null \
+              -o Dir::Etc::SourceParts=/dev/null \
+              "${DEBS}"/*.deb; then
             exit 0
           fi
           mkdir -p "${DEBS}/partial"
