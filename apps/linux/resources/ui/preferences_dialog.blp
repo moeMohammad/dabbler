@@ -87,6 +87,7 @@ Gtk.Window preferences_dialog {
       Gtk.Label pref_error_label {
         xalign: 0;
         wrap: true;
+        wrap-mode: word_char;
         selectable: true;
         hexpand: true;
         styles ["caption"]
@@ -335,6 +336,7 @@ Gtk.Window preferences_dialog {
                         label: "";
                         xalign: 0;
                         wrap: true;
+                        wrap-mode: word_char;
                         visible: false;
                         styles ["prefs-row-subtitle"]
                       }
@@ -377,51 +379,57 @@ Gtk.Window preferences_dialog {
                   styles ["prefs-row"]
 
                   child: Gtk.Box {
-                    orientation: horizontal;
-                    spacing: 8;
+                    orientation: vertical;
+                    spacing: 6;
 
                     Gtk.Box {
-                      orientation: vertical;
-                      spacing: 2;
-                      hexpand: true;
-                      valign: center;
+                      orientation: horizontal;
+                      spacing: 8;
 
-                      Gtk.Label {
-                        label: "Status";
-                        xalign: 0;
-                        styles ["prefs-row-title"]
+                      Gtk.Box {
+                        orientation: horizontal;
+                        spacing: 8;
+                        hexpand: true;
+                        valign: center;
+
+                        Gtk.Label {
+                          label: "Status";
+                          xalign: 0;
+                          styles ["prefs-row-title"]
+                        }
+
+                        Gtk.Label pref_health_label {
+                          label: "Checking";
+                          valign: center;
+                          styles ["numeric", "pref-version-text"]
+                        }
                       }
 
-                      Gtk.Label pref_tools_summary_subtitle {
-                        label: "Checking media tools…";
-                        xalign: 0;
-                        wrap: true;
-                        styles ["prefs-row-subtitle"]
+                      Gtk.Spinner pref_update_spinner {
+                        valign: center;
+                        visible: false;
+                      }
+
+                      Gtk.Button pref_refresh_tools_btn {
+                        icon-name: "view-refresh-symbolic";
+                        tooltip-text: "Re-check installed tools";
+                        valign: center;
+                        styles ["flat"]
+                      }
+
+                      Gtk.Button pref_update_ytdlp_btn {
+                        label: "Check for yt-dlp Updates";
+                        valign: center;
+                        styles ["matte-cta-sm"]
                       }
                     }
 
-                    Gtk.Label pref_health_label {
-                      label: "Checking";
-                      valign: center;
-                      styles ["numeric", "pref-version-text"]
-                    }
-
-                    Gtk.Spinner pref_update_spinner {
-                      valign: center;
-                      visible: false;
-                    }
-
-                    Gtk.Button pref_refresh_tools_btn {
-                      icon-name: "view-refresh-symbolic";
-                      tooltip-text: "Re-check installed tools";
-                      valign: center;
-                      styles ["flat"]
-                    }
-
-                    Gtk.Button pref_update_ytdlp_btn {
-                      label: "Check for yt-dlp Updates";
-                      valign: center;
-                      styles ["matte-cta-sm"]
+                    Gtk.Label pref_tools_summary_subtitle {
+                      label: "Checking media tools…";
+                      xalign: 0;
+                      wrap: true;
+                      wrap-mode: word_char;
+                      styles ["prefs-row-subtitle"]
                     }
                   };
                 }

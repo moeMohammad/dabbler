@@ -10,6 +10,11 @@ and the release workflow publishes that section as the GitHub release notes.
 
 ## [Unreleased]
 
+### Fixed
+- Linux: fixed the narrow-window Downloads overlay drawer leaving an un-dimmed, unclickable dead zone across the middle of the window, and fixed the Downloads sidebar stretching past 320 px on wide windows or stealing width from the main pane while closed.
+- Linux: closing the narrow-window Downloads overlay drawer now releases clicks immediately, and focusing/pasting/dropping a link or loading a link from history dismisses the overlay so the form and **Download** button are immediately accessible.
+- Linux: long spaceless URLs and error messages now wrap cleanly instead of widening the window; the Activity Log **Copy** button no longer overlaps the log box; the Preferences **Tools** status summary no longer gets squeezed at minimum width; and Activity Log auto-scrolling and text selection stay reliable on GTK 4.20+.
+
 ## [0.2.2] - 2026-12-26
 
 ### Fixed

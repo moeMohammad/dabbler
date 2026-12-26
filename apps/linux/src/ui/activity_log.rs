@@ -60,21 +60,43 @@ impl ActivityLogController {
         let shown: RefCell<Vec<String>> = RefCell::new(Vec::new());
 
         // Stay at the newest line until the user scrolls up, and again once they are back down.
+        // Defer programmatic `set_value` to idle: `GtkTextView` blocks its own `value-changed`
+        // handler while emitting `changed` inside `gtk_adjustment_configure`, so scrolling
+        // synchronously inside `changed` leaves `GtkTextView`'s internal `yoffset` stale.
         let follow = Rc::new(Cell::new(true));
         let rendering = Rc::new(Cell::new(false));
+        let scroll_pending = Rc::new(Cell::new(false));
         {
             let follow = Rc::clone(&follow);
+            let rendering = Rc::clone(&rendering);
+            let scroll_pending = Rc::clone(&scroll_pending);
             log_scroll.vadjustment().connect_changed(move |adj| {
-                if follow.get() {
-                    adj.set_value(adj.upper() - adj.page_size());
+                if !follow.get() || scroll_pending.replace(true) {
+                    return;
                 }
+                let adj = adj.downgrade();
+                let follow = Rc::clone(&follow);
+                let rendering = Rc::clone(&rendering);
+                let scroll_pending = Rc::clone(&scroll_pending);
+                gtk::glib::idle_add_local_once(move || {
+                    scroll_pending.set(false);
+                    if !follow.get() {
+                        return;
+                    }
+                    if let Some(adj) = adj.upgrade() {
+                        rendering.set(true);
+                        adj.set_value((adj.upper() - adj.page_size()).max(adj.lower()));
+                        rendering.set(false);
+                    }
+                });
             });
         }
         {
             let follow = Rc::clone(&follow);
             let rendering = Rc::clone(&rendering);
+            let scroll_pending = Rc::clone(&scroll_pending);
             log_scroll.vadjustment().connect_value_changed(move |adj| {
-                if !rendering.get() {
+                if !rendering.get() && !scroll_pending.get() {
                     follow.set(adj.value() + adj.page_size() >= adj.upper() - 1.0);
                 }
             });
@@ -140,7 +162,7 @@ impl ActivityLogController {
 fn update_log_buffer(buffer: &TextBuffer, shown: &[String], lines: &[String], trimmed: usize) {
     if trimmed == shown.len() {
         buffer.set_text("");
-    } else {
+    } else if trimmed > 0 {
         let chars: usize = shown[..trimmed].iter().map(|l| l.chars().count() + 1).sum();
         buffer.delete(
             &mut buffer.start_iter(),

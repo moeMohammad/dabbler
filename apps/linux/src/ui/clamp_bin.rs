@@ -55,7 +55,8 @@ mod imp {
                 }
                 gtk::Orientation::Vertical => {
                     let clamped_for = if for_size > 0 {
-                        for_size.min(max_w)
+                        let (min_w, _, _, _) = child.measure(gtk::Orientation::Horizontal, -1);
+                        for_size.min(max_w).max(min_w)
                     } else {
                         for_size
                     };

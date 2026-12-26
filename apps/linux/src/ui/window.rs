@@ -45,6 +45,7 @@ pub struct MainWindowController {
 struct SidebarHost {
     inline_revealer: Revealer,
     overlay_layer: gtk::Box,
+    overlay_backdrop: gtk::Box,
     overlay_revealer: Revealer,
     queue_rail: gtk::Box,
     is_open: Cell<bool>,
@@ -72,11 +73,21 @@ impl SidebarHost {
                 self.overlay_revealer.set_child(Some(&self.queue_rail));
             }
             if open {
+                self.overlay_layer.set_can_target(true);
+                self.overlay_backdrop.set_can_target(true);
+                self.overlay_backdrop.remove_css_class("backdrop-hidden");
                 self.overlay_layer.set_visible(true);
                 self.overlay_revealer.set_reveal_child(true);
             } else {
+                // Immediately release pointer targeting so the capture form is clickable during slide-out.
+                self.overlay_layer.set_can_target(false);
+                self.overlay_backdrop.set_can_target(false);
+                self.overlay_backdrop.add_css_class("backdrop-hidden");
                 self.overlay_revealer.set_reveal_child(false);
-                if reduced_motion || !self.overlay_revealer.is_child_revealed() {
+                if reduced_motion
+                    || !self.overlay_revealer.is_child_revealed()
+                    || !self.overlay_revealer.is_mapped()
+                {
                     self.overlay_layer.set_visible(false);
                 }
             }
@@ -86,6 +97,8 @@ impl SidebarHost {
                 self.overlay_revealer.set_reveal_child(false);
                 self.overlay_revealer.set_child(gtk::Widget::NONE);
             }
+            self.overlay_layer.set_can_target(false);
+            self.overlay_backdrop.set_can_target(false);
             self.overlay_layer.set_visible(false);
             if self.inline_revealer.child().is_none() {
                 self.inline_revealer.set_child(Some(&self.queue_rail));
@@ -107,6 +120,13 @@ impl SidebarHost {
     fn set_reduced_motion(&self, reduced: bool) {
         if self.reduced_motion.get() != reduced {
             self.sync(self.is_open.get(), self.is_overlay.get(), reduced);
+        }
+    }
+
+    fn dismiss_if_overlay(&self, store: &DownloaderStore, user_toggled: &Cell<bool>) {
+        if self.is_overlay.get() && self.is_open.get() {
+            user_toggled.set(true);
+            store.set_downloads_sidebar_open(false);
         }
     }
 }
@@ -180,6 +200,7 @@ impl MainWindowController {
         let sidebar_host = Rc::new(SidebarHost {
             inline_revealer: inline_sidebar_revealer,
             overlay_layer: overlay_drawer_layer,
+            overlay_backdrop: overlay_backdrop.clone(),
             overlay_revealer: overlay_sidebar_revealer,
             queue_rail,
             is_open: Cell::new(false),
@@ -204,16 +225,30 @@ impl MainWindowController {
         let last_layout_width: Rc<Cell<Option<i32>>> = Rc::new(Cell::new(None));
         let layout_idle_scheduled: Rc<Cell<bool>> = Rc::new(Cell::new(false));
 
-        // Clicking the dimmed backdrop dismisses the narrow-window overlay sidebar.
+        // Clicking anywhere on the dimmed backdrop dismisses the narrow-window overlay sidebar.
         {
             let store = Rc::clone(&store);
             let user_toggled = Rc::clone(&user_toggled_sidebar);
             let click = GestureClick::new();
-            click.connect_released(move |_, _, _, _| {
+            click.set_button(gdk::BUTTON_PRIMARY);
+            click.connect_pressed(move |_, _, _, _| {
                 user_toggled.set(true);
                 store.set_downloads_sidebar_open(false);
             });
             overlay_backdrop.add_controller(click);
+        }
+
+        // Loading a history item into the capture bar dismisses the narrow overlay drawer so the
+        // loaded URL and Download button are immediately visible and clickable.
+        {
+            let host = Rc::clone(&sidebar_host);
+            let store_weak = Rc::downgrade(&store);
+            let user_toggled = Rc::clone(&user_toggled_sidebar);
+            store.set_dismiss_overlay_handler(move || {
+                if let Some(store) = store_weak.upgrade() {
+                    host.dismiss_if_overlay(&store, &user_toggled);
+                }
+            });
         }
 
         // Pressing Escape dismisses the overlay sidebar when open.
@@ -268,11 +303,14 @@ impl MainWindowController {
                                 return;
                             };
                             let prev = last_width.replace(Some(w));
-                            host.set_overlay_mode(should_use_overlay_sidebar(w));
+                            let overlay = should_use_overlay_sidebar(w);
                             if let Some(auto_open) =
                                 auto_sidebar_open_on_width_change(prev, w, user_toggled.get())
                             {
+                                host.sync(auto_open, overlay, host.reduced_motion.get());
                                 store.set_downloads_sidebar_open(auto_open);
+                            } else {
+                                host.set_overlay_mode(overlay);
                             }
                         });
                     });
@@ -381,12 +419,19 @@ impl MainWindowController {
         ));
 
         // Drag-and-drop URL capture anywhere on the main window.
-        install_url_drop_target(&window, Rc::clone(&store), Rc::clone(&hero));
+        install_url_drop_target(
+            &window,
+            Rc::clone(&store),
+            Rc::clone(&hero),
+            Rc::clone(&sidebar_host),
+            Rc::clone(&user_toggled_sidebar),
+        );
 
         // Subscribe header bar, collapsible sidebar & theme preference to store updates.
         {
             let appearance = Rc::clone(&appearance);
             let window_ref = window.clone();
+            let sidebar_host = Rc::clone(&sidebar_host);
 
             store.subscribe(move |model| {
                 syncing_sidebar.set(true);
@@ -414,6 +459,7 @@ impl MainWindowController {
             Rc::clone(&appearance),
             Rc::clone(&hero),
             Rc::clone(&activity_log),
+            Rc::clone(&sidebar_host),
             Rc::clone(&user_toggled_sidebar),
         );
 
@@ -440,6 +486,8 @@ fn install_url_drop_target(
     window: &ApplicationWindow,
     store: Rc<DownloaderStore>,
     hero: Rc<HeroCardController>,
+    sidebar_host: Rc<SidebarHost>,
+    user_toggled_sidebar: Rc<Cell<bool>>,
 ) {
     let drop_target = DropTarget::new(glib::Type::STRING, gdk::DragAction::COPY);
 
@@ -464,6 +512,7 @@ fn install_url_drop_target(
             window_ref.remove_css_class("drop-active");
             if let Ok(raw) = value.get::<String>() {
                 if let Some(url) = extract_dropped_url(&raw) {
+                    sidebar_host.dismiss_if_overlay(&store, &user_toggled_sidebar);
                     store.set_url(url);
                     hero.focus_url_entry();
                     return true;
@@ -530,6 +579,7 @@ fn sync_header(
     tool_status_dot.set_visible(show_tool_status && !chip.spinning);
 }
 
+#[allow(clippy::too_many_arguments)]
 fn register_window_actions(
     window: &ApplicationWindow,
     app: &Application,
@@ -537,15 +587,28 @@ fn register_window_actions(
     appearance: Rc<AppearanceMonitor>,
     hero: Rc<HeroCardController>,
     activity_log: Rc<ActivityLogController>,
+    sidebar_host: Rc<SidebarHost>,
     user_toggled_sidebar: Rc<Cell<bool>>,
 ) {
     {
         let hero = Rc::clone(&hero);
-        add_action(window, "focus-url", move || hero.focus_url_entry());
+        let store = Rc::clone(&store);
+        let host = Rc::clone(&sidebar_host);
+        let user_toggled = Rc::clone(&user_toggled_sidebar);
+        add_action(window, "focus-url", move || {
+            host.dismiss_if_overlay(&store, &user_toggled);
+            hero.focus_url_entry();
+        });
     }
     {
         let hero = Rc::clone(&hero);
-        add_action(window, "paste-url", move || hero.paste_from_clipboard());
+        let store = Rc::clone(&store);
+        let host = Rc::clone(&sidebar_host);
+        let user_toggled = Rc::clone(&user_toggled_sidebar);
+        add_action(window, "paste-url", move || {
+            host.dismiss_if_overlay(&store, &user_toggled);
+            hero.paste_from_clipboard();
+        });
     }
     add_action(window, "choose-folder", move || hero.open_folder_picker());
     for (name, target) in [
@@ -553,7 +616,12 @@ fn register_window_actions(
         ("tab-instagram", DownloadTarget::Instagram),
     ] {
         let store = Rc::clone(&store);
-        add_action(window, name, move || store.set_target(target));
+        let host = Rc::clone(&sidebar_host);
+        let user_toggled = Rc::clone(&user_toggled_sidebar);
+        add_action(window, name, move || {
+            host.dismiss_if_overlay(&store, &user_toggled);
+            store.set_target(target);
+        });
     }
     {
         let store = Rc::clone(&store);
