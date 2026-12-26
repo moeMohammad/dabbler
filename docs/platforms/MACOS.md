@@ -1,7 +1,7 @@
 # macOS Platform Architecture & Structure
 
 - **Status**: Active
-- **Last Updated**: 2026-12-25
+- **Last Updated**: 2026-12-26
 - **Scope**: `apps/macos/`
 - **Related Docs**: [ARCHITECTURE.md](../ARCHITECTURE.md), [FFI_CONTRACT.md](../specs/FFI_CONTRACT.md), [UI_UX_SPEC.md](../specs/UI_UX_SPEC.md), [COOKIES_AND_AUTH.md](../specs/COOKIES_AND_AUTH.md), [SIDECAR_BINARIES.md](../specs/SIDECAR_BINARIES.md), [APP_UPDATES.md](../specs/APP_UPDATES.md)
 
@@ -160,6 +160,7 @@ Sign inside-out before creating the `.dmg`:
 The local installer runs `scripts/check-macos-deno.sh` after signing the sidecars and before replacing the installed app. The local manifest records post-sign sizes and versions for yt-dlp, Deno, ffmpeg and ffprobe. CI runs the same offline JavaScript test before creating the DMG, including when Developer ID signing is skipped. A successful `deno --version` alone does not exercise V8.
 
 ### 5.3 App Updates & Packaging
+- **CI**: PRs run the tests but only build the DMG when they change packaging files ([RELEASES_AND_VERSIONING.md §7.2](../specs/RELEASES_AND_VERSIONING.md#72-what-pull-requests-build)).
 - **Primary Distribution**: Apple Silicon `Dabbler-<version>-arm64.dmg` attached to GitHub Releases (built on the arm64 `macos-15` runner with `ARCHS=arm64` and arm64-only sidecars from `fetch-sidecars.py --arch arm64`). `.github/workflows/macos.yml` performs Developer ID signing & notarization only when the `MACOS_SIGNING_*` / `APPLE_*` secrets are configured; until then the `.dmg` ships ad-hoc signed and un-notarized.
 - **Homebrew Cask**: `universal-downloader.rb` formula pointing to GitHub Release `.dmg` + SHA-256.
 - **In-App App Updates**: Built into `downloader-core` (no Sparkle): it checks GitHub Releases, downloads `Dabbler-X.Y.Z-arm64.dmg`, verifies it against `SHA256SUMS`, swaps the `.app` bundle in place and relaunches (see §3.4 and [APP_UPDATES.md](../specs/APP_UPDATES.md)). This is separate from the core's `yt-dlp` self-updater.
@@ -183,5 +184,6 @@ python3 scripts/fetch-sidecars.py --platform macos
 # 3. Generate Xcode project (if using XcodeGen) and build/test
 cd apps/macos
 xcodegen generate
+# Also runs the UniFFI round-trip test from Packages/DownloaderCore
 xcodebuild -project Dabbler.xcodeproj -scheme Dabbler -configuration Debug test
 ```

@@ -91,7 +91,8 @@ dabbler/
 │       └── LINUX.md
 ├── crates/
 │   ├── downloader-core/                # Shared Rust domain & orchestration engine
-│   └── downloader-ffi/                 # UniFFI wrapper crate for Swift (macOS) & C# (Windows)
+│   ├── downloader-ffi/                 # UniFFI wrapper crate for Swift (macOS) & C# (Windows)
+│   └── downloader-bindgen/             # Swift binding generator (build tool, not shipped)
 ├── apps/
 │   ├── macos/                          # SwiftUI + AppKit app (SwiftPM / Xcode)
 │   ├── windows/                        # WinUI 3 + C# (.NET 8/9) app

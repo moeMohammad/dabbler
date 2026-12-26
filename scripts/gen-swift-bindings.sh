@@ -60,7 +60,6 @@ has_both_macos_targets() {
 
 STATIC_LIB=""
 BINDGEN_INPUT_LIB=""
-BINDGEN_TARGET_ARGS=()
 
 pushd "$REPO_ROOT" >/dev/null
 
@@ -74,12 +73,6 @@ if has_both_macos_targets; then
   STATIC_LIB="$WORK_DIR/libdownloader_ffi.a"
   lipo -create "$ARM64_LIB" "$X64_LIB" -output "$STATIC_LIB"
   BINDGEN_INPUT_LIB="$ARM64_LIB"
-  # The bindgen runs on this machine, so build it for the host half of the universal build.
-  if [[ "$(uname -m)" == "arm64" ]]; then
-    BINDGEN_TARGET_ARGS=(--target aarch64-apple-darwin)
-  else
-    BINDGEN_TARGET_ARGS=(--target x86_64-apple-darwin)
-  fi
 else
   HOST_ARCH="$(uname -m)"
   echo "==> Building host-architecture macOS staticlib ($HOST_ARCH, profile: $PROFILE)..."
@@ -94,15 +87,26 @@ if [[ ! -f "$STATIC_LIB" ]]; then
   exit 1
 fi
 
+# The generator only changes with the UniFFI pin, so keep one built copy per version. CI caches this
+# folder (.github/workflows/macos.yml).
+UNIFFI_VERSION="$(sed -n 's/^uniffi = "=\(.*\)"$/\1/p' Cargo.toml)"
+if [[ -z "$UNIFFI_VERSION" ]]; then
+  echo "Error: no exact uniffi pin found in Cargo.toml" >&2
+  exit 1
+fi
+BINDGEN_DIR="$REPO_ROOT/apps/macos/build/uniffi-bindgen"
+BINDGEN_BIN="$BINDGEN_DIR/uniffi-bindgen-$UNIFFI_VERSION-$(uname -m)"
+if [[ ! -x "$BINDGEN_BIN" ]]; then
+  echo "==> Building uniffi-bindgen $UNIFFI_VERSION..."
+  cargo build --release -p downloader-bindgen
+  mkdir -p "$BINDGEN_DIR"
+  cp "$REPO_ROOT/target/release/uniffi-bindgen" "$BINDGEN_BIN"
+fi
+
 echo "==> Generating Swift UniFFI bindings..."
-# Same profile and target as the staticlib above, so Cargo reuses its dependency build instead of
-# compiling the whole tree a second time in the dev profile.
 # --no-format: UniFFI runs `xcrun swift-format` without --in-place and discards the output, so
 # formatting never changes the bindings, but it took about 11 minutes on GitHub's Xcode 16.4 runners.
-cargo run -p downloader-ffi --bin uniffi-bindgen \
-  ${CARGO_PROFILE_ARGS[@]+"${CARGO_PROFILE_ARGS[@]}"} \
-  ${BINDGEN_TARGET_ARGS[@]+"${BINDGEN_TARGET_ARGS[@]}"} \
-  -- generate \
+"$BINDGEN_BIN" generate \
   --library "$BINDGEN_INPUT_LIB" \
   --crate downloader_ffi \
   --language swift \

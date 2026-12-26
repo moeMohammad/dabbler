@@ -1,7 +1,7 @@
 # Linux Platform Architecture & Structure
 
 - **Status**: Active
-- **Last Updated**: 2026-12-25
+- **Last Updated**: 2026-12-26
 - **Scope**: `apps/linux/`
 - **Related Docs**: [ARCHITECTURE.md](../ARCHITECTURE.md), [ADR-0002](../decisions/0002-pure-gtk4-de-adaptive-linux-ui.md), [FFI_CONTRACT.md](../specs/FFI_CONTRACT.md), [UI_UX_SPEC.md](../specs/UI_UX_SPEC.md), [COOKIES_AND_AUTH.md](../specs/COOKIES_AND_AUTH.md), [SIDECAR_BINARIES.md](../specs/SIDECAR_BINARIES.md)
 
@@ -161,7 +161,7 @@ On startup, `main.rs` / `app.rs` determines `bundled_bin_dir` automatically via 
 
 Dabbler ships for Linux as an **AppImage** only (owner decision, 2026-12-25). It runs on any distro with GTK `>= 4.14` and has unsandboxed access to native, Snap and Flatpak **browser** profiles (`~/.mozilla`, `~/.config`, `~/snap`, `~/.var/app`). It bundles `yt-dlp`, `ffmpeg`, `ffprobe`, `deno` and their `sidecars-manifest.json` in `$APPDIR/usr/bin`. The manifest gives the tool versions without running the tools: the AppImage mounts at a new path each launch, so the core's probe cache never matches there. Don't add Flatpak, `.deb` or `.rpm` packaging unless asked.
 
-> **Current GitHub Releases**: `.github/workflows/release.yml` ships `Dabbler-<version>-x86_64.AppImage` (built by `.github/workflows/linux.yml` via `apps/linux/packaging/appimage/build-appimage.sh`). `aarch64` AppImages are not published yet.
+> **Current GitHub Releases**: `.github/workflows/release.yml` ships `Dabbler-<version>-x86_64.AppImage` (built by `.github/workflows/linux.yml` via `apps/linux/packaging/appimage/build-appimage.sh`). `aarch64` AppImages are not published yet. PRs only build the AppImage when they change packaging files ([RELEASES_AND_VERSIONING.md §7.2](../specs/RELEASES_AND_VERSIONING.md#72-what-pull-requests-build)).
 
 > **App self-update** ([APP_UPDATES.md](../specs/APP_UPDATES.md)): only the AppImage updates itself. When `$APPIMAGE` points at a file in a writable folder, **Update** downloads the new `Dabbler-<version>-x86_64.AppImage`, checks it against `SHA256SUMS`, and renames it over `$APPIMAGE`. **Restart to update** then quits GTK, and `UniversalDownloaderApp::run` launches the replaced file once `app.run()` returns. That ordering is needed because GApplication uniqueness would otherwise hand activation back to the dying instance. Entries under the old `$APPDIR` are removed from `PATH` and `XDG_DATA_DIRS` first. Source and `cargo install` builds are notify-only: the banner's **Download** button opens the release page. Debug builds honor `DABBLER_UPDATE_FEED_URL` to test against a local fake feed.
 
