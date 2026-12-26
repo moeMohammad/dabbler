@@ -10,6 +10,8 @@ and the release workflow publishes that section as the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-26
+
 ### Fixed
 - Linux: fixed the narrow-window Downloads overlay drawer leaving an un-dimmed, unclickable dead zone across the middle of the window, and fixed the Downloads sidebar stretching past 320 px on wide windows or stealing width from the main pane while closed.
 - Linux: closing the narrow-window Downloads overlay drawer now releases clicks immediately, and focusing/pasting/dropping a link or loading a link from history dismisses the overlay so the form and **Download** button are immediately accessible.
@@ -143,7 +145,8 @@ First public release.
 - Bundled `yt-dlp`, `ffmpeg`/`ffprobe` and `deno`, so nothing else needs to be installed; `yt-dlp` updates itself with checksum verification.
 - Download queue with cancellation, progress, history, and a collapsible Downloads sidebar.
 
-[Unreleased]: https://github.com/moeMohammad/dabbler/compare/v0.2.2...HEAD
+[Unreleased]: https://github.com/moeMohammad/dabbler/compare/v0.2.3...HEAD
+[0.2.3]: https://github.com/moeMohammad/dabbler/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/moeMohammad/dabbler/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/moeMohammad/dabbler/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/moeMohammad/dabbler/compare/v0.1.0...v0.2.0

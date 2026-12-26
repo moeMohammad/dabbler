@@ -40,6 +40,12 @@
   </recommends>
 
   <releases>
+    <release version="0.2.3" date="2026-12-26">
+      <description>
+        <p>Dabbler 0.2.3. Full release notes are on GitHub.</p>
+      </description>
+      <url type="details">https://github.com/moeMohammad/dabbler/releases/tag/v0.2.3</url>
+    </release>
     <release version="0.2.2" date="2026-12-26">
       <description>
         <p>Dabbler 0.2.2. Full release notes are on GitHub.</p>

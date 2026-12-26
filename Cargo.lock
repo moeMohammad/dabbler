@@ -408,14 +408,14 @@ dependencies = [
 
 [[package]]
 name = "downloader-bindgen"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "uniffi",
 ]
 
 [[package]]
 name = "downloader-core"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "directories",
  "hex",
@@ -436,7 +436,7 @@ dependencies = [
 
 [[package]]
 name = "downloader-ffi"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "downloader-core",
  "serde_json",
@@ -2411,7 +2411,7 @@ dependencies = [
 
 [[package]]
 name = "universal-downloader-linux"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "async-channel",
  "downloader-core",
