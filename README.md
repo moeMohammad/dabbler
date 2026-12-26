@@ -37,7 +37,7 @@ Every `v*` tag (e.g. `v0.1.0`, or `v0.1.0-rc.1` for a pre-release) runs `.github
 
 Once installed, Dabbler keeps itself current. It checks this page for new stable releases, shows a banner when one is out, and **Update → Restart to update** downloads, checksum-verifies and installs it in place. This covers the macOS app, the Windows installer and the Linux AppImage; the portable ZIP gets a link instead. See [docs/specs/APP_UPDATES.md](docs/specs/APP_UPDATES.md).
 
-To cut a release, run `python3 scripts/bump-version.py patch|minor|major` (updates every version-bearing file and `CHANGELOG.md`), commit, then `git tag v<version> && git push origin v<version>`; the workflow fails if the tag doesn't match the repo version. The full policy (which changes bump what, release candidates, hotfixes) is in [docs/specs/RELEASES_AND_VERSIONING.md](docs/specs/RELEASES_AND_VERSIONING.md).
+To cut a release, run `python3 scripts/bump-version.py patch|minor|major` (updates every version-bearing file and `CHANGELOG.md`), commit and push to `main`, wait for CI on `main` to pass, then `git tag v<version> && git push origin v<version>`. Don't rely on a green PR alone: PRs don't build installers unless they touch packaging files. The release workflow fails if the tag doesn't match the repo version. The full policy (which changes bump what, release candidates, hotfixes) is in [docs/specs/RELEASES_AND_VERSIONING.md](docs/specs/RELEASES_AND_VERSIONING.md).
 
 ## Installing on macOS
 

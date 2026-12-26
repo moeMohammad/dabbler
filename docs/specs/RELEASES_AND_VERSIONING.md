@@ -105,7 +105,7 @@ Only release when the owner asks. Pushing a tag publishes binaries to the public
 
 1. **Preflight**
    - On `main`, clean tree, up to date with `origin/main` (`git status -sb`, `git fetch`).
-   - Latest CI on `main` is green: `gh run list --branch main --limit 6`.
+   - Latest CI on `main` is green: `gh run list --branch main --limit 6`. A green PR is not enough: PRs don't build installers unless they touch packaging files (§7.2), so `main` is where a packaging problem first shows.
    - Read `## [Unreleased]` in `CHANGELOG.md`; fill in anything missing from `git log v<last>..HEAD --oneline`.
 2. **Choose the bump** with §3 and state the reasoning to the owner in one or two lines.
 3. **Bump**: `python3 scripts/bump-version.py patch|minor|major` (or an explicit `X.Y.Z`). Add `--dry-run` first if unsure. It ends with `OK: all N version fields are X.Y.Z`.
@@ -113,7 +113,7 @@ Only release when the owner asks. Pushing a tag publishes binaries to the public
 5. **Decide rc or direct**:
    - **Release candidate required** for MINOR/MAJOR bumps and for any release that changes packaging, workflows, sidecar bundling, signing or installer scripts.
    - **Direct stable tag allowed** for PATCH releases containing only app/core code fixes.
-6. **Tag and push**: `git tag vX.Y.Z-rc.1 && git push origin vX.Y.Z-rc.1` (or `vX.Y.Z` directly).
+6. **Tag and push**, once all four workflows (Core CI, macOS, Windows, Linux) are green on `main` for the bump commit: `git tag vX.Y.Z-rc.1 && git push origin vX.Y.Z-rc.1` (or `vX.Y.Z` directly).
 7. **Watch** the Release run (`gh run list --workflow release.yml --limit 1`, then `gh run watch <id> --exit-status`). If a job fails, read the logs (`gh run view <id> --log-failed`), fix on `main`, push, and tag the next candidate (`-rc.2`). Never move or reuse a tag that has already been pushed.
 8. **Verify** the release: `gh release view <tag> --json assets` shows all five assets (§7), and the body has the downloads table and changelog section.
 9. **Promote** an rc once the owner confirms the builds work: tag the **same commit** as the rc with `vX.Y.Z` (`git tag vX.Y.Z vX.Y.Z-rc.N^{commit}`) and push. No new bump or commit is needed.
