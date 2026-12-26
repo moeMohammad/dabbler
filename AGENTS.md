@@ -142,6 +142,7 @@ All versioning and release work follows **[docs/specs/RELEASES_AND_VERSIONING.md
 - Never hand-edit version numbers: run `python3 scripts/bump-version.py patch|minor|major`, which updates every version-bearing file, the macOS build number, AppStream metainfo, and `CHANGELOG.md`.
 - Pick the bump level from the spec's rules (pre-1.0: features/breaking → MINOR, fixes → PATCH); state your reasoning.
 - Record every user-facing change under `## [Unreleased]` in `CHANGELOG.md` as you make it.
+- PRs don't build installers unless they touch packaging files, so check that `main` is green before tagging a release.
 - Releases are cut only when the owner asks; pushing a `v*` tag publishes binaries publicly.
 
 ---

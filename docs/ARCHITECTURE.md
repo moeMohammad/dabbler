@@ -1,7 +1,7 @@
 # System Architecture
 
 - **Status**: Active
-- **Last Updated**: 2026-12-24
+- **Last Updated**: 2026-12-26
 - **Scope**: Entire repository (`crates/downloader-core`, `crates/downloader-ffi`, `apps/macos`, `apps/windows`, `apps/linux`)
 - **Related Docs**: [README.md](../README.md), [AGENTS.md](../AGENTS.md), [IMPLEMENTATION.md](../IMPLEMENTATION.md), [ADR-0001](decisions/0001-native-uis-and-rust-core.md), [ADR-0002](decisions/0002-pure-gtk4-de-adaptive-linux-ui.md), [ADR-0003](decisions/0003-core-owned-app-self-update.md)
 
@@ -74,7 +74,7 @@ downloader/
 ├── IMPLEMENTATION.md
 ├── TODO.md                            # Open tasks by platform
 ├── CHANGELOG.md                       # User-facing change log; source of release notes
-├── Cargo.toml                         # Cargo workspace: downloader-core, downloader-ffi, apps/linux
+├── Cargo.toml                         # Cargo workspace: downloader-core, downloader-ffi, downloader-bindgen, apps/linux
 ├── Cargo.lock
 ├── rust-toolchain.toml                # Exact Rust version & components (CI and rustup)
 ├── crates/
@@ -109,13 +109,14 @@ downloader/
 │   │       └── queue/
 │   │           ├── mod.rs             # QueueManager (FIFO queue, concurrency=1 default, cancel, retry, clear)
 │   │           └── state.rs           # JobState transitions & in-memory ring buffer of logs
-│   └── downloader-ffi/
-│       ├── Cargo.toml                 # cdylib + staticlib for Swift & C#
-│       ├── uniffi.toml                # Swift & C# module naming / custom bindings config
-│       └── src/
-│           ├── lib.rs                 # UniFFI scaffolding & DownloaderClient facade
-│           ├── types.rs               # FFI-safe DTOs, enums, errors
-│           └── callback.rs            # UniFFI EventListener foreign trait
+│   ├── downloader-ffi/
+│   │   ├── Cargo.toml                 # cdylib + staticlib for Swift & C#
+│   │   ├── uniffi.toml                # Swift & C# module naming / custom bindings config
+│   │   └── src/
+│   │       ├── lib.rs                 # UniFFI scaffolding & DownloaderClient facade
+│   │       ├── types.rs               # FFI-safe DTOs, enums, errors
+│   │       └── callback.rs            # UniFFI EventListener foreign trait
+│   └── downloader-bindgen/            # uniffi-bindgen command that generates the Swift bindings (build tool, not shipped)
 ├── apps/
 │   ├── macos/                         # See docs/platforms/MACOS.md
 │   ├── windows/                       # See docs/platforms/WINDOWS.md

@@ -12,14 +12,11 @@ description = "UniFFI cross-language bridge exposing downloader-core to Swift (m
 name = "downloader_ffi"
 crate-type = ["cdylib", "staticlib", "rlib"]
 
-[[bin]]
-name = "uniffi-bindgen"
-path = "src/bin/uniffi-bindgen.rs"
-
 [dependencies]
 downloader-core = { workspace = true }
 thiserror = { workspace = true }
-uniffi = { workspace = true, features = ["cli"] }
+# Never enable `cli` here: it compiles all of uniffi_bindgen into this library's build.
+uniffi = { workspace = true }
 
 [dev-dependencies]
 serde_json = { workspace = true }

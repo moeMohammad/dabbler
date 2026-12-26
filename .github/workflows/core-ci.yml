@@ -16,11 +16,12 @@ on:
 permissions:
   contents: read
 
-# A newer push to the same branch or PR cancels the older run. Release builds always pass `ref`, so
-# each gets its own group and is never cancelled.
+# A newer push to the same PR cancels the older run. Runs on main always finish, because only a
+# finished one saves the Cargo cache that every PR restores. Release builds always pass `ref`, so each
+# gets its own group and is never cancelled.
 concurrency:
   group: core-ci-${{ inputs.ref && github.run_id || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
   CARGO_TERM_COLOR: always

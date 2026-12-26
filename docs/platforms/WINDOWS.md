@@ -1,7 +1,7 @@
 # Windows Platform Architecture & Structure
 
 - **Status**: Active
-- **Last Updated**: 2026-12-25
+- **Last Updated**: 2026-12-26
 - **Scope**: `apps/windows/`
 - **Related Docs**: [ARCHITECTURE.md](../ARCHITECTURE.md), [FFI_CONTRACT.md](../specs/FFI_CONTRACT.md), [UI_UX_SPEC.md](../specs/UI_UX_SPEC.md), [COOKIES_AND_AUTH.md](../specs/COOKIES_AND_AUTH.md), [SIDECAR_BINARIES.md](../specs/SIDECAR_BINARIES.md), [APP_UPDATES.md](../specs/APP_UPDATES.md)
 
@@ -188,7 +188,7 @@ public sealed class CoreEventBridge : DownloaderEventListener
 - **Folder and File Pickers**: The WinRT pickers fail in an elevated process. `FolderPickerService` turns any picker failure into a `DownloaderException`, and the view models show its message, so Browse never ends the app. Browsing while elevated needs another picker, such as `Microsoft.Windows.Storage.Pickers` from Windows App SDK 1.8.
 - **Long Paths**: Enable `<longPathAware>true</longPathAware>` in `app.manifest` so long YouTube titles inside deep user folders don't hit the legacy 260-character `MAX_PATH` limit.
 - **Distribution Channels**:
-  1. **Inno Setup Installer (`Dabbler-<version>-x64.exe`)** — per-user install in `%LOCALAPPDATA%\Programs\Dabbler` (no UAC admin prompt needed!), Start Menu shortcut, clean uninstaller. `UniversalDownloader.iss` defaults to `lzma2/ultra64`; `windows.yml` passes `/DMyCompression=lzma2/fast` for branch and PR builds, which are never published.
+  1. **Inno Setup Installer (`Dabbler-<version>-x64.exe`)** — per-user install in `%LOCALAPPDATA%\Programs\Dabbler` (no UAC admin prompt needed!), Start Menu shortcut, clean uninstaller. `UniversalDownloader.iss` defaults to `lzma2/ultra64`; `windows.yml` passes `/DMyCompression=lzma2/fast` for builds that aren't releases, which are never published. PRs only build the installer and ZIP when they change packaging files ([RELEASES_AND_VERSIONING.md §7.2](../specs/RELEASES_AND_VERSIONING.md#72-what-pull-requests-build)).
      - Needs x64 or ARM64 Windows 11 (`ArchitecturesAllowed=x64compatible`). ARM64 Windows 10 can't run x64 apps, so Setup refuses it. The VC++ runtime question is suppressible and defaults to Yes, so a silent update never waits on it.
      - There is no "all users" choice. Installers up to 0.2.0 offered one, but still put the app in the elevated account's private `%LOCALAPPDATA%`. Setup now always runs in non-administrative mode, so it no longer reads the `HKLM` entry of such an install (`UsePreviousPrivileges` is ignored without the dialog, and `UsePreviousAppDir` only looks in `HKCU`). In the default folder an update, including the silent self-update, still upgrades in place without UAC and appends to the same uninstall log. An all-users install in a custom folder stays as it is and the update creates a separate per-user copy, so uninstall the old one from Windows Settings.
   2. **Portable ZIP (`Dabbler-<version>-x64.zip`)** — extract and run.

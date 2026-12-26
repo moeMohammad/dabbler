@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/downloader-core",
     "crates/downloader-ffi",
+    "crates/downloader-bindgen",
     "apps/linux",
 ]
 default-members = [

@@ -407,6 +407,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "downloader-bindgen"
+version = "0.2.1"
+dependencies = [
+ "uniffi",
+]
+
+[[package]]
 name = "downloader-core"
 version = "0.2.1"
 dependencies = [

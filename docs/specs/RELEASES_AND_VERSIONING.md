@@ -1,7 +1,7 @@
 # Releases & Versioning
 
 - **Status**: Active
-- **Last Updated**: 2026-12-25
+- **Last Updated**: 2026-12-26
 - **Scope**: Version numbers across `crates/*`, `apps/macos`, `apps/windows`, `apps/linux`; `CHANGELOG.md`; `scripts/bump-version.py`; `.github/workflows/release.yml` and the platform build workflows it calls
 - **Related Docs**: [ARCHITECTURE.md](../ARCHITECTURE.md), [AGENTS.md](../../AGENTS.md), [CHANGELOG.md](../../CHANGELOG.md), [MACOS.md](../platforms/MACOS.md), [WINDOWS.md](../platforms/WINDOWS.md), [LINUX.md](../platforms/LINUX.md), [SIDECAR_BINARIES.md](SIDECAR_BINARIES.md)
 
@@ -26,7 +26,7 @@ This document is the complete playbook for versioning and releasing Dabbler. An 
 - **Pre-release suffixes live only in the tag.** Files always carry plain `X.Y.Z` (Windows `AssemblyVersion` cannot hold a suffix). `v0.2.0-rc.1`, `v0.2.0-rc.2` and `v0.2.0` are all built from commits whose files say `0.2.0`. The bump script refuses suffixed input.
 - **Any tag containing `-` is published as a GitHub pre-release.** It never becomes "Latest", so the repo's sidebar and `releases/latest` keep pointing at the newest stable version.
 - **macOS build number** (`CURRENT_PROJECT_VERSION` → `CFBundleVersion`) is a monotonically increasing integer that the bump script increments on every bump. Never reset or decrement it.
-- **Dev/CI builds** that aren't from a tag are labelled `<current version>-dev.<run>` (Linux/macOS) or `<current version>` (Windows) by the platform workflows. They're never published. A newer push to the same branch or PR cancels the older run, so an intermediate `main` commit can show as cancelled. Release builds are never cancelled this way.
+- **Dev/CI builds** that aren't from a tag are labelled `<current version>-dev.<run>` (Linux/macOS) or `<current version>` (Windows) by the platform workflows. They're never published. A newer push to the same PR cancels the older run. A run on `main` always finishes once started, but one still waiting is replaced by a newer push, so an intermediate `main` commit can show as cancelled. Release builds are never cancelled this way.
 
 ---
 
@@ -105,7 +105,7 @@ Only release when the owner asks. Pushing a tag publishes binaries to the public
 
 1. **Preflight**
    - On `main`, clean tree, up to date with `origin/main` (`git status -sb`, `git fetch`).
-   - Latest CI on `main` is green: `gh run list --branch main --limit 6`.
+   - Latest CI on `main` is green: `gh run list --branch main --limit 6`. A green PR is not enough: PRs don't build installers unless they touch packaging files (§7.2), so `main` is where a packaging problem first shows.
    - Read `## [Unreleased]` in `CHANGELOG.md`; fill in anything missing from `git log v<last>..HEAD --oneline`.
 2. **Choose the bump** with §3 and state the reasoning to the owner in one or two lines.
 3. **Bump**: `python3 scripts/bump-version.py patch|minor|major` (or an explicit `X.Y.Z`). Add `--dry-run` first if unsure. It ends with `OK: all N version fields are X.Y.Z`.
@@ -113,7 +113,7 @@ Only release when the owner asks. Pushing a tag publishes binaries to the public
 5. **Decide rc or direct**:
    - **Release candidate required** for MINOR/MAJOR bumps and for any release that changes packaging, workflows, sidecar bundling, signing or installer scripts.
    - **Direct stable tag allowed** for PATCH releases containing only app/core code fixes.
-6. **Tag and push**: `git tag vX.Y.Z-rc.1 && git push origin vX.Y.Z-rc.1` (or `vX.Y.Z` directly).
+6. **Tag and push**, once all four workflows (Core CI, macOS, Windows, Linux) are green on `main` for the bump commit: `git tag vX.Y.Z-rc.1 && git push origin vX.Y.Z-rc.1` (or `vX.Y.Z` directly).
 7. **Watch** the Release run (`gh run list --workflow release.yml --limit 1`, then `gh run watch <id> --exit-status`). If a job fails, read the logs (`gh run view <id> --log-failed`), fix on `main`, push, and tag the next candidate (`-rc.2`). Never move or reuse a tag that has already been pushed.
 8. **Verify** the release: `gh release view <tag> --json assets` shows all five assets (§7), and the body has the downloads table and changelog section.
 9. **Promote** an rc once the owner confirms the builds work: tag the **same commit** as the rc with `vX.Y.Z` (`git tag vX.Y.Z vX.Y.Z-rc.N^{commit}`) and push. No new bump or commit is needed.
@@ -135,12 +135,12 @@ Fix on `main`, add a `Fixed` changelog entry, bump PATCH, tag directly (or via r
 
 1. **prepare**: parses the tag, marks it pre-release if it contains `-`, and fails unless `scripts/bump-version.py --check <tag>` passes.
 2. **core**: calls `core-ci.yml` on the tag (doc links, `cargo fmt`, clippy and `cargo test` for `downloader-core`/`downloader-ffi` on macOS, Windows and Linux).
-3. **macos / windows / linux**: calls `macos.yml`, `windows.yml` and `linux.yml` with the version and tag; each runs its own test suite (XCTest + SwiftPM, xUnit, headless GTK under Xvfb + clippy) before packaging. The macOS workflow also runs an offline JavaScript smoke test with the bundled Deno after optional Developer ID signing. Failure blocks DMG creation.
+3. **macos / windows / linux**: calls `macos.yml`, `windows.yml` and `linux.yml` with the version and tag; each runs its own test suite (XCTest including the UniFFI round-trip test, xUnit, headless GTK under Xvfb + clippy) before packaging. The macOS workflow also runs an offline JavaScript smoke test with the bundled Deno after optional Developer ID signing. Failure blocks DMG creation.
 4. **publish-release**: runs only if **all** of the above passed. It generates `SHA256SUMS`, writes the release body (downloads table + `CHANGELOG.md` section), and publishes with `softprops/action-gh-release`, failing if any expected file is missing.
 
 | Asset | Built by | Notes |
 |---|---|---|
-| `Dabbler-X.Y.Z-x64.exe` | `windows.yml` | Inno Setup per-user installer; unsigned (Windows code signing is intentionally not used). Releases compress with `lzma2/ultra64`; branch and PR builds use `lzma2/fast` |
+| `Dabbler-X.Y.Z-x64.exe` | `windows.yml` | Inno Setup per-user installer; unsigned (Windows code signing is intentionally not used). Releases compress with `lzma2/ultra64`; other builds use `lzma2/fast` |
 | `Dabbler-X.Y.Z-x64.zip` | `windows.yml` | Portable self-contained build |
 | `Dabbler-X.Y.Z-arm64.dmg` | `macos.yml` | Apple Silicon only; ad-hoc signed unless signing secrets are set |
 | `Dabbler-X.Y.Z-x86_64.AppImage` | `linux.yml` | Bundles all sidecars |
@@ -157,6 +157,18 @@ Adding a platform or architecture: add the build to the platform workflow, follo
 - `rust-toolchain.toml` pins an exact Rust version, and every workflow installs it with `rustup toolchain install`. Cargo caches are keyed on the compiler, so a floating `stable` empties all of them on each Rust release (about 33 extra job-minutes on 2026-12-24).
 - To upgrade Rust, change `channel` in its own commit. The first run on `main` rebuilds the caches.
 - Only `main` saves Cargo caches (`save-if`). PRs and tags restore them. A PR that changes `Cargo.lock` or the toolchain recompiles the affected crates on each push until it merges.
+- Runs on `main` are never cancelled part-way, because `rust-cache` saves only when the job succeeds. On 2026-12-25, cancelled and failed `main` runs left Windows without a current cache, and the next four PR jobs each spent about 2.5 minutes on Rust instead of about 20 seconds. Don't use `cache-on-failure` to work around this: it can store a half-built cache that is then never replaced.
+- macOS caches the built `uniffi-bindgen` per UniFFI version, and Windows caches `uniffi-bindgen-cs`.
+- Linux caches its `apt` packages per runner image version and installs them without the network. If that fails, the job installs from the Ubuntu mirror as before.
+
+### 7.2 What pull requests build
+
+PRs compile all three apps and run every test, but don't build the DMG, ZIP, installer or AppImage. Each platform workflow has a **Decide whether to package** step that packages when:
+
+- the run is not for a PR (`main`, release tags and manual runs), or
+- the PR changes that platform's packaging files, `scripts/fetch-sidecars.py` or the workflow itself. The step lists the exact paths. Add new packaging files there.
+
+On PRs that don't package, Windows and Linux also skip the sidecar download, and macOS skips the Release-configuration build and the bundled Deno check. A packaging problem caused by any other file therefore first shows on `main`, so check that `main` is green before tagging (§6).
 
 ---
 

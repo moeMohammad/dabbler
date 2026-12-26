@@ -1,8 +1,8 @@
 # FFI & Core API Contract Specification
 
 - **Status**: Active
-- **Last Updated**: 2026-12-25
-- **Scope**: `crates/downloader-ffi/`, `apps/macos/` (Swift bindings), `apps/windows/` (C# bindings), `apps/linux/` (direct Rust usage)
+- **Last Updated**: 2026-12-26
+- **Scope**: `crates/downloader-ffi/`, `crates/downloader-bindgen/`, `apps/macos/` (Swift bindings), `apps/windows/` (C# bindings), `apps/linux/` (direct Rust usage)
 - **Related Docs**: [ARCHITECTURE.md](../ARCHITECTURE.md), [DOWNLOAD_ENGINE.md](DOWNLOAD_ENGINE.md), [COOKIES_AND_AUTH.md](COOKIES_AND_AUTH.md), [SETTINGS_AND_STORAGE.md](SETTINGS_AND_STORAGE.md)
 
 ---
@@ -11,9 +11,12 @@
 
 `crates/downloader-ffi` wraps `crates/downloader-core` using **Mozilla UniFFI** (`uniffi` proc-macros, no duplicated `.udl` files needed):
 
-- **macOS (Swift)**: Official `uniffi-bindgen generate --language swift` -> compiled into universal (`arm64` + `x86_64`) `DownloaderCoreFFI.xcframework` + local Swift Package `DownloaderCore`.
+- **macOS (Swift)**: Official `uniffi-bindgen generate --language swift` (built from `crates/downloader-bindgen`) -> compiled into universal (`arm64` + `x86_64`) `DownloaderCoreFFI.xcframework` + local Swift Package `DownloaderCore`.
 - **Windows (C#)**: **`uniffi-bindgen-cs`** (`NordSecurity/uniffi-bindgen-cs`) -> generates idiomatic C# bindings (`DownloaderCore.cs`) paired with `downloader_ffi.dll` (`win-x64` / `win-arm64`).
 - **Linux (Rust)**: `apps/linux` imports `crates/downloader-core` directly as a Cargo workspace dependency — **no UniFFI layer is compiled or invoked on Linux**, though Linux uses the exact same domain DTOs and `DownloaderService` methods.
+
+### Generator Crate
+`crates/downloader-bindgen` holds only the `uniffi-bindgen` command. It is the one crate that enables UniFFI's `cli` feature. Never enable `cli` in `downloader-ffi`: it makes every build of the shipped library compile `uniffi_bindgen`, which took 50 seconds of an 80-second clean release build, and Windows never uses it.
 
 ### Strict Version Pinning Rule
 `uniffi-bindgen-cs` uses composite Git tags `vX.Y.Z+vA.B.C` where `A.B.C` is the exact compatible `uniffi` crate version.
@@ -347,8 +350,8 @@ Each native app calls `client.shutdown()` on application termination. `shutdown(
 
 - **macOS**: `./scripts/gen-swift-bindings.sh`
   - Builds universal `aarch64-apple-darwin` + `x86_64-apple-darwin` staticlibs (`libdownloader_ffi.a`) via `lipo` when both `rustup` targets are installed, and gracefully falls back to the host architecture (`uname -m`) on single-target Homebrew Rust toolchains.
-  - Runs `cargo run -p downloader-ffi --bin uniffi-bindgen --release -- generate --library ... --crate downloader_ffi --language swift --metadata-no-deps --no-format --out-dir ...`, producing `apps/macos/Packages/DownloaderCore/Sources/DownloaderCore/DownloaderCore.swift` (per `module_name = "DownloaderCore"` in `crates/downloader-ffi/uniffi.toml`).
-  - Builds the bindgen with the same profile and target as the staticlib, so its dependencies compile once.
+  - Runs `uniffi-bindgen generate --library ... --crate downloader_ffi --language swift --metadata-no-deps --no-format --out-dir ...`, producing `apps/macos/Packages/DownloaderCore/Sources/DownloaderCore/DownloaderCore.swift` (per `module_name = "DownloaderCore"` in `crates/downloader-ffi/uniffi.toml`).
+  - Builds the generator from `crates/downloader-bindgen` once per UniFFI version and keeps it in `apps/macos/build/uniffi-bindgen/` (gitignored; CI caches the folder). Delete that folder after changing `downloader-bindgen` itself.
   - Keeps `--no-format`. UniFFI 0.32.2 runs `xcrun swift-format` without `--in-place` and discards the result, so formatting never changes the output. It took about 11 minutes per run on GitHub's Xcode 16.4 runners.
   - Wraps the static library + generated `DownloaderCoreFFI.h` and `module.modulemap` into `apps/macos/Packages/DownloaderCore/Binaries/DownloaderCoreFFI.xcframework`.
 - **Windows**: `pwsh ./scripts/gen-csharp-bindings.ps1`

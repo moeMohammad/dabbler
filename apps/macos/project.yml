@@ -79,3 +79,5 @@ schemes:
     test:
       targets:
         - DabblerTests
+        # UniFFI round-trip test. Runs here so the package isn't compiled again by `swift test`.
+        - package: DownloaderCore/DownloaderCoreTests
