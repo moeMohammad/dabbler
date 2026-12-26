@@ -78,6 +78,7 @@ internal static class UiLayoutAuditor
         }
 
         AuditScrollViewerHorizontalOverflow(page.MainScrollViewerControl, "MainScrollViewer", violations);
+        AuditMainColumnCentering(root, page, violations);
 
         // Determine active interactive layer (when overlay backdrop is visible, audit main and sidebar layers separately)
         var overlayActive = page.OverlayBackdropControl.Visibility == Visibility.Visible;
@@ -298,6 +299,26 @@ internal static class UiLayoutAuditor
             {
                 violations.Add(new LayoutViolation("INLINE_COL_NONZERO_IN_OVERLAY", "Error", "InlineSidebarColumn", $"Expected inline column 0 in overlay mode, got {inlineColWidth:F1}."));
             }
+        }
+    }
+
+    /// <summary>The capture column must sit in the middle of the main pane, whatever its content's natural width.</summary>
+    private static void AuditMainColumnCentering(
+        FrameworkElement root,
+        MainPage page,
+        List<LayoutViolation> violations)
+    {
+        var pane = GetBoundsInRoot(page.MainScrollViewerControl, root);
+        var column = GetBoundsInRoot(page.MainContentStackControl, root);
+        var leftGap = column.Left - pane.Left;
+        var rightGap = pane.Right - column.Right;
+        if (Math.Abs(leftGap - rightGap) > 2.0 * Epsilon)
+        {
+            violations.Add(new LayoutViolation(
+                "MAIN_COLUMN_OFF_CENTER",
+                "Error",
+                "MainContentStack",
+                $"Capture column gaps differ: left {leftGap:F1} DIPs, right {rightGap:F1} DIPs."));
         }
     }
 

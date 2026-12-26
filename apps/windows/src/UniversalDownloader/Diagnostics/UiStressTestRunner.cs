@@ -80,6 +80,16 @@ internal sealed class UiStressTestRunner
             results.Add(await RunMainScenarioAsync("03_default_720x600_idle_closed_dark", 720, 600, sidebarOpen: false));
             results.Add(await RunMainScenarioAsync("04_wide_1080x700_idle_inline_dark", 1080, 700, sidebarOpen: true));
 
+            // A short folder path makes the capture column's natural width smaller than its 660 DIP cap
+            // (the long default path hides centering bugs in the main pane).
+            var longOutputDir = _client.Settings.OutputDir;
+            UseOutputDir(@"C:\Users\Me\Downloads");
+            results.Add(await RunMainScenarioAsync("04b_default_720x600_short_path_closed_dark", 720, 600, sidebarOpen: false));
+            results.Add(await RunMainScenarioAsync("04c_wide_1080x700_short_path_closed_dark", 1080, 700, sidebarOpen: false));
+            results.Add(await RunMainScenarioAsync("04d_wide_1080x700_short_path_inline_dark", 1080, 700, sidebarOpen: true));
+            results.Add(await RunSettingsDialogScenarioAsync("04e_settings_general_1080x700_short_path_dark", 1080, 700, openToolsTab: false, ThemePreference.Dark));
+            UseOutputDir(longOutputDir);
+
             // =================================================================
             // 2. ACTIVE RICH CONTENT ACROSS SIZES & ASPECT RATIOS
             // =================================================================
@@ -162,6 +172,13 @@ internal sealed class UiStressTestRunner
         var errorCount = results.Sum(r => r.Violations.Count(v => v.Severity == "Error"));
         var warningCount = results.Sum(r => r.Violations.Count(v => v.Severity == "Warning"));
         return (errorCount > 0 || warningCount > 0) ? 1 : 0;
+    }
+
+    private void UseOutputDir(string outputDir)
+    {
+        _client.Settings = _client.Settings with { OutputDir = outputDir };
+        _viewModel.Settings.LoadFromClient();
+        _viewModel.Initialize();
     }
 
     private void ApplyIdleClean(ThemePreference theme)

@@ -29,6 +29,7 @@ public sealed partial class MainPage : Page
 
     internal Grid WorkbenchRootControl => WorkbenchRoot;
     internal ScrollViewer MainScrollViewerControl => MainScrollViewer;
+    internal StackPanel MainContentStackControl => MainContentStack;
     internal Border SidebarHostControl => SidebarHost;
     internal Border OverlayBackdropControl => OverlayBackdrop;
     internal ColumnDefinition InlineSidebarColumnDef => InlineSidebarColumn;

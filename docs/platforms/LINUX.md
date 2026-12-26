@@ -79,7 +79,7 @@ apps/linux/
 │   ├── io.github.moemohammad.Dabbler.desktop.in
 │   └── io.github.moemohammad.Dabbler.metainfo.xml.in
 ├── tests/
-│   └── gtk_smoke.rs                         # Headless pure-GTK4 template, CSS, DE-chrome, ClampBin, live controller & playlist progress smoke tests (run under xvfb-run)
+│   └── gtk_smoke.rs                         # Headless pure-GTK4 template, CSS, DE-chrome, ClampBin, main column centering, live controller & playlist progress smoke tests (run under xvfb-run)
 └── packaging/
     └── appimage/
         └── build-appimage.sh                # AppImage bundle script

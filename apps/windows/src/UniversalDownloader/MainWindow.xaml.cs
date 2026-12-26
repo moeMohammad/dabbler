@@ -214,6 +214,12 @@ public sealed partial class MainWindow : Window, IThemeService
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(MainContentPage.TitleBarDragRegion);
 
+        if (AppWindowTitleBar.IsCustomizationSupported())
+        {
+            // Tall caption buttons are 48 DIPs high, the same as MainPage's header strip.
+            _appWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
+        }
+
         _appWindow.Title = "Dabbler";
         var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "app-icon.ico");
         if (File.Exists(iconPath))

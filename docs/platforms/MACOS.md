@@ -77,6 +77,7 @@ apps/macos/
         ├── DownloaderStoreTests.swift       # Mocked client state transitions, tab auto-switch, QueueFilter, Firefox cookie recovery, log classification
         ├── AppUpdateStoreTests.swift        # App self-update banner visibility, session dismiss, skip, install/relaunch, menu-check alerts
         ├── ActivityLogScrollTests.swift     # The log opens at its last line
+        ├── MainColumnCenteringTests.swift   # The capture column stays centered at every width, with the sidebar open or closed and short or long folder paths
         ├── StudioPaletteContrastTests.swift # WCAG AA contrast of small text on every surface
         └── AdvancedCookiesStateTests.swift  # Mutual-exclusivity UI bindings
 ```

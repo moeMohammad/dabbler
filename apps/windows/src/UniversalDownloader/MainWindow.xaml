@@ -11,7 +11,7 @@
     </Window.SystemBackdrop>
 
     <Grid x:Name="RootGrid">
-        <!-- Quiet Workbench Main Shell (hosts unified 44dip custom titlebar + workspace) -->
+        <!-- Quiet Workbench Main Shell (hosts unified 48dip custom titlebar + workspace) -->
         <views:MainPage x:Name="MainContentPage" />
     </Grid>
 </Window>

@@ -8,7 +8,7 @@
 
     <Grid
         Background="{ThemeResource SidebarSurfaceBrush}"
-        Padding="0,16,0,12">
+        Padding="0,16,0,0">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -64,12 +64,12 @@
             Margin="16,10,16,4"
             BorderBrush="{ThemeResource HairlineBorderBrush}"
             BorderThickness="0,0,0,1">
-            <StackPanel Orientation="Horizontal" Spacing="12">
+            <StackPanel Orientation="Horizontal" Spacing="16">
                 <Button
                     Click="OnFilterAllClick"
-                    MinWidth="36"
-                    Padding="2,4,2,0"
-                    HorizontalContentAlignment="Center"
+                    MinWidth="24"
+                    Padding="0,4,0,0"
+                    HorizontalContentAlignment="Left"
                     Background="Transparent"
                     BorderThickness="0"
                     CornerRadius="0"
@@ -91,9 +91,9 @@
 
                 <Button
                     Click="OnFilterActiveClick"
-                    MinWidth="44"
-                    Padding="2,4,2,0"
-                    HorizontalContentAlignment="Center"
+                    MinWidth="24"
+                    Padding="0,4,0,0"
+                    HorizontalContentAlignment="Left"
                     Background="Transparent"
                     BorderThickness="0"
                     CornerRadius="0"
@@ -115,9 +115,9 @@
 
                 <Button
                     Click="OnFilterHistoryClick"
-                    MinWidth="48"
-                    Padding="2,4,2,0"
-                    HorizontalContentAlignment="Center"
+                    MinWidth="24"
+                    Padding="0,4,0,0"
+                    HorizontalContentAlignment="Left"
                     Background="Transparent"
                     BorderThickness="0"
                     CornerRadius="0"
@@ -142,6 +142,7 @@
         <ListView
             x:Name="QueueListView"
             Grid.Row="2"
+            Padding="0,0,0,12"
             SelectionMode="None"
             ItemsSource="{x:Bind ViewModel.FilteredQueueAndHistoryItems, Mode=OneWay}"
             Visibility="{x:Bind ViewModel.HasFilteredQueueItems, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">

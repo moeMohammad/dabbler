@@ -1,7 +1,7 @@
 # Shared UI & UX Specification
 
 - **Status**: Active
-- **Last Updated**: 2026-12-24
+- **Last Updated**: 2026-12-26
 - **Scope**: `apps/macos/`, `apps/windows/`, `apps/linux/`
 - **Related Docs**: [ARCHITECTURE.md](../ARCHITECTURE.md), [FFI_CONTRACT.md](FFI_CONTRACT.md), [DOWNLOAD_ENGINE.md](DOWNLOAD_ENGINE.md), [COOKIES_AND_AUTH.md](COOKIES_AND_AUTH.md), [SIDECAR_BINARIES.md](SIDECAR_BINARIES.md), [SETTINGS_AND_STORAGE.md](SETTINGS_AND_STORAGE.md), [MACOS.md](../platforms/MACOS.md), [WINDOWS.md](../platforms/WINDOWS.md), [LINUX.md](../platforms/LINUX.md)
 
@@ -35,7 +35,7 @@ Dabbler is a calm, minimal, native desktop media utility inspired by the restrai
 |---|---|---|
 | **Default Window Size** | `700–720 × 600` (macOS `700 × 600`, Windows/Linux `720 × 600`) | Launches focused and uncluttered with the `Downloads` sidebar collapsed |
 | **Minimum Window Size** | `540 × 560` | Clean split-screen tiling with zero clipped controls |
-| **Main Pane Comfortable Max Width** | `660` (centered when sidebar is closed) | Prevents inputs from stretching awkwardly on wide windows |
+| **Main Pane Comfortable Max Width** | `660` (centered in the pane, sidebar open or closed) | Prevents inputs from stretching awkwardly on wide windows. Every platform tests the centering: `UiLayoutAuditor` (Windows), `MainColumnCenteringTests` (macOS), `gtk_smoke.rs` (Linux) |
 | **Downloads Sidebar Width** | `280–360pt` *(ideal `320–330pt`)* | Starts **collapsed (`false`)** by default; toggled via header icon or `Cmd+Shift+D` / `Ctrl+Shift+D` |
 | **Sidebar Presentation Breakpoint** | **`>= 820`** Inline trailing pane · **`< 820`** Native overlay drawer | Smoothly overlays on narrow windows without cramping capture controls |
 
@@ -340,7 +340,7 @@ Every foreground/background pair meets **WCAG AA (`>= 4.5:1` text, `>= 3:1` cont
 - **Window Chrome & Logo-Free Pinned Header**:
   - `MainWindow.xaml.cs`: `DefaultWidthDip = 720`, `DefaultHeightDip = 600`, `MinWidthDip = 540`, `MinHeightDip = 560`.
   - Keep `MicaBackdrop` (`Kind="Base"`) and drag-only `AppTitleBar` hosting clean plain `"Dabbler"` titlebar text only — **no in-window icon `Image`** (`app-icon.ico` remains strictly for taskbar/executable/shortcuts).
-  - Pinned `44dip` non-scrolling header strip (Row 0 of `MainPage.xaml`, `1dip` bottom hairline) hosting conditional tool status (hidden on `Ready`/`Checking`; shown only on `Updating` or `Degraded`/`Missing` via `IsToolStatusHeaderVisible`), borderless Theme icon button, borderless Settings gear button, and the borderless **Downloads Sidebar toggle** (Fluent right-pane icon + quiet active count when `ShowClosedSidebarActiveBadge` is true, `Ctrl+Shift+D`).
+  - Pinned `48dip` non-scrolling header strip (Row 0 of `MainPage.xaml`, `1dip` bottom hairline, level with the tall native caption buttons) hosting conditional tool status (hidden on `Ready`/`Checking`; shown only on `Updating` or `Degraded`/`Missing` via `IsToolStatusHeaderVisible`), borderless Theme icon button, borderless Settings gear button, and the borderless **Downloads Sidebar toggle** (Fluent right-pane icon + quiet active count when `ShowClosedSidebarActiveBadge` is true, `Ctrl+Shift+D`).
 - **Collapsible Native `SplitView` Sidebar (`MainPage.xaml`)**:
   - Native WinUI 3 `SplitView` (`PanePlacement="Right"`, `OpenPaneLength="330"`, `IsPaneOpen="{x:Bind ViewModel.IsDownloadsSidebarOpen, Mode=TwoWay}"`, `PaneBackground="{ThemeResource SidebarSurfaceBrush}"`), defaulting to `IsDownloadsSidebarOpen = false`:
     - `SplitView.Content`: Centered (`MaxWidth="660"`) scrollable Main Capture + Transfer Status + Activity Log pane on `PrimarySurfaceBrush`.

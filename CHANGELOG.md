@@ -10,6 +10,11 @@ and the release workflow publishes that section as the GitHub release notes.
 
 ## [Unreleased]
 
+### Fixed
+- Windows: the main column is centered again. With a short save folder path it sat too far right, and **Paste**, **Download** and **Copy** were cut off at the window edge or behind the Downloads sidebar.
+- Windows: the minimize, maximize and close buttons line up with the other header icons.
+- Windows: the **Firefox cookies** checkbox and the Downloads filter tabs line up with the text beside and above them.
+
 ## [0.2.1] - 2026-12-25
 
 ### Changed

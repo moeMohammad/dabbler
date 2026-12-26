@@ -219,6 +219,10 @@
                     Grid.Column="0"
                     Content="Firefox cookies"
                     MinWidth="0"
+                    Padding="8,0,0,0"
+                    FontSize="13"
+                    VerticalAlignment="Center"
+                    VerticalContentAlignment="Center"
                     IsChecked="{x:Bind ViewModel.UseFirefoxCookies, Mode=TwoWay, Converter={StaticResource BoolToNullableBoolConverter}}"
                     ToolTipService.ToolTip="Use logged-in Firefox session cookies for age-restricted YouTube videos or private Instagram media" />
 

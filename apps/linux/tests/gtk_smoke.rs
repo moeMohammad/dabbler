@@ -189,6 +189,27 @@ fn verify_clamp_bin() {
         nat <= 660,
         "ClampBin natural width {nat} exceeded maximum 660"
     );
+
+    // A child whose natural width is below the maximum is still widened to it and centered.
+    let narrow_child = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    narrow_child.append(&gtk::Label::new(Some("short")));
+    clamp.set_child(Some(&narrow_child));
+    let (_, nat, _, _) = clamp.measure(gtk::Orientation::Horizontal, -1);
+    assert!(nat < 660);
+    for width in [600, 660, 1000] {
+        let (_, height, _, _) = clamp.measure(gtk::Orientation::Vertical, width);
+        clamp.allocate(width, height, -1, None);
+        let (left, right) = side_gaps(narrow_child.upcast_ref(), clamp.upcast_ref());
+        let expected = ((width - 660) / 2).max(0) as f32;
+        assert_eq!((left, right), (expected, expected), "ClampBin at {width}px");
+    }
+}
+
+/// Space to the left and right of `widget` inside `container`.
+fn side_gaps(widget: &gtk::Widget, container: &gtk::Widget) -> (f32, f32) {
+    let bounds = widget.compute_bounds(container).unwrap();
+    let right = container.width() as f32 - bounds.x() - bounds.width();
+    (bounds.x(), right)
 }
 
 fn verify_live_window_controller_interactions() {
@@ -217,6 +238,7 @@ fn verify_live_window_controller_interactions() {
         .expect("failed to register test gtk::Application");
 
     verify_sidebar_breakpoint_ignores_shadows(&app);
+    verify_main_column_centering(&app);
 
     let appearance = AppearanceMonitor::new();
     let (listener, events) = ChannelEventListener::pair();
@@ -345,6 +367,43 @@ fn verify_sidebar_breakpoint_ignores_shadows(app: &Application) {
     assert!(!store.snapshot().downloads_sidebar_open);
     window.destroy();
     store.shutdown();
+}
+
+/// The capture column sits in the middle of the main pane at every width, with the Downloads sidebar
+/// open or closed, so its buttons are never cut off at the right edge.
+fn verify_main_column_centering(app: &Application) {
+    const MARGIN: i32 = 28;
+    for (width, sidebar_open) in [(640, false), (720, false), (1080, false), (1080, true)] {
+        let service = DownloaderService::new(None, None).unwrap();
+        let store = DownloaderStore::new(service);
+        let controller =
+            MainWindowController::new(app, Rc::clone(&store), AppearanceMonitor::new());
+        let window = controller.window();
+        let root = window.upcast_ref::<gtk::Widget>();
+        let pane: gtk::ScrolledWindow = find(root, "left_pane_scroll").unwrap();
+        let stage: gtk::Box = find(root, "left_stage").unwrap();
+        let sidebar: gtk::Revealer = find(root, "inline_sidebar_revealer").unwrap();
+
+        window.set_default_size(width, 600);
+        window.present();
+        wait_until("window laid out", || window.width() > 0);
+        while glib::MainContext::default().iteration(false) {}
+        // Wide windows open the sidebar by themselves.
+        store.set_downloads_sidebar_open(sidebar_open);
+        wait_until("column fills the pane up to its maximum", || {
+            sidebar.is_child_revealed() == sidebar_open
+                && (pane.width() < window.width()) == sidebar_open
+                && stage.width() == pane.width().min(660) - 2 * MARGIN
+        });
+
+        let (left, right) = side_gaps(stage.upcast_ref(), pane.upcast_ref());
+        assert!(
+            left >= MARGIN as f32 && (left - right).abs() <= 1.0,
+            "column off center at {width}px, sidebar open: {sidebar_open}: {left} / {right}"
+        );
+        window.destroy();
+        store.shutdown();
+    }
 }
 
 /// Leaving the folder field saves the path, but switching to another window while typing does not.
