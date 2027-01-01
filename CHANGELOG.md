@@ -10,6 +10,8 @@ and the release workflow publishes that section as the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.3.0] - 2027-01-01
+
 ### Added
 - Download a whole Instagram saved collection at once. Paste the collection's link (or your “All posts” link) with cookies from the browser where you are logged in. Photos and every carousel slide are included, and progress shows which item is downloading. Posts already in the save folder are skipped, so downloading the collection again only fetches what is new.
 
@@ -148,7 +150,8 @@ First public release.
 - Bundled `yt-dlp`, `ffmpeg`/`ffprobe` and `deno`, so nothing else needs to be installed; `yt-dlp` updates itself with checksum verification.
 - Download queue with cancellation, progress, history, and a collapsible Downloads sidebar.
 
-[Unreleased]: https://github.com/moeMohammad/dabbler/compare/v0.2.3...HEAD
+[Unreleased]: https://github.com/moeMohammad/dabbler/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/moeMohammad/dabbler/compare/v0.2.3...v0.3.0
 [0.2.3]: https://github.com/moeMohammad/dabbler/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/moeMohammad/dabbler/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/moeMohammad/dabbler/compare/v0.2.0...v0.2.1
