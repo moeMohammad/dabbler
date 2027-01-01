@@ -1,8 +1,8 @@
 # Download Engine Specification
 
 - **Status**: Active
-- **Last Updated**: 2026-12-25
-- **Scope**: `crates/downloader-core/src/engine/`, `crates/downloader-core/src/queue/`
+- **Last Updated**: 2027-01-01
+- **Scope**: `crates/downloader-core/src/engine/`, `crates/downloader-core/src/queue/`, `crates/downloader-core/yt-dlp-plugins/`
 - **Related Docs**: [ARCHITECTURE.md](../ARCHITECTURE.md), [COOKIES_AND_AUTH.md](COOKIES_AND_AUTH.md), [SIDECAR_BINARIES.md](SIDECAR_BINARIES.md), [FFI_CONTRACT.md](FFI_CONTRACT.md)
 
 ---
@@ -32,6 +32,7 @@ It preserves and upgrades all core behaviors proven in the legacy Python prototy
 
 ### 2.2 `DownloadTarget::Instagram`
 - **Accepted URLs**: `instagram.com`, `www.instagram.com`, `instagr.am` (Reels `/reel/`, Posts `/p/`, TV `/tv/`, Stories `/stories/` when authenticated with cookies).
+- **Saved collections**: `/<user>/saved/<name>/<id>/` and `/<user>/saved/all-posts/` download every post in the collection as one playlist job, including photos and each carousel slide. They need cookies from the account that owns the collection (§3.4.1). The `/<user>/saved/` overview page is not supported.
 - **Modes**: Best available media stream(s) (video or photo/carousel entries).
 - **Target human filename stem**: `%(uploader)s_%(id)s` -> `<uploader>_<id>.<ext>` (preserving the legacy prototype's naming convention).
 - **Authentication**: Anonymous downloads are permitted by default; optional Firefox/browser cookies or `cookies.txt` enable private, age-gated, or login-walled content.
@@ -106,6 +107,24 @@ The format ID list and title use JSON escaping so embedded tabs or newlines cann
 ```
 *(The internal `%(autonumber)04d__` prefix guarantees uniqueness across multi-slide carousels and playlists inside the staging directory before final commit.)*
 
+#### 3.4.1 Instagram Saved Collections (`engine/plugins.rs`)
+
+yt-dlp has no extractor for saved collections, so Dabbler ships one as a yt-dlp plugin, `yt-dlp-plugins/dabbler/yt_dlp_plugins/extractor/instagram_saved.py` ([ADR-0004](../decisions/0004-yt-dlp-plugin-for-instagram-collections.md)). Only these links (`is_instagram_saved` in `args.rs`, kept in sync with the plugin's `_VALID_URL`) add:
+
+```text
+--print before_dl:__UD_ITEM__...    # as for YouTube (§3.1)
+--plugin-dirs <staging_dir>/yt-dlp-plugins
+--sleep-requests 3
+```
+
+- The plugin is compiled into the core and written to the staging folder for each job, so it is removed with it and always matches the app version.
+- It reads `https://www.instagram.com/api/v1/feed/collection/<id>/posts/` (`feed/saved/posts/` for all posts), 50 posts per page, following `next_max_id` while `more_available`. `--sleep-requests 3` waits 3 seconds between pages so a large collection is less likely to get the account limited.
+- The list already contains the media URLs, so no request per post is needed. Carousel slides become separate entries. A slide or post without video is saved as its largest photo.
+- **Files already in the output folder are skipped**, so repeating or retrying a collection only fetches what is missing. File names end in `_<id>`, so the core collects the possible IDs from the folder's file names when the job starts and writes them to `dabbler/saved-ids.txt` next to the plugin. Files from earlier versions count, deleted files are downloaded again, and a different output folder starts fresh. Each carousel slide is checked on its own. Other links still save a numbered copy (§5).
+- The plugin leaves skipped items out of the list, so progress counts only new ones, and prints `__UD_SKIPPED__<count>` after the last page.
+- A saved post that is no longer available is skipped with a warning. A page that announces more posts without saying where they start fails the job, because part of the collection would otherwise pass as all of it.
+- yt-dlp's `instagram` extractor internals may change with an update. CI runs `yt-dlp-plugins/test_plugins.py` against the latest yt-dlp.
+
 ### 3.5 Cookie Flags (When `cookie_source` Is Present)
 - `CookieSource::Browser { browser, profile: None }` -> `--cookies-from-browser <browser>`
 - `CookieSource::Browser { browser, profile: Some(path) }` -> `--cookies-from-browser <browser>:<path>`
@@ -132,11 +151,12 @@ The format ID list and title use JSON escaping so embedded tabs or newlines cann
      - Formatted human log summary (`Downloading: 50.0% of 10.2MiB at 2.4MiB/s`) is optionally throttled; raw progress callbacks are throttled to `<= 10 Hz` (100ms minimum interval) to keep UI threads idle.
    - Lines starting with `__UD_FILE__`:
      - Triggers the **Collision-Free Atomic Commit** (Section 5) immediately for that completed file!
+   - `__UD_SKIPPED__<count>` (saved Instagram collections, §3.4.1) is the number of items already in the output folder. The job then completes with `New files: <n>. Already in this folder: <count>.`, or `Nothing new. Already in this folder: <count>.` without files, instead of `Download completed successfully.`
    - All other non-empty stdout lines: Appended to the job's Activity Log ring buffer (`max 2,000 lines`).
 3. **stderr Routing**:
    - Warnings (`WARNING: ...`) are logged as `yt-dlp warning: <msg>`.
    - Errors (`ERROR: ...`) are logged as `yt-dlp error: <msg>` and captured as the primary failure reason if the process exits non-zero.
-4. **Empty runs**: exit status 0 without a single committed file (an empty playlist, a channel tab without videos) is `Failed` with `No downloadable media was found at this link.`, not `Completed`.
+4. **Empty runs**: exit status 0 without a single committed or skipped file (an empty playlist, a channel tab without videos) is `Failed` with `No downloadable media was found at this link.`, not `Completed`.
 
 ---
 
@@ -207,6 +227,7 @@ Before surfacing a `Failed` job to the UI, `hints.rs` inspects the cleaned `yt-d
 | `failed to decrypt with dpapi` | Windows + browser cookies | `"Windows could not decrypt <browser> cookies (modern Chromium uses App-Bound Encryption). Enable Firefox cookies instead, or import a Netscape cookies.txt file in Advanced Cookies."` |
 | `operation not permitted` / `cookies.binarycookies` | macOS + Safari cookies | `"macOS blocked access to Safari cookies. Grant Full Disk Access to Dabbler in System Settings > Privacy & Security, or use Firefox cookies instead."` |
 | `login required` / `rate-limit reached` / `instagram sent an empty media response` | Instagram without cookies | `"Instagram requires an authenticated session for this link. Enable 'Firefox cookies' (while logged into Instagram in Firefox) and retry."` |
+| Saved collection without a usable session, or not found | Instagram `/saved/` link | The plugin's own error says what to do: sign in again (or wait, when already signed in), or check that the cookies belong to the collection's owner. `Login required` in it also triggers the row above when no cookies are selected. |
 | `sign in to confirm you're not a bot` / `confirm your age` / `age-restricted` | YouTube without cookies | `"YouTube requested authentication for this video. Enable 'Firefox cookies' and retry."` |
 | `Requested format is not available`, after a warning with `n challenge solving failed` or `No supported JavaScript runtime could be found` | YouTube | `"YouTube challenge solver failed. Open Settings > Tools to verify Deno and update yt-dlp."` |
 | `ffmpeg` together with `not found`, `not installed`, `postprocessing`, `merge` or `ffprobe` | Any video/MP3 | `"FFmpeg is missing or unreadable. Open Settings > Tools to repair bundled media tools."` |
@@ -217,6 +238,7 @@ Before surfacing a `Failed` job to the UI, `hints.rs` inspects the cleaned `yt-d
 
 Every implementation of `engine/` and `queue/` must include automated Rust tests covering:
 - Exact `yt-dlp` argv generation for YouTube MP4 (1080/720/480), YouTube MP3 (192K), Instagram anonymous, Instagram with Firefox cookies, browser profile path cookies, and `cookies.txt`.
+- Saved collection links add the plugin flags, other Instagram links don't, and the plugin is gone after the job. `yt-dlp-plugins/test_plugins.py` covers paging, skipping, photos, carousel slides and failures offline.
 - Structured progress parsing (`__UD_ITEM__`, `__UD_PROG__`, `__UD_FILE__`) and ANSI escape stripping.
 - Collision-free staging & commit:
   - 3 playlist videos all titled `"same"` -> `same.mp4`, `same1.mp4`, `same2.mp4`.

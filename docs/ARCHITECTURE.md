@@ -4,6 +4,7 @@
 - **Last Updated**: 2026-12-26
 - **Scope**: Entire repository (`crates/downloader-core`, `crates/downloader-ffi`, `apps/macos`, `apps/windows`, `apps/linux`)
 - **Related Docs**: [README.md](../README.md), [AGENTS.md](../AGENTS.md), [IMPLEMENTATION.md](../IMPLEMENTATION.md), [ADR-0001](decisions/0001-native-uis-and-rust-core.md), [ADR-0002](decisions/0002-pure-gtk4-de-adaptive-linux-ui.md), [ADR-0003](decisions/0003-core-owned-app-self-update.md)
+- Saved Instagram collections through a yt-dlp plugin: [ADR-0004](decisions/0004-yt-dlp-plugin-for-instagram-collections.md)
 
 ---
 
@@ -102,6 +103,7 @@ downloader/
 │   │       ├── engine/
 │   │       │   ├── mod.rs             # DownloadEngine orchestrator
 │   │       │   ├── args.rs            # yt-dlp argv builder (YouTube MP4/MP3, Instagram, cookies, EJS)
+│   │       │   ├── plugins.rs         # Writes our yt-dlp extractor plugins into a job's staging dir
 │   │       │   ├── progress.rs        # Structured stdout progress/hook parser + ANSI stripping
 │   │       │   ├── staging.rs         # Per-job staging dir + collision-free _unique_stem atomic move
 │   │       │   ├── process.rs         # Cross-platform process-tree termination (Unix PGID / Win Job Object)
@@ -172,7 +174,7 @@ sequenceDiagram
         ENG->>FS: Check profile metadata and report missing or blocked access before launch
     end
     ENG->>FS: Create <output_dir>/.downloader-tmp/<job_id>/
-    ENG->>PROC: Spawn yt-dlp (argv, staging cwd, structured progress, YouTube before_dl & after_move prints)
+    ENG->>PROC: Spawn yt-dlp (argv, staging cwd, structured progress, before_dl (YouTube, Instagram collections) & after_move prints)
     loop Streaming stdout & stderr
         PROC-->>ENG: Structured progress line / warning / error
         ENG-->>UI: JobUpdated (progress <= 10 Hz, immediate item/phase changes) & JobLogAppended

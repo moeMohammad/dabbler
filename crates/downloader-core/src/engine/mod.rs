@@ -1,5 +1,6 @@
 pub mod args;
 pub mod hints;
+mod plugins;
 pub mod process;
 pub mod progress;
 pub mod staging;
@@ -14,7 +15,7 @@ use tokio::sync::{mpsc, watch};
 
 use crate::config::{ensure_dir_writable, AppPaths};
 use crate::cookies::discovery::check_macos_firefox;
-use crate::engine::args::build_yt_dlp_args;
+use crate::engine::args::{build_yt_dlp_args, is_instagram_saved};
 use crate::engine::hints::derive_error_hint;
 use crate::engine::process::ManagedProcess;
 use crate::engine::progress::{
@@ -45,6 +46,7 @@ pub trait EngineCallbacks: Send + Sync {
 pub enum DownloadOutcome {
     Completed {
         primary_title: Option<String>,
+        status_message: String,
     },
     Failed {
         error: String,
@@ -150,6 +152,13 @@ impl DownloadEngine {
             return DownloadOutcome::Cancelled { primary_title };
         }
 
+        if is_instagram_saved(&ctx.request.url) {
+            if let Err(err) = plugins::write_plugins(staging_guard.path(), &ctx.output_dir) {
+                let msg = format!("Could not prepare the saved collection download: {err}");
+                return failed(callbacks, msg, None, primary_title);
+            }
+        }
+
         let args = build_yt_dlp_args(
             &ctx.request,
             ctx.cookie_source.as_ref(),
@@ -189,6 +198,8 @@ impl DownloadEngine {
         let mut js_challenge_failed = false;
         let mut commit_error: Option<CoreError> = None;
         let mut cancelled = false;
+        let mut saved: u32 = 0;
+        let mut skipped: u32 = 0;
 
         loop {
             tokio::select! {
@@ -253,6 +264,7 @@ impl DownloadEngine {
                                                     committed.desired_stem, committed.final_stem
                                                 ));
                                             }
+                                            saved += 1;
                                             if primary_title.is_none() {
                                                 primary_title = Some(committed.desired_stem.clone());
                                             }
@@ -267,6 +279,7 @@ impl DownloadEngine {
                                         }
                                     }
                                 }
+                                ParsedStdoutLine::Skipped(count) => skipped = count,
                                 ParsedStdoutLine::Log(line) => {
                                     callbacks.on_log(line);
                                 }
@@ -337,14 +350,26 @@ impl DownloadEngine {
             return failed(callbacks, error, hint, primary_title);
         }
 
-        // Set by the first saved file. yt-dlp also exits 0 for an empty playlist or search page.
-        if primary_title.is_none() {
+        // yt-dlp also exits 0 for an empty playlist or search page.
+        if saved == 0 && skipped == 0 {
             let error = "No downloadable media was found at this link.".to_string();
             return failed(callbacks, error, None, primary_title);
         }
 
-        callbacks.on_log("Download completed successfully.".to_string());
-        DownloadOutcome::Completed { primary_title }
+        let status_message = completed_message(saved, skipped);
+        callbacks.on_log(status_message.clone());
+        DownloadOutcome::Completed {
+            primary_title,
+            status_message,
+        }
+    }
+}
+
+fn completed_message(saved: u32, skipped: u32) -> String {
+    match (saved, skipped) {
+        (_, 0) => "Download completed successfully.".to_string(),
+        (0, _) => format!("Nothing new. Already in this folder: {skipped}."),
+        _ => format!("New files: {saved}. Already in this folder: {skipped}."),
     }
 }
 

@@ -113,6 +113,7 @@ After creating a new `.md` file, immediately register it in:
 | [docs/decisions/0001-native-uis-and-rust-core.md](docs/decisions/0001-native-uis-and-rust-core.md) | ADR-0001: Truly native per-OS UIs with shared Rust core and managed sidecars |
 | [docs/decisions/0002-pure-gtk4-de-adaptive-linux-ui.md](docs/decisions/0002-pure-gtk4-de-adaptive-linux-ui.md) | ADR-0002: Pure GTK4 DE-adaptive Linux UI (dropping Libadwaita for native KDE/GNOME/XFCE/Tiling adaptation) |
 | [docs/decisions/0003-core-owned-app-self-update.md](docs/decisions/0003-core-owned-app-self-update.md) | ADR-0003: Core-owned app self-update from GitHub Releases (instead of Sparkle/WinSparkle/AppImageUpdate) |
+| [docs/decisions/0004-yt-dlp-plugin-for-instagram-collections.md](docs/decisions/0004-yt-dlp-plugin-for-instagram-collections.md) | ADR-0004: yt-dlp plugin for saved Instagram collections (instead of calling Instagram from Rust) |
 | [CHANGELOG.md](CHANGELOG.md) | User-facing change log (Keep a Changelog); `[Unreleased]` entries become each release's notes |
 | [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) | Licensing & compliance notices for bundled sidecars (`yt-dlp`, `ffmpeg`, `deno`) and Rust/UI dependencies |
 

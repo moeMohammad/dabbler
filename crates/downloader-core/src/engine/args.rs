@@ -3,12 +3,15 @@ use std::path::Path;
 
 use url::Url;
 
+use crate::engine::plugins::plugin_dir;
 use crate::error::CoreError;
 use crate::models::{CookieSource, DownloadRequest, DownloadTarget, YouTubeMode};
 
 pub const PROG_SENTINEL: &str = "__UD_PROG__";
 pub const FILE_SENTINEL: &str = "__UD_FILE__";
 pub(super) const ITEM_SENTINEL: &str = "__UD_ITEM__";
+/// Printed by our Instagram plugin, followed by how many items it left out.
+pub(super) const SKIPPED_SENTINEL: &str = "__UD_SKIPPED__";
 
 pub const DOWNLOAD_PROGRESS_TEMPLATE: &str = "download:__UD_PROG__%(progress.status)s\t%(progress._percent_str)s\t%(progress._total_bytes_str)s\t%(progress._total_bytes_estimate_str)s\t%(progress._speed_str)s\t%(progress._eta_str)s\t%(info.playlist_index)s\t%(info.n_entries)s";
 pub const AFTER_MOVE_PRINT_TEMPLATE: &str = "after_move:__UD_FILE__%(filepath)s";
@@ -42,6 +45,26 @@ pub fn detect_target(raw_url: &str) -> Option<DownloadTarget> {
             Some(DownloadTarget::Instagram)
         }
         _ => None,
+    }
+}
+
+/// Whether `raw_url` is an Instagram saved collection (`/<user>/saved/<name>/<id>/`) or the "All posts"
+/// one (`/<user>/saved/all-posts/`). yt-dlp can't read these without our plugin.
+pub(super) fn is_instagram_saved(raw_url: &str) -> bool {
+    if detect_target(raw_url) != Some(DownloadTarget::Instagram) {
+        return false;
+    }
+    let Ok(parsed) = Url::parse(raw_url.trim()) else {
+        return false;
+    };
+    let segments: Vec<&str> = parsed
+        .path_segments()
+        .map(|segments| segments.filter(|s| !s.is_empty()).collect())
+        .unwrap_or_default();
+    match segments[..] {
+        [_, "saved", "all-posts"] => true,
+        [_, "saved", _, id] => id.bytes().all(|b| b.is_ascii_digit()),
+        _ => false,
     }
 }
 
@@ -89,6 +112,7 @@ pub fn build_yt_dlp_args(
     deno_path: Option<&Path>,
 ) -> Vec<OsString> {
     let mut args: Vec<OsString> = Vec::with_capacity(32);
+    let instagram_saved = is_instagram_saved(&request.url);
 
     // Common flags (DOWNLOAD_ENGINE.md §3.1)
     args.push("--newline".into());
@@ -121,7 +145,7 @@ pub fn build_yt_dlp_args(
 
     // --print implies quiet mode, which would also hide download progress.
     args.push("--progress".into());
-    if request.target == DownloadTarget::YouTube {
+    if request.target == DownloadTarget::YouTube || instagram_saved {
         args.push("--print".into());
         args.push(BEFORE_DOWNLOAD_TEMPLATE.into());
     }
@@ -171,6 +195,13 @@ pub fn build_yt_dlp_args(
             args.push(YOUTUBE_OUTTMPL.into());
         }
         DownloadTarget::Instagram => {
+            if instagram_saved {
+                args.push("--plugin-dirs".into());
+                args.push(plugin_dir(staging_dir).into_os_string());
+                // Seconds between list pages, so a large collection doesn't get the account limited.
+                args.push("--sleep-requests".into());
+                args.push("3".into());
+            }
             args.push("-o".into());
             args.push(INSTAGRAM_OUTTMPL.into());
         }
@@ -242,6 +273,61 @@ mod tests {
         assert!(validate_url("https://youtube.com/watch?v=1", DownloadTarget::YouTube).is_ok());
         assert!(validate_url("https://youtube.com/watch?v=1", DownloadTarget::Instagram).is_err());
         assert!(validate_url("", DownloadTarget::YouTube).is_err());
+    }
+
+    #[test]
+    fn recognizes_instagram_saved_collections() {
+        for url in [
+            "https://www.instagram.com/some.user_/saved/restaurants/17900000000000001/",
+            "https://instagram.com/some.user_/saved/restaurants/17900000000000001?hl=en",
+            "https://www.instagram.com/some.user_/saved/all-posts/",
+        ] {
+            assert!(is_instagram_saved(url), "{url}");
+        }
+        for url in [
+            "https://www.instagram.com/some.user_/saved/",
+            "https://www.instagram.com/some.user_/saved/restaurants/",
+            "https://www.instagram.com/p/saved/",
+            "https://www.instagram.com/reel/abc/",
+            "https://www.youtube.com/some.user_/saved/restaurants/17900000000000001/",
+        ] {
+            assert!(!is_instagram_saved(url), "{url}");
+        }
+    }
+
+    #[test]
+    fn only_instagram_saved_collections_load_the_plugin() {
+        let args_for = |url: &str| {
+            let req = DownloadRequest {
+                target: DownloadTarget::Instagram,
+                url: url.into(),
+                output_dir: None,
+                youtube_mode: YouTubeMode::Video,
+                resolution: VideoResolution::P1080,
+                cookies: CookieConfig::None,
+            };
+            let stage = Path::new("/tmp/stage");
+            as_strings(&build_yt_dlp_args(
+                &req,
+                None,
+                stage,
+                Path::new("/opt/bin"),
+                None,
+            ))
+        };
+
+        let saved = args_for("https://www.instagram.com/me/saved/restaurants/149/");
+        let dir = plugin_dir(Path::new("/tmp/stage"));
+        assert!(saved
+            .windows(2)
+            .any(|a| a[0] == "--plugin-dirs" && Path::new(&a[1]) == dir));
+        assert!(saved.windows(2).any(|a| a == ["--sleep-requests", "3"]));
+        assert!(saved.contains(&BEFORE_DOWNLOAD_TEMPLATE.to_string()));
+        assert!(saved.contains(&INSTAGRAM_OUTTMPL.to_string()));
+
+        let reel = args_for("https://www.instagram.com/reel/abc/");
+        assert!(!reel.contains(&"--plugin-dirs".to_string()));
+        assert!(!reel.contains(&"--sleep-requests".to_string()));
     }
 
     #[test]

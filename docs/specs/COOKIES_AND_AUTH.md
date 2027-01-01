@@ -1,7 +1,7 @@
 # Browser Cookies & Authentication Specification
 
 - **Status**: Active
-- **Last Updated**: 2026-12-24
+- **Last Updated**: 2027-01-01
 - **Scope**: `crates/downloader-core/src/cookies/`
 - **Related Docs**: [ARCHITECTURE.md](../ARCHITECTURE.md), [DOWNLOAD_ENGINE.md](DOWNLOAD_ENGINE.md), [UI_UX_SPEC.md](UI_UX_SPEC.md)
 
@@ -9,7 +9,7 @@
 
 ## 1. Philosophy & UX Model
 
-YouTube (age-restricted / bot-check videos) and Instagram (private posts, Stories, login-walled Reels) frequently require cookies from a logged-in browser session.
+YouTube (age-restricted / bot-check videos) and Instagram (private posts, Stories, login-walled Reels, and your own saved collections) frequently require cookies from a logged-in browser session.
 
 Carrying forward the cross-platform design refined in the legacy Python prototype's `universal_downloader/core/cookies.py`:
 
@@ -22,6 +22,7 @@ Carrying forward the cross-platform design refined in the legacy Python prototyp
    - **Mutual Exclusivity Rule**: Enabling the quick `Firefox cookies` checkbox, selecting an alternate browser, and supplying a `cookies.txt` file are strictly mutually exclusive. The `CookieConfig` enum carries exactly one source, so a request cannot combine them.
 3. **Zero Cookie Exfiltration**:
    - `downloader-core` **never** reads, parses, copies, logs, or persists the contents of any browser cookie database or `cookies.txt` file. It only inspects filesystem metadata (existence & `mtime`) to resolve profile paths and passes the selected source reference to `yt-dlp`.
+   - The plugin for saved Instagram collections runs inside `yt-dlp` and uses the session `yt-dlp` loaded. It sends cookies only to Instagram and never prints them.
    - `yt-dlp` saves updated cookies to the selected `cookies.txt` itself. A read-only file would fail the job after the download, so it is refused before the job is queued.
 
 ---

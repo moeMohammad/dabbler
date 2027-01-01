@@ -10,6 +10,9 @@ and the release workflow publishes that section as the GitHub release notes.
 
 ## [Unreleased]
 
+### Added
+- Download a whole Instagram saved collection at once. Paste the collection's link (or your “All posts” link) with cookies from the browser where you are logged in. Photos and every carousel slide are included, and progress shows which item is downloading. Posts already in the save folder are skipped, so downloading the collection again only fetches what is new.
+
 ## [0.2.3] - 2026-12-26
 
 ### Fixed

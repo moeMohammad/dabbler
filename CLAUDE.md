@@ -66,5 +66,6 @@ This project maintains a living documentation architecture. **You are required t
 - [docs/decisions/0001-native-uis-and-rust-core.md](docs/decisions/0001-native-uis-and-rust-core.md) — ADR-0001: Native UIs + Rust core
 - [docs/decisions/0002-pure-gtk4-de-adaptive-linux-ui.md](docs/decisions/0002-pure-gtk4-de-adaptive-linux-ui.md) — ADR-0002: Pure GTK4 DE-adaptive Linux UI (dropping Libadwaita)
 - [docs/decisions/0003-core-owned-app-self-update.md](docs/decisions/0003-core-owned-app-self-update.md) — ADR-0003: Core-owned app self-update from GitHub Releases
+- [docs/decisions/0004-yt-dlp-plugin-for-instagram-collections.md](docs/decisions/0004-yt-dlp-plugin-for-instagram-collections.md) — ADR-0004: yt-dlp plugin for saved Instagram collections
 - [CHANGELOG.md](CHANGELOG.md) — User-facing change log; `[Unreleased]` becomes the next release notes
 - [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) — Sidecar & open-source dependency license compliance notices

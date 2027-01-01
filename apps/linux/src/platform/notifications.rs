@@ -18,6 +18,10 @@ pub fn notify_job_finished(app: &Application, window: &ApplicationWindow, job: &
         .unwrap_or(&job.url);
 
     let (title, body) = match job.state {
+        // A collection with nothing new.
+        JobState::Completed if job.output_files.is_empty() => {
+            ("Download Complete", job.status_message.clone())
+        }
         JobState::Completed => (
             "Download Complete",
             format!("Saved {label} ({})", job.format_summary),
