@@ -509,6 +509,61 @@ fn run(args: Vec<String>) {
     service.shutdown();
 }
 
+#[cfg(unix)]
+#[test]
+fn instagram_saved_collection_gets_its_plugin_and_leaves_nothing_behind() {
+    let temp = TempDir::new().unwrap();
+    let bin = temp.path().join("bin");
+    install_mock_sidecars(
+        &bin,
+        r#"while [ $# -gt 0 ]; do
+    [ "$1" = --plugin-dirs ] && plugins=$2
+    shift
+done
+if ! grep -q InstagramSavedIE "$plugins/dabbler/yt_dlp_plugins/extractor/instagram_saved.py"; then
+    echo "ERROR: no plugin" >&2
+    exit 1
+fi
+if grep -qx B "$plugins/dabbler/saved-ids.txt"; then
+    echo __UD_SKIPPED__1
+    exit 0
+fi
+echo payload > 0001__joe_B.mp4
+printf '__UD_FILE__0001__joe_B.mp4\n'
+"#,
+    );
+    let service =
+        DownloaderService::new_with_paths(AppPaths::from_test_root(temp.path()), Some(bin), None)
+            .unwrap();
+    wait_for_sidecars_ready(&service);
+    let output_dir = temp.path().join("downloads");
+    let request = DownloadRequest {
+        target: DownloadTarget::Instagram,
+        url: "https://www.instagram.com/some.user_/saved/restaurants/17900000000000001/".into(),
+        output_dir: Some(output_dir.to_string_lossy().into_owned()),
+        youtube_mode: YouTubeMode::Video,
+        resolution: VideoResolution::P1080,
+        cookies: CookieConfig::None,
+    };
+    // The second run finds the first one's file.
+    for (new_files, message) in [
+        (1, "Download completed successfully."),
+        (0, "Nothing new. Already in this folder: 1."),
+    ] {
+        let job = service.enqueue_download(request.clone()).unwrap();
+        let done = wait_for_job_terminal(&service, &job.id);
+        assert_eq!(done.state, JobState::Completed, "{:?}", done.error);
+        assert_eq!(done.output_files.len(), new_files);
+        assert_eq!(done.status_message, message);
+        let saved: Vec<_> = fs::read_dir(&output_dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .collect();
+        assert_eq!(saved, ["joe_B.mp4"]);
+    }
+    service.shutdown();
+}
+
 #[test]
 fn queue_cancellation_cleans_staging_and_blocks_update_while_active() {
     let temp = TempDir::new().unwrap();

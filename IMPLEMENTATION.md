@@ -196,6 +196,7 @@ This table tracks how every feature and hard-won fix from the legacy Python/Fast
 *(Create a dedicated spec under `docs/specs/` before implementing any backlog item!)*
 
 - [ ] Optional playlist preview / selective item picker (`docs/specs/PLAYLIST_PICKER.md`).
+- [x] **Saved Instagram collections (2027-01-01)**: `/<user>/saved/<name>/<id>/` and `/saved/all-posts/` download as one job through a yt-dlp plugin and skip files already in the output folder ([DOWNLOAD_ENGINE.md §3.4.1](docs/specs/DOWNLOAD_ENGINE.md), [ADR-0004](docs/decisions/0004-yt-dlp-plugin-for-instagram-collections.md)). Verified on Linux with the bundled yt-dlp 2026.12.12 against a fake Instagram API, and by the owner with a real account.
 - [ ] Optional clipboard monitor / browser quick-send integration (`docs/specs/CLIPBOARD_WATCHER.md`).
 - [ ] Optional subtitle & thumbnail embedding toggles (`docs/specs/SUBTITLES_AND_METADATA.md`).
 - [ ] Optional system tray / menu bar mini-popover mode (`docs/specs/TRAY_AND_MENUBAR.md`).

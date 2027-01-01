@@ -42,6 +42,13 @@ jobs:
       - name: Validate sidecar fetcher CLI
         run: python3 scripts/fetch-sidecars.py --dry-run --platform linux --arch x86_64
 
+      - name: Test the yt-dlp plugins
+        # Unpinned: the app bundles and self-updates to the latest yt-dlp.
+        run: |
+          python3 -m venv "$RUNNER_TEMP/yt-dlp"
+          "$RUNNER_TEMP/yt-dlp/bin/pip" install --quiet yt-dlp
+          "$RUNNER_TEMP/yt-dlp/bin/python" crates/downloader-core/yt-dlp-plugins/test_plugins.py
+
       - name: Install Rust toolchain
         # Version and components come from rust-toolchain.toml.
         run: rustup toolchain install

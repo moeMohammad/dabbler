@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use regex::Regex;
 
-use crate::engine::args::{FILE_SENTINEL, ITEM_SENTINEL, PROG_SENTINEL};
+use crate::engine::args::{FILE_SENTINEL, ITEM_SENTINEL, PROG_SENTINEL, SKIPPED_SENTINEL};
 use crate::models::{DownloadTarget, YouTubeMode};
 
 pub const MIN_PROGRESS_EMIT_INTERVAL: Duration = Duration::from_millis(100);
@@ -82,6 +82,8 @@ pub enum ParsedStdoutLine {
     },
     Progress(ProgressUpdate),
     FileReady(PathBuf),
+    /// Items left out because they are already in the output folder.
+    Skipped(u32),
     Log(String),
     Empty,
 }
@@ -173,6 +175,13 @@ pub fn parse_stdout_line(raw_line: &str) -> ParsedStdoutLine {
         if !path_str.is_empty() {
             return ParsedStdoutLine::FileReady(PathBuf::from(path_str));
         }
+    }
+
+    if let Some(count) = trimmed
+        .strip_prefix(SKIPPED_SENTINEL)
+        .and_then(parse_u32_field)
+    {
+        return ParsedStdoutLine::Skipped(count);
     }
 
     ParsedStdoutLine::Log(trimmed.to_string())
@@ -310,6 +319,11 @@ mod tests {
         assert_eq!(
             file,
             ParsedStdoutLine::FileReady(PathBuf::from("/tmp/stage/0001__Title.mp4"))
+        );
+
+        assert_eq!(
+            parse_stdout_line("__UD_SKIPPED__12"),
+            ParsedStdoutLine::Skipped(12)
         );
     }
 

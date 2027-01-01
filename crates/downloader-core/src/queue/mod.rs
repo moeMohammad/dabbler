@@ -339,9 +339,12 @@ impl QueueManager {
                 job.speed = None;
                 job.eta = None;
                 match outcome {
-                    DownloadOutcome::Completed { primary_title } => {
+                    DownloadOutcome::Completed {
+                        primary_title,
+                        status_message,
+                    } => {
                         job.state = JobState::Completed;
-                        job.status_message = "Download completed successfully.".to_string();
+                        job.status_message = status_message;
                         job.percent = Some(100.0);
                         if primary_title.is_some() {
                             job.title = primary_title;

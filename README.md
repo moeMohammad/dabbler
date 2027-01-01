@@ -10,6 +10,7 @@ A fast, privacy-respecting, **truly native desktop downloader** for **YouTube** 
   - Full YouTube JS challenge support via managed `deno` runtime + `yt-dlp` EJS components.
 - **Instagram Downloads**:
   - Reels, Posts, Carousels, and cookie-authenticated media saved as `<uploader>_<id>.<ext>`.
+  - Your own saved collections, all at once: paste the collection's link with cookies from your logged-in browser. Includes photos and carousel slides, and skips posts already in the save folder.
 - **Collision-Free Playlists & Duplicate Filenames**:
   - Preserves every item in playlists with repeated titles and never overwrites existing files on disk (`same.mp4`, `same1.mp4`, `same2.mp4`), isolating in-progress temporary files in an ephemeral staging folder.
 - **Cross-Platform Browser Cookies**:
@@ -75,7 +76,8 @@ dabbler/
 │   │   ├── README.md
 │   │   ├── 0001-native-uis-and-rust-core.md
 │   │   ├── 0002-pure-gtk4-de-adaptive-linux-ui.md
-│   │   └── 0003-core-owned-app-self-update.md
+│   │   ├── 0003-core-owned-app-self-update.md
+│   │   └── 0004-yt-dlp-plugin-for-instagram-collections.md
 │   ├── specs/                          # Core technical specifications
 │   │   ├── DOWNLOAD_ENGINE.md
 │   │   ├── COOKIES_AND_AUTH.md
@@ -118,6 +120,7 @@ dabbler/
 - [docs/decisions/0001-native-uis-and-rust-core.md](docs/decisions/0001-native-uis-and-rust-core.md) — Why truly native UIs + shared Rust core + managed sidecars.
 - [docs/decisions/0002-pure-gtk4-de-adaptive-linux-ui.md](docs/decisions/0002-pure-gtk4-de-adaptive-linux-ui.md) — Why pure GTK4 with DE detection & XDG Portal appearance sync instead of Libadwaita.
 - [docs/decisions/0003-core-owned-app-self-update.md](docs/decisions/0003-core-owned-app-self-update.md) — Why one Rust-core updater (GitHub Releases + `SHA256SUMS`) instead of Sparkle/WinSparkle/AppImageUpdate.
+- [docs/decisions/0004-yt-dlp-plugin-for-instagram-collections.md](docs/decisions/0004-yt-dlp-plugin-for-instagram-collections.md) — Why saved Instagram collections use a yt-dlp plugin
 
 ### Technical Specifications
 - [docs/specs/DOWNLOAD_ENGINE.md](docs/specs/DOWNLOAD_ENGINE.md) — Download orchestration, `yt-dlp` command assembly, collision-free staging, queue, cancellation, progress parsing, and error hints.

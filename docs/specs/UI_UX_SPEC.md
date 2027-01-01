@@ -1,7 +1,7 @@
 # Shared UI & UX Specification
 
 - **Status**: Active
-- **Last Updated**: 2026-12-26
+- **Last Updated**: 2027-01-01
 - **Scope**: `apps/macos/`, `apps/windows/`, `apps/linux/`
 - **Related Docs**: [ARCHITECTURE.md](../ARCHITECTURE.md), [FFI_CONTRACT.md](FFI_CONTRACT.md), [DOWNLOAD_ENGINE.md](DOWNLOAD_ENGINE.md), [COOKIES_AND_AUTH.md](COOKIES_AND_AUTH.md), [SIDECAR_BINARIES.md](SIDECAR_BINARIES.md), [SETTINGS_AND_STORAGE.md](SETTINGS_AND_STORAGE.md), [MACOS.md](../platforms/MACOS.md), [WINDOWS.md](../platforms/WINDOWS.md), [LINUX.md](../platforms/LINUX.md)
 
@@ -194,6 +194,7 @@ Separated from the capture controls above by a single `1px` `border.hairline` �
    - One clean `12pt` tabular-nums line in `text.secondary` (zero bordered chips):
      - Downloading: `42.8 MiB · 3.4 MiB/s · ETA 00:12` (for playlists the item number leads the phase line instead)
      - Completed: `Saved <filename> to <output_dir>` (or `Saved N files to <output_dir>`)
+       - The phase text is the core's message. For a saved Instagram collection with files already in the folder: `New files: 5. Already in this folder: 195.` or `Nothing new. Already in this folder: 200.`
      - Otherwise: `Saving to <output_dir>`
 5. **Actionable Error Notice** (shown only when `state == Failed`):
    - Flat `semantic.dangerBg` inset block (`8pt` radius, `12pt` padding, no heavy border) displaying selectable `job.error` headline, `job.error_hint` body, and clean recovery actions:
